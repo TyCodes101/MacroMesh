@@ -13,6 +13,13 @@ final class FoodIntelligenceUITests: XCTestCase {
         app.launch()
     }
 
+    private func attachScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     override func tearDownWithError() throws {
         if app.state != .notRunning {
             app.terminate()
@@ -67,12 +74,18 @@ final class FoodIntelligenceUITests: XCTestCase {
         XCTAssertFalse(increase.exists)
         food.tap()
         XCTAssertTrue(increase.waitForExistence(timeout: 3))
+        attachScreenshot("review-expanded-food")
         food.tap()
         XCTAssertFalse(increase.exists)
 
         let saveButton = app.buttons["Save meal"]
         XCTAssertTrue(saveButton.waitForExistence(timeout: 3))
         let composer = app.textFields["Meal description"]
+        // One primary Save sits just above the composer; Cancel stays in the navigation bar.
+        XCTAssertTrue(saveButton.isHittable)
+        XCTAssertLessThanOrEqual(saveButton.frame.maxY, composer.frame.minY)
+        XCTAssertTrue(app.buttons["Cancel meal"].exists)
+        attachScreenshot("review-save-bar")
         composer.tap()
         composer.typeText("two")
         XCTAssertTrue(app.buttons["Meal type and food tools"].waitForExistence(timeout: 3))
