@@ -3,7 +3,7 @@ import OpenAI from 'openai';
 import { getMockParsedMeal } from '@/lib/ai/mock';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { scaleToStatedAmount } from '@/lib/nutrition/trust/statedAmount';
-import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
