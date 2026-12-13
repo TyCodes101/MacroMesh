@@ -85,12 +85,19 @@ describe('nutrition candidate ranking', () => {
   });
 
   it('prefers Starbucks venti latte over generic coffee', async () => {
-    const items = await parseItems('I had Starbucks venti iced vanilla latte');
+    const items = await parseItems('I had Starbucks venti iced latte');
 
     expect(items[0].food_name.toLowerCase()).toContain('starbucks');
     expect(items[0].food_name.toLowerCase()).toContain('latte');
     expect(items[0].match_type).toBe('exact_restaurant');
     expect(itemNames(items)).not.toBe('coffee');
+  });
+
+  it('does not present a vanilla latte as the plain Caffe Latte record', async () => {
+    // A vanilla latte has syrup the Caffe Latte record doesn't (Starbucks venti: about 320 vs 250 kcal).
+    const items = await parseItems('I had Starbucks venti iced vanilla latte');
+
+    expect(items.some((item) => item.match_type === 'exact_restaurant' && /caffe latte/i.test(item.food_name))).toBe(false);
   });
 
   it('keeps Coke Zero separate from regular Coke', async () => {

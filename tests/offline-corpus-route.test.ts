@@ -1,0 +1,83 @@
+import { expect, it, vi } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
+import { buildQaState, resolveQaNutrition } from './utils/assistantQaHarness';
+import { resolveCorpusNutrition } from './utils/corpusNutrition';
+import { chatConversations, gradeTurn, worstOutcome } from './fixtures/chat-conversations-1000.mjs';
+
+/**
+ * The 1,000 simulated conversations through the real meal-assistant POST handler, offline:
+ * no AI key, no network, storage mocked, nutrition from a fixed resolver. This is what a
+ * person gets when the AI parse fails, with the route's whole exit pipeline applied.
+ * Ratchet: no conversation outside tests/fixtures/corpus-route-baseline.json may become
+ * confidently wrong, and the count may not rise. Shrink the baseline when you fix a case.
+ *
+ * MM_CORPUS_RESOLVER=qa uses the loose QA substring mock instead of the strict corpus resolver.
+ * MM_CORPUS_OUT=<file> writes one graded line per conversation.
+ */
+const resolver = process.env.MM_CORPUS_RESOLVER === 'qa' ? resolveQaNutrition : resolveCorpusNutrition;
+
+vi.mock('@/lib/ai/runMealAssistant', async (orig) => {
+  const real = await orig<typeof import('@/lib/ai/runMealAssistant')>();
+  return {
+    ...real,
+    runMealAssistant: (input: Parameters<typeof real.runMealAssistant>[0], deps: Parameters<typeof real.runMealAssistant>[1] = {}) =>
+      real.runMealAssistant(input, { ...deps, resolveItemNutrition: resolver, saveMeal: async () => undefined }),
+  };
+});
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: vi.fn(async () => null), hasDatabaseConnectionString: () => false }));
+vi.mock('@/lib/prisma', () => ({ prisma: { reusableMeal: { findMany: async () => [] }, meal: { findMany: async () => [] } } }));
+vi.mock('@/lib/learned-foods', () => ({ getLearnedFoods: vi.fn(async () => []), rememberFoodChoice: vi.fn(async () => false) }));
+vi.mock('@/lib/nutrition/trust/hotfixStore', () => ({ loadFoodHotfixes: vi.fn(async () => []) }));
+vi.mock('@/lib/observability/log', async (orig) => {
+  const real = await orig<typeof import('@/lib/observability/log')>();
+  return { ...real, log: { ...real.log, info: () => undefined, warn: () => undefined } };
+});
+vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), aiLogIdentity: () => 'anon' }));
+
+type Item = { food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_type?: string; source_name?: string; review_status?: string };
+
+it('route-level offline corpus stays within the confidently-wrong baseline', async () => {
+  vi.stubEnv('OPENAI_API_KEY', '');
+  vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
+  try {
+    const { POST } = await import('@/app/api/meal-assistant/route');
+    const results = [];
+    for (const convo of chatConversations) {
+      let state = buildQaState();
+      const history: MealAssistantTranscriptMessage[] = [];
+      const grades = [];
+      const turns = [];
+      for (const turn of convo.turns as Array<{ text: string; expect: unknown }>) {
+        const response = await POST(new Request('http://localhost/api/meal-assistant', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ message: turn.text, state, context: {}, conversationHistory: history }),
+        }));
+        const body = await response.json();
+        const grade = gradeTurn(turn.expect, body);
+        grades.push(grade);
+        turns.push({ said: turn.text, outcome: grade.outcome, items: ((body.meal?.items ?? []) as Item[]).map(i =>
+          [i.food_name, i.quantity, i.unit, Math.round(i.calories), i.confidence_label, i.source_type, i.source_name, i.review_status]) });
+        history.push({ role: 'user', text: turn.text }, { role: 'assistant', text: body.assistant_reply ?? '' });
+        state = body.next_state ?? state;
+      }
+      results.push({ id: convo.id, category: convo.category, outcome: worstOutcome(grades.map(g => g.outcome)),
+        issues: grades.flatMap(g => g.issues.map((issue: { code: string }) => issue.code)), turns });
+    }
+    expect(results).toHaveLength(chatConversations.length);
+    const counts: Record<string, number> = {};
+    for (const r of results) counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
+    const wrong = results.filter(r => r.outcome === 'confidently_wrong').map(r => r.id).sort();
+    if (process.env.MM_CORPUS_OUT) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+    console.log(`CORPUS ${process.env.MM_CORPUS_RESOLVER === 'qa' ? 'qa' : 'corpus'} ${JSON.stringify(counts)} wrong=${wrong.join(',')}`);
+
+    if (process.env.MM_CORPUS_RESOLVER === 'qa') return;
+    const baseline: string[] = JSON.parse(readFileSync(new URL('./fixtures/corpus-route-baseline.json', import.meta.url), 'utf8')).confidentlyWrong;
+    expect(wrong.filter(id => !baseline.includes(id)), 'newly confidently wrong').toEqual([]);
+    expect(wrong.length).toBeLessThanOrEqual(baseline.length);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+}, 600000);

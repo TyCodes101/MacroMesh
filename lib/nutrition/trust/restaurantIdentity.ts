@@ -107,7 +107,9 @@ function itemWords(recordName: string) {
 function namedInSaid(word: string, saidCompact: string, saidWords: string[]) {
   if (forms(word).some((form) => saidCompact.includes(form))) return true;
   // A compound head named by its last part: "burger" for a hamburger, "wrap" for a crunchwrap is not enough (5+ letters).
-  return saidWords.some((said) => said.length >= 5 && !weakWords.has(said) && word.length > said.length && singular(word).endsWith(singular(said)));
+  if (saidWords.some((said) => said.length >= 5 && !weakWords.has(said) && word.length > said.length && singular(word).endsWith(singular(said)))) return true;
+  // One typo away ("whpper" for whopper) still names it.
+  return saidWords.some((said) => !weakWords.has(said) && forms(word).some((form) => nearlySame(singular(said), form)));
 }
 
 /** Menu shorthand people type. */
@@ -116,8 +118,9 @@ const shorthand: Array<[RegExp, string]> = [[/ qpcs? /g, ' quarter pounder with 
 export function restaurantItemMiss(recordName: string, said: string, catalogId?: string | null): boolean {
   const saidNormalized = shorthand.reduce((text, [pattern, full]) => text.replace(pattern, full), normalizeBrandText(said));
   if (aliasNamed(recordName, catalogId, saidNormalized)) return false;
-  const saidCompact = saidNormalized.replace(/\s+/g, '');
+  // The chain's own name can't name the item: "taco bell bean burrito" does not say "taco".
   const saidWords = stripBrands(saidNormalized).trim().split(' ').filter(Boolean);
+  const saidCompact = saidWords.join('');
   const { all, lead } = itemWords(recordName);
   if (!all.length) return false;
   const head = lead.at(-1);
@@ -155,3 +158,148 @@ export function countMiss(recordName: string, said: string): boolean {
 
 export const restaurantMissReason = "This doesn't look like the item you named. Pick the right one before saving.";
 export const countMissReason = "The piece count doesn't match what you said. Check it before saving.";
+
+/**
+ * Sizes on one menu scale. A record whose name or unit carries one size ("Caramel Macchiato Grande",
+ * a "medium order") can't be trusted for a phrase that names another size of the same scale.
+ */
+const sizeScales: string[][] = [
+  ['short', 'tall', 'grande', 'venti', 'trenta'],
+  ['kids', 'small', 'medium', 'large'],
+  ['6 inch', 'footlong'],
+  ['mini', 'regular', 'giant'],
+];
+const sizeAliases: Array<[RegExp, string]> = [[/\b(?:six|6)\s*(?:inch|in)\b/g, '6 inch'], [/\bfoot\s*long\b|\b12\s*(?:inch|in)\b/g, 'footlong'], [/\bkid s\b|\bkid\b|\bhappy meal\b/g, 'kids']];
+
+function sizesIn(normalized: string) {
+  const text = sizeAliases.reduce((value, [pattern, size]) => value.replace(pattern, ` ${size} `), normalized);
+  return sizeScales.flatMap((scale) => scale.filter((size) => text.includes(` ${size} `)).map((size) => ({ scale, size })));
+}
+
+const separators = /\s*(?:,|;|\+|&|\band then\b|\band\b|\bplus\b|\balso\b)\s*/;
+
+/**
+ * The parts of what the person said that name this record's item, newest first: sizes and
+ * modifiers are read only from the words about this food, not from the rest of the meal.
+ */
+function partsNaming(recordName: string, said: string, catalogId?: string | null, sizeOnly = false) {
+  const { lead } = itemWords(recordName);
+  const head = lead.at(-1);
+  if (!head) return [];
+  return said.split(separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
+    const words = stripBrands(part).trim().split(' ').filter(Boolean);
+    if (namedInSaid(head, words.join(''), words) || aliasNamed(recordName, catalogId, part)) return true;
+    // A follow-up that only names a size ("make it a tall", "oops, small not medium") is about the item.
+    // Product brands are foods here ("a small coke"): only chain names are set aside.
+    const plainWords = stripBrands(part, restaurantPhrases).trim().split(' ').filter(Boolean);
+    return sizeOnly && sizesIn(part).length > 0 && plainWords.every((word) => isFiller(word) || notModifiers.has(word) || sizesIn(` ${word} `).length > 0);
+  }).reverse();
+}
+
+/** Menu phrases that name one thing: a "burrito bowl" is a bowl. */
+const compounds = (text: string) => text.replace(/\bburrito\s+bowl/gi, 'bowl');
+const isFiller = (word: string) => fillerWords.has(word) || /^p+i+e+c+e*s?$|^pcs?$/.test(word) || /^\d+$/.test(word) || readCount(word) !== null;
+/** "small not medium", "venti instead of grande": the size after "not" is the one being replaced. */
+const replacedSize = /\b(?:not|instead of|rather than)\s+(?:a\s+|an\s+|the\s+)?[a-z0-9]+(?:\s+inch)?/g;
+
+/** A size the person named for this item that the record's own size contradicts ("venti" logged as the Grande). */
+export function sizeMiss(recordName: string, recordUnit: string | null | undefined, said: string, catalogId?: string | null, message?: string | null): boolean {
+  const recordSizes = sizesIn(normalizeBrandText(`${recordName} ${recordUnit ?? ''}`));
+  if (!recordSizes.length) return false;
+  // This message is the newest word on the size; earlier turns only count when it names none.
+  const sized = (text: string) => partsNaming(recordName, text, catalogId, true).find((part) => sizesIn(part.replace(replacedSize, ' ')).length);
+  const part = (message ? sized(message) : undefined) ?? sized(said);
+  if (!part) return false;
+  const saidSizes = sizesIn(part.replace(replacedSize, ' '));
+  return recordSizes.some(({ scale, size }) => {
+    const stated = saidSizes.filter((entry) => entry.scale === scale).map((entry) => entry.size);
+    return stated.length > 0 && !stated.includes(size);
+  });
+}
+
+/** Words that describe how a menu item is usually named, not which item it is. */
+const neutralModifiers = new Set(['french', 'potato', 'potatoes', 'regular', 'normal', 'standard', 'usual', 'favorite', 'favourite']);
+
+/** One typo apart ("cunchy" for crunchy), only for words long enough that this can't join two foods. */
+function nearlySame(a: string, b: string) {
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i += 1; j += 1; continue; }
+    edits += 1;
+    if (edits > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else { i += 1; j += 1; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+const notModifiers = new Set(['i', 'it', 'was', 'had', 'ate', 'my', 'from', 'at', 'for', 'to', 'got', 'get', 'log', 'just', 'oops', 'actually', 'make', 'that', 'this', 'one', 'some', 'like', 'more', 'less', 'extra', 'light', 'not', 'instead', 'their', 'usual', 'same']);
+
+/**
+ * A word the person put in front of the item's head word that the record doesn't carry: a
+ * "pumpkin spice latte" is not the Caffe Latte, a "bean burrito" is not a Crunchy Taco.
+ * Weak words (spicy, grilled, iced...) and sizes don't count.
+ */
+export function modifierMiss(recordName: string, said: string, catalogId?: string | null): boolean {
+  const { all, lead } = itemWords(recordName);
+  const head = lead.at(-1);
+  if (!head) return false;
+  const aliases = (catalogId ? catalogAliases.get(`id:${catalogId}`) : undefined) ?? catalogAliases.get(`name:${normalizeBrandText(recordName).trim()}`) ?? [];
+  const recordForms = new Set([...all, ...normalizeBrandText(recordName).trim().split(' '), ...aliases.flatMap((alias) => alias.split(' '))].flatMap(forms));
+  const part = partsNaming(recordName, said, catalogId)[0];
+  if (!part || aliasNamed(recordName, catalogId, part)) return false;
+  const words = stripBrands(part).trim().split(' ').filter(Boolean);
+  const at = words.findIndex((word) => forms(head).includes(singular(word)) || forms(word).includes(singular(head)));
+  if (at <= 0) return false;
+  const before: string[] = [];
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const word = words[index]!;
+    if (isFiller(word) || notModifiers.has(word)) break;
+    before.push(word);
+  }
+  return before.some((word) => word.length >= 3 && !weakWords.has(word) && !neutralModifiers.has(word)
+    && ![...neutralModifiers].some((neutral) => nearlySame(word, neutral))
+    && !forms(word).some((form) => recordForms.has(form) || [...recordForms].some((known) => nearlySame(form, known))));
+}
+
+export const sizeMissReason = "That's a different size from the one you named. Check it before saving.";
+
+const servingUnits = /^(?:sandwich|sandwiches|taco|tacos|burrito|burritos|burger|burgers|sub|subs|side|sides|bowl|bowls|order|orders|entree|entrees|serving|servings|item|items|each|wrap|wraps|donut|donuts|doughnut|doughnuts|biscuit|biscuits|muffin|muffins|cookie|cookies|pie|pies|hash brown|hash browns|drink|drinks|shake|shakes|cup|cups|bottle|bottles|can|cans|slice|slices|small order|medium order|large order)$/i;
+const pieceUnits = /^(?:pieces?|pcs?|count|ct|nuggets?|mcnuggets?|wings?|strips?|tenders?|fingers?|bites?)$/i;
+const leadingCount = new RegExp(`^(?:(?:i |log |ate |had |got |for \\w+ i had |dinner |lunch |breakfast |snack )*)(\\d+(?:\\.\\d+)?|${Object.keys(numberWords).join('|')}|a couple of|a couple|couple of|half an?|half of an?|half|an?)\\s+(?!(?:inch|in|oz|ounces?|fl|g|grams?|ml|lbs?|cups?|c|tbsp|tsp|foot|ft)\\b)(?:(${countNouns})\\s+)?`);
+
+/**
+ * A count the person typed for this chain item ("2 chick fil a sandwiches", "12 count nuggets",
+ * "two crunchy tacos") that the logged count contradicts, or a count that bled onto it from a
+ * neighbor ("three slices of pizza + side of chow mein" logged as 3 chow mein). Only this message
+ * counts, and only the words about this item.
+ */
+export function statedCountMiss(recordName: string, quantity: number | null | undefined, unit: string | null | undefined, message: string | null | undefined, catalogId?: string | null): boolean {
+  if (!message || !(Number(quantity) > 0)) return false;
+  const loggedUnit = (unit ?? '').toLowerCase().trim();
+  const pieces = pieceUnits.test(loggedUnit);
+  if (!pieces && !servingUnits.test(loggedUnit)) return false;
+  const parts = partsNaming(recordName, message, catalogId);
+  if (parts.length !== 1) return false;
+  const part = parts[0]!.replace(/^\s+/, '').replace(/^(?:for |at )?(?:breakfast|lunch|dinner|brunch|snack)\s+(?:was |is |i had |i ate )?/, '');
+  const match = part.match(leadingCount);
+  const word = match?.[1];
+  const stated = !word ? 1 : /^an?$/.test(word) ? 1 : /couple/.test(word) ? 2 : /^half/.test(word) ? 0.5 : readCount(word) ?? Number(word);
+  const pieceCount = Boolean(match?.[2]);
+  // "12 count nuggets" counts pieces; "2 orders of nuggets" counts orders. A logged piece unit is
+  // only compared with a stated piece count, a serving unit only with a serving count.
+  if (pieces) {
+    if (!pieceCount) return false;
+    const recordPieces = Number(normalizeBrandText(recordName).match(new RegExp(`\\b(\\d+)\\s*${countNouns}\\b`))?.[1] ?? 0);
+    const logged = recordPieces && !pieceUnits.test(loggedUnit) ? Number(quantity) * recordPieces : Number(quantity);
+    return Math.abs(logged - stated) > 1e-9;
+  }
+  if (pieceCount) return false;
+  return Math.abs(Number(quantity) - stated) > 1e-9;
+}
+
+export const statedCountMissReason = "That's a different count from the one you said. Check it before saving.";
