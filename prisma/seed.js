@@ -276,7 +276,7 @@ async function main() {
     ],
   });
 
-  console.log('Seeded Calorie Compass demo data for Tyler.');
+  console.log('Seeded MacroMesh demo data for Tyler.');
 }
 
 main()

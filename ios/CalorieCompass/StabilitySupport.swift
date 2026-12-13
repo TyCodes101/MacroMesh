@@ -1,5 +1,5 @@
 // StabilitySupport.swift
-// Calorie Compass iOS — Phase 4D stabilization helpers
+// MacroMesh iOS — Phase 4D stabilization helpers
 //
 // Lightweight reliability and first-party usage events.
 

@@ -505,6 +505,52 @@ describe('meal logger client', () => {
     expect(screen.getAllByText(/980/).length).toBeGreaterThan(0);
   });
 
+  it('scales a saved meal item on a direct quantity edit and still accepts manual macro edits', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const nutrition = { calories: 35, protein: 0.8, carbs: 7, fat: 0.2, fiber: 0.4, sugar: 0.1, sodium: 30 };
+    const riceCakes = buildItem({
+      food_name: 'Rice cakes', quantity: 2, unit: 'cakes', calories: 70, protein: 1.6, carbs: 14, fat: 0.4,
+      fiber: 0.8, sugar: 0.2, sodium: 60, normalizedGrams: 18,
+      source_type: 'GENERIC_REFERENCE', source_name: 'Generic nutrition reference', confidence_label: 'Matched',
+      catalog_food_id: 'generic_rice_cake',
+      nutrition_basis: {
+        type: 'per_unit', provider_quantity: 1, provider_unit: 'cake', provider_weight_grams: 9,
+        scale_factor: 2, base_nutrition: nutrition,
+      },
+    });
+    const topping = buildItem({ food_name: 'Peanut butter', unit: 'tbsp', calories: 95, catalog_food_id: null });
+
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} initialDraft={{
+      title: 'Rice cakes with peanut butter', rawText: '2 rice cakes with peanut butter', mealType: 'snack',
+      items: [riceCakes, topping], confidenceScore: 0.9, sourceReusableMealId: null, editingMealId: 'meal-1',
+    }} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust items' }));
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity' });
+    fireEvent.change(quantity, { target: { value: '' } });
+    fireEvent.blur(quantity);
+    expect(quantity).toHaveValue(2);
+    quantity.focus();
+    fireEvent.change(quantity, { target: { value: '1' } });
+    fireEvent.keyDown(quantity, { key: 'Enter' });
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
+    expect(screen.getByRole('spinbutton', { name: 'Calories' })).toHaveValue(35);
+
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Protein' }), { target: { value: '0.9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }));
+    await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
+
+    const [path, request] = fetchMock.mock.calls[0];
+    expect(path).toBe('/api/meals/meal-1');
+    expect(request.method).toBe('PATCH');
+    expect(JSON.parse(request.body).items).toEqual([
+      { ...riceCakes, ...nutrition, quantity: 1, protein: 0.9, userQuantity: 1, userUnit: 'cakes', normalizedGrams: 9,
+        nutrition_basis: { ...riceCakes.nutrition_basis, scale_factor: 1 } },
+      topping,
+    ]);
+  });
+
   it('can send a conversational correction through the assistant route', async () => {
     const fetchMock = vi
       .fn()

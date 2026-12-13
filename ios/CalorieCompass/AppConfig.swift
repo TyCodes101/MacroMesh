@@ -1,5 +1,5 @@
 // AppConfig.swift
-// Calorie Compass iOS
+// MacroMesh iOS
 //
 // Runtime configuration for non-secret app values only.
 
@@ -18,6 +18,8 @@ struct AppConfig {
     }
 
     static let privacyPolicyURL = URL(string: "\(defaultBackendBaseURLString)/privacy")!
+    static let dataUseURL = URL(string: "\(defaultBackendBaseURLString)/privacy#data-collection")!
+    static let termsURL = URL(string: "\(defaultBackendBaseURLString)/terms")!
     static let supportURL = URL(string: "\(defaultBackendBaseURLString)/support")!
 
     let backendBaseURL: URL

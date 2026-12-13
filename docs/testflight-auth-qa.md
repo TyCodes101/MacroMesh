@@ -20,7 +20,7 @@ Phase 5F wires native account-management actions to the Phase 5E backend endpoin
 - Tap Continue with Apple from Profile.
 - Cancel the Apple sheet and confirm guest mode remains available.
 - Complete Apple sign-in with a test Apple ID.
-- Confirm the app does not show signed-in state until the backend returns a server-issued Calorie Compass session.
+- Confirm the app does not show signed-in state until the backend returns a server-issued MacroMesh session.
 - Confirm Profile refreshes into signed-in account state.
 - Confirm requests after sign-in include the backend bearer session, not the Apple identity token.
 

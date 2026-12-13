@@ -120,67 +120,99 @@ struct LogActionButton: View {
     }
 }
 
-struct QuickMealRail: View {
-    let title: String
-    let emptyText: String
-    let meals: [ReusableMealSummary]
-    let label: String
-    let onSelect: (ReusableMealSummary) -> Void
-
+struct CitrusMark: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundColor(MacroMeshTheme.muted)
-            if meals.isEmpty {
-                Text(emptyText)
-                    .font(.caption2)
-                    .foregroundColor(MacroMeshTheme.muted)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(meals) { meal in
-                            QuickRepeatMealButton(meal: meal, label: label) {
-                                onSelect(meal)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
+        ZStack {
+            Circle().stroke(MacroMeshTokens.orange, lineWidth: 3)
+            ForEach(0..<8, id: \.self) { index in
+                Path { path in
+                    path.move(to: CGPoint(x: 33, y: 27))
+                    path.addLine(to: CGPoint(x: 25, y: 6))
+                    path.addQuadCurve(to: CGPoint(x: 41, y: 6), control: CGPoint(x: 33, y: 3))
+                    path.closeSubpath()
                 }
+                .fill(MacroMeshTokens.orange.opacity(index == 1 ? 0.45 : 0.85))
+                .rotationEffect(.degrees(Double(index) * 45))
             }
+            Ellipse()
+                .fill(MacroMeshTokens.accent)
+                .frame(width: 30, height: 12)
+                .rotationEffect(.degrees(-32))
+                .offset(x: 19, y: -34)
         }
+        .frame(width: 66, height: 66)
+        .rotationEffect(.degrees(-14))
+        .padding(8)
+        .accessibilityHidden(true)
     }
 }
 
 struct QuickRepeatMealButton: View {
     let meal: ReusableMealSummary
-    let label: String
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 144
 
     var body: some View {
+        let layout = dynamicTypeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(MacroMeshTokens.accent)
-                    .textCase(.uppercase)
-                Text(meal.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.text)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                Text("\(meal.totalCalories.displayWhole) cal")
-                    .font(.caption2)
-                    .foregroundColor(MacroMeshTheme.muted)
+            layout {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(meal.title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    Text("\(meal.totalCalories.displayWhole) cal")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(MacroMeshTokens.accent)
             }
-            .frame(width: min(cardWidth, 320), alignment: .leading)
-            .padding(10)
-            .background(MacroMeshTokens.surface)
-            .clipShape(RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
+            .frame(minHeight: 48)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Review \(meal.title)")
+        .accessibilityValue("\(detail), \(meal.totalCalories.displayWhole) calories")
+    }
+
+    private var detail: String {
+        let type = meal.mealType.capitalized
+        guard let protein = meal.totalProtein else { return type }
+        return "\(type) · \(protein.displayWhole) g protein"
+    }
+}
+
+enum LogReplyCopy {
+    // Only compress routine recaps. Keep questions, advice and caveats intact.
+    static func preview(_ text: String, intent: String?) -> String? {
+        guard !text.contains("?") else { return nil }
+        switch intent {
+        case "new_food_item":
+            let source = "(?:Estimated|Generic reference|USDA match|Brand verified|Restaurant verified|Your saved version)"
+            let recap = #"^[^.!?\n]+, (?:about|roughly|around) ([0-9]+) calories(?: total)?\. (?:Mixed sources: )?\#(source)(?: and \#(source))*\.$"#
+            guard text.range(of: recap, options: .regularExpression) != nil else { return nil }
+            return text.replacingOccurrences(of: recap, with: "That’s about $1 calories.", options: .regularExpression)
+        case "quantity_change", "correction", "add_to_current_meal":
+            let shorter = text.replacingOccurrences(
+                of: #"^(?:Got you, I |Nice, |Okay, |Got you\. |That makes sense\. |Okay, updating it\. )"#,
+                with: "", options: .regularExpression
+            )
+            guard shorter != text, let first = shorter.first else { return nil }
+            return first.uppercased() + String(shorter.dropFirst())
+        default:
+            return nil
+        }
     }
 }
 
@@ -195,12 +227,12 @@ struct ChatBubble: View {
             if isUser { Spacer(minLength: 24) }
             Text(text)
                 .font(MacroMeshTokens.TypeStyle.callout)
-                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .foregroundStyle(isUser ? MacroMeshTokens.onAccent : MacroMeshTokens.textPrimary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, MacroMeshTokens.Space.sm)
                 .padding(.vertical, MacroMeshTokens.Space.xs)
                 .background(
-                    isUser ? MacroMeshTokens.accent.opacity(0.12) : MacroMeshTokens.surface,
+                    isUser ? MacroMeshTokens.accent : Color.clear,
                     in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium)
                 )
                 .accessibilityLabel((isUser ? "You: " : "MacroMesh: ") + text)
@@ -214,20 +246,11 @@ struct AssistantTypingCard: View {
         HStack(spacing: 10) {
             ProgressView()
                 .tint(MacroMeshTheme.primary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Checking nutrition")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.text)
-                Text("Matching food, serving, and confidence…")
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-            }
-            Spacer()
+            Text("Looking that up…")
+                .font(.subheadline)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
-        .padding(14)
-        .background(MacroMeshTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: MacroMeshTheme.shadow, radius: 10, x: 0, y: 6)
+        .padding(.vertical, 8)
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 }

@@ -27,6 +27,12 @@ function formatQuantity(value: number) {
 
 export function normalizeQuantityNotation(text: string) {
   return text
+    .replace(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+and\s+(?:a\s+|one\s+)?(half|quarter)\b/gi,
+      (_, whole: string, fraction: string) => {
+        const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+        const count = Number(whole) || words.indexOf(whole.toLowerCase()) + 1;
+        return formatQuantity(count + (fraction.toLowerCase() === 'half' ? 0.5 : 0.25));
+      })
     // Mixed unicode fractions: "1½" or "1 ½"
     .replace(/(\d+)\s*([½⅓⅔¼¾⅕⅛⅜⅝⅞])/g, (_match, whole: string, fraction: string) =>
       ` ${formatQuantity(Number(whole) + unicodeFractions[fraction])} `)

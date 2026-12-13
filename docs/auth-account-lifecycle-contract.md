@@ -9,7 +9,7 @@ This document defines the safe foundation for real native authentication, native
 - A verified Apple identity can create or link an account and issue a backend-owned native session only when durable database persistence is configured.
 - Without `DATABASE_URL`, the native Apple route fails closed after verification and does not create fake or in-memory production sessions.
 - Native session tokens are server-generated random values; the database stores only a SHA-256 hash plus expiration/revocation metadata.
-- iOS stores only the backend-issued Calorie Compass session token after the backend returns `NATIVE_APPLE_SESSION_ISSUED`.
+- iOS stores only the backend-issued MacroMesh session token after the backend returns `NATIVE_APPLE_SESSION_ISSUED`.
 - iOS does not mark a user signed in from local placeholder tokens or client-side Apple profile data.
 - Guest-to-account migration requires a valid backend-issued native bearer session plus the existing guest session cookie.
 - Native account export and delete endpoints require a valid backend-issued native bearer session and never use the first-user fallback.
@@ -42,7 +42,7 @@ This document defines the safe foundation for real native authentication, native
 - iOS sends the authorization code when Apple provides it.
 - iOS does not send or trust client-side name/email as account identity.
 - iOS omits nonce until a nonce is generated and validated end-to-end.
-- On backend success, iOS stores only the backend-issued Calorie Compass session token in Keychain with a local `backend-session-v1:` envelope.
+- On backend success, iOS stores only the backend-issued MacroMesh session token in Keychain with a local `backend-session-v1:` envelope.
 - On backend failure, invalid token, missing server config, or network failure, iOS shows an error and keeps guest mode available.
 - Sign out calls the backend logout route with the stored bearer token when one exists, then clears local secure storage.
 

@@ -15,7 +15,7 @@ For a fuller manual QA script, including real-device, offline, keyboard, accessi
 
 ## First launch
 - App launches without crashes.
-- App display name is `Calorie Compass`.
+- App display name is `MacroMesh`.
 - Launch screen appears cleanly and transitions to the Today tab.
 - Tab bar shows Today, Log, History, and Profile.
 - Confirm no placeholder icon/artwork is present in the build intended for upload.

@@ -1,7 +1,7 @@
 default_platform(:ios)
 
 platform :ios do
-  desc "Archive Calorie Compass and upload the build to TestFlight. Requires CI-provided signing and App Store Connect secrets."
+  desc "Archive MacroMesh and upload the build to TestFlight. Requires CI-provided signing and App Store Connect secrets."
   lane :testflight_upload do
     required_env = %w[
       APP_IDENTIFIER

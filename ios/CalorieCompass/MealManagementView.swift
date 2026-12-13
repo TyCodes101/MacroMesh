@@ -1,5 +1,5 @@
 // MealManagementView.swift
-// Calorie Compass iOS — Phase 3C native meal management polish
+// MacroMesh iOS — Phase 3C native meal management polish
 import SwiftUI
 
 extension Notification.Name {

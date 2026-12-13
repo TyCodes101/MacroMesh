@@ -161,6 +161,18 @@ describe('meal review panel', () => {
     expect(screen.getByText(/Using your usual oat milk\. Review the estimate/)).toBeInTheDocument();
   });
 
+  it('shows source counts when most foods are estimated, regardless of the confidence score', () => {
+    const items = [
+      buildItem(),
+      buildItem({ food_name: 'Peanut butter', is_trusted: false, source_type: 'AI_ESTIMATE' }),
+      buildItem({ food_name: 'Blueberries', is_trusted: false, source_type: 'AI_ESTIMATE' }),
+    ];
+    renderReview({ items });
+
+    expect(screen.getByText('1 matched · 2 estimated')).toBeInTheDocument();
+    expect(screen.queryByText(/Most of this meal looks trustworthy/)).not.toBeInTheDocument();
+  });
+
   it('toggles an item open, and Adjust items always opens the first one', () => {
     const props = renderReview();
 

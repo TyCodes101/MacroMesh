@@ -1,5 +1,5 @@
 // MealManagementTests.swift
-// Calorie Compass iOS — Phase 3C meal management coverage
+// MacroMesh iOS — Phase 3C meal management coverage
 import AVFoundation
 import XCTest
 import UIKit
@@ -476,6 +476,15 @@ final class MealAssistantParityTests: XCTestCase {
 
         XCTAssertFalse(MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: currentItems, responseItems: [], responseSaved: false, incomingUserMessage: "A skittles pack I meant"))
         XCTAssertFalse(MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: currentItems, responseItems: [], responseSaved: false, incomingUserMessage: "actually Quest BBQ protein chips"))
+    }
+
+    func testChatShortensRecapsButPreservesQuestionsAndWarnings() {
+        let recap = "Eggs and toast, about 310 calories total. Mixed sources: USDA match and Estimated."
+        XCTAssertEqual(LogReplyCopy.preview(recap, intent: "new_food_item"), "That’s about 310 calories.")
+        XCTAssertEqual(LogReplyCopy.preview("Got you, I added toast.", intent: "add_to_current_meal"), "Added toast.")
+        XCTAssertNil(LogReplyCopy.preview(recap, intent: "nutrition_question"))
+        XCTAssertNil(LogReplyCopy.preview(recap + " Was that one slice?", intent: "new_food_item"))
+        XCTAssertNil(LogReplyCopy.preview(recap + " Check the serving size.", intent: "new_food_item"))
     }
 
     func testMealReviewTitleUsesShortNonTruncatedCopy() {

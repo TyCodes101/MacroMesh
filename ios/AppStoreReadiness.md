@@ -1,6 +1,6 @@
 # App Store Readiness Notes
 
-Calorie Compass is not App Store-ready as a native iOS app yet. This checklist documents what remains.
+MacroMesh is not App Store-ready as a native iOS app yet. This checklist documents what remains.
 
 See the [TestFlight signing guide](../docs/ios/TESTFLIGHT_SIGNING.md) for Codemagic setup and build troubleshooting.
 

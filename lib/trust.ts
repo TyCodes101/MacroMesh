@@ -1,4 +1,5 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { nutritionVerificationLabels } from '@/lib/nutrition/verification';
 
 type TrustItemLike = Pick<
   ParsedFoodItem,
@@ -56,7 +57,8 @@ export function getItemSourceLabel(item: TrustItemLike) {
 export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresentation {
   const sourceLabel = getItemSourceLabel(item);
 
-  const explicitConfidence = item.confidence_label ?? null;
+  const storedConfidence = item.notes?.match(/^Trace: (?:.*\| )?confidence=([^|\r\n]+)/m)?.[1]?.trim();
+  const explicitConfidence = item.confidence_label ?? nutritionVerificationLabels.find((label) => label === storedConfidence);
 
   if (item.source_type === 'AI_ESTIMATE' || !item.is_trusted) {
     return {

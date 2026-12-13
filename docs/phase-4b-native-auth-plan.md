@@ -1,6 +1,6 @@
 # Phase 4B Native Auth Plan
 
-Phase 4B designs the native iOS auth/session contract for Calorie Compass. This document is intentionally a contract pass first; it does not claim Sign in with Apple, TestFlight readiness, or manual device QA are complete.
+Phase 4B designs the native iOS auth/session contract for MacroMesh. This document is intentionally a contract pass first; it does not claim Sign in with Apple, TestFlight readiness, or manual device QA are complete.
 
 ## Current backend auth/session behavior
 

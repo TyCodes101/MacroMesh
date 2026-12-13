@@ -67,6 +67,19 @@ describe('trust ui helpers', () => {
     expect(presentation.confidenceLabel).toBe('Matched');
   });
 
+  it('keeps the saved match label when a draft has no structured confidence label', () => {
+    const item = {
+      food_name: 'Rice cakes',
+      source_type: 'GENERIC_REFERENCE',
+      source_name: 'Generic nutrition reference',
+      is_trusted: true,
+      notes: 'Matched to a generic nutrition reference.\n\nTrace: input=2 rice cakes | confidence=Matched',
+    } as const;
+
+    expect(getItemTrustPresentation(item)).toMatchObject({ badgeLabel: 'Matched', confidenceLabel: 'Matched' });
+    expect(getItemTrustPresentation({ ...item, confidence_label: 'Needs Review' }).badgeLabel).toBe('Needs Review');
+  });
+
   it('summarizes verified versus estimated coverage in calm language', () => {
     const summary = summarizeParsedItems([
       {

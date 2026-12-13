@@ -1,4 +1,4 @@
-# MacroMesh / Calorie Compass
+# MacroMesh
 
 **AI-assisted nutrition logging for web and iOS — designed around reviewable food data, not blind model guesses.**
 

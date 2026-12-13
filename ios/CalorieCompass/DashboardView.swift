@@ -1,5 +1,5 @@
 // DashboardView.swift
-// Calorie Compass native iOS
+// MacroMesh native iOS
 // Phase 2C: Dashboard, macros, recent meals
 import SwiftUI
 

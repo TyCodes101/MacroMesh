@@ -1,5 +1,5 @@
 // MealReviewCard.swift
-// CalorieCompass native iOS
+// MacroMesh native iOS
 //
 // Phase 2B: Review-before-save card for meal confirmation, editing, removal
 //
@@ -399,34 +399,45 @@ struct MealReviewCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.sm) {
-            MMCard {
-                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-                    Text(Self.reviewTitle)
-                        .font(MacroMeshTokens.TypeStyle.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("\(totalCalories.displayWhole) kcal")
-                        .font(MacroMeshTokens.TypeStyle.display)
-                        .foregroundStyle(MacroMeshTokens.accent)
-                    ReviewMacroSummary(protein: totalProtein, carbs: totalCarbs, fat: totalFat)
-                    Text("Check serving sizes and confidence. Nothing is saved until you confirm.")
-                        .font(MacroMeshTokens.TypeStyle.footnote)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        MMCard {
+            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        title
+                        Spacer()
+                        calories
+                    }
+                    VStack(alignment: .leading) {
+                        title
+                        calories
+                    }
+                }
+                ReviewMacroSummary(protein: totalProtein, carbs: totalCarbs, fat: totalFat)
+                Text(items.isEmpty ? "No foods left." : "\(trustedCount) of \(items.count) matched · Tap a food to edit")
+                    .font(MacroMeshTokens.TypeStyle.footnote)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+
+                ForEach($items) { $item in
+                    Divider()
+                    MealReviewItemRow(item: $item, onRemove: { id in
+                        items.removeAll { $0.id == id }
+                    }, onFindExact: onFindExact.map { handler in { handler(item) } })
                 }
             }
-
-            ForEach($items) { $item in
-                MealReviewItemRow(item: $item, onRemove: { id in
-                    items.removeAll { $0.id == id }
-                }, onFindExact: onFindExact.map { handler in { handler(item) } })
-            }
-
-            Text(items.isEmpty ? "No items left in this draft." : "\(trustedCount) of \(items.count) items matched with high-confidence or trusted nutrition data.")
-                .font(MacroMeshTokens.TypeStyle.footnote)
-                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var title: some View {
+        Text(Self.reviewTitle)
+            .font(MacroMeshTokens.TypeStyle.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var calories: some View {
+        Text("\(totalCalories.displayWhole) kcal")
+            .font(MacroMeshTokens.TypeStyle.numeric)
+            .foregroundStyle(MacroMeshTokens.accent)
     }
 }
 
@@ -448,35 +459,45 @@ private struct MealReviewItemRow: View {
         )
     }
 
+    @State private var expanded = false
+
     var body: some View {
-        MMCard {
-            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-                HStack(alignment: .top, spacing: MacroMeshTokens.Space.xs) {
-                    Text(item.name)
-                        .font(MacroMeshTokens.TypeStyle.headline)
-                        .foregroundStyle(MacroMeshTokens.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(role: .destructive) { onRemove(item.id) } label: {
-                        Image(systemName: "xmark")
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(MacroMeshTokens.textPrimary)
+                        Text("\(servingText) · \(item.calories.displayWhole) kcal")
+                            .font(.subheadline.monospacedDigit())
                             .foregroundStyle(MacroMeshTokens.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        FoodTrustBadge(presentation: trust)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove \(item.name)")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .accessibilityIdentifier("Review food \(item.name)")
+            .accessibilityHint("Show or hide serving controls and nutrition details.")
 
-                Text("\(Int(item.calories)) kcal")
-                    .font(MacroMeshTokens.TypeStyle.numeric)
-                    .foregroundStyle(MacroMeshTokens.textPrimary)
-                ReviewMacroSummary(protein: item.protein, carbs: item.carbs, fat: item.fat)
-                Text(servingText(for: item))
-                    .font(MacroMeshTokens.TypeStyle.callout)
-                    .foregroundStyle(MacroMeshTokens.textSecondary)
+            if !item.requestedModifiers.isEmpty {
+                Text("Requested: \(item.requestedModifiers.joined(separator: ", "))")
+                    .font(MacroMeshTokens.TypeStyle.footnote)
+                    .foregroundStyle(MacroMeshTokens.warning)
+            }
+            if expanded {
                 ServingAdjuster(item: $item)
-
-                FoodTrustBadge(presentation: trust)
+                ReviewMacroSummary(protein: item.protein, carbs: item.carbs, fat: item.fat)
                 Text(trust.explanation)
                     .font(MacroMeshTokens.TypeStyle.footnote)
                     .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -489,29 +510,26 @@ private struct MealReviewItemRow: View {
                         .frame(minHeight: 44)
                         .accessibilityHint("Searches for \(item.name) so you can replace it")
                 }
-                if trust.tone == .review, let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
-                    Text(notes)
-                        .font(MacroMeshTokens.TypeStyle.footnote)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !item.requestedModifiers.isEmpty {
-                    Text("Requested: \(item.requestedModifiers.joined(separator: ", "))")
-                        .font(MacroMeshTokens.TypeStyle.footnote)
-                        .foregroundStyle(MacroMeshTokens.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Button("Remove \(item.name)", role: .destructive) { onRemove(item.id) }
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+            }
+            if trust.tone == .review,
+               let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty,
+               expanded || item.reviewStatus == "required" || item.confidence == "Needs Review" {
+                Text(notes)
+                    .font(MacroMeshTokens.TypeStyle.footnote)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func servingText(for item: MealItem) -> String {
-        let quantity = item.quantity == floor(item.quantity) ? String(Int(item.quantity)) : String(format: "%.1f", item.quantity)
+    private var servingText: String {
+        let quantity = item.quantity.formatted(.number.precision(.fractionLength(0...3)))
         let unit = ServingUnitFormatter.clean(item.unit)
-        if unit == "serving", item.quantity >= 50 {
-            return "Serving: \(quantity) g"
-        }
-        return unit.isEmpty ? "Serving: \(quantity)" : "Serving: \(quantity) \(unit)"
+        if unit == "serving", item.quantity >= 50 { return "\(quantity) g" }
+        return unit.isEmpty ? quantity : "\(quantity) \(unit)"
     }
 }
 

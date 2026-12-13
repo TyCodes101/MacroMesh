@@ -1,6 +1,6 @@
 # Phase 6C Manual QA Script
 
-This script is for a human running Calorie Compass on a Mac with Xcode and, for final evidence, a real iPhone. Leave results unclaimed until executed.
+This script is for a human running MacroMesh on a Mac with Xcode and, for final evidence, a real iPhone. Leave results unclaimed until executed.
 
 ## 0. Setup Prerequisites
 
@@ -103,7 +103,7 @@ Final readiness cannot be claimed without real-device evidence.
 1. Tap Continue with Apple.
 2. Cancel and confirm guest mode remains available.
 3. Complete Apple sign-in with test Apple ID.
-4. Confirm app does not show signed-in state until backend returns a Calorie Compass session.
+4. Confirm app does not show signed-in state until backend returns a MacroMesh session.
 5. Confirm backend bearer session, not Apple identity token, is used for subsequent requests.
 6. Record pass/fail.
 

@@ -1,6 +1,6 @@
-# Final Pre-TestFlight Execution Plan — Calorie Compass
+# Final Pre-TestFlight Execution Plan — MacroMesh
 
-_This document summarizes the minimum set of tasks, checklists, and manual execution steps required to bring Calorie Compass to the point of a true internal TestFlight upload. All redundant, outdated, or scattered checklist items from Phases 4E–4G are consolidated here. No runtime app behavior or features are changed by this document._
+_This document summarizes the minimum set of tasks, checklists, and manual execution steps required to bring MacroMesh to the point of a true internal TestFlight upload. All redundant, outdated, or scattered checklist items from Phases 4E–4G are consolidated here. No runtime app behavior or features are changed by this document._
 
 ---
 
@@ -29,7 +29,7 @@ _This document summarizes the minimum set of tasks, checklists, and manual execu
 ---
 
 ## App Store Connect Tasks
-- Create/select the App Store Connect app record for Calorie Compass
+- Create/select the App Store Connect app record for MacroMesh
 - Register final bundle ID and confirm it matches Xcode's configuration
 - Register/verify public support and privacy URLs
 - Upload production app icons/artwork per App Store guidelines

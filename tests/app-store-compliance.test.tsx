@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import PrivacyPage from '@/app/privacy/page';
 import SupportPage from '@/app/support/page';
-import { SUPPORT_EMAIL } from '@/lib/legal';
+import TermsPage from '@/app/terms/page';
+import { DATA_USE_PATH, SUPPORT_EMAIL } from '@/lib/legal';
 
 const iosRoot = path.resolve(__dirname, '../ios/CalorieCompass');
 const pbxproj = readFileSync(path.join(iosRoot, 'CalorieCompass.xcodeproj/project.pbxproj'), 'utf8');
@@ -18,6 +19,15 @@ describe('public policy pages', () => {
     expect(screen.getAllByRole('link', { name: SUPPORT_EMAIL })[0]).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
     expect(screen.getByText(/OpenAI/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /export and deletion/i })).toBeInTheDocument();
+    expect(document.getElementById(DATA_USE_PATH.split('#')[1])).toHaveTextContent(/before you save/i);
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+  });
+
+  it('connects the terms to privacy controls and operator support', () => {
+    render(<TermsPage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'MacroMesh Terms of Service' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: SUPPORT_EMAIL })).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
   });
 
   it('renders the support page with contact, export, and deletion help', () => {

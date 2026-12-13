@@ -65,7 +65,7 @@ jobs:
           xcrun simctl list devices available >&2
           exit 1
 
-      - name: Build Calorie Compass
+      - name: Build MacroMesh
         run: |
           set -o pipefail
           xcodebuild \

@@ -89,6 +89,15 @@ function barcodeResult(food = item()): FoodSearchResult {
 describe('universal Food Intelligence Engine', () => {
   beforeEach(() => resetFoodSearchCaches());
 
+  it('keeps plant milk out of whole nut searches and available by its own name', async () => {
+    const search = { providers: [], ai: { resolveQuery: vi.fn(), rankCandidates: vi.fn() } };
+    const nuts = await searchFoodIntelligence({ query: 'almonds', origin: 'search' }, { search });
+    expect(nuts.results.some((result) => /milk/i.test(result.name))).toBe(false);
+    const milk = await searchFoodIntelligence({ query: 'almond milk', origin: 'search' }, { search });
+    expect(milk.results[0]?.name).toMatch(/almond milk/i);
+    expect(milk.results[0]?.needsReview).toBe(false);
+  });
+
   it('queries every enabled provider even when the verified catalog has an exact match', async () => {
     const firstLookup = vi.fn().mockResolvedValue(null);
     const secondLookup = vi.fn().mockResolvedValue(null);

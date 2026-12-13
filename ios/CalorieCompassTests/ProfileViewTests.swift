@@ -1,5 +1,5 @@
 // ProfileViewTests.swift
-// Calorie Compass iOS
+// MacroMesh iOS
 import XCTest
 @testable import CalorieCompass
 import SwiftUI

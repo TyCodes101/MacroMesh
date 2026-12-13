@@ -1,6 +1,6 @@
 //
 //  AppDelegate.swift
-//  CalorieCompass
+//  MacroMesh
 //
 //  Created for Phase 2A by Peter 🧠
 //

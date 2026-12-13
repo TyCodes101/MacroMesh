@@ -1,6 +1,6 @@
-# Nutrition Pipeline — Calorie Compass
+# Nutrition Pipeline — MacroMesh
 
-Calorie Compass uses a trust-first nutrition pipeline. The goal is to log meals quickly while being honest about where nutrition data came from and how the match was verified.
+MacroMesh uses a trust-first nutrition pipeline. The goal is to log meals quickly while being honest about where nutrition data came from and how the match was verified.
 
 ## Source Priority
 

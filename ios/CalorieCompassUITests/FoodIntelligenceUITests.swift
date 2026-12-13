@@ -31,28 +31,61 @@ final class FoodIntelligenceUITests: XCTestCase {
         searchField.tap()
         searchField.typeText("kit")
 
-        XCTAssertTrue(app.staticTexts["KitKat Milk Chocolate"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["KitKat King Size"].exists)
-        XCTAssertTrue(app.staticTexts["KitKat Mini"].exists)
         let resultsList = app.scrollViews["Food search results"]
         XCTAssertTrue(resultsList.waitForExistence(timeout: 3))
-        let whiteCreme = app.staticTexts["KitKat White Creme"]
+        func reviewButton(_ name: String) -> XCUIElement {
+            resultsList.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Review \(name),")).firstMatch
+        }
+        let milkChocolate = reviewButton("KitKat Milk Chocolate")
+        XCTAssertTrue(milkChocolate.waitForExistence(timeout: 5))
+        XCTAssertTrue(milkChocolate.label.contains("210 calories"))
+        XCTAssertTrue(milkChocolate.label.contains("1 bar"))
+        XCTAssertTrue(reviewButton("KitKat King Size").exists)
+        XCTAssertTrue(reviewButton("KitKat Mini").exists)
+        let macros = resultsList.staticTexts["3g protein · 27g carbs · 11g fat"]
+        XCTAssertFalse(macros.exists)
+        resultsList.buttons["Show details for KitKat Milk Chocolate"].tap()
+        XCTAssertTrue(macros.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["Review meal"].exists)
+        resultsList.buttons["Hide details for KitKat Milk Chocolate"].tap()
+        XCTAssertFalse(macros.exists)
+        let whiteCreme = reviewButton("KitKat White Creme")
         for _ in 0..<3 where !whiteCreme.exists {
             resultsList.swipeUp()
         }
         XCTAssertTrue(whiteCreme.waitForExistence(timeout: 3))
 
-        let milkChocolate = app.staticTexts["KitKat Milk Chocolate"]
         for _ in 0..<3 where !milkChocolate.isHittable {
             resultsList.swipeDown()
         }
         XCTAssertTrue(milkChocolate.isHittable)
         milkChocolate.tap()
         XCTAssertTrue(app.staticTexts["Review meal"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["KitKat Milk Chocolate"].exists)
+        let food = app.buttons["Review food KitKat Milk Chocolate"]
+        XCTAssertTrue(food.waitForExistence(timeout: 3))
+        let increase = app.buttons["Increase KitKat Milk Chocolate serving"]
+        XCTAssertFalse(increase.exists)
+        food.tap()
+        XCTAssertTrue(increase.waitForExistence(timeout: 3))
+        food.tap()
+        XCTAssertFalse(increase.exists)
 
         let saveButton = app.buttons["Save meal"]
         XCTAssertTrue(saveButton.waitForExistence(timeout: 3))
+        let composer = app.textFields["Meal description"]
+        composer.tap()
+        composer.typeText("two")
+        XCTAssertTrue(app.buttons["Meal type and food tools"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Send meal description"].isHittable)
+        XCTAssertFalse(saveButton.exists)
+        app.navigationBars["Log"].buttons["Done"].tap()
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 3))
+        XCTAssertFalse(saveButton.isEnabled)
+        composer.tap()
+        composer.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        app.navigationBars["Log"].buttons["Done"].tap()
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(saveButton.isEnabled)
         saveButton.tap()
         let saveError = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your meal is still in review.")).firstMatch
         XCTAssertTrue(saveError.waitForExistence(timeout: 30))
@@ -205,7 +238,7 @@ final class OnboardingUITests: XCTestCase {
         attach(app, "Profile reminders" + suffix)
         app.buttons["Done"].tap()
         tapProfileSetting("Privacy & About", in: settings, app: app, maxScrolls: 8)
-        let usage = app.switches["Share anonymous usage stats"]
+        let usage = app.switches["Share usage stats"]
         for _ in 0..<10 where !usage.isHittable { app.swipeUp() }
         XCTAssertTrue(usage.exists)
         attach(app, "Privacy" + suffix)
