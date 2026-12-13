@@ -383,7 +383,7 @@ struct LogChatView: View {
                                     }
                                 }
                             }
-                            if isLoading {
+                            if isLoading && !showReviewCard {
                                 AssistantTypingCard()
                                     .id(typingAnchorID)
                             }
@@ -727,7 +727,13 @@ struct LogChatView: View {
                     .onSubmit { sendMessage() }
                     .accessibilityLabel("Meal description")
                 Button { sendMessage() } label: {
-                    Image(systemName: "arrow.up")
+                    Group {
+                        if isLoading {
+                            ProgressView().tint(MacroMeshTokens.onAccent)
+                        } else {
+                            Image(systemName: "arrow.up")
+                        }
+                    }
                         .font(.body.weight(.semibold))
                         .frame(width: 34, height: 34)
                         .foregroundStyle(MacroMeshTokens.onAccent)
@@ -738,7 +744,7 @@ struct LogChatView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(composerSendDisabled)
-                .accessibilityLabel("Send meal description")
+                .accessibilityLabel(isLoading ? "Updating meal" : "Send meal description")
             }
         }
         .padding(6)
@@ -888,7 +894,7 @@ struct LogChatView: View {
                 } else {
                     Text(favorites ? "Favorites" : "Recently logged").font(.headline)
                 }
-                ForEach(meals.prefix(8)) { meal in
+                ForEach(meals.prefix(mealInputFocused ? 2 : 8)) { meal in
                     QuickRepeatMealButton(meal: meal) {
                         reviewReusableMeal(meal, label: favorites ? "favorite" : "recent")
                     }
@@ -1124,7 +1130,9 @@ struct LogChatView: View {
         error = nil
         retryMessage = nil
 
-        let conversationHistory = messages
+        // The request carries the current message separately, including on retry.
+        let conversationHistory = messages.last?.role == "user" && messages.last?.text == userMessage
+            ? Array(messages.dropLast()) : messages
         var requestState = startsNewDraft
             ? MealAssistantClientLogic.applyingMealType(selectedMealType, to: MealAssistantState())
             : buildAssistantRequestState(for: userMessage)

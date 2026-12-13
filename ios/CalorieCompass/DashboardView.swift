@@ -1,5 +1,21 @@
 import SwiftUI
 
+enum MealCoach {
+    // Work from Today summaries already on the device. Only suggest a single trusted portion.
+    static func suggestion(caloriesLeft: Double, proteinLeft: Double, meals: [MealResponse]) -> String? {
+        guard caloriesLeft > 0, proteinLeft >= 5 else { return nil }
+        let candidates = meals.filter { meal in
+            guard meal.itemCount == 1, meal.trustedCount == 1,
+                  let name = meal.rawText, !name.isEmpty, name.count <= 48,
+                  let calories = meal.totalCalories, let protein = meal.totalProtein else { return false }
+            return calories > 0 && calories <= caloriesLeft && protein >= 5 && protein <= proteinLeft
+        }
+        guard let meal = candidates.max(by: { ($0.totalProtein ?? 0) < ($1.totalProtein ?? 0) }),
+              let name = meal.rawText, let protein = meal.totalProtein, let calories = meal.totalCalories else { return nil }
+        return "\(proteinLeft.displayWhole) g protein left. Repeating \(name) would add about \(protein.displayWhole) g for \(calories.displayWhole) cal."
+    }
+}
+
 struct DashboardInsight: Equatable {
     let title: String
     let message: String
@@ -240,6 +256,17 @@ struct DashboardView: View {
                 MMMacroBar(title: "Protein", value: dashboard?.displayedProtein ?? 0, goal: localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120, unit: "g", tint: MacroMeshTokens.protein)
                 MMMacroBar(title: "Carbs", value: dashboard?.displayedCarbs ?? 0, goal: localTargets.map { Double($0.carbsGoal) } ?? dashboard?.displayedCarbsGoal ?? 220, unit: "g", tint: MacroMeshTokens.carbs)
                 MMMacroBar(title: "Fat", value: dashboard?.displayedFat ?? 0, goal: localTargets.map { Double($0.fatGoal) } ?? dashboard?.displayedFatGoal ?? 70, unit: "g", tint: MacroMeshTokens.fat)
+                if let dashboard, error == nil,
+                   let tip = MealCoach.suggestion(
+                    caloriesLeft: remaining,
+                    proteinLeft: (localTargets.map { Double($0.proteinGoal) } ?? dashboard.displayedProteinGoal) - dashboard.displayedProtein,
+                    meals: dashboard.recentMeals ?? []
+                   ) {
+                    Text(tip)
+                        .font(.footnote)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

@@ -130,6 +130,20 @@ struct HealthWeightSyncResponse: Codable, Equatable {
     let latestWeightLbs: Double?
 }
 
+extension HealthWeightSyncResponse {
+    func addingPage(_ page: Self) -> Self {
+        Self(inserted: inserted + page.inserted, updated: updated + page.updated,
+             deleted: deleted + page.deleted, latestWeightLbs: page.latestWeightLbs)
+    }
+
+    var syncSummary: String {
+        let parts = [(inserted, "added"), (updated, "updated"), (deleted, "removed")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)" }
+        return parts.isEmpty ? "No new weigh-ins found." : "Apple Health weigh-ins: " + parts.joined(separator: ", ") + "."
+    }
+}
+
 // MARK: - API
 
 private struct EmptyBody: Encodable {}

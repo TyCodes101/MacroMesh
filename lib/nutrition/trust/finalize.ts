@@ -125,9 +125,27 @@ function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null |
   };
 }
 
+// A food mentioned only as part of a different product is not a standalone serving.
+function conflictingServing(item: LabeledItem, message: string) {
+  const name = item.food_name?.trim().toLowerCase();
+  if (name === 'peanut butter') {
+    const parts = message.split(/[,;+]|\band\b/i);
+    return parts.some(p => /\b(?:pb\s*&\s*j|peanut butter cups?)\b/i.test(p)) &&
+      !parts.some(p => /\bpeanut butter\b(?!\s+cups?\b)/i.test(p));
+  }
+  if (name === 'dry oats') return /\bcooked (?:oats|oatmeal)\b/i.test(message) && !/\bdry oats\b/i.test(message);
+  if (name === 'white rice, cooked') return /\b(?:brown|wild) rice\b/i.test(message) && !/\bwhite rice\b/i.test(message);
+  return false;
+}
+
 /** `said` is the person's words (this message and earlier turns); `message` is this message alone. */
 function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null, message?: string | null, siblings: LabeledItem[] = []): T {
   const thisMessage = message === undefined ? said : message;
+  if (thisMessage && (item.confidence_label === 'Matched' || item.confidence_label === 'Verified') &&
+      conflictingServing(item, thisMessage)) {
+    return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
+      notes: [item.notes, 'Check the product and serving before saving.'].filter(Boolean).join(' ') };
+  }
   const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said, thisMessage);
   return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item));
 }

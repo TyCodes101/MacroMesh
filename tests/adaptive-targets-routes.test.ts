@@ -116,6 +116,9 @@ describe('adaptive targets API', () => {
     };
     db.adaptiveCheckIn.findMany.mockResolvedValue([last]);
     expect((await (await checkIn(json({}))).json()).status).toBe('not_due');
+    expect(db.weightEntry.findMany).not.toHaveBeenCalled();
+    expect(db.meal.findMany).not.toHaveBeenCalled();
+    expect(db.adaptiveCheckIn.findMany).toHaveBeenCalledTimes(1);
     expect((await (await checkIn(json({ force: true }))).json()).status).toBe('checked_in');
 
     db.adaptiveCheckIn.findMany.mockResolvedValue([{ ...last, day: day(0) }]);

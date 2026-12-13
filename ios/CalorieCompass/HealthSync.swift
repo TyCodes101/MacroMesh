@@ -100,12 +100,12 @@ final class HealthSyncStore: ObservableObject {
                 return nil
             }
             for page in HealthWeightMapper.pages(samples: samples, deleted: deletedIds, size: Self.pageSize) {
-                lastResponse = try await AdaptiveTargetsAPI.syncWeights(page)
+                let result = try await AdaptiveTargetsAPI.syncWeights(page)
+                lastResponse = lastResponse?.addingPage(result) ?? result
             }
             // Only move the anchor once every page reached the server, so a failed sync retries next time.
             saveAnchor(newAnchor)
             markSynced()
-            lastError = nil
             return lastResponse
         } catch {
             lastError = "Couldn't sync Apple Health weights. We'll try again next time."
@@ -189,6 +189,7 @@ final class HealthSyncStore: ObservableObject {
     }
 
     private func markSynced() {
+        lastError = nil
         let now = Date()
         lastSync = now
         defaults.set(now, forKey: Keys.lastSync)
@@ -289,6 +290,8 @@ final class AdaptiveTargetsSync {
             defer { running = false; lastRun = Date() }
             let health = HealthSyncStore.shared
             let synced = await health.syncWeights()
+            // A failed or concurrent import must not lock in a week of stale measurements.
+            guard !health.isSyncing, !health.isConnected || health.lastError == nil else { return }
             let activeEnergy = await health.averageActiveEnergy()
             guard let outcome = try? await AdaptiveTargetsAPI.checkIn(averageActiveEnergyKcal: activeEnergy) else {
                 if synced != nil { NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil) }

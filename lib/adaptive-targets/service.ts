@@ -78,7 +78,11 @@ function settingsFrom(profile: AdaptiveProfileRecord) {
   };
 }
 
-async function loadInputs(db: Db, userId: string, today: string) {
+function loadHistory(db: Db, userId: string) {
+  return db.adaptiveCheckIn.findMany({ where: { userId }, orderBy: { day: 'desc' }, take: 8 });
+}
+
+async function loadInputs(db: Db, userId: string, today: string, alreadyRead?: CheckInRecord[]) {
   const todayDate = startOfDayUtc(today);
   const [weights, meals, history] = await Promise.all([
     db.weightEntry.findMany({
@@ -90,11 +94,7 @@ async function loadInputs(db: Db, userId: string, today: string) {
       where: { userId, date: { gte: addDaysUtc(todayDate, -adaptiveConfig.windowDays), lt: todayDate } },
       select: { date: true, totalCalories: true },
     }),
-    db.adaptiveCheckIn.findMany({
-      where: { userId },
-      orderBy: { day: 'desc' },
-      take: 8,
-    }),
+    alreadyRead ?? loadHistory(db, userId),
   ]);
   return {
     weights: weights.map((entry) => ({ day: isoDay(entry.date), weightLbs: entry.weightLbs })),
@@ -186,8 +186,8 @@ export async function runAdaptiveCheckIn(
   if (!profile.adaptiveTargetsEnabled) return { status: 'disabled' as const };
 
   return db.$transaction(async (tx) => {
-    const inputs = await loadInputs(tx, user.id, today);
-    const latest = inputs.history[0];
+    const history = await loadHistory(tx, user.id);
+    const latest = history[0];
     const lastDay = latest ? isoDay(latest.day) : null;
     if (latest && lastDay === today) {
       return { status: 'already_checked_in' as const, checkIn: mapCheckIn(latest), profile: settingsFrom(profile) };
@@ -196,6 +196,7 @@ export async function runAdaptiveCheckIn(
       return { status: 'not_due' as const, nextCheckInDay: nextCheckInDay(lastDay, today), profile: settingsFrom(profile) };
     }
 
+    const inputs = await loadInputs(tx, user.id, today, history);
     const result = evaluate(profile, today, inputs, options.averageActiveEnergyKcal);
     const applied = result.recommendedCalories !== profile.dailyCalorieGoal || result.macros.protein !== profile.proteinGoal;
     const record = await tx.adaptiveCheckIn.create({

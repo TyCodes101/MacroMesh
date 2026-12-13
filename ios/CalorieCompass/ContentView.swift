@@ -129,9 +129,12 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
             MealReminderScheduler.shared.refreshMeals()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { notification in
             sessionTargetPreview = nil
-            if pendingGoals != nil { pendingGoalData = nil }
+            // A Health import or weekly refresh is not confirmation of an unsent profile edit.
+            if pendingGoals != nil && notification.userInfo?["profileSaved"] as? Bool == true {
+                pendingGoalData = nil
+            }
             loadSetupProfile()
         }
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTab)) { _ in

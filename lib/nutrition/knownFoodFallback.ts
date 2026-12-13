@@ -1831,7 +1831,9 @@ const chipotleUnknownProteinPattern = /\b(?:al pastor|pastor|shrimp|brisket|fish
 
 export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
   // "no steak", "without sour cream", "hold the rice": left out, so never counted.
-  const normalized = normalizeText(message).replace(chipotleExcludedPattern, ' ');
+  // A separately weighed side must not become a second half-portion protein in the bowl.
+  const order = message.split(/(?:\+|,\s*(?:plus\s+)?|\b(?:and|plus)\s+)\s*(?=(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:oz|ounces?|g|grams?)\b)/i)[0]!;
+  const normalized = normalizeText(order).replace(chipotleExcludedPattern, ' ');
   if (!/\bchipotle\b/.test(normalized)) {
     return null;
   }

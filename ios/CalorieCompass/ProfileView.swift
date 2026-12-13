@@ -249,7 +249,7 @@ struct ProfileView: View {
                 switch result {
                 case .success(let saved):
                     profile = saved; editing = false; showSuccess = true
-                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil, userInfo: ["profileSaved": true])
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showSuccess = false }
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -273,7 +273,7 @@ struct ProfileView: View {
                     profile = saved
                     dirtyProfile = saved
                     UserDefaults.standard.set(result.sex, forKey: OnboardingState.sexKey)
-                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil, userInfo: ["profileSaved": true])
                     profileActionMessage = "Goals updated."
                     loadGrowthData()
                 case .failure(let error):
