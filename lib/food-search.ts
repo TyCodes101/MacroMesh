@@ -218,15 +218,22 @@ function cacheKey(text: string) {
 }
 
 function tokens(text: string) {
-  return normalizeSearchText(text)
+  return normalizedTokens(normalizeSearchText(text));
+}
+
+function normalizedTokens(text: string) {
+  return text
     .split(' ')
     .filter(Boolean)
     .filter((token) => !queryStopTokens.has(token) && !/^\d+(?:\.\d+)?$/.test(token));
 }
 
-function textMatches(query: string, value: string | null | undefined) {
-  return searchScore(query, value) !== null;
+function prepareSearchText(text: string) {
+  const normalized = normalizeSearchText(text);
+  return { normalized, compact: normalized.replace(/ /g, ''), words: normalizedTokens(normalized) };
 }
+
+type SearchText = ReturnType<typeof prepareSearchText>;
 
 function editDistance(left: string, right: string) {
   if (left === right) return 0;
@@ -254,21 +261,28 @@ function editDistance(left: string, right: string) {
 function fuzzyTokenMatches(queryToken: string, valueToken: string) {
   if (queryToken === valueToken) return true;
   if (queryToken.length < 4 || valueToken.length < 4) return false;
-  return editDistance(queryToken, valueToken) <= 1;
+  if (Math.abs(queryToken.length - valueToken.length) > 1) return false;
+
+  // Only one edit is allowed. Skip the first mismatch and compare the remaining suffixes.
+  let i = 0;
+  while (i < queryToken.length && queryToken[i] === valueToken[i]) i++;
+  const queryStart = queryToken.length >= valueToken.length ? i + 1 : i;
+  const valueStart = valueToken.length >= queryToken.length ? i + 1 : i;
+  return queryToken.slice(queryStart) === valueToken.slice(valueStart);
 }
 
 function searchScore(query: string, value: string | null | undefined) {
-  const normalizedQuery = normalizeSearchText(query);
-  const normalizedValue = normalizeSearchText(value ?? '');
-  const queryTokens = tokens(query);
-  const valueTokens = tokens(value ?? '');
+  return preparedSearchScore(prepareSearchText(query), prepareSearchText(value ?? ''));
+}
+
+function preparedSearchScore(query: SearchText, value: SearchText) {
+  const { normalized: normalizedQuery, words: queryTokens, compact: compactQuery } = query;
+  const { normalized: normalizedValue, words: valueTokens, compact: compactValue } = value;
   if (!queryTokens.length || !valueTokens.length) return null;
 
   if (normalizedQuery === normalizedValue) return 120;
   if (normalizedValue.startsWith(normalizedQuery) || valueTokens[0]?.startsWith(normalizedQuery)) return 104;
   if (normalizedValue.includes(normalizedQuery)) return 92;
-  const compactQuery = compactSearchText(query);
-  const compactValue = compactSearchText(value ?? '');
   if (compactQuery.length >= 3 && compactValue === compactQuery) return 116;
   if (compactQuery.length >= 3 && compactValue.includes(compactQuery)) return 90;
 
@@ -303,9 +317,26 @@ function searchScore(query: string, value: string | null | undefined) {
   return coverage >= minimumCoverage ? score + Math.round(coverage * 30) : null;
 }
 
-function catalogSearchScore(queries: string[], food: SearchCatalogFood) {
-  const candidates = [food.canonicalName, food.brand ?? '', ...food.aliases];
-  const score = Math.max(...queries.flatMap((query) => candidates.map((candidate) => searchScore(query, candidate) ?? 0)));
+function prepareCatalogFood(food: SearchCatalogFood) {
+  const candidates = [food.canonicalName, food.brand ?? '', ...food.aliases].map(prepareSearchText);
+  return { food, candidates };
+}
+
+// Only the bundled, static catalog is shared. Caller-supplied records can change between searches.
+let bundledCatalog: ReturnType<typeof prepareCatalogFood>[] | undefined;
+
+function searchCatalog(catalogFoods?: SearchCatalogFood[]) {
+  if (catalogFoods) return catalogFoods.filter((food) => food.active !== false).map(prepareCatalogFood);
+  return bundledCatalog ??= verifiedCatalogFoodsForLookup().map(prepareCatalogFood);
+}
+
+function catalogSearchScore(queries: SearchText[], candidates: SearchText[]) {
+  let score = 0;
+  for (const query of queries) {
+    for (const candidate of candidates) {
+      score = Math.max(score, preparedSearchScore(query, candidate) ?? 0);
+    }
+  }
   return score > 0 ? score : null;
 }
 
@@ -756,12 +787,14 @@ export function buildFoodSearchResults({
   const results: FoodSearchResult[] = [];
   const identityQuery = normalizeFoodQuery(trimmed);
   const normalizedQuery = requestedQuery ?? identityQuery;
-  const identityQueries = [...new Set([trimmed, identityQuery.searchText, identityQuery.matchedQuery].filter(Boolean))];
-  const matchesIdentity = (value: string) => identityQueries.some((identityQuery) => textMatches(identityQuery, value));
-  const activeCatalogFoods = (catalogFoods ?? verifiedCatalogFoodsForLookup()).filter((food) => food.active !== false);
+  const identityQueries = [...new Set([trimmed, identityQuery.searchText, identityQuery.matchedQuery].filter(Boolean))].map(prepareSearchText);
+  const matchesIdentity = (value: string) => {
+    const prepared = prepareSearchText(value);
+    return identityQueries.some((query) => preparedSearchScore(query, prepared) !== null);
+  };
   results.push(
-    ...activeCatalogFoods
-      .map((food) => ({ food, score: catalogSearchScore(identityQueries, food) }))
+    ...searchCatalog(catalogFoods)
+      .map(({ food, candidates }) => ({ food, score: catalogSearchScore(identityQueries, candidates) }))
       .filter((candidate): candidate is { food: SearchCatalogFood; score: number } => candidate.score !== null)
       .sort((left, right) => right.score - left.score || left.food.canonicalName.localeCompare(right.food.canonicalName))
       .slice(0, 6)
