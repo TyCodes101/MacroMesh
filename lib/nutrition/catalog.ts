@@ -42,15 +42,8 @@ function normalizeUnit(unit: string) {
   return unitAliases[unit.toLowerCase()] ?? unit.toLowerCase();
 }
 
-function tokenize(text: string) {
-  return normalizeSearchText(text)
-    .split(' ')
-    .filter(Boolean);
-}
-
-function countOverlap(left: string[], right: string[]) {
-  const rightSet = new Set(right);
-  return left.reduce((count, token) => count + (rightSet.has(token) ? 1 : 0), 0);
+function countOverlap(left: string[], right: Set<string>) {
+  return left.reduce((count, token) => count + (right.has(token) ? 1 : 0), 0);
 }
 
 function brandMatches(foodBrand: string | null | undefined, requestedBrand: string | null | undefined, searchText = '') {
@@ -87,79 +80,66 @@ const flavorWords = new Set([
   'nacho', 'bbq', 'ranch', 'cheddar', 'sour', 'salted', 'pumpkin', 'cake', 'brownie', 'smores', 'fudge', 'orange',
 ]);
 
-/** "Quest cookies and cream" is not the "Quest Chocolate Chip Cookie": each names a flavor the other lacks. */
-function flavorConflict(food: CatalogFoodRecord, normalizedQuery: string) {
-  const queryWords = new Set(normalizedQuery.split(' '));
-  const foodWords = new Set(normalizeSearchText(food.canonicalName).split(' '));
-  const foodFlavors = [...foodWords].filter((word) => flavorWords.has(word));
-  if (!foodFlavors.length) return false;
-  const queryFlavors = [...queryWords].filter((word) => flavorWords.has(word));
-  return queryFlavors.some((word) => !foodWords.has(word)) && foodFlavors.some((word) => !queryWords.has(word));
-}
-
-function scoreCatalogFoodMatch(food: CatalogFoodRecord, text: string, brand?: string | null): CatalogFoodMatch | null {
-  const normalized = normalizeSearchText(text);
-  if (flavorConflict(food, normalized)) return null;
-  const aliasScores = food.aliases.map((alias) => {
-    const normalizedAlias = normalizeSearchText(alias);
-    const exactAlias = normalizedAlias === normalized;
-    const includes = normalized.includes(normalizedAlias) || normalizedAlias.includes(normalized);
-    const aliasTokens = tokenize(alias);
-    const normalizedTokens = tokenize(normalized);
-    const overlap = countOverlap(normalizedTokens, aliasTokens);
-
-    let score = 0;
-    if (exactAlias) score += 130;
-    else if (includes) score += 82;
-    else if (overlap) score += overlap * 9;
-
-    if (brand && brandMatches(food.brand, brand, normalized)) {
-      score += 18;
-    }
-
-    const canonicalTokens = tokenize(food.canonicalName);
-    score += countOverlap(normalizedTokens, canonicalTokens) * 6;
-
-    const proteinSignal = extractProteinSignal(normalized);
-    if (proteinSignal !== null) {
-      const proteinGap = Math.abs(proteinSignal - food.protein);
-      if (proteinGap <= 1.5) score += 74;
-      else if (proteinGap <= 4) score += 36;
-      else if (proteinGap >= 8) score -= 26;
-    }
-
-    if (normalized.includes('elite')) {
-      score += normalizeSearchText(food.canonicalName).includes('elite') ? 40 : -18;
-    }
-
-    if (normalized.includes('nutrition plan')) {
-      score += normalizeSearchText(food.canonicalName).includes('nutrition plan') ? 34 : -16;
-    }
-
-    if (normalized.includes('core power')) {
-      score += normalizeSearchText(food.canonicalName).includes('core power') ? 28 : -12;
-    }
-
-    if (/(?:shake|protein|bottle|drink)/.test(normalized)) {
-      score += 6;
-    }
-
-    return {
-      food,
-      score,
-      exactAlias,
-      exactProduct: exactAlias || (proteinSignal !== null && Math.abs(proteinSignal - food.protein) <= 1.5),
-      proteinSignal,
-    };
+// Index the static label text once. Never cache user queries or personalized results.
+function indexFood(food: CatalogFoodRecord) {
+  const canonical = normalizeSearchText(food.canonicalName);
+  const words = new Set(canonical.split(' '));
+  const flavors = [...words].filter(word => flavorWords.has(word));
+  const aliases = food.aliases.map(alias => {
+    const text = normalizeSearchText(alias);
+    return { text, tokens: new Set(text.split(' ')) };
   });
-
-  return aliasScores
-    .filter((candidate) => candidate.score >= 24)
-    .sort((left, right) => right.score - left.score || Number(right.exactAlias) - Number(left.exactAlias))[0] ?? null;
+  return { food, canonical, words, flavors, aliases };
 }
+
+function catalogQuery(normalized: string) {
+  const tokens = normalized.split(' ');
+  const words = new Set(tokens);
+  const flavors = [...words].filter(word => flavorWords.has(word));
+  return { normalized, tokens, words, flavors, proteinSignal: extractProteinSignal(normalized) };
+}
+
+function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: ReturnType<typeof catalogQuery>, brand?: string | null): CatalogFoodMatch | null {
+  const { food, canonical, words, flavors, aliases } = entry;
+  const { normalized, tokens, proteinSignal } = query;
+  if (flavors.some(word => !query.words.has(word)) && query.flavors.some(word => !words.has(word))) return null;
+  if (!aliases.length) return null;
+
+  // Every alias shares the same brand, canonical name and nutrition adjustments.
+  let best = 0;
+  let exactAlias = false;
+  for (const alias of aliases) {
+    if (alias.text === normalized) {
+      exactAlias = true;
+      best = Math.max(best, 130);
+    } else if (normalized.includes(alias.text) || alias.text.includes(normalized)) {
+      best = Math.max(best, 82);
+    } else {
+      best = Math.max(best, countOverlap(tokens, alias.tokens) * 9);
+    }
+  }
+  let score = best + (brand ? 18 : 0) + countOverlap(tokens, words) * 6;
+  if (proteinSignal !== null) {
+    const gap = Math.abs(proteinSignal - food.protein);
+    if (gap <= 1.5) score += 74;
+    else if (gap <= 4) score += 36;
+    else if (gap >= 8) score -= 26;
+  }
+  if (normalized.includes('elite')) score += canonical.includes('elite') ? 40 : -18;
+  if (normalized.includes('nutrition plan')) score += canonical.includes('nutrition plan') ? 34 : -16;
+  if (normalized.includes('core power')) score += canonical.includes('core power') ? 28 : -12;
+  if (/(?:shake|protein|bottle|drink)/.test(normalized)) score += 6;
+  if (score < 24) return null;
+  exactAlias = exactAlias && best === 130;
+  return { food, score, exactAlias,
+    exactProduct: exactAlias || (proteinSignal !== null && Math.abs(proteinSignal - food.protein) <= 1.5), proteinSignal };
+}
+
+const foodsById = new Map(catalogData.foods.filter(food => food.active).map(food => [food.id, food]));
+const sourcesById = new Map(catalogData.sources.map(source => [source.id, source]));
 
 export function getNutritionSourceById(id: string) {
-  return catalogData.sources.find((source) => source.id === id) ?? null;
+  return sourcesById.get(id) ?? null;
 }
 
 export function getCatalogFoods() {
@@ -167,7 +147,7 @@ export function getCatalogFoods() {
 }
 
 export function findCatalogFoodById(id: string) {
-  return getCatalogFoods().find((food) => food.id === id) ?? null;
+  return foodsById.get(id) ?? null;
 }
 
 // Lowercase "one birthday cake" can be a quantity, not the ONE bar brand.
@@ -193,7 +173,7 @@ const generalFoods = getCatalogFoods().filter(food => {
   if (!food.id.startsWith('snack_')) return true;
   for (const alias of food.aliases) labelByName.set(normalizeSearchText(alias), food);
   return false;
-});
+}).map(indexFood);
 
 export function snackLabel(name: string) {
   if (ambiguousCake(name)) return undefined;
@@ -211,10 +191,11 @@ export function findCatalogFoodMatch(text: string, brand?: string | null) {
   if (label && brandMatches(label.brand, brand, normalized)) {
     return { food: label, score: 130, exactAlias: true, exactProduct: true, proteinSignal: null };
   }
+  const query = catalogQuery(normalized);
   return (
     generalFoods
-      .filter((food) => brandMatches(food.brand, brand, normalized))
-      .map((food) => scoreCatalogFoodMatch(food, normalized, brand))
+      .filter(({ food }) => brandMatches(food.brand, brand, normalized))
+      .map((food) => scoreCatalogFoodMatch(food, query, brand))
       .filter((candidate): candidate is CatalogFoodMatch => Boolean(candidate))
       .filter(({ food, exactAlias }) => exactAlias || (
         food.id !== 'warheads_extreme_sour' && food.id !== 'snickers_fun_size'

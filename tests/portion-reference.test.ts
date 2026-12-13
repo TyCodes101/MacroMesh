@@ -30,3 +30,21 @@ it('distinguishes the number of cans from the volume of each', () => {
   expect(measuredItem('2 cans of Dr Pepper')).toMatchObject({ quantity: 24, unit: 'fl oz' });
   expect(measuredItem('a can of Dr Pepper')).toMatchObject({ quantity: 12, unit: 'fl oz' });
 });
+
+it.each([
+  ['three Eggo waffles', 3, 270],
+  ['a mini babybel', 1, 70],
+  ['two babybels', 2, 140],
+  ['grape uncrustable', 1, 210],
+  ['Nature Valley oats n honey bar pack', 2, 190],
+  ["Reese's peanut butter cups 2 pack", 1, 220],
+] as const)('keeps the assumed product visible for %s', (text, quantity, calories) => {
+  expect(measuredItem(text)).toMatchObject({
+    quantity, calories, confidence_label: 'Estimated', is_trusted: false,
+    notes: expect.stringContaining('Assumed'),
+  });
+});
+
+it.each(['Eggo blueberry waffles', 'Babybel light', 'strawberry uncrustable', 'family pack of Reese cups'])(
+  'does not apply a nearby label to %s', text => expect(measuredItem(text)).toBeNull(),
+);

@@ -54,3 +54,8 @@ if (process.env.BENCH_FOOD_SEARCH === '1') {
     }
   }, 60_000);
 }
+
+it('distinguishes a waffle brand from counted eggs in local results', async () => {
+  const { results } = await buildFoodSearchResponse({ ...history, query: 'Eggo' }, { providers: [] });
+  expect(results.map(item => item.id)).toEqual(['catalog:snack_eggo_homestyle']);
+});

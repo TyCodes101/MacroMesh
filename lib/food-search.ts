@@ -281,6 +281,9 @@ function preparedSearchScore(query: SearchText, value: SearchText) {
   const { normalized: normalizedValue, words: valueTokens, compact: compactValue } = value;
   if (!queryTokens.length || !valueTokens.length) return null;
 
+  // Eggo and eggs differ by one letter but identify unrelated foods.
+  if ((/\beggs?\b/.test(normalizedQuery) && /\beggo\b/.test(normalizedValue)) ||
+      (/\beggo\b/.test(normalizedQuery) && /\beggs?\b/.test(normalizedValue))) return null;
   if (normalizedQuery === normalizedValue) return 120;
   if (normalizedValue.startsWith(normalizedQuery) || valueTokens[0]?.startsWith(normalizedQuery)) return 104;
   if (normalizedValue.includes(normalizedQuery)) return 92;
