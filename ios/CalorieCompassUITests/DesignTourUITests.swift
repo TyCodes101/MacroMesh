@@ -37,7 +37,11 @@ final class DesignTourUITests: XCTestCase {
         result.tap()
 
         let review = app.staticTexts["Review meal"]
-        reveal(review, in: app)
+        // The estimate is a heading directly below the navigation bar, not a scroll target.
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        XCTAssertTrue(review.isHittable)
+        XCTAssertGreaterThanOrEqual(review.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThanOrEqual(review.frame.maxY, app.textFields["Meal description"].frame.minY)
         XCTAssertEqual(review.label, "About 560 calories.")
         XCTAssertTrue(app.buttons["Meal type"].exists)
         capture(app, "05-review-mixed-sources")
