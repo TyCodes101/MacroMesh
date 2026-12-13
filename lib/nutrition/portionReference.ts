@@ -73,6 +73,11 @@ const catalogNames: Array<[RegExp, string]> = [
   [/^(?:(?:mickey ds|mcd's|mcdonald'?s) )?big macs?$/, 'mcdonalds_big_mac'],
   [/^(?:(?:mickey ds|mcd's|mcdonald'?s) )?mcchickens?$/, 'mcdonalds_mcchicken'],
   [/^(?:starbucks )?grande caramel macchiato$/, 'starbucks_caramel_macchiato_grande'],
+  [/^eggo (?:homestyle )?waffles?$/, 'snack_eggo_homestyle'],
+  [/^(?:mini )?babybels?(?: original)?(?: cheese rounds?)?$/, 'snack_babybel_original'],
+  [/^(?:grape uncrustables?|(?:smucker'?s )?uncrustables? pb&j grape)$/, 'snack_uncrustables_grape'],
+  [/^kind dark chocolate nuts (?:and|&) sea salt (?:protein )?bars?$/, 'snack_kind_dark_chocolate_nuts_and_sea_salt'],
+  [/^pack of reese'?s (?:peanut butter )?cups$/, 'snack_reese_s_peanut_butter_cups'],
   [/^kit ?kat (?:4 finger )?bar$/, 'snack_kit_kat'],
   [/^full size snickers$/, 'snack_snickers'],
   [/^reese'?s peanut butter cups 2 pack$/, 'snack_reese_s_peanut_butter_cups'],
@@ -101,10 +106,13 @@ export function measuredItem(text: string): ParsedFoodItem | null {
   const id = catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
   const label = id ? findCatalogFoodById(id) : snackLabel(text);
   if (label) {
-    const number = id === 'oreo_cookies' && count ? quantity : label.servingQuantity * quantity;
+    // A count of waffles or cookies is a piece count. A pack is a whole label serving.
+    const pieces = id === 'oreo_cookies' || id === 'snack_eggo_homestyle';
+    const number = pieces && count ? quantity : label.servingQuantity * quantity;
     const item = scaleCatalogFood(label, number, label.servingUnit);
     return { ...item, is_trusted: false, confidence_label: 'Estimated', original_user_text: text,
-      userTextSpan: text, notes: 'Assumed ' + number + ' ' + label.servingUnit + ' of ' + label.canonicalName + '.' };
+      userTextSpan: text, notes: 'Assumed ' + number + ' ' + label.servingUnit + (number === 1 ? '' : 's') +
+        (label.servingGrams ? ' (' + Math.round(number * label.servingGrams / label.servingQuantity) + ' g)' : '') + ' of ' + label.canonicalName + '.' };
   }
 
   // Full aliases only. Keep the requested name when using a comparable generic product.

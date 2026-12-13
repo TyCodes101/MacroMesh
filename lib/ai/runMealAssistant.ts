@@ -10208,7 +10208,7 @@ export async function runMealAssistant(
     const active = state.currentMealItems.length > 0;
     if (active && (!append || state.saved)) return null;
     const { main, sides } = measuredSides(text.replace(/^(?:(?:also )?add|i had|i ate|log)\s+/i, ''));
-    if (!sides.length && !append && !/\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat)\b/i.test(text)) return null;
+    if (!sides.length && !append && !/\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper)\b/i.test(text)) return null;
     const reference = measuredItem(main);
     if (!reference && (!main || !sides.length || active)) return null;
     const primary = reference ? [reference] : detectKnownFoodEstimatesWithTrustedRestaurantFallback(main, state.mealType);
