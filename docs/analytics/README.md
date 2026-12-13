@@ -20,6 +20,6 @@ The iPhone app sends the following events to MacroMesh’s own Postgres through 
 
 Events contain no meal text, food names, nutrition values, personal measurements, account ID, name, email, IP address, user agent or advertising ID. The rate limiter uses a separate hashed IP counter. The event endpoint has no access to app account data and never logs event properties.
 
-Turn off **Share anonymous usage stats** in **Profile → Privacy & About** to stop collection and clear the local queue. Events already received expire after 400 days. Cleanup runs opportunistically once per UTC day when events arrive. The same preference is independent of crash diagnostics and AI consent.
+Turn off **Share usage stats** in **Profile → Privacy & About** to stop collection and clear the local queue. Cleanup targets events older than 400 days once per UTC day when events arrive. The preference is independent of crash diagnostics and AI consent.
 
 Run [queries.sql](queries.sql) in the Neon SQL editor after the release migration. These metrics count installs, not people. They reflect participating devices and received events. Local-day queries use the calendar date on the phone and fall back to the event’s UTC date if it was unavailable.

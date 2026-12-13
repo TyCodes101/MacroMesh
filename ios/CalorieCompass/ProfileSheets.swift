@@ -535,21 +535,19 @@ struct PrivacyAboutSheet: View {
 
                         AppCard(padding: 16) {
                             VStack(alignment: .leading, spacing: 12) {
-                                SectionHeader("Privacy & Data", subtitle: "Simple promises — no hidden surprises.")
-                                PrivacyBulletRow(systemImage: "hand.raised.fill", text: "Your nutrition data belongs to you.")
-                                PrivacyBulletRow(systemImage: "square.and.arrow.up", text: "Export is available from Profile.")
-                                PrivacyBulletRow(systemImage: "trash.fill", text: "Account deletion is available from Profile.")
-                                PrivacyBulletRow(systemImage: "applelogo", text: "Sign in with Apple is supported (optional).")
-                                PrivacyBulletRow(systemImage: "lock.fill", text: "Data stays private — nothing logs until you review it.")
+                                SectionHeader("Privacy & Data", subtitle: "Choose what you share.")
+                                PrivacyBulletRow(systemImage: "chart.bar", text: "Saved meals and goals power your daily totals and trends. Guest data can also be stored on our servers.")
+                                PrivacyBulletRow(systemImage: "message", text: "With AI logging on, OpenAI can process messages and meal context before you save. Change this in Profile.")
+                                PrivacyBulletRow(systemImage: "trash.fill", text: isGuest ? "Use Delete my data in Profile to remove your guest records." : "Export or delete your account data from Profile.")
                                 Toggle("Share crash and connection diagnostics", isOn: $shareDiagnostics)
                                 Text("Includes app and OS versions, crash details, and connection error types.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                Toggle("Share anonymous usage stats", isOn: Binding(get: { shareUsageStats }, set: { enabled in
+                                Toggle("Share usage stats", isOn: Binding(get: { shareUsageStats }, set: { enabled in
                                     shareUsageStats = enabled
                                     Telemetry.shared.setEnabled(enabled)
                                 }))
-                                Text("Counts like ‘meal saved’ or ‘setup finished’. Never what you eat.")
+                                Text("A random install ID links actions like saving a meal. These events exclude food names and meal text. Turning this off clears unsent events.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -558,6 +556,8 @@ struct PrivacyAboutSheet: View {
                         AppCard(padding: 16) {
                             VStack(alignment: .leading, spacing: 12) {
                                 SectionHeader("Policies & Help")
+                                Link("What we collect and why", destination: AppConfig.dataUseURL)
+                                Link("Terms of Service", destination: AppConfig.termsURL)
                                 Link(destination: AppConfig.privacyPolicyURL) {
                                     Label("Privacy Policy", systemImage: "doc.text")
                                         .font(.subheadline.weight(.semibold))

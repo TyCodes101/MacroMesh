@@ -13,7 +13,7 @@ let issues = 0;
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
-  for (const route of ['/', '/logger', '/history', '/profile', '/privacy', '/support']) {
+  for (const route of ['/', '/logger', '/history', '/profile', '/privacy', '/terms', '/support']) {
     const response = await page.goto(new URL(route, baseUrl).href, { waitUntil: 'networkidle' });
     assert.equal(response?.status(), 200, route);
     assert.equal(new URL(page.url()).pathname, route, 'Unexpected redirect for ' + route);

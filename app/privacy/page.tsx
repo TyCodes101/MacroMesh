@@ -1,25 +1,35 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { POLICY_LAST_UPDATED, SUPPORT_EMAIL, SUPPORT_PATH } from '@/lib/legal';
+import { OPERATOR, POLICY_LAST_UPDATED, SUPPORT_EMAIL, SUPPORT_PATH, TERMS_PATH } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy · MacroMesh',
   description: 'What MacroMesh collects, why, who processes it, and how to export or delete your data.',
 };
 
-const sections: { heading: string; body: React.ReactNode }[] = [
+const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
   {
-    heading: 'What we collect',
+    id: 'data-collection',
+    heading: 'What we collect and why',
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
+          <strong>Before you save:</strong> when you send a chat, search or scan, we process the request to find a
+          match. This can include recent messages, a draft meal, your corrections, favorite and recent meal titles,
+          nutrition preferences and goals. A request can reach our servers and providers even if you discard the draft.
+          Saving adds the meal to your log.
+        </li>
+        <li>
           <strong>Meal logs you save:</strong> the text you type to describe a meal, the foods, portions, calories and
-          macros you confirm, and when you logged them.
+          macros you confirm, notes, sources and when you logged them. We use these to calculate totals, show trends,
+          suggest repeat meals and remember corrections. Favorites and custom foods help you reuse entries.
         </li>
         <li>
           <strong>Profile and goals you enter:</strong> your display name, calorie and protein goals, and optionally
-          age, height, weight, activity level, and weight entries.
+          age, height, weight, activity level, and weight entries. We use these to personalize targets and track
+          progress. The sex you select during iPhone setup is used on your device to estimate energy needs.
+          Weekly check-ins can store weight trends, estimated maintenance calories and target changes.
         </li>
         <li>
           <strong>Apple Health (optional, off until you connect it):</strong> if you connect Apple Health, MacroMesh
@@ -35,7 +45,12 @@ const sections: { heading: string; body: React.ReactNode }[] = [
         <li>
           <strong>Account details:</strong> if you choose Sign in with Apple, we receive a stable Apple user identifier
           and, if you share it, your email address (which may be an Apple private relay address). Guest mode uses a
-          random identifier stored in a cookie or on your device instead.
+          session identifier stored in a cookie or on your device instead. Guest records can be stored on our servers.
+        </li>
+        <li>
+          <strong>Browser storage:</strong> a guest cookie can last one year. Browser storage can keep preferences,
+          quick lists and assistant memory across visits. Clearing site data removes local copies and may prevent
+          access to a guest session. Delete guest records first if you want them removed from the server.
         </li>
         <li>
           <strong>Barcodes and photos:</strong> barcode numbers you scan are looked up to find the product. Photos you
@@ -43,11 +58,13 @@ const sections: { heading: string; body: React.ReactNode }[] = [
         </li>
         <li>
           <strong>Service logs:</strong> we record actions such as saving a meal and related technical errors to keep
-          the app working. Some records include the account or guest identifier.
+          the app working. Some records include the account or guest identifier. Our hosting and security systems
+          can process IP addresses and request metadata to deliver the service and limit abuse.
         </li>
         <li>
           <strong>Diagnostics:</strong> we use limited error and connection reports to keep MacroMesh working.
-          iPhone reports are optional under Profile → Privacy &amp; About. Reports omit meal text and account details.
+          iPhone diagnostics are off by default under Profile → Privacy &amp; About. If enabled, reports include
+          app and OS versions, crash or hang details, and connection error categories.
         </li>
       </ul>
     ),
@@ -75,16 +92,17 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     body: (
       <div className="space-y-3">
         <p>
-          MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
+          On iPhone, usage statistics are on by default. MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
           corrections, reminder use, sign-in and deletion, and rating prompts. Events include a random install ID,
           app version, build, event time, and coarse categories such as input method or a count range. App opens
           and meal saves also include your calendar date to measure return visits.
         </p>
         <p>
           Usage records are independent of your account. They contain no meal text, food names, nutrition values,
-          name, email, account ID, IP address, or advertising ID. We keep them for up to 400 days and use them to
-          improve MacroMesh. Turn off Share anonymous usage stats in Profile → Privacy &amp; About to stop sharing
-          and clear usage events waiting to send.
+          name, email, account ID, IP address, or advertising ID. The install ID links events from the same installation.
+          We use them to find problems and improve the app. Our cleanup process targets records older than 400 days
+          when new events arrive. Turn off Share usage stats in Profile → Privacy &amp; About to stop sharing
+          and clear queued events. Previously received events expire separately from account records.
         </p>
       </div>
     ),
@@ -94,7 +112,9 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
-          <strong>OpenAI</strong> processes meal descriptions and relevant meal context to identify foods and portions. If you use Restaurant mode,
+          <strong>OpenAI</strong> can process meal descriptions, recent messages, meal details, preferences and
+          search terms to identify foods, estimate portions and answer questions. Web chat can send this context
+          when you submit a message. If you use Restaurant mode,
           the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
           On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
           logging and continue to use food search, barcodes, nutrition labels, and Quick Add.
@@ -131,8 +151,10 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     heading: 'Retention',
     body: (
       <p>
-        We keep your data while your account or guest session is in use. You can delete it from Profile.
-        Hosting providers may keep encrypted backups for a short period before they expire.
+        We keep account and guest records to provide your history until you delete them or request removal.
+        Removing the app or resetting meal history does not delete your account. Copies in backups and technical
+        logs may remain until they expire. Records already written to Apple Health are managed separately in Health.
+        Contact us to request access, correction or deletion. We may need to verify your request.
       </p>
     ),
   },
@@ -174,9 +196,11 @@ export default function PrivacyPage() {
         <p className="app-section-label">Privacy</p>
         <h1 className="mt-2 text-3xl font-semibold text-slate-950">MacroMesh Privacy Policy</h1>
         <p className="mt-3 text-sm text-slate-600">Last updated {POLICY_LAST_UPDATED}</p>
+        <p className="mt-3 text-sm text-slate-700">MacroMesh is operated by {OPERATOR}.</p>
+        <Link className="mt-3 inline-block text-sm font-medium underline" href={TERMS_PATH}>Terms of Service</Link>
       </section>
       {sections.map((section) => (
-        <section key={section.heading} className="app-card min-w-0 rounded-[32px] p-6">
+        <section id={section.id} key={section.heading} className="app-card min-w-0 rounded-[32px] p-6">
           <h2 className="text-lg font-semibold text-slate-950">{section.heading}</h2>
           <div className="mt-3 text-sm leading-6 text-slate-700">{section.body}</div>
         </section>

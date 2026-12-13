@@ -2657,6 +2657,81 @@ describe('meal assistant conversational coverage', () => {
     expect(riceCake?.unit).not.toBe('g');
   });
 
+  it.each([
+    ['1/2 cup of rice', 0.5, 102.5, 1],
+    ['1 1/2 cups of rice', 1.5, 307.5, 1],
+    ['grilled chicken with 1/2 cup of rice', 0.5, 102.5, 2],
+    ['grilled chicken with 1 1/2 cups of rice', 1.5, 307.5, 2],
+    ['grilled chicken with ½ cup of rice', 0.5, 102.5, 2],
+  ])('uses the written fraction in %s through the offline resolver', async (message, quantity, calories, itemCount) => {
+    vi.stubEnv('USDA_FDC_API_KEY', '');
+    vi.stubEnv('FDC_API_KEY', '');
+    vi.stubEnv('NUTRITIONIX_APP_ID', '');
+    vi.stubEnv('NUTRITIONIX_API_KEY', '');
+    try {
+      const response = await runMealAssistant({ message, state: buildState() });
+      expect(response.should_ask_clarification).toBe(false);
+      expect(response.meal.items).toHaveLength(itemCount);
+      const rice = response.meal.items.find((item) => /rice/i.test(item.food_name));
+      expect(rice).toMatchObject({
+        quantity,
+        unit: 'cup',
+        confidence_label: 'Matched',
+      });
+      expect(rice?.calories).toBeCloseTo(calories);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
+    'actually only one egg',
+    'actually only one egg total',
+    'actually only one egg this time',
+    'actually 1 egg not 2',
+  ])('uses the named egg quantity instead of changing the toast for %s', async (message) => {
+    const [initial, corrected] = await runConversation(['2 eggs and toast', message]);
+    const eggs = initial.meal.items.find((item) => /eggs?/i.test(item.food_name));
+    const toast = initial.meal.items.find((item) => /toast/i.test(item.food_name));
+    expect(eggs?.quantity).toBe(2);
+    expect(toast).toBeDefined();
+    expect(corrected.meal.items).toHaveLength(2);
+    expect(corrected.meal.items.find((item) => /eggs?/i.test(item.food_name))).toMatchObject({
+      quantity: 1,
+      calories: (eggs?.calories ?? 0) / 2,
+      source_name: eggs?.source_name,
+    });
+    expect(corrected.meal.items.find((item) => /toast/i.test(item.food_name))).toEqual(toast);
+  });
+
+  it.each(['Rice', 'Cooked white rice'])('applies a written fraction to the named %s serving', async (food_name) => {
+    const rice = createItem({ food_name, quantity: 1, unit: 'cup', calories: 205 });
+    const chicken = createItem({ food_name: 'Grilled chicken', quantity: 4, unit: 'oz', calories: 135 });
+    const [response] = await runConversation([`actually 1/2 cup of ${food_name}`], {
+      initialState: buildState({ currentMealItems: [rice, chicken] }),
+    });
+    expect(response.intent).toBe('quantity_change');
+    expect(response.meal.items).toHaveLength(2);
+    expect(response.meal.items[0]).toMatchObject({ food_name, quantity: 0.5, unit: 'cup', calories: 102.5 });
+    expect(response.meal.items[1]).toMatchObject(chicken);
+  });
+
+  it.each([
+    ['actually only one egg', /scrambled eggs.*poached eggs/i],
+    ['actually only one banana', /don.t see banana/i],
+  ])('leaves the meal intact when %s has no unique target', async (message, expectedReply) => {
+    const currentMealItems = [
+      createItem({ food_name: 'Scrambled eggs', quantity: 2, unit: 'egg', calories: 180 }),
+      createItem({ food_name: 'Poached eggs', quantity: 2, unit: 'egg', calories: 144 }),
+      createItem({ food_name: 'Toast', quantity: 2, unit: 'slice', calories: 160 }),
+    ];
+    const [response] = await runConversation([message], { initialState: buildState({ currentMealItems }) });
+    expect(response.next_state.currentMealItems).toMatchObject(currentMealItems);
+    expect(response.should_save_meal).toBe(false);
+    expect(response.assistant_reply).toMatch(expectedReply);
+    expect(response.assistant_reply).toMatch(/which item and amount/i);
+  });
+
   it('drops raw conversational correction items before nutrition lookup', async () => {
     const resolveItemNutrition = vi.fn(resolveConversationNutrition);
     const classify = vi.fn().mockResolvedValue({

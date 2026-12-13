@@ -1,4 +1,4 @@
-# Calorie Compass Native iOS — Phase 2A
+# MacroMesh Native iOS — Phase 2A
 
 This directory contains the Phase 2A (native chat logger) working scaffold:
 - Xcode project file (CalorieCompass.xcodeproj)

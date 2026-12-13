@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { PRIVACY_POLICY_PATH, SUPPORT_EMAIL } from '@/lib/legal';
+import { PRIVACY_POLICY_PATH, SUPPORT_EMAIL, TERMS_PATH } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Support · MacroMesh',
@@ -21,7 +21,7 @@ const faqs = [
   {
     question: 'How do I delete my account?',
     answer:
-      'Sign in with Apple, then open Profile in the iOS app and choose Delete account data in the Account section. This permanently removes your meals, profile, and sign-in from our servers. For guest data, email us and we will delete it.',
+      'In the iOS app, open Profile and choose Delete account data if signed in or Delete my data if using a guest session. If you cannot access that session, email us for help.',
   },
   {
     question: 'Do I need an account?',
@@ -54,7 +54,7 @@ export default function SupportPage() {
         <Link className="font-medium text-teal-700 hover:text-teal-600" href={PRIVACY_POLICY_PATH}>
           privacy policy
         </Link>
-        .
+        {' '}and <Link className="font-medium underline" href={TERMS_PATH}>Terms of Service</Link>.
       </p>
     </div>
   );

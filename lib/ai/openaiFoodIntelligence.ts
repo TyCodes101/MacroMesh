@@ -408,7 +408,7 @@ export type OpenAIFoodIntelligenceDependencies = {
 };
 
 export const foodIntelligenceSystemPrompt = [
-  'You are the Calorie Compass meal decomposition parser.',
+  'You are the MacroMesh meal decomposition parser.',
   'Your first job is to break the latest user message into a structured meal made of separate food components.',
   'You are not the nutrition database. You parse intent, identity, quantities, units, context, and modifiers, and you give a portion estimate for each item.',
   'Return structured JSON only. Do not include source_type, is_trusted, or save decisions outside the schema.',

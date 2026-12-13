@@ -1,5 +1,5 @@
 // BackendService.swift
-// CalorieCompass
+// MacroMesh
 //
 // Handles API calls for meal assistant, meals, dashboard, profile, and native meal management.
 //

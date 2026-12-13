@@ -2,6 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
+import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 import clsx from 'clsx';
 
 import { MobileNav } from '@/components/mobile-nav';
@@ -15,12 +17,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
       {!immersiveLogger ? (
         <header className="border-b border-slate-200/70 bg-white/78 backdrop-blur-xl">
           <div className="app-screen-wide flex min-w-0 items-center justify-between gap-4 py-3.5 md:py-4">
-            <p className="text-sm font-semibold tracking-[-0.02em] text-slate-950">Calorie Compass</p>
+            <p className="text-sm font-semibold tracking-[-0.02em] text-slate-950">MacroMesh</p>
           </div>
         </header>
       ) : null}
 
       <main className={clsx('min-w-0', immersiveLogger && 'app-main-immersive')}>{children}</main>
+      {!immersiveLogger && (
+        <footer className="app-screen-wide flex flex-wrap justify-center gap-5 py-4 text-sm text-slate-600">
+          <Link className="underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>
+          <Link className="underline" href={TERMS_PATH}>Terms of Service</Link>
+        </footer>
+      )}
       {!immersiveLogger ? <MobileNav /> : null}
     </div>
   );

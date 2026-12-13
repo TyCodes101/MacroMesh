@@ -26,10 +26,10 @@ Phase 4F tracks App Store/TestFlight asset preparation and manual QA support. Th
 - Confirm the shared `CalorieCompass` scheme archives successfully on macOS.
 
 ## App identity and visual assets
-- Replace placeholder AppIcon slots with original Calorie Compass artwork at every required size.
+- Replace placeholder AppIcon slots with original MacroMesh artwork at every required size.
 - Confirm the AccentColor matches the product palette.
 - Confirm the launch screen renders cleanly on small and large iPhones.
-- Confirm app display name is `Calorie Compass`.
+- Confirm app display name is `MacroMesh`.
 - Confirm no unlicensed or random image assets are included.
 
 ## Screenshots and review assets
@@ -51,7 +51,7 @@ Do not include secrets, API keys, provider tokens, or private user data in the a
 
 ## Nutrition and health disclaimer
 - Keep user-facing copy clear that nutrition estimates are informational and may be approximate.
-- State that Calorie Compass is not medical advice and does not replace a doctor or dietitian.
+- State that MacroMesh is not medical advice and does not replace a doctor or dietitian.
 - Ask users to verify critical nutrition information for allergies, medical diets, and clinical decisions.
 - Keep the tone calm and short; avoid alarming legal copy in the primary product flow.
 

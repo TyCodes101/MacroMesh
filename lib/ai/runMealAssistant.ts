@@ -53,7 +53,7 @@ import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLex
 import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
-import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
+import { buildLearnedFoodItem, isLearnedFoodItem, learnedFoodMatchKey, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
@@ -499,9 +499,8 @@ function normalizeQuantityUnit(unit: string | null | undefined) {
 }
 
 function parseCorrectedServing(message: string) {
-  const normalized = normalizeLeadingDecimalText(
-    stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase())),
-  );
+  const foodTextWithoutLeadIn = stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase()));
+  const normalized = normalizeQuantityNotation(normalizeLeadingDecimalText(foodTextWithoutLeadIn)).trim();
   const quantityWords = 'a|an|one|two|three|four|five|six|seven|eight|nine|ten';
   const quantityPattern = `a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|\\d+(?:\\.\\d+)?|\\.\\d+|${quantityWords}`;
   const unitPattern = 'cups?|grams?|g|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|servings?|cakes?|eggs?|bottles?|cans?|scoops?|bowls?|bars?|muffins?|burgers?';
@@ -519,16 +518,19 @@ function parseCorrectedServing(message: string) {
     return null;
   }
 
+  const namedUnit = match[2] && hasStrongFoodSignal(match[2]) ? match[2] : '';
+  const targetText = cleanMealMutationFoodText(normalized.slice(match[0].length).trim().replace(/^of\s+/, ''))
+    .replace(new RegExp(`(?:^|\\s+)(?:i meant|instead|(?:in )?total|this time|not\\s+(?:${quantityPattern}))$`), '');
   return {
     quantity: parseCount(rawQuantity),
     unit,
+    targetText: targetText || namedUnit,
   };
 }
 
 function parseLeadingServingFood(message: string) {
-  const normalized = normalizeLeadingDecimalText(
-    stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase())),
-  );
+  const foodTextWithoutLeadIn = stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase()));
+  const normalized = normalizeQuantityNotation(normalizeLeadingDecimalText(foodTextWithoutLeadIn)).trim();
   const quantityWords = 'a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
   const quantityPattern = `\\d+(?:\\.\\d+)?|\\.\\d+|${quantityWords}`;
   const unitPattern = 'cups?|grams?|g|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|servings?|cakes?|eggs?|bottles?|cans?|scoops?|bowls?|bars?|muffins?|burgers?';
@@ -1048,6 +1050,34 @@ function extractQuantityTargetText(clause: string) {
   return cleanMealMutationFoodText(match?.[1] ?? '');
 }
 
+function findNamedServingTargets(text: string, items: ParsedFoodItem[]) {
+  const target = learnedFoodMatchKey(text);
+  if (!target) return [];
+  const matches = items
+    .map((item, index) => ({ name: learnedFoodMatchKey(item.food_name), index }))
+    .filter(({ name }) => name === target || name.endsWith(` ${target}`));
+  const exactMatches = matches.filter(({ name }) => name === target);
+  return exactMatches.length ? exactMatches : matches;
+}
+
+function unresolvedServingCorrectionReply(message: string, items: ParsedFoodItem[]) {
+  for (const clause of splitCompoundEditClauses(message)) {
+    const normalized = stripEmotionalPreface(clause).toLowerCase();
+    if (!correctionCueRegex.test(normalized) && !quantityOnlyRegex.test(normalized)) continue;
+    const targetText = parseCorrectedServing(clause)?.targetText;
+    if (!targetText) continue;
+    const matches = findNamedServingTargets(targetText, items);
+    if (matches.length > 1) {
+      const names = matches.map(({ index }) => items[index].food_name);
+      return `Tell me which item and amount to change: ${names.join(', ')}.`;
+    }
+    if (!matches.length) {
+      return `I don’t see ${targetText} in this meal. Tell me which item and amount to change.`;
+    }
+  }
+  return null;
+}
+
 function parseTargetedQuantityChangeClause(clause: string) {
   const normalized = getNormalizedMutationClause(clause)
     .replace(/^the\s+/i, '')
@@ -1242,7 +1272,11 @@ function extractHeuristicMutationOperations(message: string, state: MealAssistan
     const correctedServing = parseCorrectedServing(clause);
     if (correctedServing) {
       const targetHint = extractQuantityTargetText(clause);
-      const targetIndex = targetHint ? findOperationTargetIndexByHint(targetHint, state.currentMealItems) : state.currentMealItems.length - 1;
+      const namedTargets = findNamedServingTargets(correctedServing.targetText, state.currentMealItems);
+      const namedTargetIndex = namedTargets.length === 1 ? namedTargets[0].index : -1;
+      const targetIndex = targetHint
+        ? findOperationTargetIndexByHint(targetHint, state.currentMealItems)
+        : namedTargetIndex >= 0 ? namedTargetIndex : state.currentMealItems.length - 1;
       const targetItem = state.currentMealItems[targetIndex] ?? state.currentMealItems.at(-1) ?? null;
       if (targetItem) {
         operations.push({
@@ -1822,7 +1856,7 @@ function buildPizzaSliceEstimate(item: MealAssistantItem): ParsedFoodItem {
     notes: 'Generic pizza estimate based on standard cheese/pepperoni-style slices; exact calories can vary by size, crust, and toppings.',
     is_trusted: false,
     source_type: 'AI_ESTIMATE',
-    source_name: 'Calorie Compass generic pizza estimate',
+    source_name: 'MacroMesh generic pizza estimate',
     confidence_label: 'Estimated',
     matched_query: buildItemLookupText(item),
     original_user_text: buildItemLookupText(item),
@@ -1949,7 +1983,9 @@ function repairResolvedNutritionItem(item: MealAssistantItem, resolvedItem: Pars
       ...scaledItem,
       food_name: /\bscrambled\b/.test(lookupNormalized)
         ? 'Scrambled eggs'
-        : quantity > 1 ? scaledItem.food_name.replace(/\begg\b/i, 'eggs') : scaledItem.food_name,
+        : /\bboiled eggs?\b/.test(lookupNormalized)
+          ? 'Boiled eggs'
+          : quantity > 1 ? scaledItem.food_name.replace(/\begg\b/i, 'eggs') : scaledItem.food_name,
       quantity,
       unit: /^counts?$/i.test(item.unit?.trim() ?? '')
         ? scaledItem.unit
@@ -2394,7 +2430,7 @@ function buildGenericEstimate(spec: GenericEstimateSpec, originalText: string): 
     notes: spec.notes ?? (isTrusted ? `Matched from ${spec.sourceName ?? 'trusted nutrition reference'}.` : 'Fallback estimate from common nutrition references. Confirm details if needed.'),
     is_trusted: isTrusted,
     source_type: sourceType,
-    source_name: spec.sourceName ?? 'Calorie Compass common-food fallback',
+    source_name: spec.sourceName ?? 'MacroMesh common-food fallback',
     confidence_label: sourceType === 'OFFICIAL_RESTAURANT' ? 'Verified' : sourceType === 'GENERIC_REFERENCE' ? 'Matched' : 'Estimated',
     match_type: spec.matchType ?? (sourceType === 'OFFICIAL_RESTAURANT' ? 'exact_restaurant' : sourceType === 'GENERIC_REFERENCE' ? 'generic_estimate' : 'ai_estimate'),
     matched_query: spec.key,
@@ -2464,16 +2500,86 @@ function makeWholeMilkItem(message: string, quantity = 1) {
   );
 }
 
-function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
-  const normalized = normalizeFoodText(message);
-  const lower = normalizeKnownFoodTypos(message.toLowerCase());
+// Consume specific phrases before broad detectors can turn "chicken noodle soup"
+// into chicken, or "oat milk latte" into oatmeal and milk.
+function extractCommonServings(text: string, message: string) {
   const items: ParsedFoodItem[] = [];
+  const serving = (pattern: RegExp, label: string, unit: string, defaultCount: number, grams: number,
+    calories: number, protein: number, carbs: number, fat: number) => {
+    const match = pattern.exec(text);
+    if (!match) return;
+    const prefix = text.slice(0, match.index);
+    if (/\b(?:no|without|skip|hold|minus)\s+(?:the\s+)?$/.test(prefix)) return;
+    const amount = prefix.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|three quarters?|an?)\s*(?:of\s+)?(?:an?\s+)?(cups?|slices?|oz|ounces?|grams?|g|tbsp|tablespoons?|tsp|teaspoons?|ml|fl oz|bowls?|handfuls?)?\s*(?:of\s+)?$/);
+    const countedFruit = label === 'Strawberries' && amount && !amount[2];
+    const stated = countedFruit ? 'strawberry' : normalizeQuantityUnit(amount?.[2]);
+    const quantity = amount && (stated || !/^an?$/.test(amount[1])) ? parseCount(amount[1]) : defaultCount;
+    const volume: Record<string, number> = { cup: 48, tbsp: 3, tsp: 1 };
+    let unsupported = false;
+    let factor = quantity;
+    if (countedFruit) factor *= 12 / grams;
+    else if (stated === 'g') factor /= grams;
+    else if (stated === 'oz') factor *= 28.35 / grams;
+    else if (stated && volume[stated] && volume[unit]) factor *= volume[stated] / volume[unit];
+    else if (stated && volume[stated] && unit === 'almond') factor *= volume[stated] / 48 * 143 / grams;
+    else if (stated && stated !== unit) {
+      unsupported = true;
+      factor = defaultCount;
+    }
+    const estimate = makeGenericEstimate({
+      key: match[0], label, quantity, unit: stated || unit,
+      calories: calories * factor, protein: protein * factor, carbs: carbs * factor, fat: fat * factor,
+      notes: unsupported
+        ? 'Please check the portion. I could not convert ' + stated + ' and used about ' + Math.round(factor * grams) + ' g instead.'
+        : 'Estimated using about ' + Math.round(factor * grams) + ' g of ' + label.toLowerCase() + '.',
+    }, message);
+    items.push({ ...estimate, normalizedGrams: factor * grams, confidence_label: unsupported ? 'Needs Review' : 'Estimated' });
+    text = prefix + ' | ' + text.slice(match.index + match[0].length);
+  };
+  serving(/\bchicken noodle soup\b/, 'Chicken noodle soup', 'cup', 1, 245, 120, 7, 14, 4);
+  serving(/\b(?:side|garden|green) salad\b/, 'Side salad', 'serving', 1, 100, 35, 2, 6, 0.5);
+  serving(/\b(?:oat milk lattes?|lattes? with oat milk)\b/, 'Oat milk latte', 'latte', 1, 355, 145, 3, 20, 6);
+  serving(/\b(?:sliced |fresh |frozen )?strawberries\b/, 'Strawberries', 'cup', 1, 152, 49, 1, 12, 0.5);
+  serving(/\b(?:dry|uncooked) quinoa\b/, 'Dry quinoa', 'cup', 1, 170, 626, 24, 109, 10);
+  serving(/\b(?:cooked )?quinoa\b(?! salad)/, 'Cooked quinoa', 'cup', 1, 185, 222, 8.1, 39, 3.6);
+  serving(/\b(?:roasted |raw )?almonds\b/, 'Almonds', 'almond', 23, 1.22, 7.1, 0.26, 0.26, 0.61);
+  serving(/\b(?:firm )?tofu\b/, 'Tofu', 'oz', 4, 28.35, 41, 4.4, 0.8, 2.5);
+  serving(/\bmixed (?:vegetables|veggies)\b/, 'Mixed vegetables', 'cup', 1, 150, 75, 4, 15, 0.5);
+  if (/\bslices? (?:of )?(?:deli )?turkey\b/.test(text)) {
+    serving(/\b(?:deli )?turkey\b/, 'Deli turkey', 'slice', 1, 28, 30, 5, 1, 0.7);
+  }
+  serving(/\brye bread\b|(?<=\bon )rye\b/, 'Rye bread', 'slice', 2, 32, 83, 2.7, 15.5, 1.1);
+  serving(/(?<!honey )\bmustard\b(?! greens)/, 'Mustard', 'tsp', 1, 5, 3, 0.2, 0.3, 0.2);
+  return { items, text };
+}
+
+function estimateBroccoli(quantity: number, message: string) {
+  return makeGenericEstimate({
+    key: 'broccoli', label: 'Broccoli', quantity, unit: 'cup',
+    calories: 55 * quantity, protein: 4 * quantity, carbs: 11 * quantity,
+    fat: 0.5 * quantity, fiber: 5 * quantity, sugar: 2 * quantity, sodium: 60 * quantity,
+    sourceName: 'Broccoli common serving estimate',
+  }, message);
+}
+
+function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
+  const lower = normalizeKnownFoodTypos(message.toLowerCase());
+  const input = lower.replace(/\bstir[\s-]*fr(?:y|ies|ied)\b/g, 'stir');
+  const { items, text } = messageHasRestaurantCue(message) || messageHasPackagedBrandCue(message)
+    ? { items: [] as ParsedFoodItem[], text: input }
+    : extractCommonServings(normalizeQuantityNotation(normalizeLeadingDecimalText(input)), message);
+  const normalized = normalizeFoodText(items.length ? text : input);
   const countWordPattern = 'one|two|three|four|five|six|seven|eight|nine|ten';
   const readCountBefore = (pattern: string, fallback = 1) => {
     const match = normalized.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|${countWordPattern})\\s*x?\\s*${pattern}\\b`));
     return match ? parseCount(match[1] ?? '1') : fallback;
   };
   const readPortionQuantity = (foodPattern: string, fallback = 1) => {
+    const decimalPortion = normalizeQuantityNotation(lower).match(
+      new RegExp(`\\b(\\d+\\.\\d+)\\s+(?:of\\s+)?(?:a\\s+|an\\s+)?${foodPattern}\\b`),
+    );
+    if (decimalPortion) return parseCount(decimalPortion[1]);
+
     const fractionMatch = lower.match(new RegExp(`\\b(\\d+)\\s*/\\s*(\\d+)\\s+(?:of\\s+)?(?:a\\s+|an\\s+)?${foodPattern}\\b`));
     if (fractionMatch) {
       const numerator = Number(fractionMatch[1]);
@@ -2700,13 +2806,13 @@ function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/\beggs?\b/.test(normalized)) {
-    const quantity = readCountBefore('(?:(?:scrambled|fried|hard boiled|large|small|medium)\\s+)?eggs?', 1);
+    const quantity = readCountBefore('(?:(?:scrambled|fried|(?:hard )?boiled|large|small|medium)\\s+)?eggs?', 1);
     const isScrambled = /\bscrambled eggs?\b/.test(normalized);
     items.push(
       makeGenericEstimate(
         {
           key: 'eggs',
-          label: isScrambled ? 'Scrambled eggs' : 'Eggs',
+          label: isScrambled ? 'Scrambled eggs' : /\bboiled eggs?\b/.test(normalized) ? 'Boiled eggs' : 'Eggs',
           quantity,
           unit: quantity === 1 ? 'egg' : 'eggs',
           calories: quantity * 70,
@@ -3281,27 +3387,8 @@ function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/\b(?:broccoli|brocolli)\b/.test(normalized)) {
-    const quantity = readCountBefore('(?:cups?\\s+(?:of\\s+)?)?(?:broccoli|brocolli)', 1);
-    items.push(
-      makeGenericEstimate(
-        {
-          key: 'broccoli',
-          label: 'Broccoli',
-          quantity,
-          unit: 'cup',
-          calories: 55 * quantity,
-          protein: 4 * quantity,
-          carbs: 11 * quantity,
-          fat: 0.5 * quantity,
-          fiber: 5 * quantity,
-          sugar: 2 * quantity,
-          sodium: 60 * quantity,
-          sourceName: 'Broccoli common serving estimate',
-          sourceType: 'GENERIC_REFERENCE',
-        },
-        message,
-      ),
-    );
+    const quantity = readPortionQuantity('(?:cups?\\s+(?:of\\s+)?)?(?:broccoli|brocolli)');
+    items.push(estimateBroccoli(quantity, message));
   }
 
   if (/\bhash browns?\b/.test(normalized)) {
@@ -3671,9 +3758,9 @@ function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\brice\b/.test(normalized) && !/\brice cakes?\b/.test(normalized) && !/\bchipotle\b/.test(normalized)) {
     const leadingServing = parseLeadingServingFood(message);
-    const quantity = leadingServing?.unit === 'cup'
+    const quantity = leadingServing?.unit === 'cup' && /^(?:cooked |white |brown |steamed |jasmine |basmati )*rice\b/i.test(leadingServing.foodText)
       ? leadingServing.quantity
-      : readCountBefore('cups?\\s+(?:of\\s+)?(?:cooked\\s+)?(?:white\\s+)?rice|rice', 1);
+      : readPortionQuantity('(?:cups?\\s+(?:of\\s+)?)?(?:cooked\\s+)?(?:white\\s+)?rice');
     const label = /\bcooked\b/.test(normalized)
       ? /\bwhite\b/.test(normalized) ? 'Cooked white rice' : 'Cooked rice'
       : /\bwhite\b/.test(normalized) ? 'White rice' : 'Rice';
@@ -4457,7 +4544,7 @@ function knownItemsAlreadyHaveReliableBrandMatch(items: ParsedFoodItem[]) {
 }
 
 function parseExplicitServingMention(message: string) {
-  const normalized = normalizeLeadingDecimalText(normalizeKnownFoodTypos(message.toLowerCase()));
+  const normalized = normalizeQuantityNotation(normalizeLeadingDecimalText(normalizeKnownFoodTypos(message.toLowerCase())));
   const match = normalized.match(/\b(\d+(?:\.\d+)?|\.\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(g|grams?|oz|ounces?|cups?|tbsp|tablespoons?|tsp|teaspoons?|servings?|bars?|bottles?|cans?|burgers?|eggs?)\b/i);
   if (!match) return null;
   return {
@@ -4780,7 +4867,7 @@ function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodI
         food_name: cleanOriginalFoodName(message),
         original_user_text: message,
         source_type: 'AI_ESTIMATE',
-        source_name: 'Calorie Compass guarded fallback',
+        source_name: 'MacroMesh guarded fallback',
         confidence_label: 'Estimated',
         is_trusted: false,
         used_ai_fallback: true,
@@ -4803,7 +4890,7 @@ function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodI
           food_name: cleanOriginalFoodName(message),
           original_user_text: message,
           source_type: only.source_type === 'OFFICIAL_RESTAURANT' ? only.source_type : 'AI_ESTIMATE',
-          source_name: only.source_name ?? 'Calorie Compass guarded fallback',
+          source_name: only.source_name ?? 'MacroMesh guarded fallback',
           confidence_label: only.confidence_label ?? 'Estimated',
         },
       ];
@@ -9499,9 +9586,9 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     { pattern: /\bchives\b/, name: 'chives', unit: 'serving' },
     {
       pattern: /\bscrambled eggs?\b|\beggs?\b/,
-      name: (text) => /\bscrambled\b/.test(text) ? 'scrambled eggs' : 'eggs',
+      name: (text) => /\bscrambled\b/.test(text) ? 'scrambled eggs' : /\bboiled eggs?\b/.test(text) ? 'boiled eggs' : 'eggs',
       unit: 'egg',
-      quantity: (text) => readCountBeforeFromText(text, '(?:scrambled\\s+)?eggs?', 2),
+      quantity: (text) => readCountBeforeFromText(text, '(?:(?:scrambled|(?:hard )?boiled)\\s+)?eggs?', 2),
     },
     { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp' },
     { pattern: /\bsourdough toast\b/, name: 'sourdough toast', unit: 'slice' },
@@ -9533,10 +9620,11 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
         ? /\bwhite\b/.test(text) ? 'cooked white rice' : 'cooked rice'
         : /\bwhite\b/.test(text) ? 'white rice' : 'rice',
       unit: 'cup',
-      quantity: (text) => readFlexibleCountBeforeFromText(text, 'cups?\s+(?:of\s+)?(?:cooked\s+)?(?:white\s+)?rice', 1),
+      quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), 'cups?\\s+(?:of\\s+)?(?:cooked\\s+)?(?:white\\s+)?rice', 1),
       modifiers: (text) => /\bcooked\b/.test(text) ? ['preparation: cooked'] : [],
     },
-    { pattern: /\bbroccoli\b|\bbrocolli\b/, name: 'Broccoli', unit: 'serving' },
+    { pattern: /\bbroccoli\b|\bbrocolli\b/, name: 'Broccoli', unit: 'cup',
+      quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), 'cups?\\s+(?:of\\s+)?(?:broccoli|brocolli)', 1) },
     { pattern: /\bavocado\b/, name: 'avocado', unit: 'avocado', quantity: /\bhalf\s+(?:an?\s+)?avocado\b/.test(normalized) ? 0.5 : 1 },
     { pattern: /\bsalsa\b/, name: 'salsa', unit: 'serving' },
     { pattern: /\bsalmon\b/, name: 'salmon', unit: 'serving' },
@@ -10000,7 +10088,7 @@ async function generateAssistantReplyWithModel(args: Parameters<AssistantReplyGe
         {
           role: 'system',
           content: [
-            'You are Calorie Compass, a calm premium food logging assistant.',
+            'You are MacroMesh, a calm premium food logging assistant.',
             'Rewrite the draft into one concise, natural user-facing reply.',
             'Use the final app action exactly as truth. Do not invent foods, calories, or edits.',
             'Do not log anything new for recommendation, nutrition, clarification, rejection, casual, or unknown intents.',
@@ -10954,6 +11042,9 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
 function buildGuardrailFallbackEstimate(item: MealAssistantItem) {
   const modelEstimate = buildModelEstimateItem(item, 'Estimated from your description because no safe database match was available.');
   if (modelEstimate) return modelEstimate;
+  if (!item.brand && item.unit === 'cup' && /^broccoli$/i.test(item.name)) {
+    return estimateBroccoli(item.quantity, buildItemLookupText(item));
+  }
   const cleanItem = removeInternalGuardrailModifiers(item);
   const cleanLabel = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ').trim() || cleanItem.name;
   const fallback = buildReviewableFallbackEstimate(cleanLabel, [cleanItem]);
@@ -11965,6 +12056,15 @@ export async function runMealAssistant(
   }
 
   if (state.currentMealItems.length && !state.saved) {
+    const unresolvedCorrection = unresolvedServingCorrectionReply(workingInput.message, state.currentMealItems);
+    if (unresolvedCorrection) {
+      return finalizeResponse(buildDirectResponse({
+        intent: 'meal_review',
+        assistantReply: unresolvedCorrection,
+        nextState: state,
+        message: workingInput.message,
+      }), workingInput, context);
+    }
     const mutationOperations = extractHeuristicMutationOperations(workingInput.message, state);
     const servingEdit = mutationOperations.length <= 1
       ? findIdentityServingEdit(workingInput.message, state.currentMealItems)

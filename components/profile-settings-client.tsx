@@ -739,7 +739,8 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
 
           <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
             <p className="font-semibold text-slate-900">Privacy and data note</p>
-            <p className="mt-2 leading-6">Meal history, favorites, and profile values stay inside your Calorie Compass account data. Export gives you a JSON backup, and reset clears logged meals while keeping your profile, goals, and preferences.</p>
+            <p className="mt-2 leading-6">Export gives you a JSON backup. Reset clears logged meals and keeps your profile, goals and preferences. Resetting your history does not delete your account.</p>
+            <Link className="mt-2 inline-block underline" href="/privacy#data-collection">What MacroMesh collects and why</Link>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

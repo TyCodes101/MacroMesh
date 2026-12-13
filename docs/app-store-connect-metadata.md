@@ -1,13 +1,13 @@
-> **Superseded.** This draft describes an older "Calorie Compass" build. Use [`docs/app-store/LISTING.md`](app-store/LISTING.md) for App Store Connect.
+> **Superseded.** This draft describes an older build. Use [`docs/app-store/LISTING.md`](app-store/LISTING.md) for App Store Connect.
 
 # App Store Connect Metadata Draft
 
 Phase 4F prepares App Store/TestFlight copy and review-support material. This document is a draft for App Store Connect entry; it does not claim the native iOS app is ready for TestFlight or App Store submission.
 
 ## App identity
-- App name: `Calorie Compass`
+- App name: `MacroMesh`
 - Current bundle identifier placeholder: `com.caloriecompass.ios`
-- Current display name: `Calorie Compass`
+- Current display name: `MacroMesh`
 - Current version/build placeholders: `1.0` / `1`
 - Primary native mode: guest meal logging and meal history
 - Account state: native Sign in with Apple is scaffold-only and disabled
@@ -21,14 +21,14 @@ Phase 4F prepares App Store/TestFlight copy and review-support material. This do
 Use one subtitle only after screenshots and final positioning are reviewed in App Store Connect.
 
 ## Short description draft
-Calorie Compass helps you log meals, review nutrition estimates, and track daily progress with a simple native iOS experience.
+MacroMesh helps you log meals, review nutrition estimates, and track daily progress with a simple native iOS experience.
 
 ## Full app description draft
-Calorie Compass is a meal logging and nutrition tracking companion built around a conversational logger, review-before-save meal details, daily progress, meal history, and profile goals.
+MacroMesh is a meal logging and nutrition tracking companion built around a conversational logger, review-before-save meal details, daily progress, meal history, and profile goals.
 
 Use the app to describe a meal in natural language, review the estimated nutrition, save the meal, and keep an eye on daily calories and macros. Meal history and profile tools help you review what you logged and keep goals visible.
 
-Nutrition values are estimates for general information. Calorie Compass is not medical advice and does not replace a doctor, dietitian, or clinical nutrition plan. Verify critical nutrition information for allergies, medical diets, and health decisions.
+Nutrition values are estimates for general information. MacroMesh is not medical advice and does not replace a doctor, dietitian, or clinical nutrition plan. Verify critical nutrition information for allergies, medical diets, and health decisions.
 
 Native account sign-in is not available in this build. Guest mode remains the primary native path, and web account tools remain the fallback for account access, export, or deletion until native account flows are complete.
 
@@ -46,7 +46,7 @@ This build is intended for internal TestFlight review and manual QA preparation.
 - Native Sign in with Apple is not implemented in this build.
 - Premium/subscriptions are not implemented.
 - Guest mode remains the primary native path.
-- The app talks only to the Calorie Compass backend at the configured base URL.
+- The app talks only to the MacroMesh backend at the configured base URL.
 - No API keys, provider secrets, Apple private keys, telemetry SDKs, or crash-reporting SDKs are bundled in the iOS app.
 - Nutrition values are estimates for informational use and are not medical advice.
 - Account export/deletion is available through the web app today; native account/export/delete UX remains a blocker before public release.

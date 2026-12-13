@@ -1,8 +1,10 @@
 /**
- * Public contact and policy details shown on /privacy and /support and linked from the iOS app.
- * App Store Connect needs both URLs to be public, HTTPS, and reachable without signing in.
+ * Public policy details shared by the web pages linked from iOS.
  */
 export const SUPPORT_EMAIL = 'tylercoxoh@gmail.com';
 export const PRIVACY_POLICY_PATH = '/privacy';
 export const SUPPORT_PATH = '/support';
-export const POLICY_LAST_UPDATED = 'December 4, 2026';
+export const TERMS_PATH = '/terms';
+export const DATA_USE_PATH = '/privacy#data-collection';
+export const OPERATOR = 'Tyler, based in Ohio, United States';
+export const POLICY_LAST_UPDATED = 'December 12, 2026';

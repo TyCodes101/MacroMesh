@@ -1,6 +1,6 @@
 # Phase 6F No-Mac TestFlight Pipeline Plan
 
-Phase 6F defines a safe, manual, no-Mac path for archiving and uploading Calorie Compass to TestFlight from GitHub Actions macOS runners using Fastlane.
+Phase 6F defines a safe, manual, no-Mac path for archiving and uploading MacroMesh to TestFlight from GitHub Actions macOS runners using Fastlane.
 
 This does **not** claim TestFlight readiness and does **not** attempt a real upload. Upload is blocked until Apple-side setup and GitHub Secrets are configured by an authorized operator.
 

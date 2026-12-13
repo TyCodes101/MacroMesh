@@ -1,6 +1,6 @@
 # Day 1 TestFlight Execution Checklist
 
-Operator-focused checklist for the first Calorie Compass TestFlight execution day: Xcode archive, App Store Connect upload, internal TestFlight install, and first real iPhone QA session.
+Operator-focused checklist for the first MacroMesh TestFlight execution day: Xcode archive, App Store Connect upload, internal TestFlight install, and first real iPhone QA session.
 
 This checklist does **not** claim TestFlight readiness. Mark items complete only with real Mac/Xcode/App Store Connect/iPhone evidence.
 

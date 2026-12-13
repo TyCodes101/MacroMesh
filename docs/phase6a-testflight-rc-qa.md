@@ -1,11 +1,11 @@
 # Phase 6A TestFlight Release-Candidate QA Checklist
 
-Phase 6A prepares Calorie Compass for real simulator/device TestFlight release-candidate QA. This document is a QA prep artifact, not a TestFlight readiness claim. TestFlight readiness requires dated manual evidence from the intended Apple Developer account, signing setup, backend environment, simulator/device runs, and App Store Connect checks.
+Phase 6A prepares MacroMesh for real simulator/device TestFlight release-candidate QA. This document is a QA prep artifact, not a TestFlight readiness claim. TestFlight readiness requires dated manual evidence from the intended Apple Developer account, signing setup, backend environment, simulator/device runs, and App Store Connect checks.
 
 ## Scope Guardrails
 
 - Guest mode must remain available and unblocked.
-- Native Sign in with Apple must rely on backend-issued Calorie Compass sessions only.
+- Native Sign in with Apple must rely on backend-issued MacroMesh sessions only.
 - Client-provided identity, Apple display name, Apple email, or client user IDs must not be trusted for account ownership.
 - Premium/subscriptions are out of scope.
 - Telemetry SDKs are out of scope.
@@ -53,7 +53,7 @@ Record this before each run:
 - From Profile, tap Continue with Apple.
 - Cancel the Apple sheet and confirm guest mode remains available.
 - Complete Apple sign-in with a test Apple ID.
-- Confirm the app does not mark the user signed in until the backend returns a server-issued Calorie Compass session.
+- Confirm the app does not mark the user signed in until the backend returns a server-issued MacroMesh session.
 - Confirm the stored session is the backend session token envelope, not the Apple identity token.
 - Confirm subsequent backend requests use the backend bearer session.
 - Confirm failed Apple token/backend responses keep the user in guest mode with useful failure copy.

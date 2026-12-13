@@ -1,5 +1,5 @@
 // AuthSession.swift
-// Calorie Compass iOS - Phase 5 native authentication scaffold
+// MacroMesh iOS - Phase 5 native authentication scaffold
 //
 // This file defines native auth/session architecture only. It does not implement
 // the real Sign in with Apple authorization UI yet.

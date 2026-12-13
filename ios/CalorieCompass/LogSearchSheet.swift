@@ -27,25 +27,21 @@ struct FoodSearchSheet: View {
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        NavigationView {
-            VStack(alignment: .leading, spacing: 14) {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     TextField(logTitle: "Search foods", text: $query)
                         .textFieldStyle(LogToolTextFieldStyle())
                         .submitLabel(.search)
-                        .onSubmit(search)
+                        .onSubmit(submitSearch)
                         .onChange(of: query) { _, newValue in
                             scheduleSearch(for: newValue)
                         }
                         .focused($searchFocused)
                         .accessibilityLabel("Search foods")
-                    Button(action: search) {
-                        if isLoading {
-                            ProgressView().tint(MacroMeshTokens.onAccent)
-                        } else {
-                            Image(systemName: "magnifyingglass")
-                                .font(.headline.weight(.semibold))
-                        }
+                    Button(action: submitSearch) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.headline.weight(.semibold))
                     }
                     .buttonStyle(LogToolButtonStyle.primary)
                     .frame(width: 54)
@@ -77,7 +73,7 @@ struct FoodSearchSheet: View {
                     }
                 }
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: results.isEmpty ? 10 : 0) {
                         if isLoading {
                             ProgressView("Searching foods")
                                 .frame(maxWidth: .infinity, minHeight: 120)
@@ -113,9 +109,11 @@ struct FoodSearchSheet: View {
                                 onSelect(result)
                                 dismiss()
                             }
+                            Divider()
                         }
                     }
                 }
+                .scrollDismissesKeyboard(.immediately)
                 .accessibilityIdentifier("Food search results")
                 if results.isEmpty && !isLoading && (submittedQuery.isEmpty || errorMessage != nil) {
                     Button("Quick Add Calories/Macros") {
@@ -147,22 +145,28 @@ struct FoodSearchSheet: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
     }
 
+    private func submitSearch() {
+        guard canSearch else { return }
+        searchFocused = false
+        search()
+    }
+
     private func scheduleSearch(for rawQuery: String) {
         debounceWorkItem?.cancel()
         let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else {
-            requestID = UUID()
-            searchTask?.cancel()
-            searchTask = nil
-            inFlightQuery = nil
-            submittedQuery = ""
-            results = []
-            message = nil
-            clarificationQuestion = nil
-            errorMessage = nil
-            isLoading = false
-            return
-        }
+        guard trimmed != inFlightQuery, trimmed != submittedQuery || results.isEmpty else { return }
+        // Invalidate the previous query immediately, including during debounce.
+        requestID = UUID()
+        searchTask?.cancel()
+        searchTask = nil
+        inFlightQuery = nil
+        submittedQuery = ""
+        results = []
+        message = nil
+        clarificationQuestion = nil
+        errorMessage = nil
+        isLoading = trimmed.count >= 2
+        guard isLoading else { return }
         let workItem = DispatchWorkItem { search() }
         debounceWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: workItem)
@@ -182,7 +186,7 @@ struct FoodSearchSheet: View {
         isLoading = true
         errorMessage = nil
         clarificationQuestion = nil
-        message = "Searching verified sources, custom foods, recents, and favorites..."
+        message = nil
         searchTask = BackendService.searchFoods(query: trimmed) { result in
             DispatchQueue.main.async {
                 guard requestID == currentRequestID else { return }
@@ -194,11 +198,9 @@ struct FoodSearchSheet: View {
                     results = response.results
                     clarificationQuestion = response.clarificationQuestion
                     let quietlyCorrected = response.normalizedQuery.caseInsensitiveCompare(trimmed) != .orderedSame
-                    message = response.results.isEmpty
-                        ? nil
-                        : quietlyCorrected
-                            ? "Showing results for \(response.normalizedQuery)."
-                            : "\(response.results.count) result\(response.results.count == 1 ? "" : "s") for \(response.normalizedQuery)."
+                    message = quietlyCorrected && !response.results.isEmpty
+                        ? "Showing results for \(response.normalizedQuery)."
+                        : nil
                     lastFailedQuery = nil
                     let announcement = response.clarificationQuestion
                         ?? "Found \(response.results.count) food result\(response.results.count == 1 ? "" : "s")"
@@ -246,55 +248,70 @@ struct FoodSearchResultRow: View {
     let result: FoodSearchResult
     let action: () -> Void
 
+    @State private var showingDetails = false
+
     var body: some View {
-        Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                if !dynamicTypeSize.isAccessibilitySize { FoodAvatar(name: result.name) }
+        let stacked = dynamicTypeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 0) {
+                Button(action: action) {
+                    layout {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(result.name)
+                                .font(.subheadline.weight(.semibold))
+                            Text(servingSummary)
+                                .font(.caption)
+                                .foregroundStyle(MacroMeshTokens.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: stacked ? .leading : .trailing, spacing: 3) {
+                            Text("\(result.calories.displayWhole) cal")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                            FoodTrustBadge(presentation: trustPresentation)
+                        }
+                    }
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(accessibilityText)
+                Button {
+                    showingDetails.toggle()
+                } label: {
+                    Image(systemName: showingDetails ? "info.circle.fill" : "info.circle")
+                        .foregroundStyle(MacroMeshTokens.accent)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(showingDetails ? "Hide details for \(result.name)" : "Show details for \(result.name)")
+            }
+            .buttonStyle(.plain)
+            if showingDetails {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(result.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MacroMeshTokens.textPrimary)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                    }
-                    Text("\(result.servingQuantity.cleanServingQuantity) \(result.servingUnit) | \(result.calories.displayWhole) cal")
-                        .font(.caption)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                    HStack(spacing: 6) {
-                        FoodTrustBadge(presentation: trustPresentation)
-                    }
+                    Text("\(result.protein.displayWhole)g protein · \(result.carbs.displayWhole)g carbs · \(result.fat.displayWhole)g fat")
                     Text(trustPresentation.explanation)
-                        .font(.caption2)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("\(result.protein.displayWhole)g protein | \(result.carbs.displayWhole)g carbs | \(result.fat.displayWhole)g fat")
-                        .font(.caption2)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
                     if let reason = result.reason, !reason.isEmpty {
                         Text(reason)
-                            .font(.caption2)
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                            .lineLimit(2)
                     }
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                .font(.caption)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibilityText)
+        .padding(.vertical, 8)
     }
 
-    private var subtitle: String? {
-        result.restaurant ?? result.brand ?? result.sourceName
+    private var servingSummary: String {
+        let quantity = result.servingQuantity.formatted(.number.precision(.fractionLength(0...3)))
+        let portion = "\(quantity) \(result.servingUnit)"
+        guard let subtitle = result.restaurant ?? result.brand ?? result.sourceName,
+              !subtitle.isEmpty, !result.name.localizedCaseInsensitiveContains(subtitle) else { return portion }
+        return "\(portion) · \(subtitle)"
     }
 
     private var trustPresentation: FoodTrustPresentation {
@@ -315,7 +332,7 @@ struct FoodSearchResultRow: View {
     private var accessibilityText: String {
         var parts = [
             "Review \(result.name)",
-            "\(result.servingQuantity.cleanServingQuantity) \(result.servingUnit)",
+            servingSummary,
             "\(result.calories.displayWhole) calories",
             trustPresentation.badge,
             trustPresentation.explanation

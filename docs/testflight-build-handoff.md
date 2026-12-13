@@ -7,7 +7,7 @@ This handoff documents the Mac/Xcode steps needed to create a TestFlight candida
 The person performing this handoff needs:
 
 - Apple Developer Program access for the target team.
-- App Store Connect access for Calorie Compass.
+- App Store Connect access for MacroMesh.
 - Permission to manage identifiers, signing, capabilities, and TestFlight builds.
 - Access to production/staging backend configuration values.
 - Access to final app icon/source assets.

@@ -21,7 +21,7 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(query.waitForExistence(timeout: 10))
         query.tap()
         query.typeText("chicken")
-        let result = app.staticTexts["Chicken bowl and yogurt"]
+        let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Review Chicken bowl and yogurt,")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 10))
         let keyboardTutorial = app.buttons["Continue"].firstMatch
         if keyboardTutorial.isHittable { keyboardTutorial.tap() }

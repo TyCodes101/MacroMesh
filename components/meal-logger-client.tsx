@@ -33,6 +33,7 @@ import {
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { RecentMealQuickLog } from '@/lib/history';
 import { detectLoggerCommand } from '@/lib/logger-intent';
+import { scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 
 import {
   getConfidenceCopy,
@@ -1312,9 +1313,34 @@ export function MealLoggerClient({
   }
 
   function updateItem(index: number, key: keyof ParsedFoodItem, value: string | number | null) {
+    const quantity = key === 'quantity' ? Number(value) : null;
+    if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0 || quantity === items[index]?.quantity)) return;
+
     markDraftChanged();
     const nextItems = items.map((item, itemIndex) => {
       if (itemIndex !== index) return item;
+
+      if (quantity !== null) {
+        const servingUnit = item.unit.trim() || 'serving';
+        const scaled = scaleNutritionItemOnce(item, {
+          requestedQuantity: quantity,
+          requestedUnit: servingUnit,
+          providerServingQuantity: item.quantity,
+          providerServingUnit: servingUnit,
+        });
+        if (!scaled) return { ...item, quantity };
+
+        const factor = quantity / item.quantity;
+        const basis = item.nutrition_basis;
+        return {
+          ...scaled,
+          unit: item.unit,
+          userUnit: item.unit,
+          normalizedGrams: item.normalizedGrams == null ? item.normalizedGrams : item.normalizedGrams * factor,
+          normalizedOunces: item.normalizedOunces == null ? item.normalizedOunces : item.normalizedOunces * factor,
+          nutrition_basis: basis && { ...basis, scale_factor: basis.scale_factor * factor },
+        };
+      }
 
       const isText = ['food_name', 'unit', 'notes', 'source_name', 'source_type', 'catalog_food_id'].includes(key);
       return {
@@ -1445,6 +1471,10 @@ export function MealLoggerClient({
                     <span>Remembers repeats</span>
                   </div>
                 </div>
+                <p className="text-xs leading-5 text-slate-600">
+                  Sending a message can share your text and meal context with OpenAI before you save.{' '}
+                  <Link className="underline" href="/privacy#data-collection">How your data is used</Link>
+                </p>
                 <div className="logger-demo-card" aria-label="Sample interaction">
                   <div className="logger-demo-user">half a Chipotle chicken bowl and a Fairlife shake</div>
                   <div className="logger-demo-assistant">I’ll split the bowl serving, keep the branded shake separate, and show verification before you save.</div>
@@ -1695,7 +1725,13 @@ export function MealLoggerClient({
                 />
                 <button
                   type="button"
-                  onClick={submitComposer}
+                  onPointerDown={(event) => {
+                    if (composerRef.current === document.activeElement) event.preventDefault();
+                  }}
+                  onClick={() => {
+                    submitComposer();
+                    composerRef.current?.blur();
+                  }}
                   disabled={!canSend}
                   className="chat-send-button"
                   aria-label={clarifyingQuestion ? 'Send clarification' : 'Send meal'}

@@ -446,6 +446,13 @@ function conflictsWithPreparationOrContext(query: string, result: FoodSearchResu
     return true;
   }
 
+  // Plural matching can find plant milk for the whole food ("almonds", "oats").
+  if (/\b(?:almonds?|oats?|cashews?|coconuts?)\b/.test(normalizedQuery)
+    && /\b(?:almond|oat|cashew|coconut) milk\b/.test(candidate)
+    && !/\b(?:milk|latte|shake|coffee|cappuccino|macchiato)\b/.test(normalizedQuery)) {
+    return true;
+  }
+
   const conflicts: Array<{ requested: RegExp; rejected: RegExp }> = [
     { requested: /\braw\b/, rejected: /\b(?:cooked|grilled|fried|roasted|baked)\b/ },
     { requested: /\b(?:uncooked|dry)\b/, rejected: /\b(?:cooked|grilled|fried|steamed)\b/ },

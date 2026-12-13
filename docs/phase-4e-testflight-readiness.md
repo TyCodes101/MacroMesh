@@ -11,7 +11,7 @@ Phase 4E prepares the native iOS app for simulator and real-device QA. It does n
 - No telemetry or crash-reporting SDK is bundled.
 
 ## iOS project configuration audit
-- App display name: `Calorie Compass`.
+- App display name: `MacroMesh`.
 - Bundle identifier: `com.caloriecompass.ios`; still a placeholder until the App Store Connect record is final.
 - Version/build: `MARKETING_VERSION = 1.0`, `CURRENT_PROJECT_VERSION = 1`.
 - Deployment target: iOS `17.0`.
@@ -46,7 +46,7 @@ Phase 4E prepares the native iOS app for simulator and real-device QA. It does n
 - Create or select the final App Store Connect app record.
 - Replace placeholder bundle id if needed before upload.
 - Set the Apple Developer Team and confirm archive signing.
-- Replace all placeholder app icon slots with original Calorie Compass artwork, including the 1024x1024 marketing icon.
+- Replace all placeholder app icon slots with original MacroMesh artwork, including the 1024x1024 marketing icon.
 - Capture clean screenshots for Today, Log, meal review, History, meal detail, Profile, and one offline/session state.
 - Prepare review notes that say native Sign in with Apple is not implemented in this build.
 - Upload internal TestFlight builds only after archive succeeds locally on macOS.

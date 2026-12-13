@@ -97,9 +97,9 @@ export function MealReviewPanel({
               <span className="logger-review-trust-dot" aria-hidden="true" />
               <span>Review before save</span>
             </div>
-            <span>{trustSummary.coverageSummary}</span>
-            <span>{trustSummary.estimatedSummary}</span>
-            <span>{confidence.description}</span>
+            <span>{trustSummary.totalCount
+              ? `${trustSummary.trustedCount} matched · ${trustSummary.estimatedCount} estimated`
+              : confidence.description}</span>
           </div>
 
           <div className="space-y-2">
@@ -157,7 +157,24 @@ export function MealReviewPanel({
                         </label>
                         <label className="space-y-2 text-xs text-slate-500">
                           <span>Quantity</span>
-                          <input type="number" step="0.1" value={item.quantity} onChange={(event) => onUpdateItem(index, 'quantity', event.target.value)} className="app-input px-3 py-2 text-sm" />
+                          <input
+                            key={item.quantity}
+                            type="number"
+                            step="0.1"
+                            defaultValue={item.quantity}
+                            onBlur={({ currentTarget }) => {
+                              const quantity = currentTarget.valueAsNumber;
+                              if (!Number.isFinite(quantity) || quantity <= 0) {
+                                currentTarget.value = String(item.quantity);
+                                return;
+                              }
+                              onUpdateItem(index, 'quantity', quantity);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') event.currentTarget.blur();
+                            }}
+                            className="app-input px-3 py-2 text-sm"
+                          />
                         </label>
                         <label className="space-y-2 text-xs text-slate-500">
                           <span>Unit</span>

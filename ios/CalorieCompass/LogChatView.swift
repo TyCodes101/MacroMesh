@@ -1,6 +1,6 @@
 //
 //  LogChatView.swift
-//  CalorieCompass
+//  MacroMesh
 //
 //  Native chat logger main view for Phase 2A
 //
@@ -291,6 +291,8 @@ struct LogChatView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var showFavorites = false
+    @State private var replyPreviews: [Int: String] = [:]
     @State private var messages: [MealAssistantTranscriptMessage] = []
     @State private var inputText = ""
     @State private var isLoading = false
@@ -321,17 +323,14 @@ struct LogChatView: View {
     @State private var swapTarget: MealItem?
     @State private var saveError: String? = nil
     @State private var saveAttempt: (signature: String, key: String)?
-    @State private var composerHeight: CGFloat = 0
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
     private let showingOnboarding: Bool
     private let onMealSaved: () -> Void
     private let bottomAnchorID = "meal-log-bottom-anchor"
+    private let typingAnchorID = "meal-log-typing"
     private let reviewCardAnchorID = "meal-review-card-anchor"
     private let reviewSaveErrorAnchorID = "meal-review-save-error-anchor"
-    private let composerContentGap: CGFloat = 20
-    private var contentBottomPadding: CGFloat { max(32, composerHeight + composerContentGap) }
-
     init(
         previewMessages: [MealAssistantTranscriptMessage] = [],
         previewReviewItems: [MealItem] = [],
@@ -350,27 +349,26 @@ struct LogChatView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                MacroMeshTokens.groupedBackground.ignoresSafeArea()
+                MacroMeshTokens.background.ignoresSafeArea()
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
                             OfflineStatusBanner()
                             if messages.isEmpty && !showReviewCard {
-                                if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
-                                    setupExamples
-                                }
                                 logStart
                             }
                             NutritionDisclaimerView()
-                            ForEach(Array(messages.enumerated()), id: \.offset) { _, msg in
-                                ChatBubble(role: msg.role, text: msg.text)
+                            ForEach(Array(messages.enumerated()), id: \.offset) { index, msg in
+                                ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
+                                    .id(index)
                             }
                             if isLoading {
                                 AssistantTypingCard()
+                                    .id(typingAnchorID)
                             }
                             if showReviewCard {
                                 MealReviewCard(items: $reviewItems, onFindExact: { swapTarget = $0 })
-                                    .disabled(isSavingMeal)
+                                    .disabled(isSavingMeal || isLoading)
                                     .id(reviewCardAnchorID)
                                     .onChange(of: reviewItems) { _, nextItems in
                                         syncActiveMealItems(nextItems)
@@ -380,7 +378,7 @@ struct LogChatView: View {
                                     showSaveRecipe = true
                                 }
                                 .buttonStyle(SecondaryCTAButtonStyle())
-                                .disabled(isSavingRecipe || reviewItems.isEmpty)
+                                .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
                                 if let recipeStatus {
                                     Text(recipeStatus)
                                         .font(.caption)
@@ -388,9 +386,10 @@ struct LogChatView: View {
                                 }
                                 if let saveError {
                                     InlineRecoveryCard(message: saveError) { saveMeal(items: reviewItems) }
+                                        .disabled(hasUnsentText || isLoading || isSavingMeal)
                                         .id(reviewSaveErrorAnchorID)
                                 }
-                                if let suggestion = learnedSuggestion {
+                                if !isLoading && !isSavingMeal, let suggestion = learnedSuggestion {
                                     LearnedMealSuggestionCard(
                                         suggestion: suggestion,
                                         onAdd: { addLearnedSuggestion(suggestion) },
@@ -406,6 +405,7 @@ struct LogChatView: View {
                             }
                             if let error, !showReviewCard || saveError == nil {
                                 InlineRecoveryCard(message: error, retry: retryFailedMessage)
+                                    .disabled(isSavingMeal || (hasUnsentText && inputText.trimmingCharacters(in: .whitespacesAndNewlines) != retryMessage))
                             }
                             Color.clear
                                 .frame(height: 1)
@@ -413,29 +413,32 @@ struct LogChatView: View {
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 12)
-                        .padding(.bottom, contentBottomPadding)
+                        .padding(.bottom, 12)
                     }
-                    .onChange(of: messages.count) { _, _ in scrollToLatest(proxy) }
-                    .onChange(of: isLoading) { _, _ in scrollToLatest(proxy) }
-                    .onChange(of: showReviewCard) { _, _ in scrollToLatest(proxy) }
-                    .onChange(of: saveError) { _, message in
-                        guard message != nil else { return }
-                        DispatchQueue.main.async {
-                            withAnimation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion)) {
-                                proxy.scrollTo(reviewSaveErrorAnchorID, anchor: .center)
-                            }
+                    .task(id: scrollTarget) {
+                        let target = scrollTarget
+                        await Task.yield()
+                        guard !Task.isCancelled, target == scrollTarget else { return }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                            scroll(to: target, using: proxy)
                         }
                     }
-                    .safeAreaInset(edge: .bottom, spacing: 0) { composer }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if showReviewCard { reviewActions }
+                        VStack(spacing: 0) {
+                            if showReviewCard && !mealInputFocused && !isLoading { reviewActions }
+                            composer.disabled(isSavingMeal)
+                        }
                     }
                 }
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if showReviewCard && dynamicTypeSize.isAccessibilitySize {
+                if mealInputFocused {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { mealInputFocused = false }
+                    }
+                } else if showReviewCard && !isLoading && dynamicTypeSize.isAccessibilitySize {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Cancel", action: discardActiveMeal)
                             .disabled(isSavingMeal)
@@ -502,7 +505,7 @@ struct LogChatView: View {
                 switch sheet {
                 case .foodSearch:
                     FoodSearchSheet { result in
-                        reviewSearchResult(result, assistantText: "Found \(result.name). Review the serving before saving.")
+                        reviewSearchResult(result, assistantText: "I found \(result.name).")
                     } onQuickAdd: {
                         activeSheet = .quickAdd(barcode: nil)
                     } onCreateCustomFood: { name in
@@ -518,7 +521,7 @@ struct LogChatView: View {
                     }
                 case .barcode(let prefersCamera):
                     BarcodeLookupSheet(prefersCamera: prefersCamera) { result in
-                        reviewSearchResult(result, source: .barcode, assistantText: "Found \(result.name) from barcode lookup. Review before saving.")
+                        reviewSearchResult(result, source: .barcode, assistantText: "That barcode matches \(result.name).")
                     } onCreateCustomFood: { barcode in
                         activeSheet = .customFood(barcode: barcode)
                     } onQuickAdd: { barcode in
@@ -539,12 +542,12 @@ struct LogChatView: View {
                             rawText: "Manual Quick Add",
                             sourceReusableMealId: nil,
                             source: .quickAdd,
-                            assistantText: "Manual Quick Add is ready. Review it before saving."
+                            assistantText: "Here’s what you entered."
                         )
                     }
                 case .customFood(let barcode, let name):
                     CustomFoodEditorSheet(initialBarcode: barcode, initialName: name) { result in
-                        reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Review it before adding to your log.")
+                        reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Add it to this meal?")
                         loadReusableMeals()
                     }
                 case .aiConsent:
@@ -576,7 +579,7 @@ struct LogChatView: View {
                             rawText: item.food_name,
                             sourceReusableMealId: nil,
                             source: .label,
-                            assistantText: "\(item.food_name) from the package label. Check the servings before saving."
+                            assistantText: "Here’s what I read on the label."
                         )
                     } onQuickAdd: {
                         activeSheet = .quickAdd(barcode: barcode)
@@ -593,8 +596,8 @@ struct LogChatView: View {
                             sourceReusableMealId: nil,
                             source: .restaurantMenu,
                             assistantText: dish.isOfficial
-                                ? "\(dish.name) uses official nutrition. Review it before saving."
-                                : "\(dish.name) is an estimate from the menu. Check the portion before saving."
+                                ? "\(dish.name) uses the restaurant’s numbers."
+                                : "\(dish.name) is an estimate. Does the portion look right?"
                         )
                     }
                 }
@@ -603,40 +606,62 @@ struct LogChatView: View {
     }
 
     private var logStart: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
-            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-                Text("Log a meal")
-                    .font(MacroMeshTokens.TypeStyle.title)
-                    .foregroundStyle(MacroMeshTokens.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(sessionStore.state.isPreparingSession
-                     ? "Setting up your guest session. You can type now and send in a moment."
-                     : "Review each item before saving.")
-                    .font(MacroMeshTokens.TypeStyle.callout)
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                    Text("What did you have?")
+                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                        .foregroundStyle(MacroMeshTokens.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Spacer(minLength: 0)
+                if dynamicTypeSize < .xxLarge {
+                    CitrusMark()
+                }
+            }
+            .padding(.top, 6)
+
+            if sessionStore.state.isPreparingSession {
+                Text("You can type while I get things ready.")
                     .foregroundStyle(MacroMeshTokens.textSecondary)
+            }
+            if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
+                setupExamples
             }
             quickRepeatSection
         }
     }
 
     private var setupExamples: some View {
-        AppCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Try an example").font(.headline)
-                    Spacer()
-                    Button("Dismiss") { showSetupExamples = false }
-                        .frame(minHeight: 44)
-                }
-                ForEach(["2 eggs and toast", "Chipotle chicken bowl", "Greek yogurt with berries"], id: \.self) { example in
-                    Button(example) {
-                        showSetupExamples = false
-                        NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: example)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Try an example").font(.headline)
+                Spacer()
+                Button("Dismiss") { showSetupExamples = false }
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+            }
+            ForEach(["2 eggs and toast", "Chipotle chicken bowl", "Greek yogurt with berries"], id: \.self) { example in
+                Divider()
+                Button {
+                    showSetupExamples = false
+                    NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: example)
+                } label: {
+                    HStack {
+                        Text(example)
+                        Spacer()
+                        Image(systemName: "arrow.up.left").accessibilityHidden(true)
                     }
                     .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
             }
         }
+        .tint(MacroMeshTokens.accent)
     }
 
     private var reviewActions: some View {
@@ -659,7 +684,7 @@ struct LogChatView: View {
                 }
             }
             .buttonStyle(LogToolButtonStyle.primary)
-            .disabled(isSavingMeal || isLoading || reviewItems.isEmpty)
+            .disabled(isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
         }
         .padding(.horizontal, MacroMeshTokens.Space.md)
         .padding(.vertical, MacroMeshTokens.Space.xs)
@@ -668,14 +693,15 @@ struct LogChatView: View {
 
     private var composer: some View {
         VStack(spacing: MacroMeshTokens.Space.xxs) {
-            composerTools
+            if !mealInputFocused { composerTools.disabled(isLoading) }
             if aiConsent == .denied {
                 Button("Log without AI") { activeSheet = .foodSearch }
                     .buttonStyle(PrimaryCTAButtonStyle())
             } else {
                 HStack(spacing: MacroMeshTokens.Space.xs) {
+                    if mealInputFocused { compactTools }
                     TextField(
-                        logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : "Describe what you ate",
+                        logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : (showReviewCard ? "Add or change something…" : "Describe what you ate"),
                         text: $inputText
                     )
                         .textFieldStyle(.plain)
@@ -690,18 +716,12 @@ struct LogChatView: View {
                         .accessibilityLabel("Meal description")
 
                     Button { sendMessage() } label: {
-                        Group {
-                            if isLoading {
-                                ProgressView().tint(MacroMeshTokens.onAccent)
-                            } else {
-                                Image(systemName: "arrow.up")
-                                    .font(.headline.weight(.bold))
-                            }
-                        }
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(MacroMeshTokens.onAccent)
-                        .background(MacroMeshTokens.accent, in: Circle())
-                        .opacity(composerSendDisabled ? 0.4 : 1)
+                        Image(systemName: "arrow.up")
+                            .font(.headline.weight(.bold))
+                            .frame(width: 44, height: 44)
+                            .foregroundStyle(MacroMeshTokens.onAccent)
+                            .background(MacroMeshTokens.accent, in: Circle())
+                            .opacity(composerSendDisabled ? 0.4 : 1)
                     }
                     .buttonStyle(.plain)
                     .disabled(composerSendDisabled)
@@ -717,16 +737,14 @@ struct LogChatView: View {
         .background {
             if dynamicTypeSize.isAccessibilitySize || reduceTransparency { MacroMeshTokens.groupedBackground }
         }
-        .background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: ComposerHeightPreferenceKey.self, value: proxy.size.height)
-            }
-        }
-        .onPreferenceChange(ComposerHeightPreferenceKey.self) { composerHeight = $0 }
+    }
+
+    private var hasUnsentText: Bool {
+        !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var composerSendDisabled: Bool {
-        isLoading || sessionStore.state.isActionBlocked || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        isLoading || isSavingMeal || sessionStore.state.isActionBlocked || !hasUnsentText
     }
 
     @ViewBuilder
@@ -741,21 +759,61 @@ struct LogChatView: View {
         }
     }
 
+    private var mealTypeChoices: some View {
+        ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
+            Button {
+                selectMealType(mealType)
+            } label: {
+                if mealType == selectedMealType {
+                    Label(mealType.capitalized, systemImage: "checkmark")
+                } else {
+                    Text(mealType.capitalized)
+                }
+            }
+            .accessibilityLabel("Set meal type to \(mealType)")
+        }
+    }
+
+    @ViewBuilder
+    private var moreFoodTools: some View {
+        Button(LogToolCatalog.foodToolTitles[1], systemImage: "barcode") {
+            activeSheet = .barcode(prefersCamera: false)
+        }
+        Button(LogToolCatalog.foodToolTitles[2], systemImage: "plus.circle") {
+            activeSheet = .quickAdd(barcode: nil)
+        }
+        Button(LogToolCatalog.foodToolTitles[3], systemImage: "fork.knife") {
+            activeSheet = .customFood(barcode: nil)
+        }
+        Button(LogToolCatalog.cameraToolTitles[2], systemImage: "menucard") {
+            activeSheet = .restaurantMenu
+        }
+    }
+
+    private var compactTools: some View {
+        Menu {
+            Menu(selectedMealType.capitalized) { mealTypeChoices }
+            Button(LogToolCatalog.foodToolTitles[0], systemImage: "magnifyingglass") {
+                activeSheet = .foodSearch
+            }
+            Button(LogToolCatalog.cameraToolTitles[0], systemImage: "barcode.viewfinder") {
+                activeSheet = .barcode(prefersCamera: true)
+            }
+            Button(LogToolCatalog.cameraToolTitles[1], systemImage: "camera") {
+                activeSheet = .nutritionLabel()
+            }
+            moreFoodTools
+        } label: {
+            LogActionGlyph(icon: "plus.circle")
+        }
+        .accessibilityLabel("Meal type and food tools")
+        .disabled(isLoading)
+    }
+
     private var composerTools: some View {
         HStack(spacing: 0) {
             Menu {
-                ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
-                    Button {
-                        selectMealType(mealType)
-                    } label: {
-                        if mealType == selectedMealType {
-                            Label(mealType.capitalized, systemImage: "checkmark")
-                        } else {
-                            Text(mealType.capitalized)
-                        }
-                    }
-                    .accessibilityLabel("Set meal type to \(mealType)")
-                }
+                mealTypeChoices
             } label: {
                 Group {
                     if dynamicTypeSize.isAccessibilitySize {
@@ -788,18 +846,7 @@ struct LogChatView: View {
                 activeSheet = .nutritionLabel()
             }
             Menu {
-                Button(LogToolCatalog.foodToolTitles[1], systemImage: "barcode") {
-                    activeSheet = .barcode(prefersCamera: false)
-                }
-                Button(LogToolCatalog.foodToolTitles[2], systemImage: "plus.circle") {
-                    activeSheet = .quickAdd(barcode: nil)
-                }
-                Button(LogToolCatalog.foodToolTitles[3], systemImage: "fork.knife") {
-                    activeSheet = .customFood(barcode: nil)
-                }
-                Button(LogToolCatalog.cameraToolTitles[2], systemImage: "menucard") {
-                    activeSheet = .restaurantMenu
-                }
+                moreFoodTools
             } label: {
                 LogActionGlyph(icon: "ellipsis")
             }
@@ -814,25 +861,35 @@ struct LogChatView: View {
     }
 
     private var quickRepeatSection: some View {
-        let favorites = Array(favoriteMeals.prefix(4))
-        let recents = Array(recentMeals.prefix(4))
-        let frequent = Array(recentMeals.dropFirst(4).prefix(4))
-
+        let hasBoth = !recentMeals.isEmpty && !favoriteMeals.isEmpty
+        let favorites = recentMeals.isEmpty || (hasBoth && showFavorites)
+        let meals = favorites ? favoriteMeals : recentMeals
         return VStack(alignment: .leading, spacing: 8) {
-            if favorites.isEmpty && recents.isEmpty {
-                Text("Recent, frequent, and favorite foods will appear here after you log a few meals.")
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-            } else {
-                QuickMealRail(title: "Recently logged", emptyText: "No recent meals yet.", meals: recents, label: "Recent") { meal in
-                    reviewReusableMeal(meal, label: "recent")
+            if !meals.isEmpty {
+                if hasBoth {
+                    Picker("Repeat a meal", selection: $showFavorites) {
+                        Text("Recent").tag(false)
+                        Text("Favorites").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } else {
+                    Text(favorites ? "Favorites" : "Recently logged").font(.headline)
                 }
-                QuickMealRail(title: "Frequently logged", emptyText: "Frequent foods build as you log.", meals: frequent, label: "Frequent") { meal in
-                    reviewReusableMeal(meal, label: "frequent")
+                ForEach(meals.prefix(8)) { meal in
+                    QuickRepeatMealButton(meal: meal) {
+                        reviewReusableMeal(meal, label: favorites ? "favorite" : "recent")
+                    }
+                    Divider()
                 }
-                QuickMealRail(title: "Favorites", emptyText: "Save favorites from meal review.", meals: favorites, label: "Favorite") { meal in
-                    reviewReusableMeal(meal, label: "favorite")
+            } else if !showSetupExamples || aiConsent == .denied {
+                Button {
+                    activeSheet = .foodSearch
+                } label: {
+                    Label("Search foods", systemImage: "magnifyingglass")
+                        .font(.headline)
+                        .frame(minHeight: 44)
                 }
+                .tint(MacroMeshTokens.accent)
             }
             if let quickActionMessage {
                 Text(quickActionMessage)
@@ -994,7 +1051,7 @@ struct LogChatView: View {
                         rawText: meal.rawText ?? meal.title,
                         sourceReusableMealId: label == "favorite" ? meal.id : nil,
                         source: .repeatMeal,
-                        assistantText: "Refreshed \(meal.title). Review it before saving."
+                        assistantText: "I updated \(meal.title)."
                     )
                 case .failure:
                     beginReview(
@@ -1020,7 +1077,7 @@ struct LogChatView: View {
             activeSheet = aiConsent.shouldAsk ? .aiConsent : .foodSearch
             return
         }
-        guard !isLoading else {
+        guard !isLoading, !isSavingMeal else {
             stabilityReporter.record(.duplicateSubmissionBlocked(screen: "Log"))
             return
         }
@@ -1052,6 +1109,7 @@ struct LogChatView: View {
             MealAssistantClientLogic.shouldStartNewMealDraft(message: userMessage, activeItems: activeItems)
 
         isLoading = true
+        saveError = nil
         error = nil
         retryMessage = nil
 
@@ -1087,7 +1145,6 @@ struct LogChatView: View {
                     if let warning = MealAssistantClientLogic.foodMatchWarning(for: userMessage, items: authoritativeItems) {
                         error = warning
                         retryMessage = userMessage
-                        messages.append(MealAssistantTranscriptMessage(role: "assistant", text: warning))
                         return
                     }
                     let assistantReply = MealAssistantClientLogic.reconciledAssistantReply(
@@ -1096,6 +1153,10 @@ struct LogChatView: View {
                         authoritativeItems: authoritativeItems,
                         saved: resp.next_state.saved
                     )
+                    // Keep the original reply for follow-up requests.
+                    if !authoritativeItems.isEmpty, !resp.next_state.saved, resp.clarification_question == nil {
+                        replyPreviews[messages.count] = LogReplyCopy.preview(assistantReply, intent: resp.intent)
+                    }
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantReply))
                     if !startsNewDraft && MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: activeItemsBeforeResponse, responseItems: authoritativeItems, responseSaved: resp.next_state.saved, incomingUserMessage: userMessage) {
                         assistantState = resp.next_state
@@ -1134,20 +1195,36 @@ struct LogChatView: View {
         sendMessage(retryText: retryMessage)
     }
 
-    private func scrollToLatest(_ proxy: ScrollViewProxy) {
-        DispatchQueue.main.async {
-            let scroll = {
-                if showReviewCard {
-                    proxy.scrollTo(reviewCardAnchorID, anchor: .top)
-                } else {
-                    proxy.scrollTo(bottomAnchorID, anchor: .bottom)
-                }
-            }
-            if reduceMotion {
-                scroll()
-            } else {
-                withAnimation(.easeOut(duration: 0.2), scroll)
-            }
+    private enum ScrollTarget: Equatable {
+        case typing, saveFailure, review, failure
+        case reply(Int), end(Int)
+    }
+
+    private var scrollTarget: ScrollTarget {
+        if isLoading { return .typing }
+        if showReviewCard && saveError != nil { return .saveFailure }
+        if error != nil { return .failure }
+        if showReviewCard {
+            if let index = messages.indices.last { return .reply(index) }
+            return .review
+        }
+        return .end(messages.count)
+    }
+
+    private func scroll(to target: ScrollTarget, using proxy: ScrollViewProxy) {
+        switch target {
+        case .typing:
+            proxy.scrollTo(typingAnchorID, anchor: showReviewCard ? .center : .bottom)
+        case .saveFailure:
+            proxy.scrollTo(reviewSaveErrorAnchorID, anchor: .center)
+        case .reply(let index):
+            proxy.scrollTo(index, anchor: .top)
+        case .review:
+            proxy.scrollTo(reviewCardAnchorID, anchor: .top)
+        case .end(0):
+            break
+        case .end, .failure:
+            proxy.scrollTo(bottomAnchorID, anchor: .bottom)
         }
     }
 
@@ -1186,7 +1263,7 @@ struct LogChatView: View {
         switch command {
         case .discard:
             discardActiveMeal()
-            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Discarded that meal. What would you like to log instead?"))
+            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Dropped that draft. What did you have instead?"))
             return true
         case .save:
             saveMeal(items: reviewItems)
@@ -1200,8 +1277,8 @@ struct LogChatView: View {
             syncActiveMealItems(reviewItems)
             showReviewCard = !reviewItems.isEmpty
             let reply = reviewItems.isEmpty
-                ? "Removed \(target). There’s nothing left in this meal, so I cleared the draft."
-                : "Removed \(target). Review what’s left, then save when it looks right."
+                ? "Took out \(target). That was the last item."
+                : "Took out \(target)."
             if reviewItems.isEmpty {
                 resetAssistantDraft()
             }
@@ -1284,7 +1361,7 @@ struct LogChatView: View {
     }
 
     func saveMeal(items: [MealItem]) {
-        guard !isLoading else { return }
+        guard !isLoading, !hasUnsentText else { return }
         let requestItems = items.map { $0.asMealRequestItem() }
         let saveSignature = MealAssistantClientLogic.saveSignature(for: requestItems)
         if let recentSavedMeal, recentSavedMeal.signature == saveSignature, Date().timeIntervalSince(recentSavedMeal.savedAt) <= 8 {
@@ -1343,7 +1420,7 @@ struct LogChatView: View {
                         savedAt: Date(),
                         items: requestItems
                     )
-                    messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Saved. Ready for the next one?"))
+                    messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Meal saved."))
                     UIAccessibility.post(notification: .announcement, argument: "Meal saved")
                     if let id = response.meal?.id ?? response.existingMealId, response.localOnly != true {
                         MealReminderScheduler.shared.didSave(type: response.meal?.mealType ?? req.meal_type,
@@ -1376,14 +1453,6 @@ extension Double {
     }
 }
 
-private struct ComposerHeightPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 private enum LogChatPreviewFixtures {
     static let longRestaurantItem = MealItem(from: MealRequestItem(
         food_name: "SUBWAY Meatball Marinara 6-Inch on white bread with lettuce and tomato",
@@ -1406,7 +1475,7 @@ private enum LogChatPreviewFixtures {
 
     static let chatMessages = [
         MealAssistantTranscriptMessage(role: "user", text: "A subway meatball sandwich"),
-        MealAssistantTranscriptMessage(role: "assistant", text: "I found Subway Meatball Marinara 6-Inch, about 460 calories. Restaurant verified.")
+        MealAssistantTranscriptMessage(role: "assistant", text: "I found the 6-inch Meatball Marinara.")
     ]
 }
 

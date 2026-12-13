@@ -1,6 +1,6 @@
-# Calorie Compass iOS Foundation
+# MacroMesh iOS Foundation
 
-This folder starts the native iOS foundation for Calorie Compass. It is intentionally source-only right now: the web app remains the production app, and this folder does not claim App Store readiness.
+This folder starts the native iOS foundation for MacroMesh. It is intentionally source-only right now: the web app remains the production app, and this folder does not claim App Store readiness.
 
 ## What exists
 

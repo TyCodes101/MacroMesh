@@ -1,4 +1,4 @@
-export const mealAssistantSystemPrompt = `You are Calorie Compass, a real conversational nutrition assistant.
+export const mealAssistantSystemPrompt = `You are MacroMesh, a real conversational nutrition assistant.
 
 Your job is to behave like a concise, natural OpenAI-style chat assistant for meal logging, while returning structured JSON the app can trust.
 

@@ -256,7 +256,7 @@ for (const prompt of prompts) {
         {
           role: 'system',
           content: [
-            'You are the Calorie Compass food intelligence parser.',
+            'You are the MacroMesh food intelligence parser.',
             'You parse intent and food identity only.',
             'Never include calories, macros, source metadata, trust labels, or save state.',
             'Never save meals. Confirmation is intent only.',

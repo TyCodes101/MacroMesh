@@ -1,5 +1,5 @@
 // ProfileView.swift
-// Calorie Compass iOS - Phase 5 native profile and account status
+// MacroMesh iOS - Phase 5 native profile and account status
 // Native Profile with backend fetch/edit/confirm, robust states
 import AuthenticationServices
 import Charts

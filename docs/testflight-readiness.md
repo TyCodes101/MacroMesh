@@ -18,7 +18,7 @@ Phase 4F adds manual-readiness handoff docs for App Store metadata, screenshot p
 - Archive upload tested from Xcode on macOS.
 
 ## App identity
-- App display name: `Calorie Compass`.
+- App display name: `MacroMesh`.
 - Replace placeholder AppIcon asset slots with original icon artwork at all required sizes.
 - Confirm generated launch screen looks acceptable on small and large devices.
 - Capture App Store/TestFlight screenshots for Today, Log, History, meal detail, Profile, and any required session state.

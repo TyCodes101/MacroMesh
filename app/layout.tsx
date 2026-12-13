@@ -8,7 +8,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'Calorie Compass',
+  title: 'MacroMesh',
   description: 'AI-powered nutrition tracking with confirmation-first meal logging.',
 };
 
