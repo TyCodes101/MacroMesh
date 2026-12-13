@@ -304,10 +304,10 @@ struct FirstRunSetup: View {
                             VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
                                 MacroMeshBrandMark(size: 64)
                                     .accessibilityHidden(true)
-                                Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
+                                Text("Food databases and optional AI can get estimates wrong. Edit foods and portions before saving.")
                                     .font(MacroMeshTokens.TypeStyle.body)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text("Estimates are for general information, not medical advice.")
+                                Text("MacroMesh estimates nutrition. It isn't medical advice. Talk to a doctor or dietitian about medical needs.")
                                     .font(MacroMeshTokens.TypeStyle.footnote)
                                     .foregroundStyle(MacroMeshTokens.textSecondary)
                             }

@@ -191,6 +191,13 @@ workflows:
           log_dir=/tmp/xcodebuild_logs
           mkdir -p "$log_dir"
           console_log="$log_dir/build-ipa-console.log"
+          # Only the application target consumes this optional plist.
+          python3 - <<'PY'
+          import os, plistlib
+          with open('/tmp/MacroMeshDiagnostics.plist', 'wb') as out:
+              plistlib.dump({'SENTRY_DSN_IOS': os.environ.get('SENTRY_DSN_IOS', '').strip()}, out)
+          PY
+          export MACROMESH_DIAGNOSTICS_PLIST=/tmp/MacroMeshDiagnostics.plist
           if xcode-project build-ipa \
               --project "$XCODE_PROJECT" \
               --scheme "$XCODE_SCHEME" \

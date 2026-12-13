@@ -1,8 +1,20 @@
 import Foundation
+import Sentry
 import XCTest
 @testable import CalorieCompass
 
 final class AccountExportTests: XCTestCase {
+    func testDiagnosticConsentAndScrubbing() throws {
+        XCTAssertFalse(CrashReporting.enabled("", consent: true))
+        XCTAssertFalse(CrashReporting.enabled("https://example@invalid.example/1", consent: false))
+        let event = Event(level: .error)
+        event.message = SentryMessage(formatted: "toast and eggs")
+        event.extra = ["meal": "toast and eggs"]
+        let safe = try XCTUnwrap(CrashReporting.scrub(event))
+        XCTAssertEqual(safe.message?.formatted, "Native error")
+        XCTAssertNil(safe.extra?["meal"])
+    }
+
     func testUsesQuotedAndBareFilenames() {
         XCTAssertEqual(AccountExportFile.filename(from: #"attachment; filename="Meals and goals.json""#), "Mealsandgoals.json")
         XCTAssertEqual(AccountExportFile.filename(from: "attachment; filename=meals-and-goals"), "meals-and-goals.json")
