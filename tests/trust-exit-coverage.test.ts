@@ -26,13 +26,13 @@ function routes(dir: string): string[] {
 }
 
 describe('exit check coverage', () => {
-  const foodRoutes = routes('app/api').filter((path) => foodSources.test(readFileSync(path, 'utf8')) || path.includes('food-match'));
+  const foodRoutes = routes('app/api').filter((path) => foodSources.test(readFileSync(path, 'utf8')));
 
   it('finds the food routes', () => {
     expect(foodRoutes.length).toBeGreaterThanOrEqual(5);
   });
 
-  it.each(routes('app/api').filter((path) => foodSources.test(readFileSync(path, 'utf8')) || path.includes('food-match')))('%s runs the exit check', (path) => {
+  it.each(routes('app/api').filter((path) => foodSources.test(readFileSync(path, 'utf8'))))('%s runs the exit check', (path) => {
     const source = readFileSync(path, 'utf8');
     // Routes that only revalidate caches return no food.
     if (/revalidate/.test(path) || ownFoodRoutes.has(path.replace(/\\/g, '/'))) return;

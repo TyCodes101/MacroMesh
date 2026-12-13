@@ -2,7 +2,7 @@
 
 Phase 4E prepares the native iOS app for real simulator/device QA and eventual TestFlight. TestFlight readiness is not yet claimed.
 
-See `docs/phase-4e-testflight-readiness.md` for the current Phase 4E audit, simulator checklist, real-device checklist, App Store Connect checklist, and known blockers.
+See `docs/archive/phase-4e-testflight-readiness.md` for the current Phase 4E audit, simulator checklist, real-device checklist, App Store Connect checklist, and known blockers.
 
 Phase 4F adds manual-readiness handoff docs for App Store metadata, screenshot planning, and QA execution:
 - `docs/app-store-connect-metadata.md`
@@ -12,7 +12,7 @@ Phase 4F adds manual-readiness handoff docs for App Store metadata, screenshot p
 ## Apple / signing
 - Apple Developer account active.
 - Final Apple Developer Team selected in Xcode Signing & Capabilities for Debug, Release, and Archive.
-- Bundle identifier finalized and matched to the App Store Connect app record; current placeholder is `com.caloriecompass.ios`.
+- Bundle identifier finalized and matched to the App Store Connect app record (`com.tycodes.macromate`).
 - Version and build numbers set intentionally.
 - Shared scheme builds for Archive.
 - Archive upload tested from Xcode on macOS.
@@ -44,7 +44,7 @@ Phase 4F adds manual-readiness handoff docs for App Store metadata, screenshot p
 - Confirm GitHub Actions `iOS CI` passes on the PR head commit.
 - Review `ios-build.log`, `ios-test.log`, and `ios-test-results.xcresult` artifacts for failed runs.
 - CI verifies Xcode build/test only; interactive simulator/device QA remains required before TestFlight.
-- Use `docs/phase-3g-pr-readiness.md` for the PR summary, manual QA script, and known limitations.
+- Use `docs/archive/phase-3g-pr-readiness.md` for the PR summary, manual QA script, and known limitations.
 - Use `docs/app-store-readiness.md` for the App Store upload blocker checklist.
 
 ## Internal TestFlight steps

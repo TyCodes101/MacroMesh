@@ -208,7 +208,7 @@ export type CountCorrection = { count: number } | { factor: number };
  * changes how many of the item already logged. Null when the message names a food.
  */
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
-  const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
@@ -245,7 +245,8 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
   const spokenCount = measured && !userCountable ? spokenItemCount(item) : null;
   const currentCount = measured ? (userCountable ? item.userQuantity! : spokenCount ?? 1) : (item.quantity > 0 ? item.quantity : 1);
   const factor = 'factor' in correction ? correction.factor : correction.count / currentCount;
-  if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return null;
+  if (!Number.isFinite(factor) || factor <= 0) return null;
+  if (factor === 1) return item;
   const nextCount = 'count' in correction ? correction.count : Math.round(currentCount * factor * 100) / 100;
   const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;
   return {

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
-import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
 import { askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { noteMissingFoods } from '@/lib/ai/missingFoods';
+import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { applyMealContract } from '@/lib/ai/mealContract';
-import { finalizeMealResponse, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
+import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
       ? context.recentMeals
       : reusableMeals.recentMeals.map(toMemoryMeal);
 
-    const response = await runMealAssistant({
+    const assistantInput = {
       message: Array.from(message).slice(0, 1000).join(''),
       state: {
         ...state,
@@ -130,7 +130,25 @@ export async function POST(request: Request) {
       userPreferences: context?.nutritionPreferences ?? user?.profile?.aiPreferenceNotes ?? null,
       conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)
         .map((entry) => ({ ...entry, text: entry.text.slice(0, limits.mealText) })),
-    }, { trace, learnedFoods });
+    };
+    const firstResponse = await runMealAssistant(assistantInput, { trace, learnedFoods });
+    // A listed food the reply left out: parse just those words once, on their own, and add what covers them.
+    const { response, repair } = await repairMissedFoods(firstResponse, message, async (text, freshState) => {
+      const repairTrace = createFoodPipelineTrace({ requestId: trace.requestId });
+      try {
+        return await runMealAssistant({ ...assistantInput, message: text, state: freshState, conversationHistory: [] }, { trace: repairTrace, learnedFoods });
+      } finally {
+        finishFoodPipelineTrace(repairTrace);
+        log.info('meal.repair.parse', {
+          requestId: trace.requestId, elapsedMs: repairTrace.totalDurationMs, provider: repairTrace.selectedProvider,
+          match: repairTrace.selectedMatchType, plausibility: repairTrace.plausibilityOutcome,
+        });
+      }
+    });
+    if (repair.status !== 'skipped') {
+      log.info('meal.repair.missed_foods', { requestId: trace.requestId, initialProvider: trace.selectedProvider,
+        initialMatch: trace.selectedMatchType, status: repair.status, missed: repair.missed.length, added: repair.added.length, reason: repair.reason ?? null });
+    }
 
     finishFoodPipelineTrace(trace, {
       clarificationRequired: Boolean(response.next_state.pendingClarification),
@@ -143,8 +161,7 @@ export async function POST(request: Request) {
     const environment = getFoodPipelineEnvironmentStatus();
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
-    const screened = noteMissingFoods(flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said, message)), message);
-    const finalized = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
+    const finalized = noteMissingFoods(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
     const finalizedResponse = applyHotfixesToAssistant(finalized, await loadFoodHotfixes(), said);
     // Answering "which one was it?": remember the food they picked under the words they first used.

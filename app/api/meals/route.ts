@@ -3,6 +3,7 @@ import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
 import { z } from 'zod';
+import { mealTypes, savedMealItemsSchema } from '@/lib/ai/foodItemContract';
 
 import { isValidLogDateInput } from '@/lib/date';
 
@@ -18,68 +19,12 @@ import {
   splitMealHistoryPage,
 } from '@/lib/meal-history-page';
 import { mapMealForNative } from '@/lib/native-meals';
-import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from '@/lib/nutrition/verification';
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
 import { createPersistenceTraceId, getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
-const nutritionValuesSchema = z.object({
-  calories: z.number().nonnegative(),
-  protein: z.number().nonnegative(),
-  carbs: z.number().nonnegative(),
-  fat: z.number().nonnegative(),
-  fiber: z.number().nonnegative(),
-  sugar: z.number().nonnegative(),
-  sodium: z.number().nonnegative(),
-});
-
-const nutritionBasisSchema = z.object({
-  type: z.enum(['per_100g', 'per_serving', 'per_unit', 'as_provided']),
-  provider_quantity: z.number().positive(),
-  provider_unit: z.string().min(1),
-  provider_weight_grams: z.number().positive().nullable().optional(),
-  scale_factor: z.number().positive(),
-  base_nutrition: nutritionValuesSchema,
-});
-
-const parsedItemSchema = z.object({
-  food_name: z.string().min(1),
-  quantity: z.number().positive(),
-  unit: z.string().min(1),
-  calories: z.number().nonnegative(),
-  protein: z.number().nonnegative(),
-  carbs: z.number().nonnegative(),
-  fat: z.number().nonnegative(),
-  fiber: z.number().nonnegative(),
-  sugar: z.number().nonnegative(),
-  sodium: z.number().nonnegative(),
-  notes: z.string().nullable().optional(),
-  is_trusted: z.boolean().optional(),
-  source_type: z.enum(['OFFICIAL_RESTAURANT', 'GENERIC_REFERENCE', 'AI_ESTIMATE']).nullable().optional(),
-  source_name: z.string().nullable().optional(),
-  confidence_label: z.preprocess((value) => (value == null ? value : normalizeNutritionVerificationLabel(value)), z.enum(nutritionVerificationLabels).nullable()).optional(),
-  match_type: z.enum(['exact_branded', 'exact_restaurant', 'fuzzy_branded', 'fuzzy_restaurant', 'verified_database', 'generic_estimate', 'ai_estimate', 'unknown']).nullable().optional(),
-  matched_query: z.string().nullable().optional(),
-  original_user_text: z.string().nullable().optional(),
-  provider_used: z.string().nullable().optional(),
-  used_ai_fallback: z.boolean().nullable().optional(),
-  catalog_food_id: z.string().nullable().optional(),
-  userQuantity: z.number().nonnegative().nullable().optional(),
-  userUnit: z.string().nullable().optional(),
-  userTextSpan: z.string().nullable().optional(),
-  normalizedGrams: z.number().nonnegative().nullable().optional(),
-  normalizedOunces: z.number().nonnegative().nullable().optional(),
-  sourceId: z.string().nullable().optional(),
-  providerCandidateId: z.string().nullable().optional(),
-  confidence: z.number().min(0).max(1).nullable().optional(),
-  requested_modifiers: z.array(z.string()).optional(),
-  modifier_resolution: z.enum(['official_component', 'deterministic_database', 'estimated', 'unresolved']).nullable().optional(),
-  review_status: z.enum(['none', 'recommended', 'required']).nullable().optional(),
-  nutrition_basis: nutritionBasisSchema.nullable().optional(),
-});
-
 const requestSchema = z.object({
-  meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  meal_type: z.enum(mealTypes),
   confidence_score: z.number().min(0).max(1),
   raw_text: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
@@ -88,7 +33,7 @@ const requestSchema = z.object({
   pending_meal_id: z.string().nullable().optional(),
   pending_meal_version: z.number().int().nonnegative().nullable().optional(),
   idempotency_key: z.string().nullable().optional(),
-  items: z.array(parsedItemSchema).min(1).max(limits.mealItems),
+  items: savedMealItemsSchema,
 });
 
 export async function GET(request: Request) {
@@ -173,6 +118,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ meal: mapMealForNative(meal), dashboard });
   } catch (error) {
     if (error instanceof ApiRequestParseError) {
+      // A rejected save used to leave no trace in the logs. Record which fields failed, never their values.
+      if (error.details instanceof z.ZodError) {
+        console.warn('[db] meal.save.invalid', {
+          traceId,
+          fields: [...new Set(error.details.issues.map((issue) => issue.path.map(String).map((part) => (/^\d+$/.test(part) ? '#' : part)).join('.')))].slice(0, 10),
+        });
+      }
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
 

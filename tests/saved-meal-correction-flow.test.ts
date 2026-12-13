@@ -178,6 +178,12 @@ it('updates one saved topped rice cake meal and refreshes its dashboard totals',
   });
   expect(db.meal.create).toHaveBeenCalledTimes(1);
   expect(db.meal.update).toHaveBeenCalledTimes(1);
+  const savedSnapshot = db.meal.create.mock.calls[0][0].data.decisions.create;
+  const editedSnapshot = db.meal.update.mock.calls[0][0].data.decisions.create;
+  expect(savedSnapshot.action).toBe('save');
+  expect(editedSnapshot.action).toBe('edit');
+  expect(savedSnapshot.snapshot.items).toContainEqual(expect.objectContaining({ food: originalCake.food_name, quantity: 2 }));
+  expect(editedSnapshot.snapshot.items).toContainEqual(expect.objectContaining({ food: originalCake.food_name, quantity: 1 }));
   expect(db.reusableMeal.create).not.toHaveBeenCalled();
   expect(db.reusableMeal.update).not.toHaveBeenCalled();
 

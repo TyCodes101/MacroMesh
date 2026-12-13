@@ -312,8 +312,6 @@ struct LogChatView: View {
 
     @State private var reviewItems: [MealItem] = []
     @State private var showReviewCard = false
-    @State private var showSaveRecipe = false
-    @State private var recipeServings = "1"
     @State private var isSavingRecipe = false
     @State private var recipeStatus: String?
     @State private var isSavingMeal = false
@@ -388,10 +386,7 @@ struct LogChatView: View {
                                     }
                                 HStack {
                                     Spacer(minLength: 4)
-                                    Button("Save as my meal") {
-                                        recipeServings = "1"
-                                        showSaveRecipe = true
-                                    }
+                                    Button(isSavingRecipe ? "Adding to Favorites…" : "Add to Favorites", action: saveRecipe)
                                     .frame(minHeight: 44)
                                     .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
                                 }
@@ -526,14 +521,6 @@ struct LogChatView: View {
                     FoodReportSheet(mealID: mealID, items: meal.items) { foodReportMeal = nil }
                         .presentationDetents([.medium, .large])
                 }
-            }
-            .alert("Save as my meal", isPresented: $showSaveRecipe) {
-                TextField("Number of servings", text: $recipeServings)
-                    .keyboardType(.numberPad)
-                Button("Save per serving", action: saveRecipe)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("How many servings does the full meal make? One serving will be saved for next time.")
             }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
@@ -973,18 +960,14 @@ struct LogChatView: View {
     }
 
     private func saveRecipe() {
-        guard let servings = Int(recipeServings), (1...100).contains(servings) else {
-            recipeStatus = "Enter a number of servings from 1 to 100."
-            return
-        }
-        guard !reviewItems.isEmpty else { return }
+        guard !isSavingRecipe, !reviewItems.isEmpty else { return }
         let request = FavoriteMealRequest(
             reusable_meal_id: nil,
             meal_type: selectedMealType,
             confidence_score: assistantState.confidenceScore,
             raw_text: assistantState.currentMealText ?? reviewItems.map(\.name).joined(separator: ", "),
             items: reviewItems.map { $0.asMealRequestItem() },
-            servings: servings
+            servings: 1
         )
         isSavingRecipe = true
         recipeStatus = nil
@@ -993,7 +976,7 @@ struct LogChatView: View {
                 isSavingRecipe = false
                 switch result {
                 case .success:
-                    recipeStatus = "Saved one serving in Favorites."
+                    recipeStatus = "Added to Favorites."
                     loadReusableMeals()
                 case .failure:
                     recipeStatus = "Couldn’t save that meal. Try again."
@@ -1150,7 +1133,7 @@ struct LogChatView: View {
                     if resp.next_state.saved {
                         mealTypePickedByUser = false
                         reviewItems.removeAll()
-                        NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                        NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     }
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -1293,7 +1276,7 @@ struct LogChatView: View {
                     reviewItems.removeAll()
                     showReviewCard = false
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Deleted that saved meal. What would you like to log instead?"))
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     loadReusableMeals()
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -1408,7 +1391,7 @@ struct LogChatView: View {
                             requestReview()
                         }
                     }
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     loadReusableMeals()
                     onMealSaved()
                 case .failure(let err):
