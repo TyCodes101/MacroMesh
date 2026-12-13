@@ -15,8 +15,8 @@ function sourceFiles(directory: string): string[] {
 describe('nutrition provider secret boundaries', () => {
   it('keeps Calorie API out of public environment variables and the native client', () => {
     const files = [
-      'ios/CalorieCompassApp.swift',
-      'ios/APIClient.swift',
+      'ios/CalorieCompass/CalorieCompassApp.swift',
+      'ios/CalorieCompass/AppConfig.swift',
       'ios/CalorieCompass/BackendService.swift',
       'next.config.ts',
     ];
@@ -40,8 +40,8 @@ describe('nutrition provider secret boundaries', () => {
 
   it('keeps UPC Database and Open Food Facts server-side', () => {
     const nativeContents = [
-      'ios/CalorieCompassApp.swift',
-      'ios/APIClient.swift',
+      'ios/CalorieCompass/CalorieCompassApp.swift',
+      'ios/CalorieCompass/AppConfig.swift',
       'ios/CalorieCompass/BackendService.swift',
     ].map((file) => readFileSync(join(root, file), 'utf8')).join('\n');
     expect(nativeContents).not.toMatch(/UPC_DATABASE_API_KEY|api\.upcdatabase\.org|openfoodfacts\.org/i);

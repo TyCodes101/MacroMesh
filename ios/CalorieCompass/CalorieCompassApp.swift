@@ -1,9 +1,3 @@
-//
-//  CalorieCompassApp.swift
-//  MacroMesh
-//
-//  Created for Phase 2A by Peter 🧠
-//
 import SwiftUI
 
 @main

@@ -1,6 +1,6 @@
-# Phase 5E Auth and Account Lifecycle Contract
+# Auth and account lifecycle contract
 
-This document defines the safe foundation for real native authentication, native iOS Sign in with Apple UX wiring, guest-to-account migration, and verified native account lifecycle endpoints. It does **not** claim full production auth polish, App Store account deletion compliance, or TestFlight readiness are complete.
+How native Sign in with Apple, native sessions, guest-to-account migration, and account export and delete work on the backend.
 
 ## Current guarantees
 - Guest mode remains the default working path.
@@ -15,8 +15,7 @@ This document defines the safe foundation for real native authentication, native
 - Native account export and delete endpoints require a valid backend-issued native bearer session and never use the first-user fallback.
 - Native account export omits native session token hashes and returns only the authenticated account's scoped data.
 - Native account delete revokes active native sessions and deletes only the authenticated account's owned profile, meals, reusable meals, daily logs, weight entries, provider links, and account row.
-- No Apple secrets, private keys, client secrets, API keys, telemetry SDKs, premium code, or subscription behavior are stored/introduced in the repo.
-- TestFlight readiness is not claimed.
+- No Apple secrets, private keys, client secrets or API keys are stored in the repo.
 
 ## Native Sign in with Apple route
 - Route: `POST /api/auth/apple/native`
@@ -27,7 +26,7 @@ This document defines the safe foundation for real native authentication, native
 - Server config required:
   - `APPLE_AUTH_AUDIENCE` preferred, or `APPLE_CLIENT_ID`, or `NEXT_PUBLIC_APPLE_BUNDLE_ID`
   - This value must match the expected Apple token audience/client id/bundle identifier for the native app.
-- Behavior in Phase 5D:
+- Behavior:
   - Missing/invalid JSON returns `400 INVALID_NATIVE_AUTH_REQUEST`.
   - Missing server audience config returns `503 APPLE_TOKEN_CONFIG_MISSING`.
   - Malformed, expired, invalid issuer, invalid audience, invalid nonce, or invalid signature tokens return `401 APPLE_TOKEN_INVALID`.
@@ -46,7 +45,7 @@ This document defines the safe foundation for real native authentication, native
 - On backend failure, invalid token, missing server config, or network failure, iOS shows an error and keeps guest mode available.
 - Sign out calls the backend logout route with the stored bearer token when one exists, then clears local secure storage.
 
-## Claims verified in Phase 5B
+## Apple token claims checked
 - JWT signature via Apple JWKS/public keys.
 - `iss === "https://appleid.apple.com"`.
 - `aud` matches server-configured expected audience.
@@ -120,21 +119,3 @@ This document defines the safe foundation for real native authentication, native
   - Removes provider links through account deletion.
   - Does not delete unrelated guest/global data.
   - Repeat attempts after deletion are safe because the original native session no longer resolves.
-- Product limitation:
-  - This endpoint is implemented and tested as a backend contract, but App Store account deletion compliance is not claimed until native UX, confirmation flows, support/privacy URLs, and real-device QA are complete.
-
-## Remaining Phase 5F work
-- TestFlight auth QA on simulator and real device.
-- Account management UX polish for migration/export/delete.
-- App Store account deletion verification, confirmation copy, and support/privacy URL finalization.
-- Guest-to-account profile conflict resolution polish if product wants merging instead of conflict skipping.
-- Verified native export/delete manual QA.
-- Session refresh/rotation and revoked Apple credential handling if needed.
-- Premium/subscription planning later, outside this auth foundation.
-
-## Non-goals for Phase 5E
-- No claim that native auth is production-complete before manual simulator/device QA.
-- No forced login.
-- No premium/subscription work.
-- No telemetry/crash SDKs.
-- No TestFlight readiness claim.

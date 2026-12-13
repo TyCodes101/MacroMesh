@@ -10,10 +10,6 @@ import { prisma } from '@/lib/prisma';
 export const learnedFoodPrefix = 'Learned food:';
 const maxLearnedFoods = 60;
 
-export function isLearnedFoodReusableMeal(record: { rawText?: string | null }) {
-  return record.rawText?.trim().startsWith(learnedFoodPrefix) ?? false;
-}
-
 function rawTextForKey(matchKey: string) {
   return `${learnedFoodPrefix} ${matchKey}`;
 }
