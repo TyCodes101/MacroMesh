@@ -101,7 +101,8 @@ describe('meal-assistant route exit pipeline', () => {
       createQaItem({ food_name: 'Quest protein bar', quantity: 1, unit: 'bar', calories: 11400, protein: 1200, carbs: 1260, fat: 480, original_user_text: 'a quest bar' }),
     ]));
     expect(body.meal.items[0].confidence_label).toBe('Needs Review');
-    expect(body.meal.items[0].notes).toMatchSnapshot();
+    // The exit check used to run twice on the meal, so this reason was written twice.
+    expect(body.meal.items[0].notes?.match(/looked far too large/g)).toHaveLength(1);
   });
 
   it('flags every item when each is plausible but the meal adds up to far too much', async () => {

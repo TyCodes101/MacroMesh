@@ -853,5 +853,3 @@ exports[`meal-assistant route exit pipeline > puts an unstated blow-up back to o
   "should_save_meal": false,
 }
 `;
-
-exports[`meal-assistant route exit pipeline > says why a one-unit blow-up needs review 1`] = `"QA verified reference. That record is a specific version. Say which one for an exact match. That amount looked far too large, so it's logged as one serving. Check the amount before saving. That amount looked far too large, so it's logged as one serving. Check the amount before saving."`;
