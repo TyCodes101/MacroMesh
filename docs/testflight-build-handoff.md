@@ -81,7 +81,7 @@ From Xcode:
 2. Build the `CalorieCompass` scheme.
 3. Run the app.
 4. Run available unit tests from the Test navigator if configured.
-5. Execute `docs/phase6a-testflight-rc-qa.md` simulator sections.
+5. Execute `docs/archive/phase6a-testflight-rc-qa.md` simulator sections.
 
 CLI option on Mac:
 
