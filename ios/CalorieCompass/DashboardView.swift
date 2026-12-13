@@ -83,9 +83,9 @@ struct DashboardView: View {
     @State private var lastLoadedAt: Date?
     @State private var loadedUserID: String?
     private var sessionUserID: String? { sessionStore.state.sessionResponse?.user?.id }
-    @State private var loading = false
+    @State private var dashboardRequest: UUID?
+    private var loading: Bool { dashboardRequest != nil }
     @State private var error: String? = nil
-    @State private var refreshing = false
     private let stabilityReporter = ConsoleStabilityReporter()
 
     var body: some View {
@@ -131,7 +131,7 @@ struct DashboardView: View {
                 .padding(.horizontal, MacroMeshTokens.Space.md)
                 .padding(.vertical, MacroMeshTokens.Space.md)
             }
-            .refreshable { refreshDashboard() }
+            .refreshable { loadDashboard() }
             .background(MacroMeshTokens.groupedBackground)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if showMealSaveConfirmation {
@@ -154,11 +154,11 @@ struct DashboardView: View {
             .onChange(of: sessionUserID) { _, _ in
                 dashboard = nil
                 lastLoadedAt = nil
-                loadDashboard()
+                startDashboardRequest()
             }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
                 mealActionMessage = nil
-                refreshDashboard()
+                startDashboardRequest()
             }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealMutationFailed)) { note in
                 mealActionMessage = note.object as? String
@@ -167,7 +167,7 @@ struct DashboardView: View {
                 SavedMealEditorSheet(meal: meal)
                     .environmentObject(sessionStore)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in refreshDashboard() }
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in startDashboardRequest() }
         }
     }
 
@@ -182,16 +182,16 @@ struct DashboardView: View {
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }
             Spacer(minLength: 0)
-            Button(action: refreshDashboard) {
+            Button(action: loadDashboard) {
                 Group {
-                    if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                    if loading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
                 }
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(MacroMeshTokens.accent)
-            .disabled(loading || refreshing)
+            .disabled(loading)
             .accessibilityLabel("Refresh Today")
         }
     }
@@ -415,40 +415,19 @@ struct DashboardView: View {
 
     func loadDashboard() {
         guard !loading else { return }
-        let requestedUserID = sessionUserID
-        loading = true
-        error = nil
-        BackendService.fetchDashboard { result in
-            DispatchQueue.main.async {
-                loading = false
-                if requestedUserID != sessionUserID {
-                    loadDashboard()
-                    return
-                }
-                switch result {
-                case .success(let resp):
-                    dashboard = resp
-                    lastLoadedAt = Date()
-                    loadedUserID = requestedUserID
-                case .failure(let err):
-                    sessionStore.apply(err)
-                    stabilityReporter.record(.networkFailure(screen: "Today", message: err.localizedDescription))
-                    error = err.localizedDescription
-                }
-            }
-        }
+        startDashboardRequest()
     }
 
-    func refreshDashboard() {
-        guard !refreshing else {
-            stabilityReporter.record(.duplicateSubmissionBlocked(screen: "Today"))
-            return
-        }
-        refreshing = true
+    // Writes and account changes supersede older reads. A tab appearance can reuse the new read.
+    private func startDashboardRequest() {
+        let request = UUID()
+        dashboardRequest = request
+        error = nil
         let requestedUserID = sessionUserID
         BackendService.fetchDashboard { result in
             DispatchQueue.main.async {
-                refreshing = false
+                guard dashboardRequest == request else { return }
+                dashboardRequest = nil
                 guard requestedUserID == sessionUserID else { return }
                 switch result {
                 case .success(let resp):

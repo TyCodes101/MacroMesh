@@ -13,11 +13,11 @@ import { buildQaState, createQaItem } from './utils/assistantQaHarness';
  * hotfixes. The assistant itself is replaced so the input is fixed; the route's own code is real.
  * Written before the de-bloat cuts so the cuts can't change what a person sees.
  */
-const mocks = vi.hoisted(() => ({ runMealAssistant: vi.fn() }));
+const mocks = vi.hoisted(() => ({ runMealAssistant: vi.fn(), favorites: vi.fn(async () => []), recent: vi.fn(async () => []) }));
 
 vi.mock('@/lib/ai/runMealAssistant', () => ({ runMealAssistant: mocks.runMealAssistant }));
-vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: vi.fn(async () => null), hasDatabaseConnectionString: () => false }));
-vi.mock('@/lib/reusable-meals', () => ({ getReusableMealLibrary: vi.fn(async () => ({ favoriteMeals: [], recentMeals: [] })) }));
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: vi.fn(async () => ({ id: 'fixture' })), hasDatabaseConnectionString: () => true }));
+vi.mock('@/lib/prisma', () => ({ prisma: { reusableMeal: { findMany: mocks.favorites }, meal: { findMany: mocks.recent } } }));
 vi.mock('@/lib/learned-foods', () => ({ getLearnedFoods: vi.fn(async () => []), rememberFoodChoice: vi.fn(async () => false) }));
 vi.mock('@/lib/nutrition/trust/hotfixStore', () => ({ loadFoodHotfixes: vi.fn(async () => []) }));
 vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), aiLogIdentity: () => 'anon' }));
@@ -64,6 +64,22 @@ const labels = (body: MealAssistantResponse) => body.meal.items.map((item) => [i
 
 describe('meal-assistant route exit pipeline', () => {
   beforeEach(() => mocks.runMealAssistant.mockReset());
+
+  it.each([[1, 1], [1, 0], [0, 1], [0, 0]])('reads only missing meal lists (favorites %i, recent %i)', async (favorites, recent) => {
+    mocks.favorites.mockClear();
+    mocks.recent.mockClear();
+    const meal = { id: 'fixture', title: 'Toast', mealType: 'breakfast' };
+    const context = { favoriteMeals: favorites ? [meal] : [], recentMeals: recent ? [meal] : [] };
+    mocks.runMealAssistant.mockResolvedValueOnce(assistantReply([createQaItem({ food_name: 'Toast', calories: 90 })]));
+    const response = await POST(new Request('http://localhost/api/meal-assistant', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'Toast', state: buildQaState(), context }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.runMealAssistant.mock.calls[0][0].context).toMatchObject(context);
+    expect(mocks.favorites).toHaveBeenCalledTimes(1 - favorites);
+    expect(mocks.recent).toHaveBeenCalledTimes(1 - recent);
+  });
 
   it('passes a normal meal through with its labels', async () => {
     const body = await send('2 eggs and toast', assistantReply([

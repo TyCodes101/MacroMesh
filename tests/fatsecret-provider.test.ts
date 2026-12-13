@@ -54,6 +54,36 @@ afterEach(() => {
 });
 
 describe('FatSecret provider', () => {
+  it('shares one token request across simultaneous cold searches', async () => {
+    vi.stubEnv('FATSECRET_CLIENT_ID', 'client-test');
+    vi.stubEnv('FATSECRET_CLIENT_SECRET', 'secret-test');
+    vi.stubEnv('FATSECRET_SCOPE', 'premier');
+    const fetchMock = vi.fn(async (url: string) => String(url).includes('oauth.fatsecret.com')
+      ? jsonResponse({ access_token: 'token-test', expires_in: 3600 })
+      : jsonResponse({ foods_search: { results: { food: [proteinBarFood()] } } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await Promise.all(['Barebells creamy crisp protein bar', 'Barebells protein bar', 'Barebells creamy crisp protein bar'].map(lookup));
+    expect(results.map(result => result?.items[0].calories)).toEqual([200, 200, 200]);
+    expect(fetchMock).toHaveBeenCalledTimes(3); // one token and two distinct searches
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('oauth.fatsecret.com'))).toHaveLength(1);
+  });
+
+  it('releases a failed token request so the next search can retry', async () => {
+    vi.stubEnv('FATSECRET_CLIENT_ID', 'client-test');
+    vi.stubEnv('FATSECRET_CLIENT_SECRET', 'secret-test');
+    vi.stubEnv('FATSECRET_SCOPE', 'basic');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'token-test', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({ foods: { food: [proteinBarFood()] } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const first = await Promise.allSettled([lookup('protein bar'), lookup('Barebells protein bar')]);
+    expect(first.map(result => result.status)).toEqual(['rejected', 'rejected']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await lookup('Barebells protein bar'))?.items[0].calories).toBe(200);
+  });
+
   it('is optional and never calls the network without both credentials', async () => {
     vi.stubEnv('FATSECRET_CLIENT_ID', '');
     vi.stubEnv('FATSECRET_CLIENT_SECRET', '');
