@@ -25,6 +25,7 @@ concurrency:
 
 jobs:
   ios-build:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -191,7 +192,7 @@ jobs:
 
   ios-design-tour:
     name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
-    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 22
     strategy:
