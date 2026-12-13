@@ -52,6 +52,7 @@ export async function GET(request: Request) {
         where: { userId: user.id },
         orderBy: { date: 'desc' },
         take: 30,
+        select: { id: true, date: true, weightLbs: true },
       }),
     ]);
 
@@ -63,6 +64,7 @@ export async function GET(request: Request) {
         proteinGoal: user.profile.proteinGoal,
       }),
       weightTrend: summarizeWeightTrend(weightEntries),
+      ...(new URL(request.url).searchParams.get('includeWeights') === '1' ? { weightEntries } : {}),
     });
   } catch (error) {
     logWriteFailure('analytics.route.get', error);

@@ -1052,6 +1052,16 @@ final class MealAssistantParityTests: XCTestCase {
         let analytics = try JSONDecoder().decode(AnalyticsResponse.self, from: try XCTUnwrap(analyticsData))
         let weights = try JSONDecoder().decode(WeightEntriesResponse.self, from: try XCTUnwrap(weightData))
 
+        XCTAssertNil(analytics.weightHistory)
+        var combined = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(analyticsData)) as? [String: Any])
+        combined["weightEntries"] = [["id": "weight-1", "date": "2026-06-02T00:00:00.000Z", "weightLbs": 181]]
+        let populated = try JSONDecoder().decode(AnalyticsResponse.self, from: JSONSerialization.data(withJSONObject: combined))
+        XCTAssertEqual(populated.weightHistory?.entries, weights.entries)
+        XCTAssertEqual(populated.weightHistory?.trend, populated.weightTrend)
+        combined["weightEntries"] = []
+        let empty = try JSONDecoder().decode(AnalyticsResponse.self, from: JSONSerialization.data(withJSONObject: combined))
+        XCTAssertEqual(empty.weightHistory?.entries, [])
+
         XCTAssertEqual(analytics.analytics.sevenDayAverageCalories, 1775)
         XCTAssertEqual(analytics.weightTrend.direction, "down")
         XCTAssertEqual(weights.entries.first?.weightLbs, 181)
