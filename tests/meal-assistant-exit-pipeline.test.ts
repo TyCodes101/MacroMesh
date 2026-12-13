@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { createReadyPendingMeal } from '@/lib/ai/mealPendingState';
 import { sumNutrition } from '@/lib/nutrition';
 
 import { buildQaState, createQaItem } from './utils/assistantQaHarness';
@@ -47,8 +48,9 @@ function assistantReply(items: ParsedFoodItem[], options: { pending?: boolean } 
   } as MealAssistantResponse;
 }
 
-async function send(message: string, reply: MealAssistantResponse) {
+async function send(message: string, reply: MealAssistantResponse, ...later: MealAssistantResponse[]) {
   mocks.runMealAssistant.mockResolvedValueOnce(reply);
+  for (const next of later) mocks.runMealAssistant.mockResolvedValueOnce(next);
   const response = await POST(new Request('http://localhost/api/meal-assistant', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -118,5 +120,19 @@ describe('meal-assistant route exit pipeline', () => {
       createQaItem({ food_name: 'Egg, whole', quantity: 2, unit: 'egg', calories: 143, protein: 12.6, carbs: 0.8, fat: 9.5, original_user_text: '2 eggs' }),
     ]));
     expect(body).toMatchSnapshot();
+  });
+
+  it('adds a missed food with one repair parse of just those words', async () => {
+    const eggs = createQaItem({ food_name: 'Egg, whole', quantity: 2, unit: 'egg', calories: 143, protein: 12.6, carbs: 0.8, fat: 9.5, original_user_text: '2 eggs' });
+    const banana = createQaItem({ food_name: 'Banana, raw', quantity: 1, unit: 'medium', calories: 105, protein: 1.3, carbs: 27, fat: 0.4, original_user_text: 'a banana' });
+    const first = assistantReply([eggs]);
+    first.next_state = { ...createReadyPendingMeal({ state: first.next_state, items: [eggs], rawText: '2 eggs and a banana' }), lastAssistantReply: 'Ready to review.' };
+    const body = await send('2 eggs and a banana', first, assistantReply([banana]));
+    expect(mocks.runMealAssistant).toHaveBeenCalledTimes(2);
+    expect(mocks.runMealAssistant.mock.calls[1]![0]).toMatchObject({ message: 'a banana', conversationHistory: [] });
+    expect(labels(body)).toEqual([['Egg, whole', 143, 'Matched', null], ['Banana, raw', 105, 'Matched', null]]);
+    expect(body.meal.totals.calories).toBe(248);
+    expect(body.assistant_reply).not.toMatch(/I missed/);
+    expect(body.assistant_reply).toMatch(/248 calories/);
   });
 });

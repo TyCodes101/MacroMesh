@@ -86,12 +86,21 @@ function listNames(parts: string[]) {
   return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-export function noteMissingFoods(response: MealAssistantResponse, message: string): MealAssistantResponse {
+/** Only the item's own name and the words it was parsed from; original_user_text can be the whole message. */
+export function loggedItemText(item: { food_name: string; userTextSpan?: string | null }, message: string) {
+  return [item.food_name, item.userTextSpan !== message ? item.userTextSpan : null].filter(Boolean).join(' ');
+}
+
+/** The listed foods this logging reply left out, or none when the turn isn't a plain log. */
+export function missedFoodParts(response: MealAssistantResponse, message: string): string[] {
   const items = response.meal?.items ?? [];
-  if (!items.length || response.next_state.pendingClarification) return response;
-  if (!loggingIntents.has(response.intent) || editOrQuestion.test(message)) return response;
-  // Only the item's own name and the words it was parsed from; original_user_text can be the whole message.
-  const missing = findMissingFoods(message, items.map((item) => [item.food_name, item.userTextSpan !== message ? item.userTextSpan : null].filter(Boolean).join(' ')));
+  if (!items.length || response.next_state.pendingClarification) return [];
+  if (!loggingIntents.has(response.intent) || editOrQuestion.test(message)) return [];
+  return findMissingFoods(message, items.map((item) => loggedItemText(item, message)));
+}
+
+export function noteMissingFoods(response: MealAssistantResponse, message: string): MealAssistantResponse {
+  const missing = missedFoodParts(response, message);
   if (!missing.length) return response;
   const note = `I missed ${listNames(missing)}. Send ${missing.length === 1 ? 'it' : 'them'} again and I'll add ${missing.length === 1 ? 'it' : 'them'}.`;
   const reply = [response.assistant_reply, note].filter(Boolean).join(' ');
