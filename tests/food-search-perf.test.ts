@@ -1,0 +1,56 @@
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { buildFoodSearchResponse, buildFoodSearchResults, verifiedCatalogFoodsForLookup } from '@/lib/food-search';
+
+beforeEach(() => { vi.stubEnv('OPENAI_API_KEY', ''); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+const queries = ['chicken', 'chipotle chicken', 'chiken breast', 'kit kat', 'rice', '2 eggs', 'greek yog', 'qzxvbnm'];
+const history = { customFoods: [], favoriteMeals: [], recentMeals: [] };
+
+it('preserves local search ranking across exact, partial, typo and missing queries', async () => {
+  const winners = [];
+  for (const query of queries) {
+    const { results } = await buildFoodSearchResponse({ ...history, query }, { providers: [] });
+    winners.push(results.map(result => result.id));
+  }
+  expect(winners).toEqual([
+    ['catalog:chipotle_chicken', 'catalog:chickfila_sandwich', 'catalog:mcdonalds_nuggets_10',
+      'catalog:mcdonalds_mcchicken', 'catalog:popeyes_chicken_sandwich', 'catalog:generic_grilled_chicken_breast'],
+    ['catalog:chipotle_chicken'],
+    ['catalog:generic_grilled_chicken_breast'],
+    [],
+    ['catalog:generic_cooked_white_rice', 'catalog:chipotle_white_rice', 'catalog:generic_rice_cake',
+      'catalog:quaker_rice_cakes', 'catalog:quaker_white_cheddar_rice_cakes'],
+    ['catalog:generic_large_egg'],
+    ['catalog:generic_greek_yogurt', 'catalog:chobani_strawberry_greek_yogurt', 'catalog:oikos_triple_zero_yogurt'],
+    [],
+  ]);
+});
+
+it('matches one edit and reads changed aliases on caller-supplied records', () => {
+  const food = { ...verifiedCatalogFoodsForLookup()[0]!, id: 'fixture', aliases: ['zambora'] };
+  const search = (query: string) => buildFoodSearchResults({ ...history, query, catalogFoods: [food] });
+  for (const query of ['zambbra', 'zambra', 'zamborra']) expect(search(query)).toHaveLength(1);
+  expect(search('zambxxa')).toHaveLength(0);
+  food.aliases[0] = 'zutarra';
+  expect(search('zambora')).toHaveLength(0);
+  expect(search('zutarra')).toHaveLength(1);
+});
+
+if (process.env.BENCH_FOOD_SEARCH === '1') {
+  it('measures offline search in milliseconds per eight queries', async () => {
+    for (const mode of ['empty', 'local', 'response']) {
+      const times = [];
+      for (let round = 0; round < 35; round++) {
+        const start = performance.now();
+        for (const query of queries) {
+          if (mode === 'response') await buildFoodSearchResponse({ ...history, query }, { providers: [] });
+          else buildFoodSearchResults({ ...history, query, catalogFoods: mode === 'empty' ? [] : undefined });
+        }
+        if (round >= 5) times.push(performance.now() - start);
+      }
+      times.sort((a, b) => a - b);
+      console.log(mode, 'p50', times[14], 'p95', times[28]);
+    }
+  }, 60_000);
+}
