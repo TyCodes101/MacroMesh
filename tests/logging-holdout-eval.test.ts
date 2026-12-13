@@ -20,29 +20,16 @@ const regressionCases = [
 ] as const;
 
 describe('offline meal logging regression sample', () => {
-  it('keeps foods and portions in range without saving', async () => {
-    const outcomes: Record<string, number> = {};
-    for (const meal of regressionCases) {
-      const state: MealAssistantState = {
-        currentMealItems: [], pendingClarification: null, lastAssistantQuestion: null,
-        userCorrections: [], saved: false, mealType: 'lunch', userName: null,
-        currentMealText: null, confidenceScore: 0.82, sourceReusableMealId: null,
-        editingMealId: null,
-      };
-      const response = await runMealAssistant({ message: meal.text, state });
-      const result = gradeMeal(meal, response);
-      expect.soft(response.should_save_meal, meal.text).toBe(false);
-      expect.soft(result.issues, meal.text).toEqual([]);
-      outcomes[result.outcome] = (outcomes[result.outcome] ?? 0) + 1;
-      console.log('HOLDOUT', JSON.stringify({
-        text: meal.text,
-        outcome: result.outcome,
-        issues: result.issues,
-        items: result.items.map((item: { food_name: string; calories: number; confidence_label?: string }) => ({
-          name: item.food_name, calories: item.calories, label: item.confidence_label,
-        })),
-      }));
-    }
-    console.log('HOLDOUT_SUMMARY', JSON.stringify({ cases: regressionCases.length, outcomes }));
+  it.each(regressionCases.map((meal, index) => ({ meal, id: index + 1 })))('meal-$id [1 turn]', async ({ meal }) => {
+    const state: MealAssistantState = {
+      currentMealItems: [], pendingClarification: null, lastAssistantQuestion: null,
+      userCorrections: [], saved: false, mealType: 'lunch', userName: null,
+      currentMealText: null, confidenceScore: 0.82, sourceReusableMealId: null,
+      editingMealId: null,
+    };
+    const response = await runMealAssistant({ message: meal.text, state });
+    const result = gradeMeal(meal, response);
+    expect.soft(response.should_save_meal, meal.text).toBe(false);
+    expect.soft(result.issues, meal.text).toEqual([]);
   });
 });

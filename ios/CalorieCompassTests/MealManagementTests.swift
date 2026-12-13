@@ -5,6 +5,21 @@ import XCTest
 import UIKit
 @testable import CalorieCompass
 
+final class MealCountFocusTests: XCTestCase {
+    func testCorrectionFocusRoundTripAndLegacyState() throws {
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        var state = MealAssistantState()
+        let legacy = try encoder.encode(state)
+        XCTAssertNil(try decoder.decode(MealAssistantState.self, from: legacy).countFocus)
+
+        state.countFocus = MealCountFocus(mealId: "pending", version: 4, index: 1, name: "Toast")
+        let encoded = try encoder.encode(state)
+        let decoded = try decoder.decode(MealAssistantState.self, from: encoded)
+        XCTAssertEqual(decoded.countFocus, state.countFocus)
+    }
+}
+
 final class BackendRetryPolicyTests: XCTestCase {
     func testLostSaveResponseUsesTheAlreadySavedMealOnRetry() {
         let data = Data(#"{"error":"That meal was already saved.","duplicate":true,"mealId":"existing-meal"}"#.utf8)

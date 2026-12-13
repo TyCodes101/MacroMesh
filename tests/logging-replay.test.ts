@@ -36,6 +36,19 @@ it('keeps focus for an immediate second correction without adding a food', async
   expect(finalState.currentMealItems.map(i => i.quantity)).toEqual([3, 1]);
 });
 
+it('discards food focus after the pending meal revision changes', async () => {
+  const { finalState } = await replay('make it two', 'eggs');
+  expect(finalState.countFocus?.index).toBe(0);
+  const pending = finalState.pendingMeal!;
+  const next = await runQaScenario({
+    name: 'stale focus',
+    initialState: { ...finalState, pendingMeal: { ...pending, version: pending.version + 1 } },
+    messages: ['actually three'],
+  });
+  expect(next.turns[0].response.should_ask_clarification).toBe(true);
+  expect(next.finalState.currentMealItems.map(item => item.quantity)).toEqual([2, 1]);
+});
+
 function readBadge(notes: string) {
   return mapMealForNative({
     id: 'fixture', mealType: 'LUNCH', rawText: null, createdAt: new Date(), date: new Date(),

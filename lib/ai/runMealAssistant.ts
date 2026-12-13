@@ -7871,7 +7871,11 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const previous = state.previousUserMessage ?? '';
   const added = previous.match(/^(?:(?:wait|actually|also|please)[, ]+)*add\s+(?:(?:a|an|one|two|three|four|five|six|\d+)\s+)?([^,;+]+)$/i)?.[1];
   const focus = added && !/\b(?:and|with|plus)\b/i.test(added) ? added : null;
-  const lastSelection = state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
+  const remembered = state.countFocus;
+  const sameRevision = direct && state.previousIntent === 'quantity_change' && remembered
+    && state.pendingMeal?.id === remembered.mealId && state.pendingMeal.version === remembered.version
+    && currentItems[remembered.index]?.food_name === remembered.name;
+  const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
   const target = (direct ? focus ?? lastSelection : message)?.trim().replace(/^the\s+/i, '');
   const words = normalizeText(target ?? '').split(' ').filter(word => word.length >= 3);
   const matches = currentItems.flatMap((item, index) => {
@@ -7885,7 +7889,8 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const ordinal = target?.match(/^(first|second|third|last)(?: one)?[.!]?$/i)?.[1].toLowerCase();
   const position = ordinal === 'last' ? currentItems.length - 1 : ['first', 'second', 'third'].indexOf(ordinal ?? '');
   const uniqueMatch = matches.length === 1 ? matches[0] : -1;
-  const index = direct && currentItems.length === 1 ? 0 : position >= 0 ? position : uniqueMatch;
+  const index = sameRevision && remembered ? remembered.index
+    : direct && currentItems.length === 1 ? 0 : position >= 0 ? position : uniqueMatch;
   const loggedItem = currentItems[index];
   if (!loggedItem) {
     if (!direct && /^(?:add|remove|save|discard|start|cancel|instead|actually|change|delete|no|never mind)\b/i.test(message)) return null;
@@ -7915,7 +7920,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
     pendingClarification: null,
     lastAssistantQuestion: null,
   };
-  return buildDirectResponse({
+  const result = buildDirectResponse({
     intent: 'quantity_change',
     assistantReply: 'factor' in correction
       ? `${correction.factor === 2 ? 'Doubled' : correction.factor === 3 ? 'Tripled' : 'Updated'} that to ${formatParsedItemLabel(updated)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`
@@ -7927,6 +7932,11 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
     nextState,
     message: input.message,
   });
+  const pending = result.next_state.pendingMeal;
+  if (pending && currentItems.length > 1) {
+    result.next_state.countFocus = { mealId: pending.id, version: pending.version, index, name: updated.food_name };
+  }
+  return result;
 }
 
 /** Fluid ounces per drink size word (Starbucks hot sizes; venti iced is 24, scaled conservatively). */
