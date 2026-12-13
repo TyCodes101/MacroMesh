@@ -221,6 +221,47 @@ describe('food logging API failure modes', () => {
     expect(mocks.saveConfirmedMeal).not.toHaveBeenCalled();
   });
 
+  it('saves a barcode-matched item instead of rejecting its exact_barcode match type', async () => {
+    mocks.saveConfirmedMeal.mockResolvedValue({
+      id: 'meal-barcode',
+      mealType: 'SNACK',
+      rawText: null,
+      date: new Date('2026-12-13T00:00:00.000Z'),
+      createdAt: new Date('2026-12-13T03:55:00.000Z'),
+      confidenceScore: 0.95,
+      totalCalories: 330,
+      totalProtein: 12,
+      totalCarbs: 53,
+      totalFat: 8,
+      items: [],
+    });
+    mocks.getDashboardData.mockResolvedValue({ totals: { calories: 330 } });
+    const response = await postMeal(request('/api/meals', {
+      meal_type: 'snack',
+      confidence_score: 0.95,
+      idempotency_key: 'barcode-save-1',
+      items: [{
+        food_name: 'Test Brand Lunch Bowl',
+        quantity: 1,
+        unit: 'serving',
+        calories: 330,
+        protein: 12,
+        carbs: 53,
+        fat: 8,
+        fiber: 6,
+        sugar: 4,
+        sodium: 700,
+        source_name: 'Open Food Facts',
+        confidence_label: 'Matched',
+        match_type: 'exact_barcode',
+        matched_query: '0000000000000',
+      }],
+    }));
+
+    expect(response.status).toBe(200);
+    expect(mocks.saveConfirmedMeal).toHaveBeenCalledTimes(1);
+  });
+
   it('returns a traceable save failure when meal persistence fails', async () => {
     const databaseError = new Error('column "pendingMealId" of relation "Meal" does not exist');
     mocks.isDatabaseWriteError.mockReturnValue(true);

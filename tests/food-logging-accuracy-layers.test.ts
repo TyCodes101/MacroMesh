@@ -13,6 +13,7 @@ import {
 } from '@/lib/nutrition/learnedFoods';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
+import { mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 
 import { buildQaContext, buildQaMealResponse, buildQaState, createQaItem } from './utils/assistantQaHarness';
 
@@ -241,5 +242,62 @@ describe('named toppings', () => {
     // An amount the person gave, or "extra", keeps the parser's reading.
     expect(standardizeNamedToppingPortions('3 pancakes with extra syrup', [guessed])[0]).toBe(guessed);
     expect(standardizeNamedToppingPortions('pancakes and 90 g of syrup', [guessed])[0]).toBe(guessed);
+  });
+});
+
+describe('one pizza with several toppings', () => {
+  const dominos = "Domino's";
+  const split = [
+    item('pepperoni pizza', 3, 'slice', { grams: 330, calories: 900, protein: 36, carbs: 102, fat: 39 }, dominos),
+    item('green pepper pizza', 3, 'slice', { grams: 330, calories: 900, protein: 33, carbs: 105, fat: 36 }, dominos),
+    item('sausage pizza', 3, 'slice', { grams: 360, calories: 1170, protein: 48, carbs: 105, fat: 57 }, dominos),
+  ];
+
+  it('logs 3 slices of one topped pizza, not 3 slices of each topping', async () => {
+    const result = await logWith("3 slices of Domino's pizza with pepperoni, green peppers and sausage", split);
+    expect(result.items).toHaveLength(1);
+    const [pizza] = result.items;
+    expect(pizza.food_name).toMatch(/pepperoni/i);
+    expect(pizza.food_name).toMatch(/green pepper/i);
+    expect(pizza.food_name).toMatch(/sausage/i);
+    expect(pizza.food_name).toMatch(/domino/i);
+    expect(pizza.quantity).toBe(3);
+    expect(pizza.unit).toMatch(/slice/);
+    // Lightest pizza plus what sausage adds: 390 kcal a slice, not 2,970 for 9 slices.
+    expect(pizza.calories).toBe(1170);
+    // Not presented as the pepperoni-only official slice.
+    expect(['Verified', 'Matched']).not.toContain(pizza.confidence_label);
+  });
+
+  it('merges the same way when the toppings come before the word pizza', () => {
+    const merged = mergeSplitPizzaToppings("2 slices of pepperoni and mushroom Domino's pizza", [
+      item('pepperoni pizza', 2, 'slices', { grams: 220, calories: 600, protein: 24, carbs: 68, fat: 26 }, dominos),
+      item('mushroom pizza', 2, 'slice', { grams: 220, calories: 560, protein: 22, carbs: 68, fat: 22 }, dominos),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].name).toBe('pizza with pepperoni and mushroom');
+    expect(merged[0].estimate?.calories).toBe(600);
+  });
+
+  it('keeps pizzas apart when the person asked for separate pizzas or other foods', () => {
+    expect(mergeSplitPizzaToppings("3 slices each of Domino's pepperoni and sausage pizza", split.slice(0, 2))).toHaveLength(2);
+    expect(mergeSplitPizzaToppings('a slice of pepperoni pizza and a slice of sausage pizza', [
+      item('pepperoni pizza', 1, 'slice', null),
+      item('sausage pizza', 1, 'slice', null),
+    ])).toHaveLength(2);
+    expect(mergeSplitPizzaToppings('2 slices of pepperoni pizza with a side of wings', [
+      item('pepperoni pizza', 2, 'slice', null),
+      item('wings', 6, 'wing', null),
+    ])).toHaveLength(2);
+    // Different slice counts are different pizzas.
+    expect(mergeSplitPizzaToppings("Domino's pizza: 2 pepperoni slices, 1 sausage slice", [
+      item('pepperoni pizza', 2, 'slice', null, dominos),
+      item('sausage pizza', 1, 'slice', null, dominos),
+    ])).toHaveLength(2);
+    // A topping the person never named is not merged in.
+    expect(mergeSplitPizzaToppings('3 slices of pizza with pepperoni', [
+      item('pepperoni pizza', 3, 'slice', null),
+      item('hawaiian pizza', 3, 'slice', null),
+    ])).toHaveLength(2);
   });
 });

@@ -3,6 +3,7 @@ import { guardRoute } from '@/lib/rate-limit/route';
 import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
+import { foodMatchTypes } from '@/lib/ai/types';
 
 import { isValidLogDateInput } from '@/lib/date';
 
@@ -27,7 +28,7 @@ const parsedItemSchema = z.object({
   source_type: z.enum(['OFFICIAL_RESTAURANT', 'GENERIC_REFERENCE', 'AI_ESTIMATE']).nullable().optional(),
   source_name: z.string().nullable().optional(),
   confidence_label: z.preprocess((value) => (value == null ? value : normalizeNutritionVerificationLabel(value)), z.enum(nutritionVerificationLabels).nullable()).optional(),
-  match_type: z.enum(['exact_branded', 'exact_restaurant', 'fuzzy_branded', 'fuzzy_restaurant', 'verified_database', 'generic_estimate', 'ai_estimate', 'unknown']).nullable().optional(),
+  match_type: z.enum(foodMatchTypes).nullable().optional(),
   matched_query: z.string().nullable().optional(),
   original_user_text: z.string().nullable().optional(),
   provider_used: z.string().nullable().optional(),

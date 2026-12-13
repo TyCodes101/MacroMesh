@@ -58,6 +58,7 @@ import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
+import { mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
@@ -6174,6 +6175,11 @@ function buildMealPatternInsight(response: MealAssistantResponse, context: MealA
   const { calories, protein, carbs } = response.meal.totals;
   const mealLabel = mealType === 'snack' ? 'snack' : mealType;
 
+  // "A little" is only true for a modest gap; a meal several times the usual size gets no comment.
+  if (calories > average.calories * 2.5) {
+    return null;
+  }
+
   if (carbs >= average.carbs + 12 && carbs >= average.carbs * 1.15) {
     return `That’s a little higher carb than your normal ${mealLabel}.`;
   }
@@ -11645,6 +11651,15 @@ export function applyStatedPortionNotes(items: MealAssistantItem[], message: str
   return result;
 }
 
+// One pizza with several toppings stays one item, never one pizza per topping.
+function mergeSplitPizzaDecision(decision: MealAssistantModelOutput, message: string): MealAssistantModelOutput {
+  if (!decision.should_lookup_nutrition || !decision.contains_food_to_log || decision.operations?.length || decision.items.length < 2) {
+    return decision;
+  }
+  const items = mergeSplitPizzaToppings(message, decision.items);
+  return items === decision.items ? decision : { ...decision, items };
+}
+
 function addMissingNamedToppings(decision: MealAssistantModelOutput, message: string): MealAssistantModelOutput {
   if (
     !decision.should_lookup_nutrition
@@ -12611,6 +12626,7 @@ export async function runMealAssistant(
   decision = guardAssistantDecision(decision, workingInput);
   decision = repairCollapsedMealDecision(decision, workingInput, state);
   decision = reattachParserEstimates(decision, parserItems);
+  decision = mergeSplitPizzaDecision(decision, workingInput.message);
   decision = addMissingNamedToppings(decision, workingInput.message);
   if (state.pendingClarification && decision.intent === 'new_food_item' && decision.should_lookup_nutrition) {
     decision = {

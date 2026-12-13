@@ -21,6 +21,10 @@ const nutritionBasisSchema = z.object({
   base_nutrition: nutritionValuesSchema,
 });
 
+// Every match type the app can produce. Save, edit and favorite routes must accept all of them,
+// or a reviewed item (for example a barcode match) fails validation on save.
+export const foodMatchTypes = ['exact_barcode', 'exact_branded', 'exact_restaurant', 'fuzzy_branded', 'fuzzy_restaurant', 'verified_database', 'generic_estimate', 'ai_estimate', 'unknown'] as const;
+
 export const parsedFoodItemSchema = z.object({
   food_name: z.string().min(1),
   quantity: z.number().nonnegative(),
@@ -37,7 +41,7 @@ export const parsedFoodItemSchema = z.object({
   source_type: z.enum(['OFFICIAL_RESTAURANT', 'GENERIC_REFERENCE', 'AI_ESTIMATE']).nullable().optional(),
   source_name: z.string().nullable().optional(),
   confidence_label: verificationLabelSchema.nullable().optional(),
-  match_type: z.enum(['exact_barcode', 'exact_branded', 'exact_restaurant', 'fuzzy_branded', 'fuzzy_restaurant', 'verified_database', 'generic_estimate', 'ai_estimate', 'unknown']).nullable().optional(),
+  match_type: z.enum(foodMatchTypes).nullable().optional(),
   matched_query: z.string().nullable().optional(),
   original_user_text: z.string().nullable().optional(),
   provider_used: z.string().nullable().optional(),
