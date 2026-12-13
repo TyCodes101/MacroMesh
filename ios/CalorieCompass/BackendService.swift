@@ -64,6 +64,7 @@ struct MealAssistantState: Codable, Equatable {
     var draftId: String? = nil
     var draftVersion: Int? = nil
     var supportsDrafts: Bool? = nil
+    var draftItemsEdited: Bool? = nil
     var countFocus: MealCountFocus? = nil
     var currentMealItems: [MealRequestItem] = []
     var pendingMeal: MealAssistantPendingMeal? = nil
@@ -234,6 +235,9 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
     var sourceId: String?
     var providerCandidateId: String?
     var confidence: Double?
+    var brand: String?
+    var modifiers: [String]?
+    var alternates: [String]?
     var requested_modifiers: [String]?
     var modifier_resolution: String?
     var review_status: String?
@@ -339,6 +343,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         case sourceId
         case providerCandidateId
         case confidence
+        case brand, modifiers, alternates
         case requested_modifiers
         case modifier_resolution
         case review_status
@@ -376,6 +381,9 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         sourceId = try container.decodeIfPresent(String.self, forKey: .sourceId)
         providerCandidateId = try container.decodeIfPresent(String.self, forKey: .providerCandidateId)
         confidence = try container.decodeIfPresent(Double.self, forKey: .confidence)
+        brand = try? container.decode(String.self, forKey: .brand)
+        modifiers = try? container.decode([String].self, forKey: .modifiers)
+        alternates = try? container.decode([String].self, forKey: .alternates)
         requested_modifiers = try container.decodeIfPresent([String].self, forKey: .requested_modifiers)
         modifier_resolution = try container.decodeIfPresent(String.self, forKey: .modifier_resolution)
         review_status = try container.decodeIfPresent(String.self, forKey: .review_status)

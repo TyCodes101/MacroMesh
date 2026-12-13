@@ -5,7 +5,7 @@ import { createReadyPendingMeal } from '@/lib/ai/mealPendingState';
 import { mealAssistantStateSchema } from '@/lib/ai/mealAssistantSchema';
 import { isReplayActive } from '@/lib/testing/replay-env';
 import { replayUsage } from '@/lib/testing/replay-usage';
-import { readDraft, restoreDraft, writeDraft } from '@/lib/mealDraft';
+import { reconcileDraft, readDraft, restoreDraft, writeDraft } from '@/lib/mealDraft';
 import { decisionSteps } from '@/lib/mealDecision';
 import { prisma } from '@/lib/prisma';
 import { findHotfix } from '@/lib/nutrition/trust/hotfixes';
@@ -104,7 +104,8 @@ async function handleTurn(request: Request) {
     const limited = await guardRoute(request, 'ai', 4);
     if (limited) return limited;
     const owner = user?.id && process.env.DATABASE_URL && (echo.supportsDrafts || echo.draftId) ? user.id : null;
-    const draft = owner ? await readDraft(owner, echo).catch(() => null) : null;
+    const stored = owner ? await readDraft(owner, echo).catch(() => null) : null;
+    const draft = stored ? reconcileDraft(echo, stored) : null;
     if (draft) state = restoreDraft(echo, draft);
     const toMemoryMeal = (meal: FavoriteMealSummary) => ({
       id: meal.id,
@@ -238,6 +239,7 @@ async function handleTurn(request: Request) {
           previous: picked || prior?.items[i]?.food_name === food.food_name ? prior?.trails[i] : undefined,
         });
       });
+      delete next.draftItemsEdited;
       delete next.draftId;
       delete next.draftVersion;
       if (!next.saved && screenedResponse.intent !== 'start_new_meal' && next.pendingMeal?.status !== 'discarded') {

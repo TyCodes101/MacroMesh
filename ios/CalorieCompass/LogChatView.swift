@@ -1310,9 +1310,9 @@ struct LogChatView: View {
 
     private func syncActiveMealItems(_ items: [MealItem]) {
         let updated = items.map { $0.asMealRequestItem() }
-        if updated.map(\.id) != assistantState.currentMealItems.map(\.id) {
-            assistantState.draftId = nil
-            assistantState.draftVersion = nil
+        if updated.map(\.id) != assistantState.currentMealItems.map(\.id)
+            || updated.map(\.calories) != assistantState.currentMealItems.map(\.calories) {
+            assistantState.draftItemsEdited = true
             choice = nil
             choiceIndex = nil
         }

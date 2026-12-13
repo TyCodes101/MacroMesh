@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { POST, DELETE } from '@/app/api/meal-assistant/route';
 import { decisionSteps, mealDecision } from '@/lib/mealDecision';
+import { draftPayload, restoreDraft, reconcileDraft } from '@/lib/mealDraft';
+import { savedFoodItemSchema } from '@/lib/ai/foodItemContract';
 import { sumNutrition } from '@/lib/nutrition';
 import { buildQaState, createQaItem, resolveQaNutrition } from './utils/assistantQaHarness';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
@@ -39,7 +41,7 @@ it('restores eggs and toast from owner-scoped storage for a thin correction', as
   const start = await send('2 eggs and toast', { supportsDrafts: true });
   expect(start.next_state).toMatchObject(thin);
   const { payload } = db.create.mock.calls[0][0].data;
-  expect(JSON.stringify(payload)).not.toMatch(/notes|original_user_text|transcript|matched_query/);
+  expect(JSON.stringify(payload)).not.toMatch(/transcript|conversationHistory|providerPayload/);
   db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
   db.updateMany.mockResolvedValue({ count: 1 });
   const result = await send('make that 3 eggs', thin);
@@ -133,4 +135,31 @@ it('removes the standalone cheese without replacing the eggs', async () => {
   const result = await send('actually no cheese', thin);
   expect(result.meal.items).toHaveLength(1);
   expect(result.meal.items[0].food_name).toBe('Eggs');
+});
+
+it('keeps reviewed edits when adding toast and scopes cleanup to the owner', async () => {
+  const eggs = createQaItem({ food_name: 'Eggs', quantity: 2, unit: 'egg', calories: 144 });
+  const payload = { items: [eggs], mealType: 'lunch', question: null, trails: [[]] };
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
+  db.updateMany.mockResolvedValue({ count: 1 });
+  const result = await send('and toast', { ...thin, currentMealItems: [{ ...eggs, quantity: 3, calories: 216 }] });
+  expect(result.meal.items).toHaveLength(2);
+  expect(result.meal.items[0].quantity).toBe(3);
+  expect(result.meal.items[1].food_name).toMatch(/toast/i);
+  expect(db.deleteMany).toHaveBeenCalledWith({ where: { ownerId: 'guest', expiresAt: { lte: expect.any(Date) } } });
+  expect(db.updateMany.mock.calls[0][0].data.payload.items[0].quantity).toBe(3);
+});
+
+it('round trips source, portion, preparation and review metadata and invalidates an edited target', () => {
+  const food = { ...createQaItem({ food_name: 'Eggs', calories: 72 }), brand: 'Farm', modifiers: ['fried'],
+    requested_modifiers: ['fried'], notes: 'One large egg', sourceId: 'source', providerCandidateId: 'record',
+    userTextSpan: 'one egg', original_user_text: 'one fried egg', matched_query: 'egg', alternates: ['Poached egg'] };
+  const payload = draftPayload.parse({ items: [food], mealType: 'lunch', trails: [[]],
+    question: { kind: 'choice', phrase: 'egg', options: ['Poached egg'], index: 0 } });
+  const draft = { draftId: 'opaque', version: 1, payload: draftPayload.parse(JSON.parse(JSON.stringify(payload))) };
+  const restored = restoreDraft(buildQaState(), draft).currentMealItems[0];
+  expect(restored).toEqual(food);
+  expect(savedFoodItemSchema.parse(restored)).toEqual(savedFoodItemSchema.parse(food));
+  expect(reconcileDraft(buildQaState({ currentMealItems: [{ ...food, quantity: 3 }] }), draft).payload.question).toBeNull();
+  expect(reconcileDraft(buildQaState({ draftItemsEdited: true }), draft).payload.items).toEqual([]);
 });

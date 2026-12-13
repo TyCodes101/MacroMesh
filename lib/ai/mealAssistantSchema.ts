@@ -154,6 +154,7 @@ export const mealAssistantStateSchema = z.object({
   draftId: z.string().max(64).optional(),
   draftVersion: z.number().int().positive().optional(),
   supportsDrafts: z.boolean().optional(),
+  draftItemsEdited: z.boolean().optional(),
   currentMealItems: z.array(parsedFoodItemSchema).default([]),
   pendingMeal: pendingMealSchema.nullable().default(null),
   pendingClarification: z.string().nullable().default(null),

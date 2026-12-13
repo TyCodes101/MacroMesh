@@ -1635,6 +1635,15 @@ final class DraftChoiceTests: XCTestCase {
         }
     }
 
+    func testDraftItemMetadata() throws {
+        let data = Data(#"{"food_name":"Egg","quantity":1,"unit":"egg","calories":72,"protein":6,"carbs":1,"fat":5,"fiber":0,"sugar":0,"sodium":0,"brand":"Farm","modifiers":["fried"],"alternates":["Boiled egg"]}"#.utf8)
+        let item = try JSONDecoder().decode(MealRequestItem.self, from: data)
+        XCTAssertEqual(item.brand, "Farm")
+        XCTAssertEqual(item.modifiers, ["fried"])
+        XCTAssertEqual(item.alternates, ["Boiled egg"])
+        XCTAssertEqual(try JSONDecoder().decode(MealRequestItem.self, from: JSONEncoder().encode(item)), item)
+    }
+
     func testRoundTripAndTolerantOptions() throws {
         var state = MealAssistantState()
         state.draftId = "opaque"
