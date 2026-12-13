@@ -14,13 +14,38 @@ enum CrashReporting {
         return true
     }
 
-    // Build a new event so arbitrary exception reasons, contexts and user fields cannot escape.
+    // Build a new event that keeps what a crash needs to be fixed (exception type and mechanism,
+    // stack frames, threads, debug images, release, OS and device) and drops anything that can
+    // hold what the person typed: message text, exception values, extra, user, request, tags and
+    // other contexts. Crash data stays not linked to the person and is never used for tracking.
     static func scrub(_ event: Event) -> Event? {
         guard event.level == .fatal || event.level == .error else { return nil }
         let safe = Event(level: event.level)
         safe.message = SentryMessage(formatted: event.level == .fatal ? "Native crash" : "Native error")
         safe.releaseName = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         safe.dist = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        safe.timestamp = event.timestamp
+        safe.platform = event.platform
+        safe.environment = event.environment
+        safe.sdk = event.sdk
+        safe.exceptions = event.exceptions?.map { source in
+            let exception = Exception(value: "", type: source.type)
+            exception.stacktrace = source.stacktrace
+            exception.threadId = source.threadId
+            exception.module = source.module
+            if let mechanism = source.mechanism {
+                let kept = Mechanism(type: mechanism.type)
+                kept.handled = mechanism.handled
+                kept.synthetic = mechanism.synthetic
+                kept.meta = mechanism.meta
+                exception.mechanism = kept
+            }
+            return exception
+        }
+        safe.threads = event.threads
+        safe.debugMeta = event.debugMeta
+        safe.stacktrace = event.stacktrace
+        safe.context = event.context?.filter { ["os", "device", "app"].contains($0.key) }
         return safe
     }
 

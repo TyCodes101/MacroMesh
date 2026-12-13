@@ -10,9 +10,41 @@ final class AccountExportTests: XCTestCase {
         let event = Event(level: .error)
         event.message = SentryMessage(formatted: "toast and eggs")
         event.extra = ["meal": "toast and eggs"]
+        event.user = User(userId: "person")
+        event.tags = ["meal": "toast and eggs"]
+        let exception = Exception(value: "Could not log toast and eggs", type: "NSInvalidArgumentException")
+        let frame = Frame()
+        frame.function = "LogChatView.send()"
+        frame.instructionAddress = "0x1000"
+        exception.stacktrace = SentryStacktrace(frames: [frame], registers: [:])
+        let mechanism = Mechanism(type: "nsexception")
+        mechanism.desc = "toast and eggs"
+        exception.mechanism = mechanism
+        event.exceptions = [exception]
+        let thread = SentryThread(threadId: 0)
+        thread.crashed = true
+        thread.stacktrace = exception.stacktrace
+        event.threads = [thread]
+        let image = DebugMeta()
+        image.debugID = "ABC"
+        event.debugMeta = [image]
+        event.context = ["os": ["name": "iOS"], "device": ["model": "iPhone16,1"], "meal": ["text": "toast and eggs"]]
         let safe = try XCTUnwrap(CrashReporting.scrub(event))
         XCTAssertEqual(safe.message?.formatted, "Native error")
         XCTAssertNil(safe.extra?["meal"])
+        XCTAssertNil(safe.user)
+        XCTAssertNil(safe.tags)
+        XCTAssertEqual(safe.exceptions?.first?.type, "NSInvalidArgumentException")
+        XCTAssertEqual(safe.exceptions?.first?.value, "")
+        XCTAssertEqual(safe.exceptions?.first?.mechanism?.type, "nsexception")
+        XCTAssertNil(safe.exceptions?.first?.mechanism?.desc)
+        XCTAssertEqual(safe.exceptions?.first?.stacktrace?.frames.first?.function, "LogChatView.send()")
+        XCTAssertEqual(safe.threads?.first?.crashed?.boolValue, true)
+        XCTAssertEqual(safe.debugMeta?.first?.debugID, "ABC")
+        XCTAssertEqual(safe.context?["device"]?["model"] as? String, "iPhone16,1")
+        XCTAssertNil(safe.context?["meal"])
+        let all = String(describing: safe.serialize())
+        XCTAssertFalse(all.contains("toast and eggs"))
     }
 
     func testUsesQuotedAndBareFilenames() {
