@@ -6,6 +6,8 @@ If you submit a meal description in Log, MacroMesh asks for permission to share 
 
 Guests can delete their data from **Profile → Delete my data**. If you sign in with Apple, you can delete your account from **Profile → Delete account**. Both actions ask for confirmation.
 
+Apple Health is optional. You can choose "Log weight" in Profile without granting access. In Profile, "Update my target weekly" lets the app adjust your calorie target based on your weight trend. A single weigh-in does not immediately reset your goal.
+
 Nutrition values are estimates and are provided for meal tracking. MacroMesh does not provide medical advice. There are no in-app purchases.
 
 For the reviewer, try "two eggs and toast" with AI permission, or use Quick Add without permission. Open More food tools to enter a barcode or scan a label, confirm portions, then save. No demo credentials are needed.

@@ -54,6 +54,19 @@ it('uses label counts and asks about unmeasured packages without model or provid
   expect((await log('a bag of Doritos Cool Ranch')).assistant_reply).toContain('grams');
   expect((await log('2 packs of Oreo Double Stuf')).assistant_reply).toContain('grams');
   expect((await log('Snickers king size')).assistant_reply).toContain('grams');
+  for (const query of ['a Twix King Size', 'Kit Kat Duos', 'Warheads Sour Soda', 'Snickers Protein Bar']) {
+    const result = await log(query);
+    expect(result.assistant_reply).toMatch(/grams|flavor/);
+    expect(result.next_state.currentMealItems).toEqual([]);
+    expect(result.should_save_meal).toBe(false);
+  }
+  expect((await log('1 Hostess Twinkies')).meal.items[0].calories).toBe(140);
+  expect((await log('3 donuts of Hostess Donettes Powdered')).meal.items[0].calories).toBe(240);
+  expect((await log('2 cookies of Oreo Thins')).meal.items[0].calories).toBe(70);
+  expect(findCatalogFoodMatch('one birthday cake')).toBeNull();
+  expect((await log('one birthday cake')).assistant_reply).toContain('protein bar?');
+  expect((await log('ONE Birthday Cake')).meal.items[0].calories).toBe(220);
+  expect((await log('1 bar of Quest Birthday Cake')).meal.items[0].calories).toBe(180);
   expect(classify).not.toHaveBeenCalled();
   expect(resolveItemNutrition).not.toHaveBeenCalled();
   expect(generateAssistantReply).not.toHaveBeenCalled();

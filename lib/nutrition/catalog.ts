@@ -170,7 +170,13 @@ export function findCatalogFoodById(id: string) {
   return getCatalogFoods().find((food) => food.id === id) ?? null;
 }
 
+// Lowercase "one birthday cake" can be a quantity, not the ONE bar brand.
+function ambiguousCake(text: string) {
+  return normalizeSearchText(text) === 'one birthday cake' && !/^ONE\b/.test(text.trim());
+}
+
 export function findCatalogFoodByAlias(alias: string, brand?: string | null) {
+  if (!brand && ambiguousCake(alias)) return null;
   const normalized = normalizeSearchText(alias);
   return (
     getCatalogFoods().find(
@@ -190,6 +196,7 @@ const generalFoods = getCatalogFoods().filter(food => {
 });
 
 export function snackLabel(name: string) {
+  if (ambiguousCake(name)) return undefined;
   return labelByName.get(normalizeSearchText(name));
 }
 
@@ -199,6 +206,7 @@ export function findCatalogFoodMatch(text: string, brand?: string | null) {
     return null;
   }
 
+  if (!brand && ambiguousCake(text)) return null;
   const label = labelByName.get(normalized);
   if (label && brandMatches(label.brand, brand, normalized)) {
     return { food: label, score: 130, exactAlias: true, exactProduct: true, proteinSignal: null };

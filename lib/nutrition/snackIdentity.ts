@@ -14,6 +14,12 @@ function clean(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+const labelQuestions = new Map(Object.entries(variants.labelQuestions));
+
+export function snackLabelQuestion(text: string) {
+  return labelQuestions.get(clean(text).replace(/^(?:a|one|1) /, ''));
+}
+
 export function snackConflict(query: string, candidate: string) {
   const a = clean(query);
   const b = clean(candidate);
