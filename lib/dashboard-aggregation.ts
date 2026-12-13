@@ -31,31 +31,21 @@ export function sumMealTotals(meals: MealTotalsInput[]) {
 }
 
 export function buildWeeklyTrendFromMeals(meals: DatedMealTotalsInput[], inputDate: Date | string, goal: number) {
-  const date = startOfDayUtc(inputDate);
-  const totalsByDay = new Map<string, ReturnType<typeof zeroTotals>>();
+  const days = getPastSevenDays(startOfDayUtc(inputDate));
+  const firstDay = days[0].getTime();
+  const calories = days.map(() => 0);
 
+  // UTC midnights are exactly one day apart, even across local DST changes.
   for (const meal of meals) {
-    const dayKey = isoDay(startOfDayUtc(meal.date));
-    const current = totalsByDay.get(dayKey) ?? zeroTotals();
-
-    totalsByDay.set(dayKey, {
-      calories: current.calories + meal.totalCalories,
-      protein: current.protein + meal.totalProtein,
-      carbs: current.carbs + meal.totalCarbs,
-      fat: current.fat + meal.totalFat,
-      fiber: current.fiber + meal.totalFiber,
-      sugar: current.sugar + meal.totalSugar,
-      sodium: current.sodium + meal.totalSodium,
-    });
+    const timestamp = meal.date.getTime();
+    if (!Number.isFinite(timestamp)) throw new RangeError('Invalid time value');
+    const index = Math.floor((timestamp - firstDay) / 86_400_000);
+    if (index >= 0 && index < days.length) calories[index] += meal.totalCalories;
   }
 
-  return getPastSevenDays(date).map((day) => {
-    const entry = totalsByDay.get(isoDay(day));
-
-    return {
-      date: isoDay(day),
-      calories: Math.round(entry?.calories ?? 0),
-      goal,
-    };
-  });
+  return days.map((day, index) => ({
+    date: isoDay(day),
+    calories: Math.round(calories[index]),
+    goal,
+  }));
 }
