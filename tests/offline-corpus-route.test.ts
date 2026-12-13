@@ -40,7 +40,7 @@ type Item = { food_name: string; quantity: number; unit: string; calories: numbe
 
 it.each([
   ['grabbed chickfila sandwich, plus a piece of whole wheat toast', /sandwich/i, 420],
-  ['3 tablespoons peanut butter + half a cup of plain nonfat greek yogurt', /peanut butter/i, 282],
+  ['3 tablespoons peanut butter + half a cup of plain nonfat greek yogurt', /peanut butter/i, 287],
   ['chipotle burrito bowl with carnitas, white rice and lettuce + 200g of skinless chicken breast', /chipotle/i, 425],
 ])('keeps independent portions separate in %s', async (message, name, calories) => {
   vi.stubEnv('OPENAI_API_KEY', '');
@@ -55,6 +55,10 @@ it.each([
     const matches = (body.meal.items as Item[]).filter(item => name.test(item.food_name));
     expect(matches).toHaveLength(1);
     expect(matches[0]?.calories).toBe(calories);
+    if (name.test('peanut butter')) {
+      // SR Legacy 174266, 598 kcal per 100 g. Three tablespoons weigh 48 g.
+      expect(matches[0]).toMatchObject({ normalizedGrams: 48, sourceId: '174266', confidence_label: 'Estimated' });
+    }
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

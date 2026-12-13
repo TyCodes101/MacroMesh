@@ -22,6 +22,22 @@ The generator joins known, sourced servings into 5,000 distinct conversations ab
 
 The zero only covers the most serious grader category. A separate weighed side can now be flagged for review where the old combined bowl had passed an aggregate range. Inspect the JSONL for missing foods, review flags and portions. The adjacent summary reports local handler time excluding network, live providers and device rendering.
 
+## Independent portions after #152
+
+Using the same generator, strict offline resolver and grader on main at 92c5cea and the portion changes:
+
+| Worst turn | #152 | Independent portions |
+|---|---:|---:|
+| Confidently wrong | 0 | 0 |
+| Right trusted | 3 | 0 |
+| Right estimated | 1,039 | 3,837 |
+| Estimate off | 2,221 | 553 |
+| Incomplete | 1,737 | 610 |
+
+All previously in-range cases stayed in range. Three Chipotle orders (restaurant_build 166, 485 and 927) now show an estimated black bean side separately. Among the 1,163 remaining misses, 516 involve brands, 295 restaurants, 221 slang and 131 measured generic foods.
+
+The 83 local references use [USDA SR Legacy, April 2018](https://fdc.nal.usda.gov/download-datasets/) per 100 g. Look up each fdcId at https://fdc.nal.usda.gov/food-details/<fdcId>/nutrients. Calories use kcal, sodium uses mg and other nutrients use grams. The first measure in each grams map is the default unit. Household weights, similar products and assumed preparations are estimates, including a 227 g cup of Greek yogurt. Restaurant formulations may change. The [Double-Double reference](https://www.in-n-out.com/menu/nutrition-info) assumes onion. Do not promote these approximations to verified matches.
+
 ## Runtime sample
 
 Pipe matching Vercel JSONL windows to the summarizer in a linked project. Never save raw production logs to a fixture. Use the same time bounds for both queries.
