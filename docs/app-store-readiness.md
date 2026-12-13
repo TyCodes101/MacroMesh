@@ -15,7 +15,7 @@ Phase 4F tracks App Store/TestFlight asset preparation and manual QA support. Th
 - Use `docs/app-store-connect-metadata.md` for metadata, privacy label, review note, support URL, and account export/delete draft decisions.
 - Use `docs/ios-screenshot-plan.md` for the screenshot shot list and screenshot copy guidance.
 - Use `docs/ios-manual-qa-runbook.md` for the simulator, real-device, offline, keyboard, accessibility, and guest-mode QA script.
-- Use `docs/phase-4e-testflight-readiness.md` for the current project configuration audit.
+- Use `docs/archive/phase-4e-testflight-readiness.md` for the current project configuration audit.
 
 ## Bundle ID and signing
 - Choose the final production bundle identifier before upload; current placeholder is `com.caloriecompass.ios`.
