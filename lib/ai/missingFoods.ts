@@ -1,4 +1,8 @@
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import type { ParsedFoodItem } from '@/lib/ai/types';
+import { buildPendingReviewReply, syncPendingMealWithCurrentItems } from '@/lib/ai/mealPendingState';
+import { sumNutrition } from '@/lib/nutrition';
+import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * A meal that silently drops a food the person listed ("4 oz ground turkey, a Core Power shake,
@@ -99,10 +103,98 @@ export function missedFoodParts(response: MealAssistantResponse, message: string
   return findMissingFoods(message, items.map((item) => loggedItemText(item, message)));
 }
 
+/** The note on a row that stands for a food the person named but nothing could look up yet. */
+export const missedFoodNote = 'Not counted yet: I couldn\'t look this one up. Pick the food or set its calories before saving.';
+
+export function isMissedFoodRow(item: Pick<ParsedFoodItem, 'calories' | 'review_status' | 'notes'>) {
+  return item.calories === 0 && item.review_status === 'required' && (item.notes ?? '').startsWith(missedFoodNote);
+}
+
+function missedFoodRow(part: string, message: string): ParsedFoodItem {
+  const name = part.replace(/^(?:\s*(?:a|an|some|one|1)\s+)/i, '').trim();
+  return {
+    food_name: name.charAt(0).toUpperCase() + name.slice(1),
+    quantity: 1, unit: 'serving',
+    calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0,
+    notes: missedFoodNote,
+    is_trusted: false,
+    source_type: 'AI_ESTIMATE',
+    source_name: 'Not looked up',
+    confidence_label: 'Needs Review',
+    review_status: 'required',
+    match_type: 'ai_estimate',
+    matched_query: null,
+    original_user_text: message,
+    userTextSpan: part,
+    provider_used: null,
+    used_ai_fallback: false,
+    catalog_food_id: null,
+  };
+}
+
+/**
+ * A listed food no item covers gets its own row, Needs Review and not counted, so the card can't
+ * read as the whole meal: the total stays honest about what's in it and the person sees what to fix.
+ * A row like that leaves once a later turn logs the food it stood for.
+ */
 export function noteMissingFoods(response: MealAssistantResponse, message: string): MealAssistantResponse {
-  const missing = missedFoodParts(response, message);
-  if (!missing.length) return response;
-  const note = `I missed ${listNames(missing)}. Send ${missing.length === 1 ? 'it' : 'them'} again and I'll add ${missing.length === 1 ? 'it' : 'them'}.`;
+  const items = response.meal?.items ?? [];
+  const placeholders = items.filter(isMissedFoodRow);
+  const logged = items.filter((item) => !isMissedFoodRow(item));
+  const stillMissing = placeholders.filter((row) => findMissingFoods(`${row.userTextSpan ?? row.food_name}, x`, logged.map((item) => loggedItemText(item, message))).length > 0);
+  const missing = missedFoodParts({ ...response, meal: { ...response.meal, items: logged } }, message)
+    .filter((part) => !stillMissing.some((row) => row.userTextSpan === part));
+  if (!missing.length && stillMissing.length === placeholders.length) return response;
+  const nextItems = [...logged, ...stillMissing, ...missing.map((part) => missedFoodRow(part, message))];
+  const note = missing.length
+    ? `I couldn't look up ${listNames(missing)}, so ${missing.length === 1 ? "it's" : "they're"} on the card as Needs Review and not counted yet. Pick ${missing.length === 1 ? 'it' : 'them'} or send ${missing.length === 1 ? 'it' : 'them'} again with an amount.`
+    : '';
   const reply = [response.assistant_reply, note].filter(Boolean).join(' ');
-  return { ...response, assistant_reply: reply, next_state: { ...response.next_state, lastAssistantReply: reply } };
+  // Rows only go on a meal under review that is the meal shown; otherwise the note alone says it.
+  const state = response.next_state;
+  const sameMeal = !state.saved && state.currentMealItems.length === items.length
+    && state.currentMealItems.every((item, index) => item.food_name === items[index]?.food_name);
+  if (!sameMeal) {
+    if (!missing.length) return response;
+    const older = `I missed ${listNames(missing)}. Send ${missing.length === 1 ? 'it' : 'them'} again and I'll add ${missing.length === 1 ? 'it' : 'them'}.`;
+    const text = [response.assistant_reply, older].filter(Boolean).join(' ');
+    return { ...response, assistant_reply: text, next_state: { ...state, lastAssistantReply: text } };
+  }
+  const synced = syncPendingMealWithCurrentItems({ ...state, currentMealItems: nextItems });
+  return {
+    ...response,
+    assistant_reply: reply,
+    meal: { ...response.meal, items: nextItems, totals: sumNutrition(nextItems) },
+    next_state: { ...synced, lastAssistantReply: reply },
+  };
+}
+
+/** "It Was Grande Pumpkin Spice Latte From Starbucks" -> "Grande Pumpkin Spice Latte From Starbucks". */
+const spokenName = (name: string) => name.replace(/^(?:(?:it|that|this)\s+(?:was|is)|it'?s|that'?s|the|i\s+had)\s+/i, '').replace(/^the\s+/i, '') || name;
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * "it was the fairlife core power 42 gram one" answered a question and came back as two rows: the
+ * Core Power shake and an estimate named after the whole sentence. A row named after the whole
+ * message is only a stand-in for "I couldn't split this"; next to a row that came from the same
+ * message, it double counts, so it goes.
+ */
+export function dropWholeMessageEstimates(response: MealAssistantResponse, message: string): MealAssistantResponse {
+  const items = response.meal?.items ?? [];
+  const whole = plain(message);
+  const isWhole = (item: ParsedFoodItem) => item.source_type === 'AI_ESTIMATE' && plain(item.food_name) === whole && whole.split(' ').length >= 3;
+  const fromMessage = items.filter((item) => !isWhole(item) && item.original_user_text === message);
+  if (!fromMessage.length || !items.some(isWhole)) return response;
+  // The exit check found the other row isn't the food named ("pumpkin spice latte" as a Caffe
+  // Latte): then the estimate of the right food stays and the wrong row goes.
+  const wrongFood = (item: ParsedFoodItem) => item.review_status === 'required' && (item.notes ?? '').includes(restaurantMissReason);
+  const keep = fromMessage.every(wrongFood)
+    ? items.filter((item) => !fromMessage.includes(item)).map((item) => (isWhole(item) ? { ...item, food_name: spokenName(item.food_name) } : item))
+    : items.filter((item) => !isWhole(item));
+  const state = response.next_state;
+  const sameMeal = state.currentMealItems.length === items.length && state.currentMealItems.every((item, index) => item.food_name === items[index]?.food_name);
+  if (!sameMeal) return response;
+  const synced = syncPendingMealWithCurrentItems({ ...state, currentMealItems: keep });
+  const reply = buildPendingReviewReply({ ...synced, lastAssistantReply: null }) ?? response.assistant_reply;
+  return { ...response, assistant_reply: reply, meal: { ...response.meal, items: keep, totals: sumNutrition(keep) }, next_state: { ...synced, lastAssistantReply: reply } };
 }

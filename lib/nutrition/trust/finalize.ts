@@ -5,7 +5,7 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
-import { countMiss, countMissReason, restaurantItemMiss, restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
+import { countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
@@ -15,8 +15,9 @@ import { countMiss, countMissReason, restaurantItemMiss, restaurantMissReason } 
  * - an amount nobody said (over 3,000 kcal, 2,000 g or 24 servings) goes back to one serving, Needs Review;
  * - a plainly named food whose numbers fall outside its category's range ("coffee" at 400 kcal per
  *   100 g, a slice of bread at 5 kcal) is never Verified or Matched;
- * - a chain item the person didn't name (a Cheeseburger for "quarter pounder"), or a piece count they
- *   contradicted ("6 count" logged as the 10 piece), is never Verified or Matched.
+ * - a chain item the person didn't name (a Cheeseburger for "quarter pounder", a Caffe Latte for a
+ *   "pumpkin spice latte"), a size they contradicted ("venti" logged as the Grande) or a piece count
+ *   they contradicted ("6 count" logged as the 10 piece), is never Verified or Matched.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
 const statedAmountReason = "That's far more than one sitting usually holds. Check the amount before saving.";
@@ -25,7 +26,7 @@ const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
   & Partial<Pick<ParsedFoodItem, 'food_name' | 'catalog_food_id' | 'original_user_text' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted'>>;
 
-export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
+export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null, message?: string | null): T {
   const item = guardAbsurdAmount(input, said);
   if (item !== input) return item;
   // A huge amount the person did type ("600 grams of butter", "50 tbsp peanut butter") keeps its
@@ -55,8 +56,10 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   const trusted = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
   if (trusted && said && item.food_name) {
     const isRestaurant = item.source_type === 'OFFICIAL_RESTAURANT' || item.match_type === 'exact_restaurant' || item.match_type === 'fuzzy_restaurant';
-    const reason = isRestaurant && restaurantItemMiss(item.food_name, said, item.catalog_food_id) ? restaurantMissReason
-      : countMiss(item.food_name, said) ? countMissReason : null;
+    const reason = isRestaurant && (restaurantItemMiss(item.food_name, said, item.catalog_food_id) || modifierMiss(item.food_name, said, item.catalog_food_id)) ? restaurantMissReason
+      : isRestaurant && sizeMiss(item.food_name, item.unit, said, item.catalog_food_id, message) ? sizeMissReason
+        : countMiss(item.food_name, said) ? countMissReason
+          : isRestaurant && statedCountMiss(item.food_name, item.quantity, item.unit, message, item.catalog_food_id) ? statedCountMissReason : null;
     if (reason) {
       return {
         ...item,
@@ -125,7 +128,7 @@ function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null |
 /** `said` is the person's words (this message and earlier turns); `message` is this message alone. */
 function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null, message?: string | null, siblings: LabeledItem[] = []): T {
   const thisMessage = message === undefined ? said : message;
-  const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said);
+  const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said, thisMessage);
   return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item));
 }
 

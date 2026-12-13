@@ -140,7 +140,11 @@ const correctionFiller = new Set(['it', 'was', 'that', 'actually', 'no', 'nah', 
  * isn't a correction.
  */
 export function parseSizeOnlyCorrection(message: string): string | null {
-  const text = message.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const said = message.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // "oops, small not medium", "venti instead of grande": the size after "not" is the one being replaced.
+  const replaced = new RegExp(`\\s+(?:not|instead of|rather than)\\s+(?:a |an |the )?(?:${sizeWordPattern.source})`, 'g');
+  const named = said.replace(replaced, ' ').replace(/\s+/g, ' ').trim();
+  const text = named;
   if (!/^(?:it was|that was|actually|no|nah|i meant|make it|make that|change it to|change that to|oh|wait|oops|sorry)\b/.test(text)) return null;
   const irItems = deterministicParse(text);
   if (irItems.length !== 1) return null;

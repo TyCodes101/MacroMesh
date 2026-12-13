@@ -82,6 +82,7 @@ import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize } from '@/lib/nutrition/snackIdentity';
+import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { findCatalogFoodById, scaleCatalogFood } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -2522,7 +2523,12 @@ function trustedFallbackWouldDropKnownFood(knownItems: ParsedFoodItem[], trusted
   return knownItems.some((knownItem) => !trustedItemsCoverKnownItem(knownItem, trustedHaystack));
 }
 
+// A chain row must name the item said, and a common-food row can't be a word inside another food's name.
 function detectKnownFoodEstimatesWithTrustedRestaurantFallback(message: string, mealType: MealAssistantState['mealType']) {
+  return keepNamedFallbackFoods(detectKnownOrTrustedFoods(message, mealType), message);
+}
+
+function detectKnownOrTrustedFoods(message: string, mealType: MealAssistantState['mealType']) {
   const knownItems = detectKnownFoodEstimates(message);
   const trustedItems = getTrustedCatalogEstimate(message, mealType)?.items ?? [];
   const restaurantCue = detectRestaurantCue(message);

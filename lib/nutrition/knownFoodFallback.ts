@@ -1,3 +1,4 @@
+import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -472,8 +473,25 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\beggs?\b/.test(normalized)) {
-    const quantity = readCountBefore('(?:(?:scrambled|fried|(?:hard )?boiled|large|small|medium)\\s+)?eggs?', 1);
+  // Egg whites are their own food: USDA egg white, raw, 17 kcal per large white (33 g), 126 kcal per cup (243 g).
+  if (/\begg whites?\b/.test(normalized)) {
+    const cups = normalized.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|${countWordPattern}|half|1 2|a)\\s*(?:an?\\s+)?(?:cups?|c)\\s+(?:of\\s+)?(?:liquid\\s+)?egg whites?\\b`));
+    const cupCount = cups ? (cups[1] === 'half' || cups[1] === '1 2' ? 0.5 : cups[1] === 'a' ? 1 : parseCount(cups[1] ?? '1')) : 0;
+    const whites = cupCount ? 0 : readCountBefore('(?:large\\s+)?egg whites?', 1);
+    items.push(
+      makeGenericEstimate(
+        cupCount
+          ? { key: 'egg_whites', label: 'Egg whites', quantity: cupCount, unit: cupCount === 1 ? 'cup' : 'cups', calories: cupCount * 126, protein: cupCount * 26, carbs: cupCount * 1.8, fat: cupCount * 0.4, sodium: cupCount * 403, sourceName: 'Egg white common serving estimate' }
+          : { key: 'egg_whites', label: 'Egg whites', quantity: whites, unit: whites === 1 ? 'egg white' : 'egg whites', calories: whites * 17, protein: whites * 3.6, carbs: whites * 0.2, fat: whites * 0.1, sodium: whites * 55, sourceName: 'Egg white common serving estimate' },
+        message,
+      ),
+    );
+  }
+
+  const withoutWhites = normalized.replace(/\b(?:\d+(?:\.\d+)?\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:large\s+)?egg whites?\b/g, ' ');
+  if (/\beggs?\b/.test(withoutWhites)) {
+    const eggCount = withoutWhites.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|${countWordPattern})\\s*x?\\s*(?:(?:scrambled|fried|(?:hard )?boiled|large|small|medium)\\s+)?eggs?\\b`));
+    const quantity = eggCount ? parseCount(eggCount[1] ?? '1') : 1;
     const isScrambled = /\bscrambled eggs?\b/.test(normalized);
     items.push(
       makeGenericEstimate(
@@ -1781,7 +1799,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  return sortKnownEstimateItems(dropItemsInsideChipotleBuild(dedupeParsedItems(items), message), message);
+  return sortKnownEstimateItems(keepNamedFallbackFoods(dropItemsInsideChipotleBuild(dedupeParsedItems(items), message), message), message);
 }
 
 type ChipotleNutrition = { calories: number; protein: number; carbs: number; fat: number; fiber?: number; sugar?: number; sodium?: number };
