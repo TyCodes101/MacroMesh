@@ -4388,7 +4388,7 @@ function itemCoversTerm(items: ParsedFoodItem[], term: string) {
 }
 
 function shouldTryOnlineHydration(item: ParsedFoodItem) {
-  if (process.env.NODE_ENV === 'test' && !process.env.USDA_FDC_API_KEY && !process.env.FDC_API_KEY) {
+  if (process.env.NODE_ENV === 'test' && !process.env.USDA_FDC_API_KEY) {
     return false;
   }
 

@@ -97,7 +97,6 @@ function decision(items: MealAssistantItem[]): MealAssistantModelOutput {
 async function offlineFirstTurn(message: string, state = buildState()) {
   vi.stubEnv('OPENAI_API_KEY', '');
   vi.stubEnv('USDA_FDC_API_KEY', '');
-  vi.stubEnv('FDC_API_KEY', '');
   return runMealAssistant({ message, state });
 }
 

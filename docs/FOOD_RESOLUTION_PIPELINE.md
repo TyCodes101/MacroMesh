@@ -26,7 +26,7 @@ Required for the primary AI path:
 
 Provider configuration:
 
-- `USDA_FDC_API_KEY` is canonical; `FDC_API_KEY` remains a compatibility alias.
+- `USDA_FDC_API_KEY` is the USDA key.
 - `NUTRITIONIX_APP_ID` and `NUTRITIONIX_API_KEY` are optional. Missing or partial credentials report `nutritionix_not_configured` and are not retried.
 - `FATSECRET_CLIENT_ID` and `FATSECRET_CLIENT_SECRET` are optional server-only credentials. `FATSECRET_SCOPE` defaults to `basic`; use `premier` or add `barcode` only when the account grants those entitlements. `FATSECRET_REGION` defaults to `US`.
 - `CALORIE_API_KEY` is optional and server-only. A missing key disables only this provider. `CALORIE_API_ENABLED` defaults to true when a key is configured, and `CALORIE_API_TIMEOUT_MS` defaults to 3500 ms.
