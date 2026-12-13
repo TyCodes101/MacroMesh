@@ -157,17 +157,12 @@ a,
 }
 
 .app-brand-mark {
-  display: inline-grid;
+  display: inline-block;
   height: 2.25rem;
   width: 2.25rem;
-  place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 0.72rem;
-  background: var(--brand-ink);
-  color: var(--brand-teal);
-  font-size: 1.4rem;
-  font-weight: 900;
-  line-height: 1;
+  background: var(--brand-ink) url('/macromesh.svg') center / cover no-repeat;
   box-shadow: 0 8px 18px rgba(7, 21, 24, 0.18);
 }
 

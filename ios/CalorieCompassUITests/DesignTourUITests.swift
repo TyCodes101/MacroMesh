@@ -12,6 +12,13 @@ final class DesignTourUITests: XCTestCase {
         app.tabBars.buttons["Log"].tap()
         XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
         capture(app, "03-log-idle")
+        app.textFields["Meal description"].tap()
+        let done = app.navigationBars["Log"].buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Log"].waitForNonExistence(timeout: 5))
+        capture(app, "19-log-typing")
+        done.tap()
+        XCTAssertTrue(app.tabBars.buttons["Log"].waitForExistence(timeout: 5))
 
         let search = app.buttons["Food Search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
@@ -30,7 +37,13 @@ final class DesignTourUITests: XCTestCase {
         result.tap()
 
         let review = app.staticTexts["Review meal"]
-        reveal(review, in: app)
+        // The estimate is a heading directly below the navigation bar, not a scroll target.
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        XCTAssertTrue(review.isHittable)
+        XCTAssertGreaterThanOrEqual(review.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThanOrEqual(review.frame.maxY, app.textFields["Meal description"].frame.minY)
+        XCTAssertEqual(review.label, "About 560 calories.")
+        XCTAssertTrue(app.buttons["Meal type"].exists)
         capture(app, "05-review-mixed-sources")
         let save = app.buttons["Save meal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
@@ -86,9 +99,7 @@ final class DesignTourUITests: XCTestCase {
             ("Quick Add", "Quick Add", "Cancel", "16-log-quick-add"),
             ("Custom Food", "Custom Food", "Cancel", "17-log-custom-food")
         ] {
-            if ["Enter Barcode", "Quick Add", "Custom Food"].contains(tool) {
-                app.buttons["More food tools"].tap()
-            }
+            app.buttons["More food tools"].tap()
             app.buttons[tool].tap()
             let bar = app.navigationBars[title]
             XCTAssertTrue(bar.waitForExistence(timeout: 10))

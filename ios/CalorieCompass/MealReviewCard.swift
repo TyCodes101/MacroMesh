@@ -385,6 +385,8 @@ struct MealReviewCard: View {
     /// Opens Food Search for the item so a wrong food is one tap to replace, not a delete and retype.
     var onFindExact: ((MealItem) -> Void)? = nil
 
+    var reply: String? = nil
+
     private var totalCalories: Double { items.reduce(0) { $0 + $1.calories } }
     private var totalProtein: Double { items.reduce(0) { $0 + $1.protein } }
     private var totalCarbs: Double { items.reduce(0) { $0 + $1.carbs } }
@@ -399,45 +401,33 @@ struct MealReviewCard: View {
     }
 
     var body: some View {
-        MMCard {
-            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        title
-                        Spacer()
-                        calories
-                    }
-                    VStack(alignment: .leading) {
-                        title
-                        calories
-                    }
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(items.isEmpty ? "No foods left." : "About \(totalCalories.displayWhole) calories.")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .accessibilityIdentifier(Self.reviewTitle)
+                .accessibilityAddTraits(.isHeader)
+            if let reply {
+                ChatBubble(role: "assistant", text: reply)
+            }
+            if !items.isEmpty {
                 ReviewMacroSummary(protein: totalProtein, carbs: totalCarbs, fat: totalFat)
-                Text(items.isEmpty ? "No foods left." : "\(trustedCount) of \(items.count) matched · Tap a food to edit")
-                    .font(MacroMeshTokens.TypeStyle.footnote)
+                Text("\(trustedCount) of \(items.count) matched · Tap a food to edit")
+                    .font(.footnote)
                     .foregroundStyle(MacroMeshTokens.textSecondary)
-
-                ForEach($items) { $item in
-                    Divider()
-                    MealReviewItemRow(item: $item, onRemove: { id in
-                        items.removeAll { $0.id == id }
-                    }, onFindExact: onFindExact.map { handler in { handler(item) } })
-                }
+            }
+            ForEach($items) { $item in
+                Divider()
+                MealReviewItemRow(item: $item, onRemove: { id in
+                    items.removeAll { $0.id == id }
+                }, onFindExact: onFindExact.map { handler in { handler(item) } })
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(MacroMeshTokens.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
+        .padding(.horizontal, -8)
         .accessibilityElement(children: .contain)
-    }
-
-    private var title: some View {
-        Text(Self.reviewTitle)
-            .font(MacroMeshTokens.TypeStyle.headline)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var calories: some View {
-        Text("\(totalCalories.displayWhole) kcal")
-            .font(MacroMeshTokens.TypeStyle.numeric)
-            .foregroundStyle(MacroMeshTokens.accent)
     }
 }
 
@@ -445,6 +435,24 @@ private struct MealReviewItemRow: View {
     @Binding var item: MealItem
     let onRemove: (MealItem.ID) -> Void
     var onFindExact: (() -> Void)? = nil
+
+    private var foodName: some View {
+        Text(item.name)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(MacroMeshTokens.textPrimary)
+    }
+
+    private var energy: some View {
+        Text("\(item.calories.displayWhole) cal")
+            .font(.body.monospacedDigit())
+            .foregroundStyle(MacroMeshTokens.textPrimary)
+    }
+
+    private var portion: some View {
+        Text(servingText)
+            .font(.subheadline)
+            .foregroundStyle(MacroMeshTokens.textSecondary)
+    }
 
     private var trust: FoodTrustPresentation {
         FoodTrustPresentation.build(
@@ -468,13 +476,27 @@ private struct MealReviewItemRow: View {
             } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MacroMeshTokens.textPrimary)
-                        Text("\(servingText) · \(item.calories.displayWhole) kcal")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                        FoodTrustBadge(presentation: trust)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline) {
+                                foodName.fixedSize(horizontal: true, vertical: false)
+                                Spacer(minLength: 8)
+                                energy.fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                foodName
+                                energy
+                            }
+                        }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) {
+                                portion.fixedSize()
+                                FoodTrustBadge(presentation: trust).fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                portion
+                                FoodTrustBadge(presentation: trust)
+                            }
+                        }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
