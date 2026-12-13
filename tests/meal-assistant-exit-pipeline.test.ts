@@ -129,6 +129,9 @@ describe('meal-assistant route exit pipeline', () => {
     first.next_state = { ...createReadyPendingMeal({ state: first.next_state, items: [eggs], rawText: '2 eggs and a banana' }), lastAssistantReply: 'Ready to review.' };
     const body = await send('2 eggs and a banana', first, assistantReply([banana]));
     expect(mocks.runMealAssistant).toHaveBeenCalledTimes(2);
+    const [firstCall, repairCall] = mocks.runMealAssistant.mock.calls;
+    expect(firstCall[1].trace).not.toBe(repairCall[1].trace);
+    expect(firstCall[1].trace.requestId).toBe(repairCall[1].trace.requestId);
     expect(mocks.runMealAssistant.mock.calls[1]![0]).toMatchObject({ message: 'a banana', conversationHistory: [] });
     expect(labels(body)).toEqual([['Egg, whole', 143, 'Matched', null], ['Banana, raw', 105, 'Matched', null]]);
     expect(body.meal.totals.calories).toBe(248);

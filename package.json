@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check:food-pipeline": "node scripts/check-food-pipeline.mjs",
+    "qa:replay": "vitest run tests/logging-replay.test.ts tests/saved-meal-correction-flow.test.ts tests/meal-edit-learns-corrections.test.ts tests/food-item-contract.test.ts tests/repair-missed-foods.test.ts tests/meal-assistant-exit-pipeline.test.ts tests/food-logging-accuracy-layers.test.ts tests/food-logging-api-failure-modes.test.ts tests/follow-up-corrections.test.ts tests/native-meals-route.test.ts tests/trust-ui.test.tsx",
     "qa:assistant": "vitest run tests/assistant-qa.test.ts tests/assistant-real-user-gauntlet.test.ts tests/meal-assistant-conversation.test.ts tests/meal-assistant-runner.test.ts tests/meal-logger-client.test.tsx --pool=forks --maxWorkers=1 --no-file-parallelism",
     "test:assistant": "vitest run tests/assistant-qa.test.ts",
     "test:food-intelligence": "vitest run tests/food-intelligence-engine.test.ts tests/food-intelligence-release-corpus.test.ts tests/food-search-regression.test.ts tests/food-search-service.test.ts tests/nutrition-provider-integration.test.ts tests/nutrition-provider-query-matrix.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",

@@ -113,3 +113,8 @@ describe('one repair for a listed food the reply left out', () => {
     expect(response).toBe(first);
   });
 });
+
+it('counts a missed food once when repair returns duplicate candidates', async () => {
+  const { response } = await repairMissedFoods(reply([eggs]), '2 eggs and a banana', parser(reply([banana, banana])));
+  expect(response.meal.items.map(item => item.food_name)).toEqual(['Egg, whole', 'Banana, raw']);
+});

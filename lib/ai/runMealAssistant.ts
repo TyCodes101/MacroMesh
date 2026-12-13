@@ -4218,7 +4218,6 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
     return null;
   }
 
-  const hasBowl = /\b(?:bowl|burrito|salad)\b/.test(normalized);
   const isBurrito = /\bburrito\b/.test(normalized) && !/\bburrito bowl\b/.test(normalized);
   const isTacos = /\btacos?\b/.test(normalized) && !isBurrito && !/\bbowl\b/.test(normalized);
   const tacoCountMatch = normalized.match(/\b(\d+|one|two|three|four|five|six)\s+(?:\w+\s+){0,2}tacos?\b/);
@@ -7861,20 +7860,55 @@ async function buildFoodIdentityFollowUpReply(
 
 /** "make that 2", "i had 2 of those actually", "double it": only the count changes, on the same item. */
 function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItems: ParsedFoodItem[]): MealAssistantResponse | null {
-  const correction = parseCountOnlyCorrection(input.message);
-  const index = currentItems.length - 1;
+  const { state, message } = input;
+  const question = 'Which food should I change?';
+  const answering = state.activeQuestion === question && state.previousIntent === 'meal_review';
+  const direct = parseCountOnlyCorrection(message);
+  const correction = direct ?? (answering ? parseCountOnlyCorrection(state.previousUserMessage ?? '') : null);
+  if (!correction) return null;
+
+  // A single explicit addition can establish focus. Never infer focus from array order.
+  const previous = state.previousUserMessage ?? '';
+  const added = previous.match(/^(?:(?:wait|actually|also|please)[, ]+)*add\s+(?:(?:a|an|one|two|three|four|five|six|\d+)\s+)?([^,;+]+)$/i)?.[1];
+  const focus = added && !/\b(?:and|with|plus)\b/i.test(added) ? added : null;
+  const lastSelection = state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
+  const target = (direct ? focus ?? lastSelection : message)?.trim().replace(/^the\s+/i, '');
+  const words = normalizeText(target ?? '').split(' ').filter(word => word.length >= 3);
+  const matches = currentItems.flatMap((item, index) => {
+    if (!target) return [];
+    const hints = buildItemTargetHints(item);
+    const hits = words.filter(word => hints.includes(word)).length;
+    // Allow an extra flavor word in a prior branded addition.
+    return findNamedServingTargets(target, [item]).length || (hits && hits === words.length) || (direct && hits >= 2)
+      ? [index] : [];
+  });
+  const ordinal = target?.match(/^(first|second|third|last)(?: one)?[.!]?$/i)?.[1].toLowerCase();
+  const position = ordinal === 'last' ? currentItems.length - 1 : ['first', 'second', 'third'].indexOf(ordinal ?? '');
+  const uniqueMatch = matches.length === 1 ? matches[0] : -1;
+  const index = direct && currentItems.length === 1 ? 0 : position >= 0 ? position : uniqueMatch;
   const loggedItem = currentItems[index];
-  if (!correction || !loggedItem || currentItems.length !== 1) return null;
+  if (!loggedItem) {
+    if (!direct && /^(?:add|remove|save|discard|start|cancel|instead|actually|change|delete|no|never mind)\b/i.test(message)) return null;
+    const reply = buildDirectResponse({
+      intent: 'meal_review',
+      assistantReply: question + ' ' + currentItems.map(item => item.food_name).join(', ') + '?',
+      nextState: state,
+      message: direct ? message : state.previousUserMessage!,
+      activeQuestion: question,
+    });
+    return { ...reply, should_ask_clarification: true, clarification_question: reply.assistant_reply };
+  }
   // "3 12 oz beers" logged as 1,068 g with no text of its own: the count is in the person's last message.
   const lastUserText = [...(input.conversationHistory ?? [])].reverse().find((entry) => entry.role === 'user' && entry.text.trim() !== input.message.trim())?.text ?? null;
-  const targetItem = loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
+  const targetItem = currentItems.length > 1 || loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
   const updated = applyCountCorrection(targetItem, correction);
   if (!updated) return null;
   const nextItems = currentItems.map((item, position) => (position === index ? updated : item));
   const nextState: MealAssistantState = {
     ...input.state,
+    activeQuestion: null,
     currentMealItems: nextItems,
-    userCorrections: [...input.state.userCorrections, input.message],
+    userCorrections: [...input.state.userCorrections, direct ? message : [state.previousUserMessage, message].join(' ')],
     currentMealText: buildMealTextFromItems(nextItems),
     confidenceScore: getConfidenceScore(nextItems),
     saved: false,
@@ -11803,6 +11837,11 @@ export async function runMealAssistant(
     }), workingInput, context);
   }
 
+  if (state.currentMealItems.length && !state.saved && !state.pendingClarification) {
+    const countCorrection = buildCountOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems);
+    if (countCorrection) return countCorrection;
+  }
+
   if (startNewRegex.test(workingInput.message.trim())) {
     return finalizeResponse(buildDirectResponse({
       intent: 'start_new_meal',
@@ -12058,11 +12097,6 @@ export async function runMealAssistant(
   if (state.currentMealItems.length && !state.saved) {
     const identityFollowUp = await buildFoodIdentityFollowUpReply(statefulWorkingInput, state.currentMealItems, resolveItemNutrition);
     if (identityFollowUp) return finalizeResponse(identityFollowUp, workingInput, context);
-  }
-
-  if (state.currentMealItems.length === 1 && !state.saved && parseCountOnlyCorrection(workingInput.message)) {
-    const countCorrection = buildCountOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems);
-    if (countCorrection) return finalizeResponse(countCorrection, workingInput, context);
   }
 
   if (state.currentMealItems.length && !state.saved && parseSizeOnlyCorrection(workingInput.message)) {
