@@ -58,3 +58,133 @@ export function normalizeQuantityNotation(text: string) {
     // "1/2 c rice", "2c milk": a c right after a number is a cup.
     .replace(/(\d)\s*c\b(?![-'’])/gi, '$1 cup');
 }
+
+export function parseCount(value: string) {
+  const normalized = value.trim().toLowerCase();
+  const fractionMap: Record<string, number> = {
+    half: 0.5,
+    'a half': 0.5,
+    quarter: 0.25,
+    'a quarter': 0.25,
+    'three quarters': 0.75,
+    'three quarter': 0.75,
+  };
+  const wordMap: Record<string, number> = {
+    a: 1,
+    an: 1,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+  };
+
+  if (fractionMap[normalized] !== undefined) {
+    return fractionMap[normalized];
+  }
+
+  if (wordMap[normalized] !== undefined) {
+    return wordMap[normalized];
+  }
+
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : 1;
+}
+
+export function normalizeLeadingDecimalText(value: string) {
+  return value.replace(/(^|\s)\.(\d+)/g, (_match, prefix: string, digits: string) => `${prefix}0.${digits}`);
+}
+
+export function normalizeQuantityUnit(unit: string | null | undefined) {
+  if (!unit) {
+    return null;
+  }
+
+  const normalized = unit.toLowerCase().trim();
+  if (/^(?:\d+(?:\.\d+)?\s+)?(?:g|gram|grams)$/.test(normalized)) {
+    return 'g';
+  }
+
+  if (/^(?:\d+(?:\.\d+)?\s+)?(?:oz|ounce|ounces|onz|onzs)$/.test(normalized)) {
+    return 'oz';
+  }
+
+  if (normalized === 'g' || normalized === 'gram' || normalized === 'grams') {
+    return 'g';
+  }
+
+  if (normalized === 'oz' || normalized === 'ounce' || normalized === 'ounces') {
+    return 'oz';
+  }
+
+  if (normalized === 'cup' || normalized === 'cups') {
+    return 'cup';
+  }
+
+  if (normalized === 'tbsp' || normalized === 'tablespoon' || normalized === 'tablespoons') {
+    return 'tbsp';
+  }
+
+  if (normalized === 'tsp' || normalized === 'teaspoon' || normalized === 'teaspoons') {
+    return 'tsp';
+  }
+
+  if (normalized === 'slice' || normalized === 'slices') {
+    return 'slice';
+  }
+
+  if (normalized === 'piece' || normalized === 'pieces') {
+    return 'piece';
+  }
+
+  if (normalized === 'serving' || normalized === 'servings') {
+    return 'serving';
+  }
+
+  if (normalized === 'cake' || normalized === 'cakes') {
+    return 'cake';
+  }
+
+  if (normalized === 'egg' || normalized === 'eggs') {
+    return 'egg';
+  }
+
+  if (normalized === 'bottle' || normalized === 'bottles') {
+    return 'bottle';
+  }
+
+  if (normalized === 'can' || normalized === 'cans') {
+    return 'can';
+  }
+
+  if (normalized === 'scoop' || normalized === 'scoops') {
+    return 'scoop';
+  }
+
+  if (normalized === 'bowl' || normalized === 'bowls') {
+    return 'bowl';
+  }
+
+  if (normalized === 'bar' || normalized === 'bars') {
+    return 'bar';
+  }
+
+  if (normalized === 'muffin' || normalized === 'muffins') {
+    return 'muffin';
+  }
+
+  if (normalized === 'burger' || normalized === 'burgers') {
+    return 'burger';
+  }
+
+  if (normalized === 'pack' || normalized === 'packs' || normalized === 'packet' || normalized === 'packets') {
+    return 'pack';
+  }
+
+  return normalized;
+}

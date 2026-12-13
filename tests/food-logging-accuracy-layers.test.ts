@@ -263,8 +263,9 @@ describe('one pizza with several toppings', () => {
     expect(pizza.food_name).toMatch(/domino/i);
     expect(pizza.quantity).toBe(3);
     expect(pizza.unit).toMatch(/slice/);
-    // Lightest pizza plus what sausage adds: 390 kcal a slice, not 2,970 for 9 slices.
-    expect(pizza.calories).toBe(1170);
+    // Medium Hand Tossed topped base plus the three guide portions.
+    expect(pizza.calories).toBe(780);
+    expect(pizza.notes).toMatch(/medium hand tossed/i);
     // Not presented as the pepperoni-only official slice.
     expect(['Verified', 'Matched']).not.toContain(pizza.confidence_label);
   });

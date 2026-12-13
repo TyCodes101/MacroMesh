@@ -1,3 +1,4 @@
+import { snackConflict } from '../snackIdentity';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { detectBrands, normalizeBrandText, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
 
@@ -268,6 +269,9 @@ function negatedInCandidate(candidateText: string, token: string) {
 }
 
 export function foodIdentityViolations(query: string, candidateName: string, candidateBrand?: string | null): IdentityViolation[] {
+  if (snackConflict(query, [candidateBrand, candidateName].join(' '))) {
+    return [{ code: 'VAR', detail: 'Different snack product, flavor or size' }];
+  }
   const shape = parseQuery(query);
   if (!shape.required.length) return [];
 

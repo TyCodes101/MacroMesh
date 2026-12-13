@@ -1,6 +1,22 @@
 {
   "sources": [
     {
+      "id": "warheads_fdc_2754187",
+      "name": "USDA FDC 2754187",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Warheads",
+      "citation": "https://fdc.nal.usda.gov/food-details/2754187/nutrients",
+      "notes": "Retrieved 2026-12-13. GTIN 00032134215500. Extreme Sour Hard Candy 240ct tub, 4 pieces (16 g)."
+    },
+    {
+      "id": "snickers_fun_mars",
+      "name": "Mars Snickers Fun Size",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Snickers",
+      "citation": "https://www.snickers.com/products/snickers/snickers-fun-size-chocolate-candy-bars-bulk-bag-bulk-bag?bvstate=pg%3A6%2Fct%3Ar",
+      "notes": "Retrieved 2026-12-13. One 17 g bar."
+    },
+    {
       "id": "chipotle_official",
       "name": "Chipotle official nutrition",
       "sourceType": "OFFICIAL_RESTAURANT",
@@ -402,6 +418,50 @@
     }
   ],
   "foods": [
+    {
+      "id": "warheads_extreme_sour",
+      "canonicalName": "Warheads Extreme Sour Hard Candy",
+      "brand": "Warheads",
+      "servingQuantity": 4,
+      "servingUnit": "piece",
+      "servingGrams": 16,
+      "calories": 49.9,
+      "protein": 0,
+      "carbs": 13,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 10,
+      "sodium": 0,
+      "sourceId": "warheads_fdc_2754187",
+      "active": true,
+      "aliases": [
+        "warheads extreme sour hard candy",
+        "warheads hard candy"
+      ]
+    },
+    {
+      "id": "snickers_fun_size",
+      "canonicalName": "Snickers Fun Size",
+      "brand": "Snickers",
+      "servingQuantity": 1,
+      "servingUnit": "bar",
+      "servingGrams": 17,
+      "calories": 80,
+      "protein": 1,
+      "carbs": 10,
+      "fat": 4,
+      "fiber": 0,
+      "sugar": 9,
+      "sodium": 40,
+      "sourceId": "snickers_fun_mars",
+      "active": true,
+      "aliases": [
+        "snickers fun size",
+        "fun size snickers",
+        "snickers fun size bar",
+        "fun size snickers bar"
+      ]
+    },
     {
       "id": "chipotle_white_rice",
       "canonicalName": "Chipotle white rice",
