@@ -256,6 +256,46 @@ describe('universal Food Intelligence Engine', () => {
     expect(result.result).toEqual(expected);
   });
 
+  it('uses a usable cached barcode before paying for a live lookup', async () => {
+    const providerBarcodeLookup = vi.fn().mockResolvedValue({ found: false });
+    const cachedBarcodeLookup = vi.fn().mockResolvedValue({
+      ...item(), barcode: '012345678905', name: 'Chocolate wafer bar', provider: 'USDA',
+      providerId: 'fixture', servingQuantity: 1, servingUnit: 'bar',
+    });
+    const result = await lookupBarcodeFoodIntelligence('012345678905', {}, {
+      cachedBarcodeLookup, providerBarcodeLookup,
+    });
+    expect(result.result).toMatchObject({ calories: 210, name: 'Chocolate wafer bar' });
+    expect(providerBarcodeLookup).not.toHaveBeenCalled();
+  });
+
+  it.each(['Eggo Homestyle Waffles', 'Mini Babybel Original', 'Large egg'])(
+    'keeps exact catalog results ahead of weaker variants without AI for %s', async query => {
+      const lookup = vi.fn().mockResolvedValue(response(item({ food_name: query + ' alternative' }), 0.71));
+      const ai = { resolveQuery: vi.fn().mockResolvedValue(null), rankCandidates: vi.fn().mockResolvedValue(null) };
+      const result = await searchFoodIntelligence({ query, origin: 'search' }, {
+        search: { providers: [provider('fixture', lookup)], ai },
+      });
+      expect(result.results[0]).toMatchObject({ name: query, needsReview: false });
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(result.results.length).toBeGreaterThan(1);
+      expect(ai.resolveQuery).not.toHaveBeenCalled();
+      expect(ai.rankCandidates).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['Eggo', 'Eggo blueberry waffles', '2 large eggs', 'large egg without yolk'])(
+    'still searches providers for partial names, variants and portions in %s', async query => {
+      const lookup = vi.fn().mockResolvedValue(null);
+      await searchFoodIntelligence({ query, origin: 'search' }, {
+        search: { providers: [provider('fixture', lookup)], ai: {
+          resolveQuery: vi.fn().mockResolvedValue(null), rankCandidates: vi.fn().mockResolvedValue(null),
+        } },
+      });
+      expect(lookup).toHaveBeenCalled();
+    },
+  );
+
   it('returns a local barcode without contacting external providers or cache', async () => {
     const customFood = buildCustomFoodSummaryFromReusableMealRecord({
       id: 'custom-bar', title: 'Chocolate wafer bar', rawText: 'Custom food: Chocolate wafer bar',

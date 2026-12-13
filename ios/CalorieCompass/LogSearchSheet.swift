@@ -1,6 +1,11 @@
 import SwiftUI
 import UIKit
 
+// Empty results and clarification prompts are successful searches too.
+func shouldRequestFoodSearch(_ trimmed: String, submitted: String, inFlight: String?, failed: Bool) -> Bool {
+    trimmed != inFlight && (trimmed.isEmpty || trimmed != submitted || failed)
+}
+
 struct FoodSearchSheet: View {
     let onSelect: (FoodSearchResult) -> Void
     let onQuickAdd: () -> Void
@@ -154,7 +159,7 @@ struct FoodSearchSheet: View {
     private func scheduleSearch(for rawQuery: String) {
         debounceWorkItem?.cancel()
         let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed != inFlightQuery, trimmed != submittedQuery || results.isEmpty else { return }
+        guard shouldRequestFoodSearch(trimmed, submitted: submittedQuery, inFlight: inFlightQuery, failed: errorMessage != nil) else { return }
         // Invalidate the previous query immediately, including during debounce.
         requestID = UUID()
         searchTask?.cancel()
@@ -175,8 +180,7 @@ struct FoodSearchSheet: View {
     private func search() {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2 else { return }
-        if trimmed == submittedQuery && !results.isEmpty { return }
-        if trimmed == inFlightQuery { return }
+        guard shouldRequestFoodSearch(trimmed, submitted: submittedQuery, inFlight: inFlightQuery, failed: errorMessage != nil) else { return }
         debounceWorkItem?.cancel()
         searchTask?.cancel()
         let currentRequestID = UUID()

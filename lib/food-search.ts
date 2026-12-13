@@ -165,6 +165,7 @@ export type BuildFoodSearchResponseInput = {
 };
 
 export type BuildFoodSearchResponseOptions = {
+  preferExactCatalog?: boolean;
   ai?: FoodSearchAiClient;
   providers?: NutritionLookupProvider[];
   catalogFoods?: SearchCatalogFood[];
@@ -524,14 +525,15 @@ function dedupeResults(results: FoodSearchResult[]) {
   return [...byIdentity.values()];
 }
 
-function identityTier(query: string, result: FoodSearchResult) {
-  const score = identityMatchScore(query, result);
+function identityTier(score: number) {
   if (score >= 110) return 3;
   if (score >= 88) return 2;
   return 1;
 }
 
 function identityMatchScore(query: string, result: FoodSearchResult) {
+  // Appending the brand to a full product name turns an exact match into a prefix.
+  if (result.name.toLowerCase() === query.toLowerCase()) return 120;
   return searchScore(query, `${result.name} ${result.brand ?? ''} ${result.restaurant ?? ''}`) ?? 0;
 }
 
@@ -596,16 +598,18 @@ export function rankFoodSearchResultsByUserHistory({
   favoriteMeals: FavoriteMealSummary[];
   recentMeals: FavoriteMealSummary[];
 }) {
+  const requested = normalizeFoodQuery(query);
   return results
-    .map((result, index) => ({
-      result,
-      index,
-      tier: identityTier(query, result),
-      identityScore: identityMatchScore(query, result),
-      servingScore: servingCompatibilityScore(query, result),
-      servingQualityScore: implicitServingQualityScore(query, result),
-      preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
-    }))
+    .map((result, index) => {
+      const identityScore = identityMatchScore(query, result);
+      return {
+        result, index, identityScore,
+        tier: identityTier(identityScore),
+        servingScore: servingCompatibilityScore(requested, result),
+        servingQualityScore: implicitServingQualityScore(requested, result),
+        preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
+      };
+    })
     .sort((left, right) =>
       right.tier - left.tier
       || right.servingScore - left.servingScore
@@ -622,8 +626,7 @@ export function rankFoodSearchResultsByUserHistory({
     }));
 }
 
-function implicitServingQualityScore(query: string, result: FoodSearchResult) {
-  const requested = normalizeFoodQuery(query);
+function implicitServingQualityScore(requested: NormalizedFoodQuery, result: FoodSearchResult) {
   if (requested.quantity !== 1 || requested.quantityUnit) return 0;
 
   const item = result.items[0];
@@ -641,8 +644,7 @@ function implicitServingQualityScore(query: string, result: FoodSearchResult) {
   return 0;
 }
 
-function servingCompatibilityScore(query: string, result: FoodSearchResult) {
-  const requested = normalizeFoodQuery(query);
+function servingCompatibilityScore(requested: NormalizedFoodQuery, result: FoodSearchResult) {
   const hasExplicitServing = requested.quantity !== 1 || Boolean(requested.quantityUnit);
   if (!hasExplicitServing) return 0;
 
@@ -1117,6 +1119,7 @@ function providerResultToSearchResult(
 async function searchProviders(
   queries: string[],
   providers: NutritionLookupProvider[],
+  unavailable: Set<NutritionLookupProvider>,
   resolver: FoodSearchResolverOutput | null,
   requestedQuery: NormalizedFoodQuery,
   mealType: ParsedMealResponse['meal_type'],
@@ -1204,6 +1207,10 @@ async function searchProviders(
           ? error
           : new NutritionProviderError('unknown_provider_failure');
         // Search should fail soft when any provider is unavailable.
+        // Changing the phrasing cannot fix authorization or quota failures.
+        if (['unauthorized', 'forbidden', 'rate_limited', 'quota_exhausted'].includes(failure.category)) {
+          unavailable.add(provider);
+        }
         if (failure.category !== 'invalid_request') break;
       }
     }
@@ -1230,7 +1237,7 @@ function needsRanking(query: string, resolver: FoodSearchResolverOutput | null, 
   if (resolver?.category === 'restaurant' || resolver?.category === 'branded') return true;
   if (resolver?.modifiers.length || resolver?.servingHint || resolver?.amountHint) return true;
   if (tokens(query).some((token) => candidates.every((candidate) => !normalizeSearchText(candidate.name).includes(token)))) return true;
-  if (new Set(candidates.map((candidate) => identityTier(query, candidate))).size > 1) return true;
+  if (new Set(candidates.map((candidate) => identityTier(identityMatchScore(query, candidate)))).size > 1) return true;
   return candidates.some((candidate) => candidate.confidenceScore < 0.86);
 }
 
@@ -1682,9 +1689,11 @@ export async function buildFoodSearchResponse(
   const providers = options?.providers ?? defaultNutritionProviders;
   const initialQueries = searchQueries(query, null);
   let localResults = localResultsForQueries(input, initialQueries, deterministicQuery, options?.catalogFoods);
+  const unavailable = new Set<NutritionLookupProvider>();
   let providerResults = await searchProviders(
     initialQueries,
     providers,
+    unavailable,
     null,
     deterministicQuery,
     input.mealType ?? 'snack',
@@ -1711,7 +1720,8 @@ export async function buildFoodSearchResponse(
         ...providerResults,
         ...await searchProviders(
           additionalQueries,
-          providers,
+          providers.filter(provider => !unavailable.has(provider)),
+          unavailable,
           resolver,
           deterministicQuery,
           input.mealType ?? 'snack',
@@ -1748,7 +1758,15 @@ export async function buildFoodSearchResponse(
 
   let ranking: FoodSearchRankingOutput | null = null;
   let usedRanking = false;
-  if (needsRanking(query, resolver, results)) {
+  // Direct search already ranks by history and identity. A weaker alternative
+  // should not trigger a model call to reorder a unique, exact catalog hit.
+  const first = results[0];
+  const exactCatalogLeader = options?.preferExactCatalog && !resolver
+    && !deterministicQuery.requestedModifiers.length
+    && first?.id.startsWith('catalog:') && !first.needsReview && !first.estimated
+    && first.name.toLowerCase() === query.toLowerCase()
+    && !results.slice(1).some(other => compactSearchText(other.name) === compactSearchText(query));
+  if (!exactCatalogLeader && needsRanking(query, resolver, results)) {
     ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
     usedRanking = Boolean(ranking);
     if (ranking?.shouldAskClarification && ranking.clarificationQuestion) {
@@ -1767,12 +1785,14 @@ export async function buildFoodSearchResponse(
     results = results.slice(0, 10);
   }
 
-  results = rankFoodSearchResultsByUserHistory({
-    query,
-    results,
-    favoriteMeals: input.favoriteMeals,
-    recentMeals: input.recentMeals,
-  }).slice(0, 10);
+  if (ranking?.orderedCandidateIds.length) {
+    results = rankFoodSearchResultsByUserHistory({
+      query,
+      results,
+      favoriteMeals: input.favoriteMeals,
+      recentMeals: input.recentMeals,
+    });
+  }
 
   results = gate(results);
 
