@@ -10201,15 +10201,25 @@ export async function runMealAssistant(
   // When parsing is unavailable, bind a measured side to its own serving instead
   // of passing its count to the restaurant lookup or guessing a whole meal.
   function measuredFallback() {
-    const text = rawInput.message.trim().replace(/\boj\b/gi, 'orange juice');
+    const text = rawInput.message.trim().replace(/\boj\b/gi, 'orange juice')
+      .replace(/\bcold brew (?:with )?no sweetener\b/gi, 'unsweetened cold brew')
+      .replace(/\b(?:a )?bowl of (cap'? ?n crunch(?: cereal)?),?\s+(\d+(?:\.\d+)? cups?) (?:with )?no milk\b/gi, '$2 $1');
     if (state.pendingClarification || state.editingMealId || mixedIntent.followUpMessage ||
         /[?]|\b(?:instead|without|remove|replace|change|actually|save|delete|not|skip|minus|no|should|could|would|how|what|can i|did i|compare|versus|or)\b/i.test(text)) return null;
     const append = /^(?:also\s+)?add\s+/i.test(text);
     const active = state.currentMealItems.length > 0;
     if (active && (!append || state.saved)) return null;
     const { main, sides } = measuredSides(text.replace(/^(?:(?:also )?add|i had|i ate|log)\s+/i, ''));
-    if (!sides.length && !append && !/\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper)\b/i.test(text)) return null;
     const reference = measuredItem(main);
+    if (!sides.length && !append) {
+      // Let the existing single-food paths handle plain staples and unqualified names.
+      if (/\bcups? (?:of )?rice$/i.test(main)) return null;
+      const measured = /(?:^|\s|\d)(?:g|grams?|oz|ounces?|cups?|c|tbsp|tsp|tablespoons?|teaspoons?|dozen|count|piece|pc|cans?|bottles?)\b/i.test(main);
+      const counted = /^(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\s/i.test(main)
+        && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
+      const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
+      if (!measured && !counted && !specialty) return null;
+    }
     if (!reference && (!main || !sides.length || active)) return null;
     const primary = reference ? [reference] : detectKnownFoodEstimatesWithTrustedRestaurantFallback(main, state.mealType);
     if (!primary.length) return null;

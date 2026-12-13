@@ -1,6 +1,7 @@
+import { crunchwrapReference } from './restaurantPortions';
 import { extractCommonServings } from './knownFoodFallback';
 import references from '@/data/portion-references.json';
-import { findCatalogFoodById, scaleCatalogFood, snackLabel } from './catalog';
+import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from './catalog';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
 
@@ -30,6 +31,8 @@ export function portionReference(text: string): ParsedFoodItem | null {
   const row = portions.find(entry => entry.pattern.test(food) ||
     (size && Object.hasOwn(entry.grams, size[1]) && entry.pattern.test(size[2])));
   if (!row) return null;
+  // The existing egg parser has a count-based serving. Use SR for weighed portions.
+  if (!measure && /boiled eggs?$/.test(food)) return null;
 
   const grams: Record<string, number | undefined> = row.grams;
   const [piece] = Object.keys(grams);
@@ -51,7 +54,8 @@ export function portionReference(text: string): ParsedFoodItem | null {
 
   const scale = (v: number) => Math.round(v * amount / 10) / 10;
   const n = row.per100g;
-  const label = sized ? sized + ' ' + row.name.toLowerCase() : row.name;
+  const label = food === 'cooked oats' ? 'Cooked oats in water'
+    : sized ? sized + ' ' + row.name.toLowerCase() : row.name;
   return {
     food_name: label, quantity, unit, calories: Math.round(n.calories * amount / 100),
     protein: scale(n.protein), carbs: scale(n.carbs), fat: scale(n.fat),
@@ -66,7 +70,7 @@ export function portionReference(text: string): ParsedFoodItem | null {
 
 // These are serving assumptions for the offline parser, never verified identities.
 const catalogNames: Array<[RegExp, string]> = [
-  [/^(?:cfa|chick[ -]?fil[ -]?a) (?:chicken )?sandwich(?:es)?$/, 'chickfila_sandwich'],
+  [/^(?:cfa|chick[ -]?fil[ -]?a) (?:original )?(?:chicken )?sandwich(?:es)?$/, 'chickfila_sandwich'],
   [/^(?:starbucks |sbux )?(?:tall (?:2% )?latte|latte tall)$/, 'starbucks_latte_tall'],
   [/^(?:starbucks |sbux )?(?:grande (?:2% )?latte|latte grande)$/, 'starbucks_latte_grande'],
   [/^(?:starbucks |sbux )?(?:venti (?:2% )?latte|latte venti)$/, 'starbucks_latte_venti'],
@@ -78,8 +82,10 @@ const catalogNames: Array<[RegExp, string]> = [
   [/^(?:grape uncrustables?|(?:smucker'?s )?uncrustables? pb&j grape)$/, 'snack_uncrustables_grape'],
   [/^kind dark chocolate nuts (?:and|&) sea salt (?:protein )?bars?$/, 'snack_kind_dark_chocolate_nuts_and_sea_salt'],
   [/^pack of reese'?s (?:peanut butter )?cups$/, 'snack_reese_s_peanut_butter_cups'],
+  [/^(?:taco bell )?crunchy tacos?$/, 'tacobell_crunchy_taco'],
   [/^kit ?kat (?:4 finger )?bar$/, 'snack_kit_kat'],
-  [/^full size snickers$/, 'snack_snickers'],
+  [/^quest cookies (?:and|&) cream (?:protein )?bars?$/, 'snack_quest_cookies_and_cream'],
+  [/^(?:full size )?snickers bars?$|^full size snickers$/, 'snack_snickers'],
   [/^reese'?s peanut butter cups 2 pack$/, 'snack_reese_s_peanut_butter_cups'],
   [/^1 oz bag of lay'?s classic chips$/, 'lays_classic_potato_chips'],
   [/^nature valley oats (?:n|and) honey bar pack$/, 'snack_nature_valley_oats_and_honey'],
@@ -87,7 +93,7 @@ const catalogNames: Array<[RegExp, string]> = [
   [/^can of celsius$/, 'celsius_energy_drink'],
   [/^oreos?(?: cookies?)?$/, 'oreo_cookies'],
   [/^(?:chocolate sea salt rx ?bar|rx ?bar chocolate sea salt)$/, 'rxbar_chocolate_sea_salt'],
-  [/^(?:chocolate chip clif bar|clif bar chocolate chip)$/, 'clif_bar_chocolate_chip'],
+  [/^(?:chocolate chip clif bars?|clif bar chocolate chip)$/, 'clif_bar_chocolate_chip'],
   [/^celsius(?: energy drink)?$/, 'celsius_energy_drink'],
   [/^(?:can of )?(?:coke zero|coca cola zero)$/, 'coke_zero_can'],
   [/^(?:can of )?diet coke$/, 'diet_coke_can'],
@@ -103,12 +109,16 @@ export function measuredItem(text: string): ParsedFoodItem | null {
   const name = count?.[2] ?? phrase;
   const quantity = count ? parseCount(count[1]) : 1;
   if (quantity > 20 || quantity <= 0) return null;
-  const id = catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
+  // The number attached to a nugget box names its serving, not a count of boxes.
+  const box = phrase.match(/^(8|eight|12|twelve)[ -](?:pc|piece|count) chick[ -]?fil[ -]?a (?:chicken )?nuggets$/);
+  const id = box ? (/^(8|eight)$/.test(box[1]) ? 'chickfila_nuggets_8' : 'chickfila_nuggets_12')
+    : catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
   const label = id ? findCatalogFoodById(id) : snackLabel(text);
   if (label) {
     // A count of waffles or cookies is a piece count. A pack is a whole label serving.
     const pieces = id === 'oreo_cookies' || id === 'snack_eggo_homestyle';
-    const number = pieces && count ? quantity : label.servingQuantity * quantity;
+    const number = box ? label.servingQuantity
+      : pieces && count ? quantity : label.servingQuantity * quantity;
     const item = scaleCatalogFood(label, number, label.servingUnit);
     return { ...item, is_trusted: false, confidence_label: 'Estimated', original_user_text: text,
       userTextSpan: text, notes: 'Assumed ' + number + ' ' + label.servingUnit + (number === 1 ? '' : 's') +
@@ -127,14 +137,74 @@ export function measuredItem(text: string): ParsedFoodItem | null {
       notes: 'Assumed the standard 287 g burger with onion.',
     };
   }
+  if (/^(?:pb\s*&\s*j|peanut butter and jelly)(?: sandwich(?:es)?)?$/.test(name)) {
+    const bread = portionReference('2 slices whole wheat bread');
+    const spread = portionReference('2 tbsp peanut butter');
+    const jelly = portionReference('1 tbsp jam');
+    if (!bread || !spread || !jelly) return null;
+    const sum = (key: 'calories' | 'protein' | 'fat' | 'carbs' | 'sodium' | 'sugar' | 'fiber') =>
+      bread[key] + spread[key] + jelly[key];
+    return scaleParsedFoodItem({
+      food_name: 'Peanut butter and jelly sandwich', quantity: 1, unit: 'sandwich',
+      calories: sum('calories'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'),
+      fiber: sum('fiber'), sugar: sum('sugar'), sodium: sum('sodium'),
+      original_user_text: text, userTextSpan: text, source_name: 'USDA SR Legacy 172688, 174266, 169641',
+      source_type: 'GENERIC_REFERENCE', confidence_label: 'Estimated', is_trusted: false,
+      notes: 'Assumed two slices of whole wheat bread, 2 tbsp peanut butter and 1 tbsp jam per sandwich.',
+    }, quantity);
+  }
+  if (/^(?:taco bell )?crunch ?wrap(?: supreme)?s?(?: from taco (?:bell|hell))?$/.test(name)) {
+    return scaleParsedFoodItem({
+      ...crunchwrapReference, quantity: 1, unit: 'wrap',
+      original_user_text: text, userTextSpan: text,
+      source_type: 'GENERIC_REFERENCE', confidence_label: 'Estimated', is_trusted: false,
+      notes: 'Assumed a standard beef Crunchwrap Supreme for each wrap.',
+    }, quantity);
+  }
+  if (/^(?:whole |entire )?pack(?:age)? of maruchan (?:chicken )?ramen$/.test(name)) {
+    // https://maruchan.com/products/ramen/chicken-flavor (2026-12-13), two 43 g servings.
+    return {
+      food_name: 'Maruchan ramen', quantity, unit: 'pack', normalizedGrams: 86 * quantity,
+      calories: 380 * quantity, protein: 8 * quantity, carbs: 54 * quantity, fat: 14 * quantity,
+      fiber: 2 * quantity, sugar: 2 * quantity, sodium: 1520 * quantity,
+      original_user_text: text, userTextSpan: text, source_name: 'Maruchan chicken ramen label',
+      source_type: 'GENERIC_REFERENCE', confidence_label: 'Estimated', is_trusted: false,
+      notes: 'Assumed chicken flavor and both servings with seasoning per pack.',
+    };
+  }
+  if (/^(?:black cherry )?white claws?$/.test(name)) {
+    // https://ca.whiteclaw.com/products/black-cherry/ (2026-12-13). Alcohol contributes energy.
+    return {
+      food_name: 'White Claw hard seltzer', quantity, unit: 'can', calories: 100 * quantity,
+      protein: 0, carbs: quantity, fat: 0, fiber: 0, sugar: quantity, sodium: 5 * quantity,
+      original_user_text: text, userTextSpan: text, source_name: 'White Claw Canada Black Cherry label',
+      source_type: 'GENERIC_REFERENCE', confidence_label: 'Estimated', is_trusted: false,
+      notes: 'Assumed 355 mL cans using the Canadian Black Cherry label.',
+    };
+  }
+  if (/^(?:starbucks )?(tall|grande|venti) (?:black |unsweetened )?cold brew(?: coffee)?$/.test(name)) {
+    const ounces = /\btall\b/.test(name) ? 12 : /\bgrande\b/.test(name) ? 16 : 24;
+    const coffee = portionReference(ounces * quantity + ' fl oz black coffee');
+    if (coffee) return { ...coffee, food_name: 'Black cold brew coffee', userTextSpan: text,
+      original_user_text: text, notes: 'Estimated as unsweetened black coffee at ' + ounces + ' fl oz per drink before ice.' };
+  }
+  if (/^(?:nalgene|bottle) of (?:plain )?water$/.test(name)) {
+    return {
+      food_name: 'Plain water', quantity, unit: 'bottle', calories: 0, protein: 0, fat: 0, carbs: 0,
+      sodium: 0, sugar: 0, fiber: 0, source_type: 'GENERIC_REFERENCE', source_name: 'USDA SR Legacy 174158',
+      confidence_label: 'Estimated', is_trusted: false, original_user_text: text, userTextSpan: text,
+      notes: 'Assumed plain water. Bottle volume was not specified.',
+    };
+  }
   const aliases: Array<[RegExp, string, string?]> = [
     [/^nanners?$/, 'banana'],
     [/^krispy kreme (?:original glazed|glazed doughnuts?|glazed donuts?)$/, 'glazed donut', 'Krispy Kreme glazed donut'],
+    [/^pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Pop-Tart'],
     [/^strawberry pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Strawberry Pop-Tart'],
     [/^cup o(?:f)? joe black$/, 'cup black coffee'],
     [/^(?:dunkies|dunkin) glazed donuts?$|^glazed donuts? from dunkin$/, 'glazed donut', 'Dunkin glazed donut'],
     [/^(?:cans? of dr\.? pepper|dr\.? pepper 12 ?oz)$/, '12 fl oz pepper soda', 'Dr Pepper'],
-    [/^12 ?oz coca[ -]cola$/, '12 fl oz cola', 'Coca-Cola'],
+    [/^(?:12 ?oz coca[ -]cola|cans? of coke)$/, '12 fl oz cola', 'Coca-Cola'],
     [/^frosted strawberry pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Frosted strawberry Pop-Tart'],
   ];
   for (const [pattern, substitute, display] of aliases) {

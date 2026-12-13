@@ -48,3 +48,29 @@ it.each([
 it.each(['Eggo blueberry waffles', 'Babybel light', 'strawberry uncrustable', 'family pack of Reese cups'])(
   'does not apply a nearby label to %s', text => expect(measuredItem(text)).toBeNull(),
 );
+
+it.each([
+  ['1 cup cooked lentils', 198, 230],
+  ['150g cooked taro', 150, 213],
+  ['3 falafel patties', 51, 170],
+  ['1/2 cup kimchi', 75, 11],
+  ['100 grams cooked soba noodles', 100, 99],
+] as const)('binds preparation and units for %s', (text, normalizedGrams, calories) => {
+  expect(measuredItem(text)).toMatchObject({ normalizedGrams, calories, confidence_label: 'Estimated' });
+});
+
+it.each(['2 cups dry lentils', '3 cups uncooked couscous', '100g fried plantain',
+  'a vegan crunchwrap', 'a black bean crunchwrap supreme', '2 cups lentil soup',
+  '12 piece grilled chick-fil-a nuggets', 'half pack of maruchan chicken ramen'])(
+  'does not silently substitute a different preparation for %s', text => expect(measuredItem(text)).toBeNull(),
+);
+
+it.each([
+  ['12 piece Chick-fil-A nuggets', 12, 380],
+  ['8-count chick fil a nuggets', 8, 250],
+  ['two crunchwrap supremes', 2, 1080],
+  ['2 PB&J sandwiches', 2, 816],
+  ['whole pack of Maruchan chicken ramen', 1, 380],
+] as const)('uses one scaling factor for %s', (text, quantity, calories) => {
+  expect(measuredItem(text)).toMatchObject({ quantity, calories, confidence_label: 'Estimated', is_trusted: false });
+});
