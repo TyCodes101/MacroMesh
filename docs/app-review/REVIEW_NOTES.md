@@ -7,3 +7,17 @@ If you submit a meal description in Log, MacroMesh asks for permission to share 
 Guests can delete their data from **Profile → Delete my data**. If you sign in with Apple, you can delete your account from **Profile → Delete account**. Both actions ask for confirmation.
 
 Nutrition values are estimates and are provided for meal tracking. MacroMesh does not provide medical advice. There are no in-app purchases.
+
+For the reviewer, try "two eggs and toast" with AI permission, or use Quick Add without permission. Open More food tools to enter a barcode or scan a label, confirm portions, then save. No demo credentials are needed.
+
+## Internal verification table (omit when pasting)
+
+| [Review guideline](https://developer.apple.com/app-store/review/guidelines/) | Implementation and evidence | Remaining verification |
+|---|---|---|
+| 1.4.1 | Onboarding.swift and ProfileSheets.swift disclose estimates and medical limits. BackendService.swift uses Mifflin-St Jeor with adult age, height, weight, sex adjustment and activity. Missing inputs use a weight fallback. Floor 1,200 kcal, loss adjustment capped at 500 and zero for teens. Set up later skips setup. | These are product limits, not clinical recommendations. Check large text on device. |
+| 5.1.2(i) | AI meal logging consent is stored via AIMealLoggingConsent. Profile lets the user change it. Log offers manual tools. | Test decline, privacy link, menu photo consent and Estimated assumption copy on the release build. Review UI belongs to #143. |
+| 5.1.1(v) | ProfileAccountViews.swift exposes export and a single destructive confirmation for both identities. AccountExportTests covers encoded filenames and temporary file removal. account-lifecycle-route tests cover Apple revocation and revoked session rejection. | A repeat DELETE with a revoked session is unauthorized. Do not treat that as proof of a second successful delete. Verify Files, local reset and Apple revocation on device. |
+| 5.1.1 | PrivacyInfo.xcprivacy lists 13 categories including Fitness, Other Data and Device ID. Crash, performance and other diagnostics are unlinked for functionality. Sentry 8.49.0 ships its own [manifest](https://github.com/getsentry/sentry-cocoa/blob/8.49.0/Sources/Resources/PrivacyInfo.xcprivacy). | Compare archive privacy report with the actual store answers. No access to published labels. |
+| 5.1.3 | Project HealthKit strings describe weight, body fat, energy and optional dietary energy writes. | Deny permissions and confirm manual logging. Review outgoing context before asserting no health data is shared. |
+| 2.1, 2.3 | No matching TestFlight Beta or not-enabled placeholder in native app sources. Use the current screenshot plan. | Verify the release build and listing on the phone. |
+| 4.8, 3.1 | Guest access and optional Apple sign-in in Profile. No purchase required. | Smoke test sign-in and free availability. |

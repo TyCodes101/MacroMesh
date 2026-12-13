@@ -128,6 +128,13 @@ final class DesignTourUITests: XCTestCase {
         }
         XCTAssertTrue(export.isHittable)
         XCTAssertTrue(app.staticTexts["Guest mode"].firstMatch.exists)
+        let deletion = app.buttons["Delete my data"]
+        if deletion.isHittable {
+            deletion.tap()
+            XCTAssertTrue(app.buttons["Delete all guest data"].waitForExistence(timeout: 5))
+            capture(app, "20-delete-confirmation")
+            app.buttons["Cancel"].tap()
+        }
         export.tap()
 
         let descendants = app.descendants(matching: .any)

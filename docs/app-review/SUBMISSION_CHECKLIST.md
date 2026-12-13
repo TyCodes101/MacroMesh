@@ -1,11 +1,11 @@
-# App Store submission checklist
+# Internal release checklist
 
-1. Apple Developer → Certificates, Identifiers & Profiles → Keys. Create a Sign in with Apple key for the native app identifier. In Vercel → Project Settings → Environment Variables, configure APPLE_TEAM_ID, APPLE_SIGNIN_KEY_ID, APPLE_SIGNIN_CLIENT_ID (the native app identifier), and APPLE_SIGNIN_PRIVATE_KEY for Production.
-2. Apply the reviewed migration through the production release process when authorized. Test Apple token revocation for new accounts and verify the path for existing accounts.
-3. After PR #69 merges, update the generated NSPhotoLibraryUsageDescription to “MacroMesh uses selected photos to read nutrition labels on your device.”
-4. App Store Connect → App Privacy. Use the current [App Store submission checklist](../release/APP_STORE_SUBMISSION_CHECKLIST.md) and [privacy manifest](../../ios/CalorieCompass/PrivacyInfo.xcprivacy) for collection purposes and linkage.
-5. App Store Connect → App Information → Age Rating. Review answers for medical or treatment information, health and fitness, and publicly shared user content. Paste REVIEW_NOTES.md into App Review Information → Notes after device QA.
-6. On a fresh iPhone install, decline AI consent and log through search, barcode, label, and Quick Add. Delete the guest data under Profile and check that a new guest has an empty history. Then enable AI logging, sign in with Apple, delete the account, and verify Apple token revocation.
-7. Verify Today, Log, History, Progress, and Profile with intermittent networking and large accessibility text. Run Swift unit and UI tests before archiving.
+1. Codex verifies [main checks](https://github.com/TyCodes101/calorie-compass/actions) for the approved release and confirms production matches it.
+2. Tyler verifies Apple signing and revocation keys in [Developer Keys](https://developer.apple.com/account/resources/authkeys/list) and [Vercel settings](https://vercel.com/tyler-cox-s-projects1/calorie-compass/settings/environment-variables). Confirm SENTRY_DSN there and NEXT_PUBLIC_SENTRY_DSN for browser reporting. Never paste credentials in the PR.
+3. Tyler selects MacroMesh in [Codemagic](https://codemagic.io/apps), sets optional SENTRY_DSN_IOS, checks version and unique build number, then runs MacroMesh iOS TestFlight Upload on main.
+4. Tyler opens [App Store Connect](https://appstoreconnect.apple.com/apps), selects MacroMesh, then TestFlight and the internal build. Fresh install, skip setup, decline AI and Health, log manually, edit, export to Files and open JSON, delete the test guest and verify a fresh start. Repeat with a disposable Apple account, check revocation and sign-out. Enable AI only for an approved live check.
+5. Tyler compares the archive privacy report and App Privacy. Confirm 13 types, including linked Device ID and Other Data for functionality, Fitness, and unlinked Crash Data, Performance Data and Other Diagnostic Data. No tracking. Check support and privacy URLs at [Support](https://calorie-compass-chi.vercel.app/support) and [Privacy](https://calorie-compass-chi.vercel.app/privacy).
+6. Tyler answers App Information > Age Rating and the selected build's export compliance questions against the actual build. Verify encryption declarations. Set Pricing and Availability to free.
+7. Tyler selects the iOS version and matching build, uploads [screenshots](../app-store/SCREENSHOTS.md), checks metadata and pastes only the public portion of [review notes](REVIEW_NOTES.md). Choose manual release, Add for Review, then Submit for Review once all checks pass.
 
-The branch-specific Vercel opt-out prevents previews against the database shared with production.
+The app-specific dashboard IDs are not recorded in this repo. Select MacroMesh in each linked account.
