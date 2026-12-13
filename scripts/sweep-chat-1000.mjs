@@ -8,6 +8,7 @@
 //   CHAT1K_ONLY                   comma-separated conversation ids or categories
 //   CHAT1K_INTERVAL_MS            minimum gap between requests (default 6000)
 //   CHAT1K_OUT                    JSONL file for full results (default chat-1000-results.jsonl)
+import { chatMetrics, conversationMetrics } from './chat-metrics.mjs';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { chatConversations, gradeTurn, worstOutcome } from '../tests/fixtures/chat-conversations-1000.mjs';
 
@@ -58,7 +59,8 @@ async function post(body) {
         continue;
       }
       if (response.status >= 500 || response.status === 429) throw new Error(`status ${response.status}`);
-      return { status: response.status, body: await response.json() };
+      const header = response.headers.get('x-mm-replay-usage');
+      return { status: response.status, body: await response.json(), usage: header ? JSON.parse(header) : null };
     } catch (error) {
       if (attempt === 2) return { status: 0, body: null, error: error instanceof Error ? error.message : 'failed' };
       await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
@@ -86,7 +88,7 @@ for (const convo of selected) {
     cookie = '';
     requestsOnCookie = 0;
   }
-  let state = { mealType: 'lunch' };
+  let state = { mealType: 'lunch', supportsDrafts: true };
   const history = [];
   const turns = [];
   for (const turn of convo.turns) {
@@ -102,14 +104,17 @@ for (const convo of selected) {
       text: turn.text,
       outcome: grade.outcome,
       issues: grade.issues,
-      asked: grade.asked,
+      asked: grade.asked || Boolean(res.body.food_choice),
+      gradedAsk: grade.asked, kind: turn.expect.kind,
+      saved: Boolean(res.body.next_state?.saved), usage: res.usage,
+      question: res.body.food_choice?.askedFor ?? res.body.clarification_question ?? null,
       reply: res.body.assistant_reply?.slice(0, 200) ?? null,
       items: grade.items.map(summarizeItem),
     });
     state = res.body.next_state ?? state;
     if (res.body.assistant_reply) history.push({ role: 'assistant', text: res.body.assistant_reply });
   }
-  const record = { id: convo.id, category: convo.category, outcome: worstOutcome(turns.map((t) => t.outcome)), turns };
+  const record = { ...conversationMetrics(turns), id: convo.id, category: convo.category, outcome: worstOutcome(turns.map((t) => t.outcome)), turns };
   results.push(record);
   appendFileSync(outFile, `${JSON.stringify(record)}\n`);
   process.stdout.write(`CHAT1K ${JSON.stringify(record)}\n`);
@@ -125,6 +130,7 @@ for (const r of results) {
   for (const t of r.turns) for (const i of t.issues) codes[i.code] = (codes[i.code] ?? 0) + 1;
 }
 const summary = {
+  ...chatMetrics(results),
   base_url: baseUrl, shard: `${shard}/${shards}`, conversations: results.length,
   messages: results.reduce((s, r) => s + r.turns.length, 0), minutes: Math.round((Date.now() - started) / 60000),
   outcomes, issue_codes: codes, by_category: byCategory,

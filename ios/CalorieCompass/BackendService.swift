@@ -61,6 +61,10 @@ struct MealCountFocus: Codable, Equatable {
 }
 
 struct MealAssistantState: Codable, Equatable {
+    var draftId: String? = nil
+    var draftVersion: Int? = nil
+    var supportsDrafts: Bool? = nil
+    var draftItemsEdited: Bool? = nil
     var countFocus: MealCountFocus? = nil
     var currentMealItems: [MealRequestItem] = []
     var pendingMeal: MealAssistantPendingMeal? = nil
@@ -152,7 +156,19 @@ struct MealNutritionBasis: Codable, Equatable {
     var base_nutrition: MealNutritionValues
 }
 
+struct MealFoodChoice: Codable, Equatable {
+    let askedFor: String
+    let options: [String]
+
+    static func take(_ option: String, from choice: inout MealFoodChoice?) -> String? {
+        guard choice?.options.contains(option) == true else { return nil }
+        choice = nil
+        return option
+    }
+}
+
 struct MealAssistantResponse: Codable {
+    let food_choice: MealFoodChoice?
     let assistant_reply: String
     let meal: MealAssistantMeal
     let next_state: MealAssistantState
@@ -161,6 +177,7 @@ struct MealAssistantResponse: Codable {
     let clarification_question: String?
 
     enum CodingKeys: String, CodingKey {
+        case food_choice
         case assistant_reply
         case meal
         case next_state
@@ -171,6 +188,13 @@ struct MealAssistantResponse: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let choice = try? container.decode(MealFoodChoice.self, forKey: .food_choice),
+           !choice.askedFor.isEmpty, (1...3).contains(choice.options.count),
+           choice.options.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 100 }) {
+            food_choice = choice
+        } else {
+            food_choice = nil
+        }
         assistant_reply = try container.decode(String.self, forKey: .assistant_reply)
         meal = try container.decode(MealAssistantMeal.self, forKey: .meal)
         next_state = try container.decode(MealAssistantState.self, forKey: .next_state)
@@ -211,6 +235,9 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
     var sourceId: String?
     var providerCandidateId: String?
     var confidence: Double?
+    var brand: String?
+    var modifiers: [String]?
+    var alternates: [String]?
     var requested_modifiers: [String]?
     var modifier_resolution: String?
     var review_status: String?
@@ -316,6 +343,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         case sourceId
         case providerCandidateId
         case confidence
+        case brand, modifiers, alternates
         case requested_modifiers
         case modifier_resolution
         case review_status
@@ -353,6 +381,9 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         sourceId = try container.decodeIfPresent(String.self, forKey: .sourceId)
         providerCandidateId = try container.decodeIfPresent(String.self, forKey: .providerCandidateId)
         confidence = try container.decodeIfPresent(Double.self, forKey: .confidence)
+        brand = try? container.decode(String.self, forKey: .brand)
+        modifiers = try? container.decode([String].self, forKey: .modifiers)
+        alternates = try? container.decode([String].self, forKey: .alternates)
         requested_modifiers = try container.decodeIfPresent([String].self, forKey: .requested_modifiers)
         modifier_resolution = try container.decodeIfPresent(String.self, forKey: .modifier_resolution)
         review_status = try container.decodeIfPresent(String.self, forKey: .review_status)
@@ -469,6 +500,8 @@ struct MealAssistantClientLogic {
     static func markPendingMealSaved(state: MealAssistantState, items: [MealRequestItem]) -> MealAssistantState {
         var next = state
         next.currentMealItems = items
+        next.draftId = nil
+        next.draftVersion = nil
         next.saved = true
         if next.currentMealText == nil {
             next.currentMealText = items.map(\.food_name).joined(separator: ", ")
@@ -682,6 +715,7 @@ struct MealAssistantClientLogic {
 }
 
 struct PostMealRequest: Codable, Equatable {
+    var draftId: String? = nil
     var meal_type: String
     var confidence_score: Double
     var raw_text: String?
@@ -1639,6 +1673,12 @@ class BackendService {
             return
         }
         perform(urlRequest, completion: completion)
+    }
+
+    static func discardDraft(_ id: String) {
+        guard let urlRequest = request(path: "api/meal-assistant", method: "DELETE",
+                                       queryItems: [URLQueryItem(name: "draftId", value: id)]) else { return }
+        perform(urlRequest) { (_: Result<[String: Bool], Error>) in }
     }
 
     static func sendMealAssistant(

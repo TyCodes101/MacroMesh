@@ -376,3 +376,30 @@ enum FoodReportFields {
         return item.match_type == "search" ? "search" : "chat"
     }
 }
+
+struct MealChoiceButtons: View {
+    let options: [String]
+    let choose: (String) -> Void
+    let other: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                Button { choose(option) } label: {
+                    Text(option)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(MacroMeshTokens.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                }
+                .accessibilityLabel("Choose " + option)
+            }
+            Button(action: other) {
+                Text("Something else").frame(minHeight: 44)
+            }
+        }
+        .font(.body)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

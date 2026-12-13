@@ -1,3 +1,4 @@
+import { chatMetrics, conversationMetrics } from './chat-metrics.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,11 +12,13 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const folder = 'tmp/agent-evals';
 mkdirSync(folder, { recursive: true });
 const id = randomUUID();
+const artifact = folder + '/' + id + '.jsonl';
+writeFileSync(artifact, '');
 const raw = folder + '/' + id + '.raw.json';
 const result = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...suites,
   '--maxWorkers=2', '--reporter=json', '--outputFile=' + raw], {
   stdio: 'inherit', timeout: 90000,
-  env: { ...process.env, npm_lifecycle_event: 'qa:agents', OPENAI_API_KEY: '', USDA_FDC_API_KEY: '' },
+  env: { ...process.env, MM_AGENT_METRICS: artifact, npm_lifecycle_event: 'qa:agents', OPENAI_API_KEY: '', USDA_FDC_API_KEY: '' },
 });
 if (result.error) throw result.error;
 let report;
@@ -28,7 +31,12 @@ const cases = report.testResults.flatMap(suite => suite.assertionResults.map(tes
   id: test.title.split(' ')[0], turns: Number(test.title.match(/\[(\d+) turns?\]/)?.[1]),
   status: test.status,
 }))).sort((a, b) => a.id.localeCompare(b.id));
+const rows = readFileSync(artifact, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+const metrics = chatMetrics(rows);
+writeFileSync(artifact, rows.map(row => JSON.stringify({ ...row, ...conversationMetrics(row.turns) })).join('\n') + '\n');
+console.log('CHAT1KSUMMARY ' + JSON.stringify(metrics));
 const run = {
+  metrics,
   time: new Date().toISOString(), revision: git('rev-parse', 'HEAD'),
   dirty: Boolean(git('status', '--porcelain')), grader: grader.digest('hex'),
   mode: 'offline', providerTokens: 0, cases,

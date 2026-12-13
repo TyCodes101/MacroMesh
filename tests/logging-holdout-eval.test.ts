@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
@@ -20,7 +21,7 @@ const regressionCases = [
 ] as const;
 
 describe('offline meal logging regression sample', () => {
-  it.each(regressionCases.map((meal, index) => ({ meal, id: index + 1 })))('meal-$id [1 turn]', async ({ meal }) => {
+  it.each(regressionCases.map((meal, index) => ({ meal, id: index + 1 })))('meal-$id [1 turn]', async ({ meal, id }) => {
     const state: MealAssistantState = {
       currentMealItems: [], pendingClarification: null, lastAssistantQuestion: null,
       userCorrections: [], saved: false, mealType: 'lunch', userName: null,
@@ -29,6 +30,13 @@ describe('offline meal logging regression sample', () => {
     };
     const response = await runMealAssistant({ message: meal.text, state });
     const result = gradeMeal(meal, response);
+    if (process.env.MM_AGENT_METRICS) {
+      appendFileSync(process.env.MM_AGENT_METRICS, JSON.stringify({
+        id: 'meal-' + id, category: 'holdout',
+        outcome: result.issues.some((issue: { code: string }) => issue.code.endsWith('_CONFIDENT')) ? 'confidently_wrong' : result.outcome,
+        turns: [{ kind: 'clarify' in meal ? 'vague' : 'log', asked: response.should_ask_clarification, saved: response.next_state.saved }],
+      }) + '\n');
+    }
     expect.soft(response.should_save_meal, meal.text).toBe(false);
     expect.soft(result.issues, meal.text).toEqual([]);
   });

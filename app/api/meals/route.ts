@@ -30,6 +30,7 @@ const requestSchema = z.object({
   notes: z.string().nullable().optional(),
   date: z.string().refine(isValidLogDateInput).optional(),
   source_reusable_meal_id: z.string().nullable().optional(),
+  draftId: z.string().min(1).max(64).optional(),
   pending_meal_id: z.string().nullable().optional(),
   pending_meal_version: z.number().int().nonnegative().nullable().optional(),
   idempotency_key: z.string().nullable().optional(),

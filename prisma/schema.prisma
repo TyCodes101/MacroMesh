@@ -94,6 +94,7 @@ model User {
   updatedAt     DateTime       @updatedAt
   profile       UserProfile?
   meals         Meal[]
+  drafts        MealDraft[]
   reusableMeals ReusableMeal[]
   dailyLogs     DailyLog[]
   weightEntries WeightEntry[]
@@ -180,6 +181,18 @@ model Meal {
   @@index([userId, date])
   @@index([userId, createdAt])
   @@unique([userId, idempotencyKey])
+}
+
+model MealDraft {
+  draftId   String   @id @default(cuid())
+  ownerId   String
+  version   Int      @default(1)
+  payload   Json
+  expiresAt DateTime
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([ownerId])
 }
 
 model MealDecision {
