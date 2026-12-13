@@ -6,7 +6,7 @@ Phase 4F prepares App Store/TestFlight copy and review-support material. This do
 
 ## App identity
 - App name: `MacroMesh`
-- Current bundle identifier placeholder: `com.caloriecompass.ios`
+- Bundle identifier: `com.tycodes.macromate`
 - Current display name: `MacroMesh`
 - Current version/build placeholders: `1.0` / `1`
 - Primary native mode: guest meal logging and meal history

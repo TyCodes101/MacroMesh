@@ -1,4 +1,4 @@
-app_identifier(ENV.fetch("APP_IDENTIFIER", "com.caloriecompass.ios"))
+app_identifier(ENV.fetch("APP_IDENTIFIER", "com.tycodes.macromate"))
 
 # Apple account/team values are intentionally read from environment variables.
 # Do not commit Apple IDs, team IDs, API keys, certificates, profiles, or passwords.

@@ -1161,7 +1161,7 @@ struct LogChatView: View {
                     if resp.next_state.saved {
                         mealTypePickedByUser = false
                         reviewItems.removeAll()
-                        NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                        NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     }
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -1303,7 +1303,7 @@ struct LogChatView: View {
                     reviewItems.removeAll()
                     showReviewCard = false
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Deleted that saved meal. What would you like to log instead?"))
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     loadReusableMeals()
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -1418,7 +1418,7 @@ struct LogChatView: View {
                             requestReview()
                         }
                     }
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     loadReusableMeals()
                     onMealSaved()
                 case .failure(let err):

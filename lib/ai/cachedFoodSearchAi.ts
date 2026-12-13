@@ -8,6 +8,7 @@ import {
   type FoodSearchResolverOutput,
 } from '@/lib/food-search';
 import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
+import { getFoodSearchModel } from '@/lib/ai/runtimeConfig';
 
 /**
  * The food search resolver and ranker run at temperature 0 with a fixed seed, so the same input
@@ -24,10 +25,6 @@ const RESOLVER_STORED_TTL_MS = 30 * 24 * 60 * 60 * 1_000;
 const RANKING_MEMORY_TTL_MS = 6 * 60 * 60 * 1_000;
 const RANKING_STORED_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 
-function foodSearchModel() {
-  return process.env.OPENAI_FOOD_SEARCH_MODEL ?? process.env.OPENAI_MEAL_MODEL ?? 'gpt-4.1-mini';
-}
-
 function codeVersion(fn: (...args: never[]) => unknown) {
   return createHash('sha256').update(fn.toString()).digest('hex').slice(0, 16);
 }
@@ -41,7 +38,7 @@ export function withCachedResolver(resolve: ResolveQuery = defaultResolveQuery):
     // Exact text: a different spelling or spacing can change the model's answer.
     const rawQuery = input.rawQuery;
     const cached = await withProviderCache<FoodSearchResolverOutput>({
-      key: buildProviderCacheKey('ai:food-search-resolver:v1', { rawQuery, model: foodSearchModel(), version }),
+      key: buildProviderCacheKey('ai:food-search-resolver:v1', { rawQuery, model: getFoodSearchModel(), version }),
       ttlMs: RESOLVER_MEMORY_TTL_MS,
       persistTtlMs: RESOLVER_STORED_TTL_MS,
       load: async () => (await resolve({ rawQuery: input.rawQuery })) ?? null,
@@ -54,7 +51,7 @@ export function withCachedRanker(rank: RankCandidates = defaultRankCandidates): 
   const version = codeVersion(rank);
   return async (input) => {
     const cached = await withProviderCache<FoodSearchRankingOutput>({
-      key: buildProviderCacheKey('ai:food-search-ranker:v1', { input, model: foodSearchModel(), version }),
+      key: buildProviderCacheKey('ai:food-search-ranker:v1', { input, model: getFoodSearchModel(), version }),
       ttlMs: RANKING_MEMORY_TTL_MS,
       persistTtlMs: RANKING_STORED_TTL_MS,
       load: async () => (await rank(input)) ?? null,

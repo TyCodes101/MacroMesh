@@ -60,7 +60,6 @@ console.log(`.env.local: ${loaded ? 'loaded from repository root' : 'not found'}
 printStatus('OPENAI_API_KEY', nonEmpty('OPENAI_API_KEY'));
 console.log(`OPENAI_MEAL_MODEL: ${model}${process.env.OPENAI_MEAL_MODEL?.trim() ? ' (configured)' : ' (default)'}`);
 printStatus('USDA_FDC_API_KEY', nonEmpty('USDA_FDC_API_KEY'));
-printStatus('FDC_API_KEY', nonEmpty('FDC_API_KEY'));
 printStatus('NUTRITIONIX_APP_ID', nonEmpty('NUTRITIONIX_APP_ID'));
 printStatus('NUTRITIONIX_API_KEY', nonEmpty('NUTRITIONIX_API_KEY'));
 printStatus('FATSECRET_CLIENT_ID', nonEmpty('FATSECRET_CLIENT_ID'));
@@ -94,7 +93,7 @@ if (nonEmpty('OPENAI_API_KEY')) {
   console.log('OpenAI live check: skipped because the key is missing');
 }
 
-const usdaKey = process.env.USDA_FDC_API_KEY?.trim() || process.env.FDC_API_KEY?.trim();
+const usdaKey = process.env.USDA_FDC_API_KEY?.trim();
 if (usdaKey) {
   try {
     const startedAt = Date.now();

@@ -156,11 +156,11 @@ struct DashboardView: View {
                 lastLoadedAt = nil
                 loadDashboard()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
                 mealActionMessage = nil
                 refreshDashboard()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealMutationFailed)) { note in
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealMutationFailed)) { note in
                 mealActionMessage = note.object as? String
             }
             .sheet(item: $editingMeal) { meal in

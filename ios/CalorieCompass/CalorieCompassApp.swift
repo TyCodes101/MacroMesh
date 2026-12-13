@@ -7,7 +7,7 @@
 import SwiftUI
 
 @main
-struct CalorieCompassApp: App {
+struct MacroMeshApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {

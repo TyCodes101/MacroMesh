@@ -78,7 +78,6 @@ describe('restaurant log screenshot regressions', () => {
   beforeEach(() => {
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('USDA_FDC_API_KEY', '');
-    vi.stubEnv('FDC_API_KEY', '');
   });
 
   it('keeps Subway BMT brand and item intent instead of matching Subway Club', async () => {

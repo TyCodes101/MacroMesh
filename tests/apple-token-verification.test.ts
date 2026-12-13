@@ -20,7 +20,7 @@ function createAppleJwt({
   const encodedPayload = encodeBase64Url(
     JSON.stringify({
       iss: appleIssuer,
-      aud: 'com.caloriecompass.ios',
+      aud: 'com.tycodes.macromate',
       sub: 'apple-user-subject',
       exp: 2_000_000_000,
       iat: 1_700_000_000,
@@ -72,7 +72,7 @@ describe('Apple identity token verification', () => {
   it('rejects malformed tokens', async () => {
     const result = await verifyAppleIdentityToken({
       identityToken: 'not.a.valid.jwt',
-      expectedAudience: 'com.caloriecompass.ios',
+      expectedAudience: 'com.tycodes.macromate',
       fetchJwks: async () => ({ keys: [] }),
       nowSeconds: 1_800_000_000,
     });
@@ -88,7 +88,7 @@ describe('Apple identity token verification', () => {
     await expect(
       verifyAppleIdentityToken({
         identityToken: createAppleJwt({ privateKey, claims: { iss: 'https://evil.example' } }),
-        expectedAudience: 'com.caloriecompass.ios',
+        expectedAudience: 'com.tycodes.macromate',
         fetchJwks: async () => jwks,
         nowSeconds: 1_800_000_000,
       }),
@@ -97,7 +97,7 @@ describe('Apple identity token verification', () => {
     await expect(
       verifyAppleIdentityToken({
         identityToken: createAppleJwt({ privateKey, claims: { aud: 'wrong-audience' } }),
-        expectedAudience: 'com.caloriecompass.ios',
+        expectedAudience: 'com.tycodes.macromate',
         fetchJwks: async () => jwks,
         nowSeconds: 1_800_000_000,
       }),
@@ -106,7 +106,7 @@ describe('Apple identity token verification', () => {
     await expect(
       verifyAppleIdentityToken({
         identityToken: createAppleJwt({ privateKey, claims: { exp: 1_700_000_001 } }),
-        expectedAudience: 'com.caloriecompass.ios',
+        expectedAudience: 'com.tycodes.macromate',
         fetchJwks: async () => jwks,
         nowSeconds: 1_800_000_000,
       }),
@@ -119,7 +119,7 @@ describe('Apple identity token verification', () => {
 
     const result = await verifyAppleIdentityToken({
       identityToken: token,
-      expectedAudience: 'com.caloriecompass.ios',
+      expectedAudience: 'com.tycodes.macromate',
       nonce: 'other-nonce',
       fetchJwks: async () => jwks,
       nowSeconds: 1_800_000_000,
@@ -136,7 +136,7 @@ describe('Apple identity token verification', () => {
 
     const result = await verifyAppleIdentityToken({
       identityToken: token,
-      expectedAudience: 'com.caloriecompass.ios',
+      expectedAudience: 'com.tycodes.macromate',
       nonce: 'nonce-123',
       fetchJwks: async () => jwks,
       nowSeconds: 1_800_000_000,
@@ -145,7 +145,7 @@ describe('Apple identity token verification', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.identity.subject).toBe('apple-user-subject');
-      expect(result.identity.audience).toBe('com.caloriecompass.ios');
+      expect(result.identity.audience).toBe('com.tycodes.macromate');
       expect(result.identity.email).toBe('verified@example.com');
       expect(result.identity.emailVerified).toBe(true);
     }

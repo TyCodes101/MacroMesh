@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct CalorieCompassApp: App {
+struct MacroMeshApp: App {
     @StateObject private var apiClient = APIClient()
 
     var body: some Scene {

@@ -1,5 +1,5 @@
 import { buildGuestUserEmail, guestSessionCookieName } from '@/lib/auth-session';
-import { getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { rateIdentity } from './identity';
 import { limitRequest, type Policy } from './policy';
 
