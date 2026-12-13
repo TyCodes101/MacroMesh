@@ -1,3 +1,4 @@
+import { restaurantItemMiss } from '@/lib/nutrition/trust/restaurantIdentity';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
@@ -876,7 +877,9 @@ export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue)
 
   for (const segment of segments) {
     const matchedItems = restaurantBrand
-      ? matchRestaurantSegment(segment, restaurantBrand, portionFactor)
+      ? matchRestaurantSegment(segment, restaurantBrand, portionFactor).filter(item =>
+          // A neighboring side cannot borrow the sandwich name from the full message.
+          segments.length === 1 || !item.catalog_food_id || !restaurantItemMiss(item.food_name, segment, item.catalog_food_id))
       : matchGenericSegment(segment);
 
     if (matchedItems.length) {

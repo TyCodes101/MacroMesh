@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
 import { buildQaState, resolveQaNutrition } from './utils/assistantQaHarness';
 import { resolveCorpusNutrition } from './utils/corpusNutrition';
+import { stressConversations } from './fixtures/stress-conversations.mjs';
 import { chatConversations, gradeTurn, worstOutcome } from './fixtures/chat-conversations-1000.mjs';
 
 /**
@@ -37,24 +38,53 @@ vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), 
 
 type Item = { food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_type?: string; source_name?: string; review_status?: string };
 
+it.each([
+  ['grabbed chickfila sandwich, plus a piece of whole wheat toast', /sandwich/i, 420],
+  ['3 tablespoons peanut butter + half a cup of plain nonfat greek yogurt', /peanut butter/i, 282],
+  ['chipotle burrito bowl with carnitas, white rice and lettuce + 200g of skinless chicken breast', /chipotle/i, 425],
+])('keeps independent portions separate in %s', async (message, name, calories) => {
+  vi.stubEnv('OPENAI_API_KEY', '');
+  vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
+  try {
+    const { POST } = await import('@/app/api/meal-assistant/route');
+    const response = await POST(new Request('http://localhost/api/meal-assistant', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message, state: buildQaState(), context: {}, conversationHistory: [] }),
+    }));
+    const body = await response.json();
+    const matches = (body.meal.items as Item[]).filter(item => name.test(item.food_name));
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.calories).toBe(calories);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
 it('route-level offline corpus stays within the confidently-wrong baseline', async () => {
   vi.stubEnv('OPENAI_API_KEY', '');
   vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
   try {
     const { POST } = await import('@/app/api/meal-assistant/route');
     const results = [];
-    for (const convo of chatConversations) {
+    const stress = process.env.MM_STRESS === '1';
+    const conversations = stress ? stressConversations(chatConversations) : chatConversations;
+    const elapsed: number[] = [];
+    for (const convo of conversations) {
       let state = buildQaState();
       const history: MealAssistantTranscriptMessage[] = [];
       const grades = [];
       const turns = [];
       for (const turn of convo.turns as Array<{ text: string; expect: unknown }>) {
+        const start = performance.now();
         const response = await POST(new Request('http://localhost/api/meal-assistant', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ message: turn.text, state, context: {}, conversationHistory: history }),
         }));
         const body = await response.json();
+        elapsed.push(performance.now() - start);
+        expect(response.status).toBe(200);
         const grade = gradeTurn(turn.expect, body);
         grades.push(grade);
         turns.push({ said: turn.text, outcome: grade.outcome, items: ((body.meal?.items ?? []) as Item[]).map(i =>
@@ -65,11 +95,20 @@ it('route-level offline corpus stays within the confidently-wrong baseline', asy
       results.push({ id: convo.id, category: convo.category, outcome: worstOutcome(grades.map(g => g.outcome)),
         issues: grades.flatMap(g => g.issues.map((issue: { code: string }) => issue.code)), turns });
     }
-    expect(results).toHaveLength(chatConversations.length);
+    expect(results).toHaveLength(stress ? 5000 : chatConversations.length);
     const counts: Record<string, number> = {};
     for (const r of results) counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
     const wrong = results.filter(r => r.outcome === 'confidently_wrong').map(r => r.id).sort();
     if (process.env.MM_CORPUS_OUT) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+    if (stress) {
+      elapsed.sort((a, b) => a - b);
+      const report = { counts, turns: elapsed.length,
+        p50ms: elapsed[Math.floor(elapsed.length * .5)], p95ms: elapsed[Math.floor(elapsed.length * .95)] };
+      if (process.env.MM_CORPUS_OUT) writeFileSync(process.env.MM_CORPUS_OUT + '.summary.json', JSON.stringify(report));
+      console.log('STRESS', JSON.stringify(report));
+      expect(wrong, 'Confident errors in the extended panel').toEqual([]);
+      return;
+    }
     console.log(`CORPUS ${process.env.MM_CORPUS_RESOLVER === 'qa' ? 'qa' : 'corpus'} ${JSON.stringify(counts)} wrong=${wrong.join(',')}`);
 
     if (process.env.MM_CORPUS_RESOLVER === 'qa') return;

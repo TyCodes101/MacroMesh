@@ -268,7 +268,7 @@ export function modifierMiss(recordName: string, said: string, catalogId?: strin
 
 export const sizeMissReason = "That's a different size from the one you named. Check it before saving.";
 
-const servingUnits = /^(?:sandwich|sandwiches|taco|tacos|burrito|burritos|burger|burgers|sub|subs|side|sides|bowl|bowls|order|orders|entree|entrees|serving|servings|item|items|each|wrap|wraps|donut|donuts|doughnut|doughnuts|biscuit|biscuits|muffin|muffins|cookie|cookies|pie|pies|hash brown|hash browns|drink|drinks|shake|shakes|cup|cups|bottle|bottles|can|cans|slice|slices|small order|medium order|large order)$/i;
+const servingUnits = /^(?:tall|grande|venti|trenta|sandwich|sandwiches|taco|tacos|burrito|burritos|burger|burgers|sub|subs|side|sides|bowl|bowls|order|orders|entree|entrees|serving|servings|item|items|each|wrap|wraps|donut|donuts|doughnut|doughnuts|biscuit|biscuits|muffin|muffins|cookie|cookies|pie|pies|hash brown|hash browns|drink|drinks|shake|shakes|cup|cups|bottle|bottles|can|cans|slice|slices|small order|medium order|large order)$/i;
 const pieceUnits = /^(?:pieces?|pcs?|count|ct|nuggets?|mcnuggets?|wings?|strips?|tenders?|fingers?|bites?)$/i;
 const leadingCount = new RegExp(`^(?:(?:i |log |ate |had |got |for \\w+ i had |dinner |lunch |breakfast |snack )*)(\\d+(?:\\.\\d+)?|${Object.keys(numberWords).join('|')}|a couple of|a couple|couple of|half an?|half of an?|half|an?)\\s+(?!(?:inch|in|oz|ounces?|fl|g|grams?|ml|lbs?|cups?|c|tbsp|tsp|foot|ft)\\b)(?:(${countNouns})\\s+)?`);
 

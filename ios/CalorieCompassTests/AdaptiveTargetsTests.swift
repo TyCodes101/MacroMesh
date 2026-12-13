@@ -2,6 +2,27 @@ import XCTest
 @testable import CalorieCompass
 
 final class AdaptiveTargetsTests: XCTestCase {
+    func testCombinedSyncRetainsUpdatesAndDeletions() {
+        let first = HealthWeightSyncResponse(inserted: 400, updated: 0, deleted: 0, latestWeightLbs: 179)
+        let next = HealthWeightSyncResponse(inserted: 0, updated: 1, deleted: 3, latestWeightLbs: 178)
+        let total = first.addingPage(next)
+        XCTAssertEqual(total.latestWeightLbs, 178)
+        XCTAssertEqual(total.syncSummary, "Apple Health weigh-ins: 400 added, 1 updated, 3 removed.")
+    }
+
+    func testCoachingRespectsBothRemainingGoals() throws {
+        func meal(trusted: Int) throws -> MealResponse {
+            let json = #"{"rawText":"Yogurt","totalCalories":120,"totalProtein":12,"itemCount":1,"trustedCount":\#(trusted)}"#
+            return try JSONDecoder().decode(MealResponse.self, from: Data(json.utf8))
+        }
+        let food = try meal(trusted: 1)
+        XCTAssertNil(MealCoach.suggestion(caloriesLeft: 90, proteinLeft: 20, meals: [food]))
+        XCTAssertNil(MealCoach.suggestion(caloriesLeft: 200, proteinLeft: 0, meals: [food]))
+        XCTAssertTrue(MealCoach.suggestion(caloriesLeft: 200, proteinLeft: 20, meals: [food])?.contains("Yogurt") == true)
+        let uncertain = try meal(trusted: 0)
+        XCTAssertNil(MealCoach.suggestion(caloriesLeft: 200, proteinLeft: 20, meals: [uncertain]))
+    }
+
     private var newYork: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!
