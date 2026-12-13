@@ -34,7 +34,7 @@ platform :ios do
       configuration: "Release",
       clean: true,
       output_directory: "artifacts/testflight",
-      output_name: "CalorieCompass.ipa",
+      output_name: "MacroMesh.ipa",
       export_method: "app-store",
       xcargs: [
         "DEVELOPMENT_TEAM=#{ENV.fetch('APPLE_TEAM_ID')}",
@@ -52,7 +52,7 @@ platform :ios do
 
     upload_to_testflight(
       api_key: api_key,
-      ipa: "artifacts/testflight/CalorieCompass.ipa",
+      ipa: "artifacts/testflight/MacroMesh.ipa",
       skip_waiting_for_build_processing: ENV.fetch("SKIP_WAITING_FOR_BUILD_PROCESSING", "false") == "true",
       distribute_external: false,
       notify_external_testers: false,

@@ -437,7 +437,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
 }
 
 function getUsdaApiKey() {
-  return process.env.USDA_FDC_API_KEY?.trim() || process.env.FDC_API_KEY?.trim() || null;
+  return process.env.USDA_FDC_API_KEY?.trim() || null;
 }
 
 async function searchUsdaFoods(query: string, dataType: string[]) {

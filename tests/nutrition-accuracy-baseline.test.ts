@@ -327,7 +327,6 @@ describe('nutrition accuracy benchmark', () => {
   beforeEach(() => {
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('USDA_FDC_API_KEY', '');
-    vi.stubEnv('FDC_API_KEY', '');
     vi.stubEnv('NUTRITIONIX_APP_ID', '');
     vi.stubEnv('NUTRITIONIX_API_KEY', '');
   });

@@ -3,7 +3,7 @@ import OpenAI from 'openai';
 import { getMockParsedMeal } from '@/lib/ai/mock';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { scaleToStatedAmount } from '@/lib/nutrition/trust/statedAmount';
-import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
@@ -4388,7 +4388,7 @@ function itemCoversTerm(items: ParsedFoodItem[], term: string) {
 }
 
 function shouldTryOnlineHydration(item: ParsedFoodItem) {
-  if (process.env.NODE_ENV === 'test' && !process.env.USDA_FDC_API_KEY && !process.env.FDC_API_KEY) {
+  if (process.env.NODE_ENV === 'test' && !process.env.USDA_FDC_API_KEY) {
     return false;
   }
 

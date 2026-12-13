@@ -1,3 +1,4 @@
+import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
@@ -181,4 +182,59 @@ export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchRe
       reason: result.reason ?? (impossible ? impossibleReason : null),
     };
   });
+}
+
+/** One food above this many calories is almost always a typo or a joke ("10,000 eggs"), not a real meal. */
+export const IMPLAUSIBLE_ITEM_CALORIES = 10_000;
+/** A whole holiday dinner with dessert and wine is about 5,000. */
+export const IMPLAUSIBLE_MEAL_CALORIES = 15_000;
+
+const isImplausibleItem = (item: ParsedFoodItem) => Number(item.calories) > IMPLAUSIBLE_ITEM_CALORIES;
+const formatCalories = (value: number) => Math.round(value).toLocaleString('en-US');
+
+function flagItems(items: ParsedFoodItem[], flagAll: boolean) {
+  return items.map((item) => (flagAll || isImplausibleItem(item)
+    ? { ...item, review_status: 'required' as const, confidence_label: 'Needs Review' as const, is_trusted: false }
+    : item));
+}
+
+/**
+ * When an amount is far past anything a person eats in one sitting ("10000 eggs"), mark it for review
+ * and ask the person to check it. Nothing is changed or dropped: they may really mean it, and they can
+ * still save. Runs after guardAssistantAmounts, which has already put unstated blow-ups back to one serving.
+ */
+export function askToCheckLargeAmounts(response: MealAssistantResponse): MealAssistantResponse {
+  const items = response.meal?.items ?? [];
+  if (!items.length) return response;
+  const total = Number(response.meal.totals?.calories ?? 0);
+  const itemFlag = items.some(isImplausibleItem);
+  if (!itemFlag && total <= IMPLAUSIBLE_MEAL_CALORIES) return response;
+
+  const flagAll = !itemFlag;
+  const target = itemFlag
+    ? items.reduce((largest, item) => (Number(item.calories) > Number(largest.calories) ? item : largest))
+    : null;
+  const reply = target
+    ? `That comes to ${formatCalories(total)} calories, with ${formatCalories(Number(target.calories))} from ${target.food_name}. Check the amount before you save.`
+    : `That comes to ${formatCalories(total)} calories for one meal. Check the amounts before you save.`;
+
+  const nextState = response.next_state;
+  return {
+    ...response,
+    assistant_reply: reply,
+    meal: { ...response.meal, items: flagItems(items, flagAll) },
+    next_state: {
+      ...nextState,
+      lastAssistantReply: reply,
+      currentMealItems: flagItems(nextState.currentMealItems ?? [], flagAll),
+      ...(nextState.pendingMeal
+        ? { pendingMeal: { ...nextState.pendingMeal, items: flagItems(nextState.pendingMeal.items ?? [], flagAll) } }
+        : {}),
+    },
+  };
+}
+
+/** The whole exit check for a meal-assistant reply: labels on every copy of the items, then the large-amount reply. */
+export function finalizeAssistantResponse(response: MealAssistantResponse, said?: string | null, message?: string | null): MealAssistantResponse {
+  return askToCheckLargeAmounts(guardAssistantAmounts(response, said, message));
 }

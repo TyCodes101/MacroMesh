@@ -7,7 +7,7 @@ import { resolveMenuNutrition } from '@/lib/menu-scan/nutrition';
 import { rankMenuDishes, remainingBudget } from '@/lib/menu-scan/rank';
 import { MENU_SCAN_LIMITS, menuScanRequestSchema, type MacroBudget, type MenuScanResponse } from '@/lib/menu-scan/types';
 import { MENU_SCAN_ROUTE, MenuVisionUnavailable, readMenuPhoto } from '@/lib/menu-scan/vision';
-import { getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { apiFailure, log } from '@/lib/observability/log';
 import { bodyErrorResponse, boundedJson } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';

@@ -3,8 +3,8 @@
 import SwiftUI
 
 extension Notification.Name {
-    static let calorieCompassMealsDidChange = Notification.Name("calorieCompassMealsDidChange")
-    static let calorieCompassMealMutationFailed = Notification.Name("calorieCompassMealMutationFailed")
+    static let macroMeshMealsDidChange = Notification.Name("macroMeshMealsDidChange")
+    static let macroMeshMealMutationFailed = Notification.Name("macroMeshMealMutationFailed")
 }
 
 enum MealTypeOption: String, CaseIterable, Identifiable {
@@ -154,7 +154,7 @@ struct MealManagementView: View {
                         Telemetry.shared.record(.corrected, ["kind": .text(kind)])
                     }
                     MealRatingPrompt.recordCorrection()
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)
                     error = err.localizedDescription
@@ -177,7 +177,7 @@ struct MealManagementView: View {
                     mutationMessage = "Meal deleted. Today and History refreshed."
                     Telemetry.shared.record(.corrected, ["kind": .text("delete")])
                     MealRatingPrompt.recordCorrection()
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)
                     error = err.localizedDescription
@@ -284,7 +284,7 @@ struct MealRow: View {
 }
 
 /// Self-contained edit and delete sheet for a saved meal, for screens that don't keep their own meal list (Today).
-/// Saves and deletes post `.calorieCompassMealsDidChange`, so Today and History refresh themselves.
+/// Saves and deletes post `.macroMeshMealsDidChange`, so Today and History refresh themselves.
 struct SavedMealEditorSheet: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.dismiss) private var dismiss
@@ -329,7 +329,7 @@ struct SavedMealEditorSheet: View {
                 switch result {
                 case .success(let response):
                     if let updated = response.meal { meal = updated }
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let error):
                     sessionStore.apply(error)
                     failureMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: error)
@@ -346,12 +346,12 @@ struct SavedMealEditorSheet: View {
                 isMutating = false
                 switch result {
                 case .success:
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let error):
                     sessionStore.apply(error)
                     // MealDetailView already dismissed itself; tell Today so the user knows the meal is still there.
                     NotificationCenter.default.post(
-                        name: .calorieCompassMealMutationFailed,
+                        name: .macroMeshMealMutationFailed,
                         object: RetryCopy.nonDestructiveFailure(action: "delete that meal", error: error)
                     )
                 }

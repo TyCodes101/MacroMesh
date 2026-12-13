@@ -6,7 +6,7 @@ import {
   type MealAssistantRequest,
   mealAssistantModelOutputSchema,
 } from '@/lib/ai/mealAssistantSchema';
-import { getOpenAIFoodIntelligenceTimeoutMs, getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getOpenAIFoodIntelligenceTimeoutMs, getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 
 const MAX_OUTPUT_ITEMS = 12;
 const MAX_MODIFIERS = 12;

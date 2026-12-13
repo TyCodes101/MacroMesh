@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
-import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
 import { askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { noteMissingFoods } from '@/lib/ai/missingFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { applyMealContract } from '@/lib/ai/mealContract';
-import { finalizeMealResponse, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
+import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
@@ -143,8 +142,7 @@ export async function POST(request: Request) {
     const environment = getFoodPipelineEnvironmentStatus();
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
-    const screened = noteMissingFoods(flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said, message)), message);
-    const finalized = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
+    const finalized = noteMissingFoods(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
     const finalizedResponse = applyHotfixesToAssistant(finalized, await loadFoodHotfixes(), said);
     // Answering "which one was it?": remember the food they picked under the words they first used.
