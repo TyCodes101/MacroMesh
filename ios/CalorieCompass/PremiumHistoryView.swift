@@ -135,7 +135,7 @@ struct PremiumHistoryView: View {
                 }
             }
             .onAppear(perform: loadMeals)
-            .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
                 guard inFlightMealID == nil else { return }
                 refreshMeals()
             }
@@ -341,7 +341,7 @@ struct PremiumHistoryView: View {
                         if selectedMeal?.id == mealID { selectedMeal = updated }
                     }
                     actionMessage = "Updated \(response.meal?.displayTitle ?? meal.displayTitle)."
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)
                     actionMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: err)
@@ -363,7 +363,7 @@ struct PremiumHistoryView: View {
                     meals.removeAll { $0.id == mealID }
                     if selectedMeal?.id == mealID { selectedMeal = nil }
                     actionMessage = "Deleted \(meal.displayTitle)."
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)
                     actionMessage = RetryCopy.nonDestructiveFailure(action: "delete that meal", error: err)

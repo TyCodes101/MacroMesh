@@ -9,7 +9,7 @@ export async function GET() {
   const vercelUrl = process.env.VERCEL_URL?.trim() || null;
 
   return NextResponse.json({
-    app: 'calorie-compass',
+    app: 'macromesh',
     environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? 'unknown',
     provider: process.env.VERCEL ? 'vercel' : 'unknown',
     database: databaseIdentity(process.env),

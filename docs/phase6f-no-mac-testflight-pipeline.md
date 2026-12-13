@@ -9,7 +9,7 @@ This does **not** claim TestFlight readiness and does **not** attempt a real upl
 | Area | Finding | Impact |
 | --- | --- | --- |
 | iOS project | `ios/CalorieCompass/CalorieCompass.xcodeproj` with `CalorieCompass` scheme | Can be archived by `xcodebuild`/Fastlane on macOS. |
-| Bundle ID | `com.caloriecompass.ios` in Xcode project | Must match Apple Developer App ID, App Store Connect record, backend Apple audience, and provisioning profile. |
+| Bundle ID | `com.tycodes.macromate` in Xcode project | Must match Apple Developer App ID, App Store Connect record, backend Apple audience, and provisioning profile. |
 | Backend URL | `https://calorie-compass-chi.vercel.app` in generated Info.plist setting | Must be verified before upload; do not expose secrets. |
 | Current iOS CI | `.github/workflows/ios-ci.yml` builds/tests on `macos-latest` | Existing CI remains unchanged. |
 | Fastlane | Not previously configured | Added minimal Fastlane config for manual archive/upload. |
@@ -18,11 +18,11 @@ This does **not** claim TestFlight readiness and does **not** attempt a real upl
 ## Exact No-Mac TestFlight Path
 
 1. Join/confirm Apple Developer Program access.
-2. Create or verify Apple Developer App ID for `com.caloriecompass.ios`.
+2. Create or verify Apple Developer App ID for `com.tycodes.macromate`.
 3. Create or verify App Store Connect app record for the same bundle ID.
 4. Create an App Store Connect API key with enough permission to upload/manage TestFlight builds.
 5. Create/export iOS Distribution signing certificate as a `.p12` with password.
-6. Create/download App Store provisioning profile for `com.caloriecompass.ios`.
+6. Create/download App Store provisioning profile for `com.tycodes.macromate`.
 7. Base64-encode the `.p12`, provisioning profile, and `.p8` API key locally.
 8. Add all required values as GitHub Actions secrets.
 9. Trigger `Manual TestFlight Upload` from GitHub Actions with `confirm_upload=UPLOAD`.
@@ -36,7 +36,7 @@ This does **not** claim TestFlight readiness and does **not** attempt a real upl
 | Item | Required value / action | Notes |
 | --- | --- | --- |
 | Apple Developer Program | Active membership | Required for signing and App Store Connect. |
-| App ID / Bundle ID | `com.caloriecompass.ios` unless product owner changes it | Must match Xcode and backend Apple auth audience. |
+| App ID / Bundle ID | `com.tycodes.macromate` unless product owner changes it | Must match Xcode and backend Apple auth audience. |
 | Capability: Sign in with Apple | Enabled and verified | Required for current native auth scope. |
 | Distribution certificate | Apple Distribution certificate exported as `.p12` | Do not commit. Store as GitHub secret only. |
 | Provisioning profile | App Store profile for the bundle ID | Do not commit. Store as GitHub secret only. |
@@ -48,7 +48,7 @@ This does **not** claim TestFlight readiness and does **not** attempt a real upl
 
 | Secret | Purpose | Example / format |
 | --- | --- | --- |
-| `APP_IDENTIFIER` | Bundle ID used by Fastlane and export options | `com.caloriecompass.ios` |
+| `APP_IDENTIFIER` | Bundle ID used by Fastlane and export options | `com.tycodes.macromate` |
 | `APPLE_TEAM_ID` | Apple Developer Team ID for signing | Team ID string |
 | `APP_STORE_CONNECT_TEAM_ID` | Optional App Store Connect provider/team ID | Only if account needs provider selection |
 | `ASC_KEY_ID` | App Store Connect API key ID | Key ID string |

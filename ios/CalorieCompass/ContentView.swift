@@ -132,7 +132,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             MealReminderScheduler.shared.refreshMeals()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
             MealReminderScheduler.shared.refreshMeals()
         }
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in
@@ -203,7 +203,7 @@ struct ContentView: View {
             checkedProfile = candidate
             pendingGoalData = nil
             sessionTargetPreview = result.targets
-            NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+            NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
         } else {
             pendingGoalData = try? JSONEncoder().encode(PendingGoalSetup(owner: owner, candidate: candidate, targets: result.targets))
         }
@@ -235,7 +235,7 @@ struct ContentView: View {
                     checkedProfile = profile
                     sessionTargetPreview = pending.targets
                     pendingGoalData = nil
-                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let error):
                     targetRetryMessage = RetryCopy.nonDestructiveFailure(action: "save your goals", error: error)
                 }
