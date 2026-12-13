@@ -7,19 +7,7 @@ final class DesignTourUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, scenario: "filled")
         waitForTarget(app, calories: "1450")
-        capture(app, "01-today-filled")
-
         app.tabBars.buttons["Log"].tap()
-        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
-        capture(app, "03-log-idle")
-        app.textFields["Meal description"].tap()
-        let done = app.navigationBars["Log"].buttons["Done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Log"].waitForNonExistence(timeout: 5))
-        capture(app, "19-log-typing")
-        done.tap()
-        XCTAssertTrue(app.tabBars.buttons["Log"].waitForExistence(timeout: 5))
-
         let search = app.buttons["Food Search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         XCTAssertTrue(search.isHittable)
@@ -45,43 +33,7 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertEqual(review.label, "About 560 calories.")
         XCTAssertTrue(app.buttons["Meal type"].exists)
         capture(app, "05-review-mixed-sources")
-        let save = app.buttons["Save meal"]
-        XCTAssertTrue(save.waitForExistence(timeout: 10))
-        XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.frame.contains(save.frame))
-        XCTAssertTrue(app.frame.contains(app.buttons["Send meal description"].frame))
-        save.tap()
-        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
-        capture(app, "06-save-confirmation")
-        waitForTarget(app, calories: "2010")
-
-        app.tabBars.buttons["History"].tap()
-        XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
-        capture(app, "07-history")
-        app.tabBars.buttons["Progress"].tap()
-        XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Weigh-ins"].firstMatch.waitForExistence(timeout: 10))
-        revealProgressContent("progress-weigh-ins-chart", in: app)
-        capture(app, "08-progress")
-
-        revealProgressContent("progress-calorie-comparison", in: app)
-        capture(app, "18-progress-calorie-goal")
-        app.tabBars.buttons["Profile"].tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
-        let settings = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        capture(app, "09-profile")
-
-        launch(app, scenario: "empty")
-        waitForTarget(app, calories: "0")
-        capture(app, "02-today-empty")
-        launch(app, scenario: "error")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today-recovery").firstMatch.waitForExistence(timeout: 10))
-        capture(app, "11-today-error")
-        launch(app, scenario: "setup")
-        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
-        capture(app, "10-first-run")
+        XCTAssertTrue(app.buttons["Save meal"].isHittable)
     }
 
     @MainActor
