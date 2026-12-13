@@ -15,6 +15,10 @@ The coordinating agent follows the steps below. If you were assigned the builder
 2. Only the manager decides whether independent review is necessary. Share existing evidence and scope any review to the unresolved question.
 3. Resolve findings and check affected behavior directly. Report what passed and any remaining gaps.
 
+## Compare behavior
+
+Before changing prompts, routing or repair logic, run `npm run qa:agents` and keep the printed JSON path. Run `npm run qa:agents -- <path>` after the change. Inspect changed cases individually. Correct a failed invariant at its first wrong stage, then rerun the same case. Stop after two repair attempts and report unresolved cases. Use `npm run qa:replay` for the broader save and edit paths. See [agent checks](../../../docs/runbooks/agent-checks.md).
+
 ## Select checks for the change
 
 Choose from these checks based on coverage. Reuse equivalent passing results and avoid running overlapping suites twice.

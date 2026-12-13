@@ -11,7 +11,19 @@
       "Edit(./.env.local)",
       "Edit(./.env.*.local)",
       "Edit(./.env.production)",
-      "Edit(./.env.development)"
+      "Edit(./.env.development)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*.local)",
+      "Read(./**/*.p8)",
+      "Read(./**/*.p12)",
+      "Read(./**/*.key)",
+      "Read(./.vercel/.env.*)",
+      "Edit(./**/.env)",
+      "Edit(./**/.env.*.local)",
+      "Edit(./**/*.p8)",
+      "Edit(./**/*.p12)",
+      "Edit(./**/*.key)",
+      "Edit(./.vercel/.env.*)"
     ]
   }
 }

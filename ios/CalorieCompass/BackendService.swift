@@ -53,7 +53,15 @@ struct MealAssistantClarificationIdentity: Codable, Equatable {
     var canonicalName: String?
 }
 
+struct MealCountFocus: Codable, Equatable {
+    let mealId: String
+    let version: Int
+    let index: Int
+    let name: String
+}
+
 struct MealAssistantState: Codable, Equatable {
+    var countFocus: MealCountFocus? = nil
     var currentMealItems: [MealRequestItem] = []
     var pendingMeal: MealAssistantPendingMeal? = nil
     var pendingClarification: String? = nil

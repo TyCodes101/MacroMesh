@@ -6,7 +6,7 @@ import { resetProviderCaches } from '@/lib/nutrition/providers/providerCache';
 process.env.ALLOW_MOCK_MEAL_PARSER = 'false';
 // Automated tests must never consume live nutrition-provider quota, even when
 // a developer has credentials in an ignored local environment file.
-if (process.env.npm_lifecycle_event === 'qa:replay') {
+if (['qa:replay', 'qa:agents'].includes(process.env.npm_lifecycle_event ?? '')) {
   process.env.OPENAI_API_KEY = '';
   process.env.USDA_FDC_API_KEY = '';
   globalThis.fetch = async () => { throw new Error('Network disabled during offline logging replay'); };

@@ -4,6 +4,7 @@ Step-by-step procedures for things that touch production or a phone. Each one sa
 
 - [Deploy the web app and API](deploy-web.md)
 - [Ship an iOS build to TestFlight](testflight.md)
+- [Evaluate the meal assistant and route agent work](agent-checks.md)
 - [Diagnose and replay a meal decision](meal-decisions.md)
 - [Stop a wrong food in production](food-hotfix.md)
 

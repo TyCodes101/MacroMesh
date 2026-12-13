@@ -170,6 +170,9 @@ export const mealAssistantStateSchema = z.object({
   activeQuestion: z.string().nullable().optional(),
   previousIntent: mealAssistantIntentSchema.nullable().optional(),
   previousUserMessage: z.string().nullable().optional(),
+  countFocus: z.object({
+    mealId: z.string(), version: z.number().int().positive(), index: z.number().int().nonnegative(), name: z.string(),
+  }).optional(),
 });
 
 export const mealAssistantMemoryMealSchema = z.object({
