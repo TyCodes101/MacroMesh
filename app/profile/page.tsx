@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Bell, ChevronRight, Dumbbell, Goal, Ruler, UserRound } from 'lucide-react';
+import { ChevronRight, Dumbbell, Goal, House, UserRound } from 'lucide-react';
 
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { buildProfileSettingsSnapshot } from '@/lib/profile-settings';
@@ -11,8 +11,7 @@ export const dynamic = 'force-dynamic';
 const sectionIcons = {
   goals: Goal,
   'nutrition-targets': Dumbbell,
-  preferences: Ruler,
-  notifications: Bell,
+  preferences: House,
   account: UserRound,
 } as const;
 

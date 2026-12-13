@@ -816,18 +816,12 @@ export function MealLoggerClient({
         setComposerText('');
       }
 
-      if (localAction.kind === 'barcode') {
-        openEntryMode('barcode');
-      } else if (localAction.kind === 'label') {
-        openEntryMode('label');
-      } else {
-        setEntryMode('chat');
-      }
+      openEntryMode(localAction.kind);
 
       setAssistantState((current) => ({
         ...current,
-        activeTopic: localAction.kind === 'voice' || localAction.kind === 'photo' ? 'casual' : 'meal',
-        activeMode: localAction.kind === 'voice' || localAction.kind === 'photo' ? 'casual_conversation' : 'logging_mode',
+        activeTopic: 'meal',
+        activeMode: 'logging_mode',
         activeQuestion: trimmedMessage,
         previousIntent: 'casual_message',
         previousUserMessage: trimmedMessage,

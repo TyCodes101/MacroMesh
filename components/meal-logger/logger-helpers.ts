@@ -23,9 +23,7 @@ export const promptExamples = [
 export type LocalAssistantAction =
   | { kind: 'none' }
   | { kind: 'barcode'; reply: string }
-  | { kind: 'label'; reply: string }
-  | { kind: 'voice'; reply: string }
-  | { kind: 'photo'; reply: string };
+  | { kind: 'label'; reply: string };
 
 export type ActionKind = 'parse' | 'save' | 'favorite' | 'removeFavorite';
 
@@ -480,38 +478,25 @@ export function shouldShowStarterPanel(args: {
   return args.itemsLength === 0 && args.entryMode === 'chat' && !args.clarifyingQuestion && !args.loading && args.chatHistoryLength <= 1;
 }
 
+// Only a message that is nothing but a mode command opens a panel. Any other text goes to the assistant,
+// so a meal such as "snap peas and this chicken" or "use the label, 2 servings" is never swallowed here.
+const barcodeCommand = /^(?:(?:scan|use|open|check)\s+(?:a\s+|the\s+|my\s+)?)?barcode(?:\s+(?:mode|scanner))?\s*[.!?]*$/i;
+const labelCommand = /^(?:(?:scan|use|open|read|enter)\s+(?:a\s+|the\s+|my\s+)?)?(?:nutrition\s+)?label(?:\s+mode)?\s*[.!?]*$/i;
+
 export function detectLocalAssistantAction(message: string): LocalAssistantAction {
-  const normalized = message.trim().toLowerCase();
+  const normalized = message.trim().replace(/\s+/g, ' ');
 
-  if (!normalized) {
-    return { kind: 'none' };
-  }
-
-  if ((/\b(?:scan|use|open|check)\b.*\bbarcode\b/i.test(normalized) || /^barcode\b/i.test(normalized)) && !/\d{8,}/.test(normalized)) {
+  if (barcodeCommand.test(normalized)) {
     return {
       kind: 'barcode',
       reply: 'Barcode mode is open. Scan it or type the digits and I’ll check the packaged-food match first.',
     };
   }
 
-  if (/\b(?:scan|use|open|read|enter)\b.*\b(?:nutrition label|label)\b/i.test(normalized) || /^nutrition label\b/i.test(normalized)) {
+  if (labelCommand.test(normalized)) {
     return {
       kind: 'label',
       reply: 'Label mode is open. Drop in the numbers and I’ll turn it into a clean packaged-food entry.',
-    };
-  }
-
-  if (/\b(?:voice|log by voice|voice log|speak instead|talk instead)\b/i.test(normalized)) {
-    return {
-      kind: 'voice',
-      reply: 'Voice logging is next up. For now, just text it naturally and I’ll keep the flow moving.',
-    };
-  }
-
-  if (/\b(?:photo|picture|image|camera|snap)\b/i.test(normalized) && /\b(?:meal|food|label|this)\b/i.test(normalized)) {
-    return {
-      kind: 'photo',
-      reply: 'Photo logging is on deck. Right now, barcode or label gets you the closest packaged-food match.',
     };
   }
 
