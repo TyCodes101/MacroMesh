@@ -211,6 +211,18 @@ const compiled: CompiledEntry[] = entries.map((entry) => ({
 
 export const brandLexicon: readonly BrandEntry[] = entries;
 
+// Index the immutable lexicon, never the user's meal text. One entry can have
+// aliases starting with different words, so restore declaration order below.
+const byFirstWord = new Map<string, number[]>();
+for (const [index, entry] of compiled.entries()) {
+  for (const phrase of entry.phrases) {
+    const first = phrase.split(' ', 1)[0]!;
+    const bucket = byFirstWord.get(first) ?? [];
+    if (bucket.at(-1) !== index) bucket.push(index);
+    byFirstWord.set(first, bucket);
+  }
+}
+
 /**
  * Brands named in the text, as whole words. When one brand's name sits inside another's
  * ("mike" inside "jersey mike"; "jack" inside "cracker jack"), only the longer one counts.
@@ -218,7 +230,13 @@ export const brandLexicon: readonly BrandEntry[] = entries;
 export function detectBrands(text: string): BrandEntry[] {
   const haystack = normalizeBrandText(text);
   const hits: Array<{ entry: CompiledEntry; start: number; end: number }> = [];
-  for (const entry of compiled) {
+  const candidates = new Set<number>();
+  for (const word of haystack.split(' ')) {
+    const bucket = byFirstWord.get(word);
+    if (bucket) for (const index of bucket) candidates.add(index);
+  }
+  for (const index of [...candidates].sort((a, b) => a - b)) {
+    const entry = compiled[index]!;
     for (const phrase of entry.phrases) {
       const index = haystack.indexOf(` ${phrase} `);
       if (index >= 0) {
