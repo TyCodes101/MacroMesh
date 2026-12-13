@@ -1392,7 +1392,7 @@ struct LogChatView: View {
                         }
                     }
                     NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
-                    loadReusableMeals()
+                    // Saving switches to Today. Log reloads the library on its next appearance.
                     onMealSaved()
                 case .failure(let err):
                     sessionStore.apply(err)

@@ -10,13 +10,14 @@ import { limitRequest } from '@/lib/rate-limit/policy';
 import { limits } from '@/lib/rate-limit/config';
 
 const readMenuPhoto = vi.fn();
-const getDashboardData = vi.fn();
+const getDayBudget = vi.fn();
 
 vi.mock('@/lib/menu-scan/vision', async (original) => ({
   ...(await original<typeof import('@/lib/menu-scan/vision')>()),
   readMenuPhoto: (...args: unknown[]) => readMenuPhoto(...args),
 }));
-vi.mock('@/lib/dashboard', () => ({ getDashboardData: () => getDashboardData() }));
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: async () => ({ id: 'guest' }) }));
+vi.mock('@/lib/dashboard', () => ({ getDayBudget: () => getDayBudget() }));
 
 function dish(name: string, kcal: number, proteinG: number, carbsG: number, fatG: number, confidence = 'medium') {
   return { name, description: null, section: 'Mains', estimate: { kcal, proteinG, carbsG, fatG, portion: null }, confidence };
@@ -262,8 +263,8 @@ describe('POST /api/menu-scan', () => {
   beforeEach(() => {
     vi.stubEnv('OPENAI_API_KEY', 'test-key');
     readMenuPhoto.mockReset();
-    getDashboardData.mockReset();
-    getDashboardData.mockResolvedValue({
+    getDayBudget.mockReset();
+    getDayBudget.mockResolvedValue({
       user: { id: 'user-1' },
       macroGoals: { calories: 2000, protein: 150, carbs: 200, fat: 65 },
       totals: { calories: 1300, protein: 90, carbs: 120, fat: 40 },
@@ -310,7 +311,7 @@ describe('POST /api/menu-scan', () => {
   });
 
   it('still ranks when the dashboard is unavailable', async () => {
-    getDashboardData.mockRejectedValue(new Error('db down'));
+    getDayBudget.mockRejectedValue(new Error('db down'));
     readMenuPhoto.mockResolvedValue(menuJson([dish('Steak Frites', 900, 55, 60, 45)]));
     const { POST } = await import('@/app/api/menu-scan/route');
     const body = await (await POST(post({ imageBase64: image }))).json();

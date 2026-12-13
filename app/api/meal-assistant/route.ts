@@ -18,7 +18,7 @@ import {
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
 import { getLearnedFoods, rememberFoodChoice } from '@/lib/learned-foods';
-import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { getFavoriteMeals, getRecentMeals, type FavoriteMealSummary } from '@/lib/reusable-meals';
 import { sumNutrition } from '@/lib/nutrition';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
@@ -86,8 +86,7 @@ export async function POST(request: Request) {
     }
     const limited = await guardRoute(request, 'ai', 4);
     if (limited) return limited;
-    const [reusableMeals, learnedFoods] = await Promise.all([getReusableMealLibrary(), getLearnedFoods(user?.id)]);
-    const toMemoryMeal = (meal: (typeof reusableMeals.favoriteMeals)[number]) => ({
+    const toMemoryMeal = (meal: FavoriteMealSummary) => ({
       id: meal.id,
       title: meal.title,
       rawText: meal.rawText,
@@ -97,12 +96,11 @@ export async function POST(request: Request) {
       lastUsedAt: meal.lastUsedAt,
       items: meal.items ?? [],
     });
-    const favoriteMeals = context?.favoriteMeals?.length
-      ? context.favoriteMeals
-      : reusableMeals.favoriteMeals.map(toMemoryMeal);
-    const recentMeals = context?.recentMeals?.length
-      ? context.recentMeals
-      : reusableMeals.recentMeals.map(toMemoryMeal);
+    const [favoriteMeals, recentMeals, learnedFoods] = await Promise.all([
+      context?.favoriteMeals?.length ? context.favoriteMeals : getFavoriteMeals().then(meals => meals.map(toMemoryMeal)),
+      context?.recentMeals?.length ? context.recentMeals : getRecentMeals().then(meals => meals.map(toMemoryMeal)),
+      getLearnedFoods(user?.id),
+    ]);
 
     const assistantInput = {
       message: Array.from(message).slice(0, 1000).join(''),

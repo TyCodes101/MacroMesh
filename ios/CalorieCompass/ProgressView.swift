@@ -133,18 +133,9 @@ struct ProgressScreenView: View {
         let group = DispatchGroup()
 
         group.enter()
-        BackendService.fetchAnalytics { result in
+        BackendService.fetchGrowthData { summary, result in
             DispatchQueue.main.async {
-                defer { group.leave() }
-                if case .success(let response) = result {
-                    analytics = response
-                }
-            }
-        }
-
-        group.enter()
-        BackendService.fetchWeightEntries { result in
-            DispatchQueue.main.async {
+                if let summary { analytics = summary }
                 defer { group.leave() }
                 switch result {
                 case .success(let response):

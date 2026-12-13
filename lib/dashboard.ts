@@ -55,9 +55,9 @@ export async function upsertDailyLogForDate(userId: string, inputDate: Date | st
   });
 }
 
-export async function getDashboardData(inputDate?: Date | string) {
-  const user = await getCurrentUserWithProfile();
+type CurrentUser = Awaited<ReturnType<typeof getCurrentUserWithProfile>>;
 
+async function dayContext(user: CurrentUser, inputDate?: Date | string) {
   if (!user || !user.profile) {
     return null;
   }
@@ -69,10 +69,71 @@ export async function getDashboardData(inputDate?: Date | string) {
   const date = startOfDayUtc(inputDate ?? await getRequestToday());
   const nextDay = addDaysUtc(date, 1);
 
-  if (!hasDatabaseConnectionString()) {
-    const carbGoal = Math.round((profile.dailyCalorieGoal * 0.4) / 4);
-    const fatGoal = Math.round((profile.dailyCalorieGoal * 0.3) / 9);
+  const macroGoals = {
+    calories: profile.dailyCalorieGoal,
+    protein: profile.proteinGoal,
+    carbs: Math.round((profile.dailyCalorieGoal * 0.4) / 4),
+    fat: Math.round((profile.dailyCalorieGoal * 0.3) / 9),
+  };
+  const where = { userId: user.id, date: { gte: date, lt: nextDay } };
+  return { user, profile, date, nextDay, macroGoals, where };
+}
 
+const mealSummaryFields = {
+  date: true,
+  rawText: true,
+  totalCalories: true,
+  totalProtein: true,
+  totalCarbs: true,
+  totalFat: true,
+  totalFiber: true,
+  totalSugar: true,
+  totalSodium: true,
+  items: {
+    select: {
+      foodName: true,
+    },
+  },
+} as const;
+
+function roundedTotals(dailyTotals: ReturnType<typeof sumMealTotals>) {
+  return {
+    calories: Math.round(dailyTotals.calories),
+    protein: Math.round(dailyTotals.protein),
+    carbs: Math.round(dailyTotals.carbs),
+    fat: Math.round(dailyTotals.fat),
+    fiber: Math.round(dailyTotals.fiber),
+    sugar: Math.round(dailyTotals.sugar),
+    sodium: Math.round(dailyTotals.sodium),
+  };
+}
+
+export async function getDayBudget(user: CurrentUser) {
+  const day = await dayContext(user);
+  if (!day) return null;
+  const meals = hasDatabaseConnectionString()
+    ? (await prisma.meal.findMany({
+        where: day.where,
+        select: mealSummaryFields,
+        orderBy: { createdAt: 'desc' },
+      })).filter(meal => !isFixtureMealRecord(meal))
+    : [];
+  const totals = sumMealTotals(meals);
+  return {
+    user: { id: day.user.id },
+    macroGoals: day.macroGoals,
+    totals: roundedTotals(totals),
+    remainingCalories: calculateRemainingCalories(totals.calories, day.macroGoals.calories),
+    mealCount: meals.length,
+  };
+}
+
+export async function getDashboardData(inputDate?: Date | string) {
+  const day = await dayContext(await getCurrentUserWithProfile(), inputDate);
+  if (!day) return null;
+  const { user, profile, date, nextDay, macroGoals, where } = day;
+
+  if (!hasDatabaseConnectionString()) {
     return {
       user: {
         id: user.id,
@@ -95,12 +156,7 @@ export async function getDashboardData(inputDate?: Date | string) {
         title: 'Nothing logged yet today',
         description: 'Start with one natural message and the assistant will build the rest around it.',
       },
-      macroGoals: {
-        calories: profile.dailyCalorieGoal,
-        protein: profile.proteinGoal,
-        carbs: carbGoal,
-        fat: fatGoal,
-      },
+      macroGoals,
       macroProgress: {
         protein: 0,
         carbs: 0,
@@ -125,13 +181,7 @@ export async function getDashboardData(inputDate?: Date | string) {
   }
 
   const todayMeals = (await prisma.meal.findMany({
-    where: {
-      userId: user.id,
-      date: {
-        gte: date,
-        lt: nextDay,
-      },
-    },
+    where,
     include: { items: true },
     orderBy: { createdAt: 'desc' },
   })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
@@ -146,22 +196,7 @@ export async function getDashboardData(inputDate?: Date | string) {
         lt: nextDay,
       },
     },
-    select: {
-      date: true,
-      rawText: true,
-      totalCalories: true,
-      totalProtein: true,
-      totalCarbs: true,
-      totalFat: true,
-      totalFiber: true,
-      totalSugar: true,
-      totalSodium: true,
-      items: {
-        select: {
-          foodName: true,
-        },
-      },
-    },
+    select: mealSummaryFields,
   })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
 
   const weeklyTrend = buildWeeklyTrendFromMeals(weeklyMeals, date, profile.dailyCalorieGoal);
@@ -173,8 +208,6 @@ export async function getDashboardData(inputDate?: Date | string) {
       totalProtein: meal.totalProtein,
     })),
   });
-  const carbGoal = Math.round((profile.dailyCalorieGoal * 0.4) / 4);
-  const fatGoal = Math.round((profile.dailyCalorieGoal * 0.3) / 9);
   const todayItems = todayMeals.flatMap((meal) => meal.items);
   const trustSummary = summarizeStoredItems(todayItems);
   const roundedProteinTotal = Math.round(dailyTotals.protein);
@@ -209,28 +242,15 @@ export async function getDashboardData(inputDate?: Date | string) {
     },
     profile,
     date: date.toISOString().slice(0, 10),
-    totals: {
-      calories: Math.round(dailyTotals.calories),
-      protein: Math.round(dailyTotals.protein),
-      carbs: Math.round(dailyTotals.carbs),
-      fat: Math.round(dailyTotals.fat),
-      fiber: Math.round(dailyTotals.fiber),
-      sugar: Math.round(dailyTotals.sugar),
-      sodium: Math.round(dailyTotals.sodium),
-    },
+    totals: roundedTotals(dailyTotals),
     mealCount: todayMeals.length,
     remainingCalories,
     dailySummary,
-    macroGoals: {
-      calories: profile.dailyCalorieGoal,
-      protein: profile.proteinGoal,
-      carbs: carbGoal,
-      fat: fatGoal,
-    },
+    macroGoals,
     macroProgress: {
       protein: toProgressValue(dailyTotals.protein, profile.proteinGoal),
-      carbs: toProgressValue(dailyTotals.carbs, carbGoal),
-      fat: toProgressValue(dailyTotals.fat, fatGoal),
+      carbs: toProgressValue(dailyTotals.carbs, macroGoals.carbs),
+      fat: toProgressValue(dailyTotals.fat, macroGoals.fat),
     },
     trustSummary: {
       ...trustSummary,

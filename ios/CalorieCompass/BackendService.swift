@@ -1026,6 +1026,11 @@ struct FavoriteMealMutationResponse: Codable, Equatable {
 struct AnalyticsResponse: Codable, Equatable {
     let analytics: NutritionAnalyticsSummary
     let weightTrend: WeightTrendSummary
+    let weightEntries: [WeightEntry]?
+
+    var weightHistory: WeightEntriesResponse? {
+        weightEntries.map { WeightEntriesResponse(entries: $0, trend: weightTrend) }
+    }
 }
 
 struct NutritionAnalyticsSummary: Codable, Equatable {
@@ -1743,14 +1748,24 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
-    static func fetchAnalytics(completion: @escaping (Result<AnalyticsResponse, Error>) -> Void) {
-        guard let urlRequest = request(path: "api/analytics", method: "GET") else { completion(.failure(BackendError.badURL)); return }
-        perform(urlRequest, completion: completion)
-    }
-
-    static func fetchWeightEntries(completion: @escaping (Result<WeightEntriesResponse, Error>) -> Void) {
-        guard let urlRequest = request(path: "api/weight-entries", method: "GET") else { completion(.failure(BackendError.badURL)); return }
-        perform(urlRequest, completion: completion)
+    static func fetchGrowthData(completion: @escaping (AnalyticsResponse?, Result<WeightEntriesResponse, Error>) -> Void) {
+        let query = [URLQueryItem(name: "includeWeights", value: "1")]
+        guard let analyticsRequest = request(path: "api/analytics", queryItems: query),
+              let fallback = request(path: "api/weight-entries") else {
+            completion(nil, .failure(BackendError.badURL))
+            return
+        }
+        perform(analyticsRequest) { (result: Result<AnalyticsResponse, Error>) in
+            let analytics = try? result.get()
+            if let history = analytics?.weightHistory {
+                completion(analytics, .success(history))
+                return
+            }
+            // Older servers and degraded analytics responses omit weight history.
+            perform(fallback) { (weights: Result<WeightEntriesResponse, Error>) in
+                completion(analytics, weights)
+            }
+        }
     }
 
     static func createWeightEntry(weightLbs: Double, date: String? = nil, completion: @escaping (Result<WeightEntry, Error>) -> Void) {

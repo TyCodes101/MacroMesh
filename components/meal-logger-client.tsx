@@ -271,7 +271,7 @@ export function MealLoggerClient({
   }, [quickLists]);
 
   useEffect(() => {
-    if (!composerRef.current) {
+    if (!composerRef.current || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) {
       return;
     }
 
@@ -296,8 +296,9 @@ export function MealLoggerClient({
 
     let index = 0;
     const timer = window.setInterval(() => {
-      index = Math.min(index + 1, sequence.length - 1);
-      setTypingCopy(sequence[index] ?? sequence[sequence.length - 1] ?? buildTypingCopy(lastAssistantMessage ?? activePrompt ?? ''));
+      index += 1;
+      setTypingCopy(sequence[index]);
+      if (index === sequence.length - 1) window.clearInterval(timer);
     }, 850);
 
     return () => {
