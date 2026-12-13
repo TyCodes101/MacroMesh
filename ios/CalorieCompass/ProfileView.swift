@@ -1,6 +1,3 @@
-// ProfileView.swift
-// MacroMesh iOS - Phase 5 native profile and account status
-// Native Profile with backend fetch/edit/confirm, robust states
 import AuthenticationServices
 import Charts
 import Foundation

@@ -1,9 +1,3 @@
-// AuthSession.swift
-// MacroMesh iOS - Phase 5 native authentication scaffold
-//
-// This file defines native auth/session architecture only. It does not implement
-// the real Sign in with Apple authorization UI yet.
-
 import AuthenticationServices
 import Foundation
 import Security

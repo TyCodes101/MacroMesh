@@ -1,5 +1,3 @@
-// SessionState.swift
-// MacroMesh iOS — Phase 3E native session model
 import Foundation
 import SwiftUI
 

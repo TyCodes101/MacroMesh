@@ -424,27 +424,6 @@ export async function createFavoriteMealTemplate(payload: TemplateInput & { reus
   }
 }
 
-export async function markReusableMealUsed(reusableMealId: string | null | undefined) {
-  if (!reusableMealId) {
-    return;
-  }
-
-  const user = await getCurrentUserWithProfile();
-  if (!user) {
-    return;
-  }
-
-  await prisma.reusableMeal.updateMany({
-    where: {
-      id: reusableMealId,
-      userId: user.id,
-    },
-    data: {
-      lastUsedAt: new Date(),
-    },
-  });
-}
-
 export async function removeFavoriteMealTemplate(reusableMealId: string) {
   const user = await getCurrentUserWithProfile();
   if (!user) {

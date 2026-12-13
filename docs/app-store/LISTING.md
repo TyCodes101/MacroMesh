@@ -2,8 +2,6 @@
 
 Paste-ready copy for App Store Connect → My Apps → MacroMesh → iOS App 1.0. Every claim below matches what the release candidate (#76) and #78 actually do. Character counts are measured against Apple's limits.
 
-Replaces `docs/app-store-connect-metadata.md`, which still describes the older build (Sign in with Apple "not implemented", web-only deletion) and should not be used.
-
 ## Name and subtitle
 
 | Field | Value | Length / limit |

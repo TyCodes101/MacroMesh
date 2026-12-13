@@ -1,7 +1,4 @@
-// StabilitySupport.swift
-// MacroMesh iOS — Phase 4D stabilization helpers
-//
-// Lightweight reliability and first-party usage events.
+// Reliability helpers and first-party usage events.
 
 import Foundation
 import MetricKit

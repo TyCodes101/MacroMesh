@@ -1,6 +1,3 @@
-// DashboardView.swift
-// MacroMesh native iOS
-// Phase 2C: Dashboard, macros, recent meals
 import SwiftUI
 
 struct DashboardInsight: Equatable {
