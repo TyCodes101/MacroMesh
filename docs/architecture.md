@@ -31,3 +31,13 @@ A short map for people and agents. Contracts live in the linked docs; this page 
 ## Names that stay
 
 The product is MacroMesh. These keep their legacy names on purpose because shipped clients, stored data or deploys depend on them: the repository and Vercel project, the `calorie-compass-chi` production URL, the bundle ID `com.tycodes.macromate`, the `X-Calorie-Compass-*` request headers, keychain and `calorie-compass.*` storage keys, the guest email domain, and the `calorie-compass-*` agent and skill IDs. The Xcode target and scheme (`CalorieCompass`) and the `CALORIE_COMPASS_BASE_URL` plist key are deferred to one dedicated rename with a TestFlight build.
+
+## Risky areas
+
+- `prisma/migrations/`: a production build applies them to the production database.
+- `lib/nutrition/trust/` and `lib/nutrition/`: a mistake here shows a wrong food as trusted.
+- `app/api/meals/` and `lib/reusable-meals.ts`: saves and edits; a bug loses or duplicates meals.
+- `ios/CalorieCompass/` and `ios/BackendContract.md`: shipped apps call production, so a contract change must stay backward compatible.
+- `scripts/` sweeps and `.github/workflows/`: some spend OpenAI or provider quota.
+
+Commands that were run and pass are in the Verify section of `AGENTS.md`. Not verified from a fresh checkout: deploys (Vercel), TestFlight builds (Codemagic) and live-provider sweeps, which need credentials or quota.

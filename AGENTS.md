@@ -4,7 +4,6 @@
 
 - MacroMesh is a calm, mobile-first nutrition companion for fast conversational meal logging, trustworthy estimates, easy corrections, and dashboard-first tracking.
 - Prioritize today’s calories and macros, recent meals, and easy access to logging. Keep the assistant in support of the dashboard.
-- Keep the mobile and native iOS experience readable and touch-friendly, with clear hierarchy, restrained motion, and polished loading, empty, and error states.
 - Keep product copy natural, concise, specific, and honest about uncertainty. Ask one focused question when it materially changes the estimate. Otherwise, estimate with clear assumptions when the user can easily correct it.
 
 ## Nutrition and corrections
@@ -17,17 +16,19 @@
 ## How to work
 
 - Check `git status`, existing changes, and relevant code before editing. Keep changes focused, reuse established patterns, and make typed contracts explicit where supported.
-- When challenged, check the evidence and explain a sound decision or correct the specific mistake.
-- Work around recoverable blockers within scope. Report blockers, failed checks, and unfinished work.
-- Give concise updates at meaningful checkpoints during longer work.
+- If a request conflicts with the code, these rules or the evidence, or looks wrong, say so before building and propose the better path in two lines. When challenged, check the evidence and either explain the decision or fix the specific mistake.
+- On a real blocker, state what you tried and exactly what you need from Tyler, then keep going on everything that does not depend on it. Work around recoverable blockers within scope.
+- Before starting, list the assumptions the work rests on (which route, which data, which provider config). Call out any you could not check, and put them in the final report.
+- Before a long or multi-stage run, estimate the time and the paid usage it needs (OpenAI, providers, CI minutes). If the plan doubles in size or needs a paid sweep that was not approved, stop and ask.
+- On a multi-stage run, rewrite `tmp/CHECKPOINT.md` (gitignored) after each stage: state, decisions, next step. If context resets, read it first and continue from there.
+- Do not narrate. Report at a real checkpoint, a blocker or the end.
 
-## What counts as success
+## What counts as success (product)
 
 - A person can describe a meal in ordinary language, review every food and portion, and save deliberately.
 - Today's calories and macros reflect the saved meal immediately. An edit changes the original meal and its totals.
 - The screen identifies the source and uncertainty of each estimate honestly. If two of three foods are estimated, the summary must say so.
 - A correction changes only the intended food. If the target is ambiguous or absent, ask one focused question and keep the meal intact.
-- The mobile flow works with one touch for primary actions. The keyboard, composer, review card, and bottom navigation stay usable on a small phone.
 
 ## Repository map
 
@@ -74,10 +75,9 @@
 ## Mobile interaction and copy
 
 - Keep primary actions visible, accessible, and touch-friendly at 390 by 844 pixels and at larger text sizes.
-- Check actions while the keyboard or a text field has focus. One tap on Send should create one request.
+- Check actions while the keyboard or a text field has focus. One tap on Send creates one request, and the composer, review card and bottom navigation stay usable on a small phone.
 - Keep the review card concise. Show source counts plainly, and let the person inspect serving and source details when needed.
 - Prevent a loading or saving action from submitting twice. Keep feedback specific about what was saved or needs attention.
-- Preserve the existing calm visual language. Use screenshots or a short recorded walkthrough to verify meaningful UI changes.
 
 ## One manager
 
@@ -106,14 +106,38 @@
 - Obtain explicit approval before production deployment, adding a production food hotfix row, a paid or live-provider sweep, or external sharing of private code, credentials, screenshots, or user data.
 - Keep credentials in the existing secret system. Never print or store API keys. Recommend rotation if a key is exposed. Use synthetic or intentionally anonymized nutrition data in fixtures. Keep unrelated system and OpenClaw config outside repo tasks.
 
-## Verification
+## Verify
 
-- Use the smallest meaningful check. For normal code changes, finish review and fixes before running `npm run lint`, `npm test`, and `npm run build` once on the combined change. For instructions and configuration, validate only the affected files.
-- Reuse passing results when relevant inputs are unchanged. After a fix, rerun only affected checks. Before repeating a full suite, explain which change invalidated broad coverage or which explicit requirement calls for a fresh run. Avoid overlapping suites when one covers the same cases and conditions.
-- For changes that affect the UI, prefer a screenshot or browser smoke check when possible.
-- For contract or TypeScript changes, run `npm run typecheck` if the build does not already cover the same types.
-- For food resolution, trust or logging changes, add the relevant offline gates from `package.json` (`npm run accuracy:gate`, `npm run reliability:nutrition`, `npm run qa:assistant`). These use fixtures and cost nothing. Live sweeps (`simulate:users`, `scripts/sweep-*`) spend OpenAI and provider quota and need approval.
+Each of these ran clean on a fresh checkout (Node 22, no `DATABASE_URL`, no provider keys) on 2026-12-13.
+
+| Step | Command | Time |
+| --- | --- | --- |
+| Install | `npm ci` | ~1 min |
+| Lint | `npm run lint` | ~10 s |
+| Type check | `npm run typecheck` | ~10 s |
+| Tests (all, offline) | `npm test` | ~30 s |
+| Build | `npm run build` (skips migrations without `DATABASE_URL`; with it, applies them to that database) | ~25 s |
+| Food gates (offline) | `npm run accuracy:gate`, `npm run reliability:nutrition`, `npm run qa:assistant` | ~10 s each |
+| Agent and secret checks | `npm run qa:agents` | ~5 s |
+
+- Use the smallest meaningful check. For code changes, finish review and fixes, then run lint, typecheck, test and build once on the combined change. For instructions and configuration, validate only the affected files.
+- Add the food gates for food resolution, trust or logging changes. Live sweeps (`simulate:users`, `scripts/sweep-*`) spend OpenAI and provider quota and need approval.
+- Reuse passing results when inputs are unchanged. After a fix, rerun only what failed. Explain any full-suite rerun.
+- For UI changes, add a screenshot or browser smoke check at 390 by 844.
 - Do not claim a clean pass if a required gate fails. Record the exact failing command and whether the failure predates the edit.
+
+## Done means
+
+- `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` exit 0 on the final commit.
+- Food, trust or logging changes also pass `npm run accuracy:gate`, `npm run reliability:nutrition` and `npm run qa:assistant`.
+- `npm run qa:agents` passes when agent files, AGENTS.md or skills change.
+- `git status --short` is empty and the branch is pushed with a draft PR (`claude/*` or `codex/*`).
+- The PR's checks are green from one `gh pr checks <n> --watch` (or the subscribed CI event).
+- The final report gives the evidence for each claim: the commands run and their results, or a screenshot for UI.
+
+## Handoff
+
+End every run with a handoff under 200 words: what shipped (PR link), how to run or check it, known gaps and unverified assumptions, and three next steps ranked by value.
 
 ## Other agent hosts
 
