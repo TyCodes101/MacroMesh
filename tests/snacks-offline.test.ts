@@ -1,11 +1,13 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 
 import { foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
 import { snackChoices } from '@/lib/nutrition/snackIdentity';
 import { dominosSlice } from '@/lib/nutrition/pizzaToppings';
-import { runQaScenario } from './utils/assistantQaHarness';
+import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { learnedFoodMatchKey } from '@/lib/nutrition/learnedFoods';
+import { buildQaState, runQaScenario } from './utils/assistantQaHarness';
 
 it('rejects unrelated local substitutions in the 150-product panel', () => {
   const rows = readFileSync('tests/fixtures/branded-snacks-coverage.jsonl', 'utf8').trim().split('\n');
@@ -39,4 +41,30 @@ it('uses topped cheese portions and declines unavailable units', () => {
   expect(pizza("3 slices of Domino's pizza with pepperoni, green peppers and sausage")).toMatchObject({ calories: 780, confidence_label: 'Estimated' });
   expect(pizza("3 slices of Domino's small crunchy thin pizza")).toBeNull();
   expect(pizza("3 slices of Domino's pizza with olives and another pizza")).toBeNull();
+});
+
+it('uses label counts and asks about unmeasured packages without model or provider calls', async () => {
+  const classify = vi.fn(async () => { throw new Error('unexpected classification'); });
+  const resolveItemNutrition = vi.fn(async () => null);
+  const generateAssistantReply = vi.fn(async () => null);
+  const log = (message: string) => runMealAssistant({ message, state: buildQaState() },
+    { classify, resolveItemNutrition, generateAssistantReply });
+  expect((await log('4 Oreo Double Stuf')).meal.items[0]).toMatchObject({ calories: 300, quantity: 4 });
+  expect((await log('28 g Doritos Cool Ranch')).meal.items[0].calories).toBe(150);
+  expect((await log('a bag of Doritos Cool Ranch')).assistant_reply).toContain('grams');
+  expect((await log('2 packs of Oreo Double Stuf')).assistant_reply).toContain('grams');
+  expect((await log('Snickers king size')).assistant_reply).toContain('grams');
+  expect(classify).not.toHaveBeenCalled();
+  expect(resolveItemNutrition).not.toHaveBeenCalled();
+  expect(generateAssistantReply).not.toHaveBeenCalled();
+});
+
+it('uses a personal serving only from the supplied learned foods and keeps review open', async () => {
+  const classify = vi.fn(async () => { throw new Error('unexpected classification'); });
+  const learnedFoods = [{ matchKey: learnedFoodMatchKey('smoothie'), foodName: 'Mango smoothie', quantity: 12, unit: 'oz',
+    calories: 200, protein: 10, carbs: 31, fat: 4, fiber: 3, sugar: 18, sodium: 90 }];
+  const result = await runMealAssistant({ message: 'two of my usual smoothies', state: buildQaState() }, { learnedFoods, classify });
+  expect(result.meal.items[0]).toMatchObject({ quantity: 24, unit: 'oz', calories: 400, food_name: 'Mango smoothie' });
+  expect(result.should_save_meal).toBe(false);
+  expect(classify).not.toHaveBeenCalled();
 });

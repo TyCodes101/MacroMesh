@@ -183,6 +183,11 @@ enum LogReplyCopy {
     // Only compress routine recaps. Keep questions, advice and caveats intact.
     static func preview(_ text: String, intent: String?) -> String? {
         guard !text.contains("?") else { return nil }
+        // The review card already shows all foods and macros. Only shorten a complete recap.
+        let review = #"^(?:Ready to review|Reviewing) [^!?\n]+ for (?:breakfast|lunch|dinner|snack): ([0-9]+) calories, P[0-9]+g C[0-9]+g F[0-9]+g\. (Estimated|[0-9]+ of [0-9]+ estimated|Your saved version|Package label|Generic reference|Restaurant verified|Mixed sources)\. Save when ready\.$"#
+        if intent == "new_food_item", text.range(of: review, options: .regularExpression) != nil {
+            return text.replacingOccurrences(of: review, with: "About $1 calories. $2.", options: .regularExpression)
+        }
         switch intent {
         case "new_food_item":
             let source = "(?:Estimated|Generic reference|USDA match|Brand verified|Restaurant verified|Your saved version)"

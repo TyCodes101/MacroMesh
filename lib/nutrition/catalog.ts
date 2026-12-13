@@ -181,14 +181,30 @@ export function findCatalogFoodByAlias(alias: string, brand?: string | null) {
   );
 }
 
+// A label applies to one exact product. Keep these rows out of fuzzy scoring.
+const labelByName = new Map<string, CatalogFoodRecord>();
+const generalFoods = getCatalogFoods().filter(food => {
+  if (!food.id.startsWith('snack_')) return true;
+  for (const alias of food.aliases) labelByName.set(normalizeSearchText(alias), food);
+  return false;
+});
+
+export function snackLabel(name: string) {
+  return labelByName.get(normalizeSearchText(name));
+}
+
 export function findCatalogFoodMatch(text: string, brand?: string | null) {
   const normalized = normalizeSearchText(text);
   if (!normalized) {
     return null;
   }
 
+  const label = labelByName.get(normalized);
+  if (label && brandMatches(label.brand, brand, normalized)) {
+    return { food: label, score: 130, exactAlias: true, exactProduct: true, proteinSignal: null };
+  }
   return (
-    getCatalogFoods()
+    generalFoods
       .filter((food) => brandMatches(food.brand, brand, normalized))
       .map((food) => scoreCatalogFoodMatch(food, normalized, brand))
       .filter((candidate): candidate is CatalogFoodMatch => Boolean(candidate))

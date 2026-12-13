@@ -64,7 +64,8 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
         <li>
           <strong>Diagnostics:</strong> we use limited error and connection reports to keep MacroMesh working.
           iPhone diagnostics are off by default under Profile → Privacy &amp; About. If enabled, reports include
-          app and OS versions, crash or hang details, and connection error categories.
+          app and OS versions, device model, crash stack frames and connection error categories.
+          We remove message text, requests and user details from native Sentry crash events.
         </li>
       </ul>
     ),
@@ -152,6 +153,10 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         We keep account and guest records to provide your history until you delete them or request removal.
+        For supported chat sessions, we keep draft food entries, portions, source details, item notes and the
+        open question so you can correct a meal. Drafts expire 24 hours after the last update. Saving or discarding
+        clears the active draft when the request succeeds. Expired records can remain until your next draft request
+        or account deletion. We use saved corrections to recognize your usual foods.
         Removing the app or resetting meal history does not delete your account. Copies in backups and technical
         logs may remain until they expire. Records already written to Apple Health are managed separately in Health.
         Contact us to request access, correction or deletion. We may need to verify your request.

@@ -83,7 +83,7 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
-import { findCatalogFoodById, scaleCatalogFood } from '@/lib/nutrition/catalog';
+import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
@@ -9564,8 +9564,24 @@ export async function runMealAssistant(
       recentMeals: context.recentMeals.map(memoryMealToSearchMeal),
     },
   }));
+  // Limit sharing to identical reads in this turn. Never cache a failed lookup or share across people.
+  const lookups = new Map<string, ReturnType<NutritionResolver>>();
   const resolveItemNutrition: NutritionResolver = Object.assign(
-    (args: Parameters<NutritionResolver>[0]) => baseResolveItemNutrition(args),
+    async (args: Parameters<NutritionResolver>[0]) => {
+      const key = JSON.stringify([args.mealType, args.item]);
+      const existing = lookups.get(key);
+      if (existing) return structuredClone(await existing);
+      const pending = baseResolveItemNutrition(args);
+      lookups.set(key, pending);
+      try {
+        const result = await pending;
+        if (!result) lookups.delete(key);
+        return structuredClone(result);
+      } catch (error) {
+        lookups.delete(key);
+        throw error;
+      }
+    },
     { learnedFoods: dependencies.learnedFoods ?? dependencies.resolveItemNutrition?.learnedFoods ?? [] },
   );
   const saveMeal = dependencies.saveMeal ?? defaultSaveMeal;
@@ -9592,6 +9608,42 @@ export async function runMealAssistant(
     const text = rawInput.message;
     if (needsBagSize(text)) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams or pieces were in the bag of Warheads?'), workingInput, context);
+    }
+    const usual = text.trim().match(/^(?:log |i (?:had|ate) )?(?:(one|two|three|[1-9]) (?:of )?)?my (?:usual|normal|regular|favorite) ([a-z][a-z '-]{1,70})[.!]?$/i);
+    if (usual) {
+      const key = learnedFoodMatchKey(usual[2]);
+      const saved = resolveItemNutrition.learnedFoods?.filter(food => food.matchKey === key);
+      if (saved?.length === 1 && !/\b(?:without|except|instead|extra|no|and|with)\b/i.test(usual[2])) {
+        const food = saved[0];
+        const item = buildLearnedFoodItem({ name: usual[2], brand: null, quantity: food.quantity * parseCount(usual[1] ?? 'one'), unit: food.unit }, saved);
+        if (item) return finalizeResponse(buildDirectFoodEstimateResponse({ input: statefulWorkingInput, state, items: [item], context }), workingInput, context);
+      }
+    }
+    const labelText = text.includes('?') ? '' : text.trim().replace(/^(?:log |i (?:had|ate) )/i, '').replace(/[.!]$/, '');
+    const portion = labelText.match(/^(\d+(?:\.\d+)?|one|two|three|an|a)\s+(?:(g|grams?|oz|pieces?|bars?|cookies?|chips?|crackers?|bags?|packs?|sleeves?|servings?)\s+(?:of )?)?(.+)$/i);
+    const packageSize = labelText.match(/^(.+?) (?:king size|share size|family size|bag|sleeve|pack)$/i);
+    if (packageSize && snackLabel(packageSize[1])) {
+      return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams did you have from that package?'), workingInput, context);
+    }
+    const exact = snackLabel(labelText);
+    const label = exact ?? (portion && snackLabel(portion[3]));
+    if (label) {
+      const unit = !exact && portion?.[2]?.toLowerCase().replace(/s$/, '').replace(/^gram$/, 'g');
+      const count = !exact && portion ? (/^\d/.test(portion[1]) ? Number(portion[1]) : parseCount(portion[1])) : 1;
+      const weight = unit === 'g' || unit === 'oz';
+      const serving = unit === 'serving' || Boolean(exact);
+      if (!serving && !weight && ((unit && unit !== label.servingUnit) || label.servingUnit === 'serving')) {
+        return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams or label servings of ' + label.canonicalName + ' did you have?'), workingInput, context);
+      }
+      if (count > 0 && count <= (weight ? 1000 : 50)) {
+        const item = scaleCatalogFood(label, serving ? label.servingQuantity * count : count, weight ? unit : label.servingUnit);
+        if (exact || (!unit && label.servingQuantity > 1)) {
+          item.confidence_label = 'Estimated';
+          item.is_trusted = false;
+          item.notes = 'Assumed ' + item.quantity + ' ' + item.unit + (item.quantity === 1 ? '' : 's') + ' of ' + label.canonicalName + '.';
+        }
+        return finalizeResponse(buildDirectFoodEstimateResponse({ input: statefulWorkingInput, state, items: [item], context }), workingInput, context);
+      }
     }
     const candy = countedCandy(text, parseCount);
     const food = candy && findCatalogFoodById(candy.warheads ? 'warheads_extreme_sour' : 'snickers_fun_size');
@@ -10890,7 +10942,12 @@ export async function runMealAssistant(
     },
     workingInput.message,
   );
-  const generatedAssistantReply = await generateAssistantReply({
+  // The review already contains the exact quantities and source summary.
+  const routineReview = !dependencies.generateAssistantReply && !saved && !clarificationQuestion
+    && !mixedIntent.followUpMessage && mealItems.length > 0
+    && ['new_food_item', 'add_to_current_meal', 'quantity_change', 'correction'].includes(decision.intent)
+    && !workingInput.message.includes('?') && Boolean(draftAssistantReply);
+  const generatedAssistantReply = routineReview ? null : await generateAssistantReply({
     input: workingInput,
     decision,
     draftReply: draftAssistantReply,

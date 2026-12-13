@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           devices="$(xcrun simctl list devices available)"
-          for name in "iPhone 17" "iPhone 17 Pro" "iPhone 17 Pro Max" "iPhone 16e" "iPhone 15" "iPhone 14"; do
+          for name in "iPhone 17 Pro Max" "iPhone 16 Pro Max" "iPhone 17" "iPhone 17 Pro" "iPhone 16e" "iPhone 15" "iPhone 14"; do
             line="$(printf '%s\n' "$devices" | grep -E "^[[:space:]]+${name}[[:space:]]+\(" | head -n 1 || true)"
             if [[ -n "$line" ]]; then
               udid="$(printf '%s' "$line" | sed -E 's/.*\(([0-9A-Fa-f-]+)\).*/\1/')"
@@ -131,6 +131,7 @@ jobs:
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 240 \
             -only-testing:CalorieCompassUITests/FoodIntelligenceUITests/testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood \
+            -only-testing:CalorieCompassUITests/DesignTourUITests/testStoreScreens \
             -only-testing:CalorieCompassUITests/DesignTourUITests/testGuestCanOpenAccountExportShareSheet \
             -resultBundlePath ios-ui-test-results.xcresult \
             test | tee ios-ui-test.log
