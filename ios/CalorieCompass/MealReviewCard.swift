@@ -424,6 +424,9 @@ struct MealReviewCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(MacroMeshTokens.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
+        .padding(.horizontal, -8)
         .accessibilityElement(children: .contain)
     }
 }
