@@ -70,6 +70,19 @@ describe('one repair for a listed food the reply left out', () => {
     expect(response.meal.items.slice(0, 2)).toEqual([eggs, toast]);
   });
 
+  it('keeps the note when a restaurant named elsewhere could apply to the missed food', async () => {
+    const burger = createQaItem({ food_name: "McDonald's Hamburger", calories: 250, source_type: 'OFFICIAL_RESTAURANT', original_user_text: "McDonald's hamburger" });
+    const parseAlone = parser(reply([createQaItem({ food_name: 'French fries', calories: 365, original_user_text: 'large fries' })]));
+    const { repair } = await repairMissedFoods(reply([burger]), "McDonald's hamburger and a large fries", parseAlone);
+    expect(repair).toMatchObject({ status: 'skipped', reason: 'brand_context', missed: ['a large fries'] });
+    expect(parseAlone).not.toHaveBeenCalled();
+  });
+
+  it('repairs when the missed words carry their own brand', async () => {
+    const { repair } = await repairMissedFoods(reply([eggs]), "2 eggs and a Starbucks grande latte", parser(reply([createQaItem({ food_name: 'Starbucks Caffe Latte Grande', calories: 190, source_type: 'OFFICIAL_RESTAURANT', original_user_text: 'Starbucks grande latte' })])));
+    expect(repair.status).toBe('accepted');
+  });
+
   it('drops a repaired item that covers no missed food', async () => {
     const { response, repair } = await repairMissedFoods(reply([eggs, toast]), '2 eggs, toast and a banana', parser(reply([banana, cookie])));
     expect(repair.added).toEqual(['Banana, raw']);
@@ -104,6 +117,7 @@ describe('one repair for a listed food the reply left out', () => {
     ['the message removes a food', 'remove the toast and the banana', reply([eggs], { intent: 'remove_item' })],
     ['the reply asks a question first', '2 eggs, toast and a banana', reply([eggs, toast], { clarification: 'How was the toast made?' })],
     ['there is no meal under review', '2 eggs, toast and a banana', reply([eggs, toast], { pending: false })],
+    ['a restaurant named elsewhere could apply to the missed food', "McDonald's hamburger and a large fries", reply([createQaItem({ food_name: "McDonald's Hamburger", calories: 250, source_type: 'OFFICIAL_RESTAURANT', original_user_text: "McDonald's hamburger" })])],
     ['more than three foods were missed', 'eggs, a banana, an apple, a pear, 2 plums', reply([createQaItem({ food_name: 'Egg, whole', calories: 72, original_user_text: 'eggs' })])],
   ])('makes no repair call when %s', async (_label, message, first) => {
     const parseAlone = parser(reply([banana]));

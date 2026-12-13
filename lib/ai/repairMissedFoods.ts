@@ -3,6 +3,7 @@ import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAss
 import { mealAssistantStateSchema } from '@/lib/ai/mealAssistantSchema';
 import { buildPendingReviewReply, getActivePendingMeal, syncPendingMealWithCurrentItems } from '@/lib/ai/mealPendingState';
 import { sumNutrition } from '@/lib/nutrition';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 
 /**
  * One bounded repair for a logging reply that left out a food the person listed
@@ -14,7 +15,8 @@ import { sumNutrition } from '@/lib/nutrition';
  * - `accepted`: every missed food was added;
  * - `partial`: some were added; the reply still names the rest (noteMissingFoods);
  * - `exhausted`: the one attempt added nothing usable, so the meal is unchanged and the reply names what's missing;
- * - `skipped`: nothing was missed, or the turn isn't a plain log with a meal to review.
+ * - `skipped`: nothing was missed, the turn isn't a plain log with a meal to review, or a brand or
+ *   restaurant named elsewhere in the message could apply to the missed words.
  */
 export type MissedFoodRepairStatus = 'accepted' | 'partial' | 'exhausted' | 'skipped';
 
@@ -52,6 +54,12 @@ export async function repairMissedFoods(
   // Only a meal under review can take more items, and only when the reply shows that same meal.
   if (!getActivePendingMeal(state) || state.saved || state.editingMealId) return skip('no_pending_review');
   if (!sameItems(response.meal.items, state.currentMealItems)) return skip('meal_state_mismatch');
+  // A brand or restaurant named elsewhere in the message ("McDonald's burger and a large fries") would be
+  // lost in an isolated parse of "a large fries", which could then add generic fries as a trusted match.
+  // Keep the "I missed" note instead of guessing which foods the brand covers.
+  const missedText = missed.join(' ');
+  const missedBrands = new Set(detectBrands(missedText).map((brand) => brand.canonical));
+  if (detectBrands(message).some((brand) => !missedBrands.has(brand.canonical))) return skip('brand_context');
 
   const exhausted = (reason: string) => ({ response, repair: { status: 'exhausted' as const, missed, added: [], reason } });
   let repaired: MealAssistantResponse;
