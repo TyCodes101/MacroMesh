@@ -428,6 +428,7 @@ struct LogChatView: View {
                         .padding(.top, 12)
                         .padding(.bottom, 12)
                     }
+                    .hardTopScrollEdge()
                     .task(id: scrollTarget) {
                         let target = scrollTarget
                         await Task.yield()
@@ -437,7 +438,12 @@ struct LogChatView: View {
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        composer.disabled(isSavingMeal)
+                        VStack(spacing: MacroMeshTokens.Space.xs) {
+                            if showsSaveBar { saveMealBar }
+                            composer.disabled(isSavingMeal)
+                        }
+                        // Solid backing so review text and buttons never show through the glass composer.
+                        .background(MacroMeshTokens.background.ignoresSafeArea(edges: .bottom))
                     }
                 }
             }
@@ -454,15 +460,8 @@ struct LogChatView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", action: discardActiveMeal)
                             .disabled(isSavingMeal)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button {
-                            saveMeal(items: reviewItems)
-                        } label: {
-                            if isSavingMeal { ProgressView() } else { Text("Save") }
-                        }
-                        .accessibilityLabel("Save meal")
-                        .disabled(isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
+                            .accessibilityLabel("Cancel meal")
+                            .accessibilityHint("Discards this meal without saving.")
                     }
                 } else {
                     ToolbarItem(placement: .topBarLeading) { mealPicker }
@@ -735,6 +734,47 @@ struct LogChatView: View {
         .background {
             if dynamicTypeSize.isAccessibilitySize || reduceTransparency { MacroMeshTokens.groupedBackground }
         }
+    }
+
+    private var showsSaveBar: Bool {
+        showReviewCard && !isLoading && !mealInputFocused && !reviewItems.isEmpty
+    }
+
+    private var saveMealDisabled: Bool {
+        isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty
+    }
+
+    // The one primary action on review: always in the same place, just above the composer.
+    private var saveMealBar: some View {
+        let total = reviewItems.reduce(0) { $0 + $1.calories }
+        return Button {
+            saveMeal(items: reviewItems)
+        } label: {
+            HStack(spacing: MacroMeshTokens.Space.xs) {
+                if isSavingMeal {
+                    ProgressView().tint(MacroMeshTokens.onAccent)
+                    Text("Saving…")
+                } else {
+                    Text("Save meal")
+                    Text("· \(total.displayWhole) cal")
+                        .monospacedDigit()
+                        .opacity(0.75)
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(MacroMeshTokens.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(MacroMeshTokens.accent, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge, style: .continuous))
+            .opacity(saveMealDisabled && !isSavingMeal ? 0.45 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(saveMealDisabled)
+        .accessibilityLabel("Save meal")
+        .accessibilityValue("\(total.displayWhole) calories")
+        .accessibilityHint(hasUnsentText ? "Send or clear your change first." : "")
+        .padding(.horizontal, MacroMeshTokens.Space.xs)
+        .padding(.top, MacroMeshTokens.Space.xs)
     }
 
     private var hasUnsentText: Bool {
@@ -1458,4 +1498,16 @@ private enum LogChatPreviewFixtures {
     )
     .environmentObject(SessionStore())
     .previewDevice("iPhone SE (3rd generation)")
+}
+
+private extension View {
+    /// Keep chat text from showing through the navigation bar controls on iOS 26.
+    @ViewBuilder
+    func hardTopScrollEdge() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+    }
 }

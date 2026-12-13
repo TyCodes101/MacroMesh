@@ -520,11 +520,12 @@ private struct MealReviewItemRow: View {
             if expanded {
                 ServingAdjuster(item: $item)
                 ReviewMacroSummary(protein: item.protein, carbs: item.carbs, fat: item.fat)
-                Text(trust.explanation)
+                // One explanation per food: the item's own review note is more specific than the generic one.
+                Text(reviewNote ?? trust.explanation)
                     .font(MacroMeshTokens.TypeStyle.footnote)
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("\(trust.badge). \(trust.explanation)")
+                    .accessibilityLabel("\(trust.badge). \(reviewNote ?? trust.explanation)")
                 if let onFindExact {
                     Button("Not right? Pick the exact food", action: onFindExact)
                         .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
@@ -536,15 +537,20 @@ private struct MealReviewItemRow: View {
                     .font(.subheadline)
                     .frame(minHeight: 44)
             }
-            if trust.tone == .review,
-               let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty,
-               expanded || item.reviewStatus == "required" || item.confidence == "Needs Review" {
+            if !expanded, let notes = reviewNote,
+               item.reviewStatus == "required" || item.confidence == "Needs Review" {
                 Text(notes)
                     .font(MacroMeshTokens.TypeStyle.footnote)
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var reviewNote: String? {
+        guard trust.tone == .review,
+              let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty else { return nil }
+        return notes
     }
 
     private var servingText: String {
