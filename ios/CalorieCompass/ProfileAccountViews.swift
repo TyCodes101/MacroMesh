@@ -18,7 +18,7 @@ struct AccountStatusSection: View {
                 id: "apple",
                 label: "Continue with Apple",
                 status: "planned",
-                detail: "Sign in to access your profile and meals across devices and export your account data."
+                detail: "Export your data as a guest or sign in to access meals across devices."
             )
         ]
     }
@@ -179,7 +179,7 @@ struct AccountSignInEntryPoint: View {
             Alert(
                 title: Text(authSession.isGuest ? "Delete my data?" : AccountManagementContent.deleteConfirmationTitle),
                 message: Text(authSession.isGuest ? AccountManagementContent.guestDeleteConfirmationMessage : AccountManagementContent.deleteConfirmationMessage),
-                primaryButton: .destructive(Text(authSession.isGuest ? "Delete my data" : "Delete account")) {
+                primaryButton: .destructive(Text(authSession.isGuest ? "Delete all guest data" : "Delete account and all meals")) {
                     deleteAccount()
                 },
                 secondaryButton: .cancel()
@@ -239,6 +239,7 @@ struct AccountSignInEntryPoint: View {
     }
 
     private func exportAccountData() {
+        guard !interactionState.isWorking, exportRequestID == nil, exportToShare == nil else { return }
         let id = UUID()
         exportRequestID = id
         interactionState = .exportingAccount

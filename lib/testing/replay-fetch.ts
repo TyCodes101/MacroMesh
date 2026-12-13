@@ -1,3 +1,4 @@
+import { countReplayUsage } from './replay-usage';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -207,6 +208,7 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
     const key = replayKey(method, url, body);
     const stored = mode === 'replay' ? store.get(key) : null;
     if (stored) {
+      if (paid) countReplayUsage(stored.body);
       store.stats.hits += 1;
       store.flushStats();
       return replayResponse(stored);
@@ -217,6 +219,7 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
     if (paid) {
       const { stats } = store;
       if (stats.openaiLiveCalls >= stats.maxLiveCalls || stats.openaiLiveUsd >= stats.maxLiveUsd) {
+        countReplayUsage('');
         stats.openaiBlocked += 1;
         if (stats.blockedSamples.length < 20) stats.blockedSamples.push(sample);
         store.flushStats();
@@ -231,7 +234,10 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
     try {
       response = await original(input, init);
     } catch (error) {
-      if (paid) store.stats.openaiLiveUsd += 0.01;
+      if (paid) {
+        countReplayUsage('');
+        store.stats.openaiLiveUsd += 0.01;
+      }
       store.flushStats();
       throw error;
     }
@@ -240,6 +246,7 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
     if (paid) {
       let parsed: unknown = null;
       try { parsed = JSON.parse(text); } catch { /* not JSON */ }
+      countReplayUsage(text);
       const usage = readUsage(parsed);
       // No usage block (an error body): count a conservative cent so failures can't loop for free.
       costUsd = usage ? estimateCostUsd(usage) : 0.01;

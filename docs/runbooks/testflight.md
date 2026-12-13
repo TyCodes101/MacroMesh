@@ -20,3 +20,7 @@ Builds are internal TestFlight only. Never submit to external testers or App Sto
 ## When it fails
 
 Read the failing step's log in Codemagic (the full `xcodebuild` log is an artifact). Signing failures usually mean the App Store profile is missing an entitlement such as Sign in with Apple. Do not change app code to satisfy a flaky UI test; compare the visible view to the intended behavior first.
+
+## Optional native crash reports
+
+Set SENTRY_DSN_IOS in the [Codemagic application environment](https://codemagic.io/apps). The archive script creates a temporary plist for the app. Inspect the signed app for the key without printing it. Empty or disabled diagnostics keep Sentry off. Enable sharing in Profile > Privacy & About on a test device. Verify only generic error or crash category and release fields reach Sentry. This deliberately sacrifices stack detail. MetricKit remains the existing crash and hang source. Confirm the privacy report and SDK manifest before submission.

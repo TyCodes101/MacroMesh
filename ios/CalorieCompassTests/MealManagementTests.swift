@@ -2,8 +2,51 @@
 // MacroMesh iOS — Phase 3C meal management coverage
 import AVFoundation
 import XCTest
+import SwiftUI
 import UIKit
 @testable import CalorieCompass
+
+final class PendingReadTests: XCTestCase {
+    func testSharesPendingReadButFetchesAgainAfterCompletion() {
+        let reads = PendingRead<Result<Int, Error>>()
+        var calls = 0
+        var finish: ((Result<Int, Error>) -> Void)?
+        var values: [Int] = []
+        let start: (@escaping (Result<Int, Error>) -> Void) -> Void = { done in
+            calls += 1
+            finish = done
+        }
+        let receive: (Result<Int, Error>) -> Void = { values.append((try? $0.get()) ?? -1) }
+        reads.run(key: "account-a", start: start, completion: receive)
+        reads.run(key: "account-a", start: start, completion: receive)
+        XCTAssertEqual(calls, 1)
+        finish?(.success(8))
+        XCTAssertEqual(values, [8, 8])
+        reads.run(key: "account-a", start: start, completion: receive)
+        XCTAssertEqual(calls, 2)
+        finish?(.failure(NSError(domain: "test", code: 1)))
+        reads.run(key: "account-a", start: start, completion: receive)
+        XCTAssertEqual(calls, 3)
+    }
+
+    func testWriteInvalidationAndSeparateAccountsKeepTheirCallbacks() {
+        let reads = PendingRead<Int>()
+        var finishes: [(Int) -> Void] = []
+        var values: [Int] = []
+        let start: (@escaping (Int) -> Void) -> Void = { finishes.append($0) }
+        reads.run(key: "a", start: start) { values.append($0) }
+        reads.run(key: "b", start: start) { values.append($0) }
+        reads.invalidate()
+        reads.run(key: "a", start: start) { values.append($0) }
+        XCTAssertEqual(finishes.count, 3)
+        finishes[0](1)
+        reads.run(key: "a", start: start) { values.append($0) }
+        XCTAssertEqual(finishes.count, 3, "Old completion must not evict the replacement request")
+        finishes[2](3)
+        finishes[1](2)
+        XCTAssertEqual(values, [1, 3, 3, 2])
+    }
+}
 
 final class MealCountFocusTests: XCTestCase {
     func testCorrectionFocusRoundTripAndLegacyState() throws {
@@ -1608,4 +1651,66 @@ private final class InMemoryAuthStorage: SecureAuthStorage {
     func readSessionToken() -> String? { token }
     func saveSessionToken(_ token: String) throws { self.token = token }
     func clearSessionToken() { token = nil }
+}
+
+final class DraftChoiceTests: XCTestCase {
+    @MainActor
+    func testQuestionCaptures() async throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for size in [DynamicTypeSize.large, .accessibility3] {
+                let view = VStack(alignment: .leading, spacing: 12) {
+                    ChatBubble(role: "assistant", text: "Which milk did you have?")
+                    MealChoiceButtons(options: ["Whole milk", "Skim milk", "Unsweetened almond milk"],
+                                      choose: { _ in }, other: {})
+                    Spacer()
+                }
+                .padding()
+                .frame(width: 390, height: 844)
+                .background(Color(uiColor: .systemBackground))
+                .environment(\.colorScheme, scheme)
+                .environment(\.dynamicTypeSize, size)
+                let capture = XCTAttachment(image: try XCTUnwrap(ImageRenderer(content: view).uiImage))
+                capture.name = "food-choice-\(scheme)-\(size)"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+
+    func testDraftItemMetadata() throws {
+        let data = Data(#"{"food_name":"Egg","quantity":1,"unit":"egg","calories":72,"protein":6,"carbs":1,"fat":5,"fiber":0,"sugar":0,"sodium":0,"brand":"Farm","modifiers":["fried"],"alternates":["Boiled egg"]}"#.utf8)
+        let item = try JSONDecoder().decode(MealRequestItem.self, from: data)
+        XCTAssertEqual(item.brand, "Farm")
+        XCTAssertEqual(item.modifiers, ["fried"])
+        XCTAssertEqual(item.alternates, ["Boiled egg"])
+        XCTAssertEqual(try JSONDecoder().decode(MealRequestItem.self, from: JSONEncoder().encode(item)), item)
+    }
+
+    func testRoundTripAndTolerantOptions() throws {
+        var state = MealAssistantState()
+        state.draftId = "opaque"
+        state.draftVersion = 4
+        let stateData = try JSONEncoder().encode(state)
+        var body: [String: Any] = [
+            "assistant_reply": "Which one?",
+            "next_state": try JSONSerialization.jsonObject(with: stateData),
+            "meal": ["items": [String](), "confidence_score": 0.8,
+                     "totals": ["calories": 0, "protein": 0, "carbs": 0, "fat": 0, "fiber": 0, "sugar": 0, "sodium": 0]] as [String: Any]
+        ]
+        func decode() throws -> MealAssistantResponse {
+            try JSONDecoder().decode(MealAssistantResponse.self, from: JSONSerialization.data(withJSONObject: body))
+        }
+        XCTAssertNil(try decode().food_choice)
+        body["food_choice"] = "invalid"
+        XCTAssertNil(try decode().food_choice)
+        body["food_choice"] = ["askedFor": "Milk", "options": ["Whole milk", "Skim milk"], "extra": true] as [String: Any]
+        let response = try decode()
+        XCTAssertEqual(response.next_state.draftId, "opaque")
+        XCTAssertEqual(response.next_state.draftVersion, 4)
+        for taps in 1...2 {
+            var choice = response.food_choice
+            let sends = (0..<taps).compactMap { _ in MealFoodChoice.take("Whole milk", from: &choice) }
+            XCTAssertEqual(sends, ["Whole milk"])
+        }
+    }
 }

@@ -539,8 +539,10 @@ struct PrivacyAboutSheet: View {
                                 PrivacyBulletRow(systemImage: "chart.bar", text: "Saved meals and goals power your daily totals and trends. Guest data can also be stored on our servers.")
                                 PrivacyBulletRow(systemImage: "message", text: "With AI logging on, OpenAI can process messages and meal context before you save. Change this in Profile.")
                                 PrivacyBulletRow(systemImage: "trash.fill", text: isGuest ? "Use Delete my data in Profile to remove your guest records." : "Export or delete your account data from Profile.")
+                                Text("MacroMesh estimates nutrition. It isn't medical advice. Talk to a doctor or dietitian about medical needs.")
                                 Toggle("Share crash and connection diagnostics", isOn: $shareDiagnostics)
-                                Text("Includes app and OS versions, crash details, and connection error types.")
+                                    .onChange(of: shareDiagnostics) { _, allowed in CrashReporting.configure(consent: allowed) }
+                                Text("Includes app and OS versions, crash details, and connection error types. Sentry receives anonymous error reports when configured.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Toggle("Share usage stats", isOn: Binding(get: { shareUsageStats }, set: { enabled in

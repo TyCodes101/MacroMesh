@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { expect, it, vi, afterEach } from 'vitest';
 import { createQaItem, runQaScenario } from './utils/assistantQaHarness';
 
@@ -28,6 +29,16 @@ it.each(cases.map(c => ({ ...c, count: c.messages.length })))('edit-$id [$count 
     messages, classify,
   });
   const last = turns.at(-1)!.response;
+  if (process.env.MM_AGENT_METRICS) {
+    const wrong = last.meal.items.some((food, i) => food.quantity !== quantities[i] && ['Matched', 'Verified'].includes(food.confidence_label ?? ''));
+    appendFileSync(process.env.MM_AGENT_METRICS, JSON.stringify({
+      id: 'edit-' + id, category: 'correction', outcome: wrong ? 'confidently_wrong' : 'evaluated',
+      turns: turns.map(({ response }, i) => ({
+        kind: (i === 0 && messages.length > 1) || (i === turns.length - 1 && ask) ? 'vague' : 'log',
+        asked: response.should_ask_clarification, saved: response.next_state.saved,
+      })),
+    }) + '\n');
+  }
   expect(classify).not.toHaveBeenCalled();
   expect(turns.every(t => !t.response.should_save_meal && !t.response.next_state.saved)).toBe(true);
   expect(finalState.editingMealId).toBe('original');

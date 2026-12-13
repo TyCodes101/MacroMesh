@@ -163,6 +163,10 @@ jobs:
           if [ -d ios-onboarding-results.xcresult ]; then
             xcrun xcresulttool export attachments --path ios-onboarding-results.xcresult --output-path first-week-screenshots
           fi
+          if [ -d ios-ui-test-results.xcresult ]; then
+            mkdir -p first-week-screenshots/log-review
+            xcrun xcresulttool export attachments --path ios-ui-test-results.xcresult --output-path first-week-screenshots/log-review
+          fi
 
       - name: Upload first-week screenshots
         if: always()

@@ -294,6 +294,8 @@ struct LogChatView: View {
     @State private var showFavorites = false
     @State private var replyPreviews: [Int: String] = [:]
     @State private var messages: [MealAssistantTranscriptMessage] = []
+    @State private var choice: MealFoodChoice?
+    @State private var choiceIndex: Int?
     @State private var inputText = ""
     @State private var isLoading = false
     @State private var activeMealAssistantRequestID: UUID?
@@ -346,7 +348,7 @@ struct LogChatView: View {
 
     // Keep the transcript intact for follow-ups, but show the latest answer with its estimate.
     private var reviewReplyIndex: Int? {
-        guard showReviewCard, !isLoading, !reviewItems.isEmpty,
+        guard choice == nil, showReviewCard, !isLoading, !reviewItems.isEmpty,
               let index = messages.indices.last, messages[index].role == "assistant" else { return nil }
         return index
     }
@@ -367,6 +369,18 @@ struct LogChatView: View {
                                 if index != reviewReplyIndex {
                                     ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
                                         .id(index)
+                                    if let active = choice, choiceIndex == index, index == messages.indices.last, msg.role == "assistant" {
+                                        MealChoiceButtons(options: active.options) { option in
+                                            guard !isLoading, !isSavingMeal,
+                                                  let text = MealFoodChoice.take(option, from: &choice) else { return }
+                                            inputText = text
+                                            sendMessage()
+                                        } other: {
+                                            choice = nil
+                                            mealInputFocused = true
+                                        }
+                                        .disabled(isLoading || isSavingMeal)
+                                    }
                                 }
                             }
                             if isLoading {
@@ -428,6 +442,7 @@ struct LogChatView: View {
                         .padding(.top, 12)
                         .padding(.bottom, 12)
                     }
+                    .hardTopScrollEdge()
                     .task(id: scrollTarget) {
                         let target = scrollTarget
                         await Task.yield()
@@ -437,7 +452,12 @@ struct LogChatView: View {
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        composer.disabled(isSavingMeal)
+                        VStack(spacing: MacroMeshTokens.Space.xs) {
+                            if showsSaveBar { saveMealBar }
+                            composer.disabled(isSavingMeal)
+                        }
+                        // Solid backing so review text and buttons never show through the glass composer.
+                        .background(MacroMeshTokens.background.ignoresSafeArea(edges: .bottom))
                     }
                 }
             }
@@ -454,15 +474,8 @@ struct LogChatView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", action: discardActiveMeal)
                             .disabled(isSavingMeal)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button {
-                            saveMeal(items: reviewItems)
-                        } label: {
-                            if isSavingMeal { ProgressView() } else { Text("Save") }
-                        }
-                        .accessibilityLabel("Save meal")
-                        .disabled(isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
+                            .accessibilityLabel("Cancel meal")
+                            .accessibilityHint("Discards this meal without saving.")
                     }
                 } else {
                     ToolbarItem(placement: .topBarLeading) { mealPicker }
@@ -735,6 +748,47 @@ struct LogChatView: View {
         .background {
             if dynamicTypeSize.isAccessibilitySize || reduceTransparency { MacroMeshTokens.groupedBackground }
         }
+    }
+
+    private var showsSaveBar: Bool {
+        showReviewCard && !isLoading && !mealInputFocused && !reviewItems.isEmpty
+    }
+
+    private var saveMealDisabled: Bool {
+        isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty
+    }
+
+    // The one primary action on review: always in the same place, just above the composer.
+    private var saveMealBar: some View {
+        let total = reviewItems.reduce(0) { $0 + $1.calories }
+        return Button {
+            saveMeal(items: reviewItems)
+        } label: {
+            HStack(spacing: MacroMeshTokens.Space.xs) {
+                if isSavingMeal {
+                    ProgressView().tint(MacroMeshTokens.onAccent)
+                    Text("Saving…")
+                } else {
+                    Text("Save meal")
+                    Text("· \(total.displayWhole) cal")
+                        .monospacedDigit()
+                        .opacity(0.75)
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(MacroMeshTokens.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(MacroMeshTokens.accent, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge, style: .continuous))
+            .opacity(saveMealDisabled && !isSavingMeal ? 0.45 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(saveMealDisabled)
+        .accessibilityLabel("Save meal")
+        .accessibilityValue("\(total.displayWhole) calories")
+        .accessibilityHint(hasUnsentText ? "Send or clear your change first." : "")
+        .padding(.horizontal, MacroMeshTokens.Space.xs)
+        .padding(.top, MacroMeshTokens.Space.xs)
     }
 
     private var hasUnsentText: Bool {
@@ -1045,6 +1099,7 @@ struct LogChatView: View {
         if trimmedInput.count > 1000 {
             messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "I’ll use the first 1,000 characters. You can send the rest separately."))
         }
+        choice = nil
         if !isRetry {
             messages.append(MealAssistantTranscriptMessage(role: "user", text: userMessage))
         }
@@ -1061,7 +1116,7 @@ struct LogChatView: View {
         }
 
         let activeItems = reviewItems.map { $0.asMealRequestItem() }
-        let startsNewDraft = !activeItems.isEmpty &&
+        let startsNewDraft = choiceIndex == nil && !activeItems.isEmpty &&
             MealAssistantClientLogic.shouldStartNewMealDraft(message: userMessage, activeItems: activeItems)
 
         isLoading = true
@@ -1070,9 +1125,11 @@ struct LogChatView: View {
         retryMessage = nil
 
         let conversationHistory = messages
-        let requestState = startsNewDraft
+        var requestState = startsNewDraft
             ? MealAssistantClientLogic.applyingMealType(selectedMealType, to: MealAssistantState())
             : buildAssistantRequestState(for: userMessage)
+        requestState.supportsDrafts = true
+        choiceIndex = nil
         let req = MealAssistantRequest(
             message: userMessage,
             state: requestState,
@@ -1110,12 +1167,16 @@ struct LogChatView: View {
                         saved: resp.next_state.saved
                     )
                     // Keep the original reply for follow-up requests.
-                    if !authoritativeItems.isEmpty, !resp.next_state.saved, resp.clarification_question == nil {
+                    choice = resp.food_choice
+                    choiceIndex = choice == nil ? nil : messages.count
+                    if choice == nil, !authoritativeItems.isEmpty, !resp.next_state.saved, resp.clarification_question == nil {
                         replyPreviews[messages.count] = LogReplyCopy.preview(assistantReply, intent: resp.intent)
                     }
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantReply))
                     if !startsNewDraft && MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: activeItemsBeforeResponse, responseItems: authoritativeItems, responseSaved: resp.next_state.saved, incomingUserMessage: userMessage) {
                         assistantState = resp.next_state
+                        assistantState.draftId = nil
+                        assistantState.draftVersion = nil
                         assistantState.currentMealItems = activeItemsBeforeResponse
                         selectedMealType = assistantState.mealType
                         showReviewCard = true
@@ -1288,7 +1349,14 @@ struct LogChatView: View {
     }
 
     private func syncActiveMealItems(_ items: [MealItem]) {
-        assistantState.currentMealItems = items.map { $0.asMealRequestItem() }
+        let updated = items.map { $0.asMealRequestItem() }
+        if updated.map(\.id) != assistantState.currentMealItems.map(\.id)
+            || updated.map(\.calories) != assistantState.currentMealItems.map(\.calories) {
+            assistantState.draftItemsEdited = true
+            choice = nil
+            choiceIndex = nil
+        }
+        assistantState.currentMealItems = updated
         assistantState.saved = false
         if !items.isEmpty {
             assistantState.activeMode = "logging_mode"
@@ -1302,6 +1370,9 @@ struct LogChatView: View {
     }
 
     private func discardActiveMeal() {
+        if let id = assistantState.draftId { BackendService.discardDraft(id) }
+        choice = nil
+        choiceIndex = nil
         resetAssistantDraft()
         showReviewCard = false
         saveError = nil
@@ -1341,6 +1412,7 @@ struct LogChatView: View {
         let key = pending.key ?? (saveAttempt?.signature == saveSignature ? saveAttempt?.key : nil) ?? UUID().uuidString
         saveAttempt = (saveSignature, key)
         let req = PostMealRequest(
+            draftId: assistantState.draftId,
             meal_type: assistantState.mealType,
             confidence_score: assistantState.confidenceScore,
             raw_text: assistantState.currentMealText,
@@ -1458,4 +1530,16 @@ private enum LogChatPreviewFixtures {
     )
     .environmentObject(SessionStore())
     .previewDevice("iPhone SE (3rd generation)")
+}
+
+private extension View {
+    /// Keep chat text from showing through the navigation bar controls on iOS 26.
+    @ViewBuilder
+    func hardTopScrollEdge() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+    }
 }
