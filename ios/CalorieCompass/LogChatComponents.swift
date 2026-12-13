@@ -106,20 +106,6 @@ struct LogActionGlyph: View {
     }
 }
 
-struct LogActionButton: View {
-    let title: String
-    let icon: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            LogActionGlyph(icon: icon)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-}
-
 struct CitrusMark: View {
     var body: some View {
         ZStack {
