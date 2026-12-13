@@ -11848,6 +11848,19 @@ export async function runMealAssistant(
   }
 
   if (state.currentMealItems.length && !state.saved && !state.pendingClarification) {
+    const ordinal = state.draftId && workingInput.message.trim().match(/^(?:the )?(first|second|third|last) one was (.+)$/i);
+    if (ordinal && parseSizeOnlyCorrection('it was ' + ordinal[2])) {
+      const position = ordinal[1].toLowerCase();
+      const index = position === 'last' ? state.currentMealItems.length - 1 : ['first', 'second', 'third'].indexOf(position);
+      if (state.currentMealItems[index]) {
+        const sized = await buildSizeOnlyCorrectionReply({ ...statefulWorkingInput, message: 'it was ' + ordinal[2] }, state.currentMealItems, index, resolveItemNutrition);
+        if (sized) return finalizeResponse(sized, workingInput, context);
+      }
+      return buildDirectResponse({
+        intent: 'meal_review', assistantReply: 'Which food should I resize? ' + state.currentMealItems.map(item => item.food_name).join(', ') + '?',
+        nextState: state, message: workingInput.message, activeQuestion: 'Which food should I resize?',
+      });
+    }
     const countCorrection = buildCountOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems);
     if (countCorrection) return countCorrection;
   }

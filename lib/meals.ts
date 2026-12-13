@@ -1,5 +1,6 @@
 import { MealType, Prisma } from '@prisma/client';
 
+import { draftPayload } from '@/lib/mealDraft';
 import { mealDecision } from '@/lib/mealDecision';
 import { withoutTrace } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -16,6 +17,7 @@ import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } f
 import { prisma } from '@/lib/prisma';
 
 export type SaveMealPayload = {
+  draftId?: string;
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   confidence_score: number;
   raw_text?: string | null;
@@ -146,19 +148,26 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
 
     const meal = await prisma.$transaction(async (tx) => {
       if (idempotencyKey) {
-        const existingMeal = await tx.meal.findFirst({
-          where: {
-            userId: user.id,
-            idempotencyKey,
-          },
-          select: { id: true },
-        });
-
-        if (existingMeal) {
-          throw new DuplicateMealSaveError(existingMeal.id);
+        const where = { userId: user.id, idempotencyKey };
+        if (payload.draftId) {
+          const existing = await tx.meal.findFirst({ where, include: { items: true } });
+          if (existing) return existing;
+        } else {
+          const existing = await tx.meal.findFirst({ where, select: { id: true } });
+          if (existing) throw new DuplicateMealSaveError(existing.id);
         }
       }
 
+      const draft = payload.draftId ? await tx.mealDraft.findFirst({
+        where: { ownerId: user.id, draftId: payload.draftId, expiresAt: { gt: new Date() } },
+      }) : null;
+      const parsed = draftPayload.safeParse(draft?.payload);
+      const trails = parsed.success ? payload.items.map((item, i) => {
+        const original = parsed.data.items[i];
+        return original?.food_name === item.food_name && original.quantity === item.quantity && original.unit === item.unit
+          && original.calories === item.calories ? parsed.data.trails[i] ?? [] : [];
+      }) : undefined;
+      if (draft) await tx.mealDraft.deleteMany({ where: { ownerId: user.id, draftId: draft.draftId, version: draft.version } });
       const createdMeal = await tx.meal.create({
         data: {
           userId: user.id,
@@ -177,7 +186,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
           totalFiber: totals.fiber,
           totalSugar: totals.sugar,
           totalSodium: totals.sodium,
-          decisions: { create: mealDecision('save', payload.items) },
+          decisions: { create: mealDecision('save', payload.items, trails) },
           items: {
             create: normalizedItems,
           },
@@ -212,15 +221,13 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
     return meal;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && idempotencyKey) {
-      const existingMeal = await prisma.meal.findFirst({
-        where: {
-          userId: user.id,
-          idempotencyKey,
-        },
-        select: { id: true },
-      });
-      if (existingMeal) {
-        throw new DuplicateMealSaveError(existingMeal.id);
+      const where = { userId: user.id, idempotencyKey };
+      if (payload.draftId) {
+        const existing = await prisma.meal.findFirst({ where, include: { items: true } });
+        if (existing) return existing;
+      } else {
+        const existing = await prisma.meal.findFirst({ where, select: { id: true } });
+        if (existing) throw new DuplicateMealSaveError(existing.id);
       }
     }
 

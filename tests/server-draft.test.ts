@@ -1,0 +1,136 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { POST, DELETE } from '@/app/api/meal-assistant/route';
+import { decisionSteps, mealDecision } from '@/lib/mealDecision';
+import { sumNutrition } from '@/lib/nutrition';
+import { buildQaState, createQaItem, resolveQaNutrition } from './utils/assistantQaHarness';
+import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+
+const db = vi.hoisted(() => ({
+  create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), remember: vi.fn(),
+}));
+vi.mock('@/lib/prisma', () => ({ prisma: { mealDraft: db } }));
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: async () => ({ id: 'guest' }), hasDatabaseConnectionString: () => true }));
+vi.mock('@/lib/reusable-meals', () => ({ getFavoriteMeals: async () => [], getRecentMeals: async () => [] }));
+vi.mock('@/lib/learned-foods', () => ({ getLearnedFoods: async () => [], rememberFoodChoice: db.remember }));
+vi.mock('@/lib/nutrition/trust/hotfixStore', () => ({ loadFoodHotfixes: async () => [] }));
+vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: async () => null, aiLogIdentity: () => 'anon' }));
+vi.mock('@/lib/ai/runMealAssistant', async importOriginal => {
+  const real = await importOriginal<typeof import('@/lib/ai/runMealAssistant')>();
+  return { runMealAssistant: vi.fn((arg, deps) => real.runMealAssistant(arg, {
+    ...deps, resolveItemNutrition: resolveQaNutrition, generateAssistantReply: async () => null,
+  })) };
+});
+
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+async function send(message: string, state: object) {
+  vi.stubEnv('DATABASE_URL', 'mock');
+  vi.stubEnv('OPENAI_API_KEY', '');
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  const res = await POST(new Request('http://localhost/api/meal-assistant', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, state }),
+  }));
+  expect(res.status).toBe(200);
+  return res.json();
+}
+const thin = { draftId: 'opaque', draftVersion: 1 };
+it('restores eggs and toast from owner-scoped storage for a thin correction', async () => {
+  db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
+  const start = await send('2 eggs and toast', { supportsDrafts: true });
+  expect(start.next_state).toMatchObject(thin);
+  const { payload } = db.create.mock.calls[0][0].data;
+  expect(JSON.stringify(payload)).not.toMatch(/notes|original_user_text|transcript|matched_query/);
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
+  db.updateMany.mockResolvedValue({ count: 1 });
+  const result = await send('make that 3 eggs', thin);
+  expect(result.next_state.draftVersion).toBe(2);
+  expect(result.meal.items).toHaveLength(2);
+  expect(result.meal.items).toContainEqual(expect.objectContaining({ food_name: expect.stringMatching(/egg/i), quantity: 3 }));
+  expect(result.meal.items).toContainEqual(expect.objectContaining({ food_name: expect.stringMatching(/toast/i) }));
+});
+
+it('filters foreign, stale and expired rows and uses the echo on a miss', async () => {
+  db.findFirst.mockResolvedValueOnce(null);
+  const food = createQaItem({ food_name: 'Toast', calories: 90 });
+  await send('make that 2', { ...thin, currentMealItems: [food] });
+  expect(db.findFirst).toHaveBeenCalledWith({ where: {
+    ownerId: 'guest', draftId: 'opaque', version: { gte: 1 }, expiresAt: { gt: expect.any(Date) },
+  } });
+  expect(vi.mocked(runMealAssistant).mock.calls[0][0].state.currentMealItems[0].food_name).toBe('Toast');
+  await DELETE(new Request('http://localhost/api/meal-assistant?draftId=opaque'));
+  expect(db.deleteMany).toHaveBeenLastCalledWith({ where: { ownerId: 'guest', draftId: 'opaque' } });
+});
+
+it('saves bounded question, repair and identity evidence', () => {
+  const food = createQaItem({ food_name: 'Toast', calories: 90 });
+  const old = { ...food, confidence_label: 'Needs Review' as const, notes: 'This may not be the food you named.' };
+  const prior = decisionSteps(old, { provider: null, repaired: [], asked: true });
+  const decision = mealDecision('save', [food, food, old], [
+    decisionSteps(food, { provider: null, repaired: [], previous: prior, chosen: true }),
+    decisionSteps(food, { provider: null, repaired: [food.food_name] }), decisionSteps(old, { provider: null, repaired: [] }),
+  ]);
+  expect(decision.snapshot.version).toBe(2);
+  const codes = decision.snapshot.items.map(item => item.steps?.map(step => step.code));
+  expect(codes[0]).toEqual(expect.arrayContaining(['question', 'choice']));
+  expect(codes[1]).toContain('repair');
+  expect(codes[2]).toContain('rejected');
+});
+
+it('uses the stored question when a chip arrives without the previous reply', async () => {
+  const phrase = 'mcdonalds quarter pounder with cheese';
+  const option = "McDonald's Quarter Pounder with Cheese";
+  const base = createQaItem({ food_name: "McDonald's Cheeseburger", calories: 300, protein: 15, carbs: 32, fat: 13, unit: 'burger', quantity: 1 });
+  const old = { ...base, source_type: 'OFFICIAL_RESTAURANT' as const, confidence_label: 'Needs Review' as const,
+    notes: 'This may not be the food you named.', alternates: [option] };
+  const picked = { ...old, food_name: option, confidence_label: 'Verified' as const, notes: null,
+    used_ai_fallback: false, calories: 520, protein: 30, carbs: 42, fat: 26 };
+  const reply = (food: typeof base) => ({
+    intent: 'new_food_item', assistant_reply: 'Ready', next_state: buildQaState({ currentMealItems: [food] }),
+    meal: { items: [food], totals: sumNutrition([food]), confidence_score: 0.8 },
+  }) as Awaited<ReturnType<typeof runMealAssistant>>;
+  db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
+  db.remember.mockResolvedValue(true);
+  db.updateMany.mockResolvedValue({ count: 1 });
+  vi.mocked(runMealAssistant).mockResolvedValueOnce(reply(old)).mockResolvedValueOnce(reply(picked));
+  const first = await send(phrase, { supportsDrafts: true });
+  expect(first.food_choice.options).toContain(option);
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload: db.create.mock.calls[0][0].data.payload });
+  const second = await send(option, thin);
+  expect(second.meal.items).toHaveLength(1);
+  expect(db.remember).toHaveBeenCalledOnce();
+  expect(db.updateMany.mock.calls[0][0].data.payload.trails[0]).toContainEqual({ code: 'choice', value: option });
+});
+
+it('retains the intended count through a thin clarification answer', async () => {
+  const items = [createQaItem({ food_name: 'Eggs', calories: 72, unit: 'egg' }),
+    createQaItem({ food_name: 'Toast', calories: 90, unit: 'slice' })];
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload: { items, mealType: 'lunch', question: null, trails: [] } });
+  db.updateMany.mockResolvedValue({ count: 1 });
+  const question = await send('make that 3', thin);
+  expect(question.assistant_reply).toMatch(/Eggs.*Toast/i);
+  const payload = db.updateMany.mock.calls[0][0].data.payload;
+  expect(payload.question.kind).toBe('count');
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 2, payload });
+  const answer = await send('the second one', { ...thin, draftVersion: 2 });
+  expect(answer.meal.items[1].quantity).toBe(3);
+  expect(answer.meal.items[0].quantity).toBe(1);
+});
+
+it('resizes the second food without changing the last one', async () => {
+  const items = ['Eggs', 'Small fries', 'Toast'].map(food_name => createQaItem({ food_name, calories: 220 }));
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload: { items, mealType: 'lunch', question: null, trails: [] } });
+  db.updateMany.mockResolvedValue({ count: 1 });
+  const result = await send('the second one was large', thin);
+  expect(result.meal.items).toHaveLength(3);
+  expect(result.meal.items[1].food_name).toMatch(/large/i);
+  expect(result.meal.items[2].food_name).toBe('Toast');
+});
+
+it('removes the standalone cheese without replacing the eggs', async () => {
+  const items = ['Eggs', 'Cheese'].map(food_name => createQaItem({ food_name, calories: 90 }));
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload: { items, mealType: 'lunch', question: null, trails: [] } });
+  db.updateMany.mockResolvedValue({ count: 1 });
+  const result = await send('actually no cheese', thin);
+  expect(result.meal.items).toHaveLength(1);
+  expect(result.meal.items[0].food_name).toBe('Eggs');
+});

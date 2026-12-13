@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server';
 
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
-import { askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
+import { createReadyPendingMeal } from '@/lib/ai/mealPendingState';
+import { mealAssistantStateSchema } from '@/lib/ai/mealAssistantSchema';
+import { isReplayActive } from '@/lib/testing/replay-env';
+import { replayUsage } from '@/lib/testing/replay-usage';
+import { readDraft, restoreDraft, writeDraft } from '@/lib/mealDraft';
+import { decisionSteps } from '@/lib/mealDecision';
+import { prisma } from '@/lib/prisma';
+import { findHotfix } from '@/lib/nutrition/trust/hotfixes';
+import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { noteMissingFoods } from '@/lib/ai/missingFoods';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
-import { applyMealContract } from '@/lib/ai/mealContract';
+import { applyMealContract, parseCountOnlyCorrection } from '@/lib/ai/mealContract';
 import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
@@ -38,6 +46,14 @@ function screenAssistantAdvice(response: MealAssistantResponse) {
 }
 
 export async function POST(request: Request) {
+  if (!isReplayActive()) return handleTurn(request);
+  const usage = { inputTokens: 0, outputTokens: 0, usd: 0, complete: true };
+  const response = await replayUsage.run(usage, () => handleTurn(request));
+  response.headers.set('x-mm-replay-usage', JSON.stringify(usage));
+  return response;
+}
+
+async function handleTurn(request: Request) {
   const headerRequestId = request.headers.get('x-request-id')?.trim();
   const requestId = headerRequestId && /^[a-zA-Z0-9._:-]{1,128}$/.test(headerRequestId) ? headerRequestId : undefined;
   const trace = createFoodPipelineTrace({ requestId });
@@ -60,12 +76,13 @@ export async function POST(request: Request) {
         message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
       });
     }
-    const { message, state, context, conversationHistory } = await parseJsonRequest(
+    const { message, state: echo, context, conversationHistory } = await parseJsonRequest(
       request,
       mealAssistantRequestSchema,
       'That meal update request was incomplete. Please try again.',
       limits.assistantBody,
     );
+    let state = echo;
     if (message.length > limits.mealText) {
       return makeResponse({ error: 'Keep each food description under 1,000 characters.' }, 413);
     }
@@ -86,6 +103,9 @@ export async function POST(request: Request) {
     }
     const limited = await guardRoute(request, 'ai', 4);
     if (limited) return limited;
+    const owner = user?.id && process.env.DATABASE_URL && (echo.supportsDrafts || echo.draftId) ? user.id : null;
+    const draft = owner ? await readDraft(owner, echo).catch(() => null) : null;
+    if (draft) state = restoreDraft(echo, draft);
     const toMemoryMeal = (meal: FavoriteMealSummary) => ({
       id: meal.id,
       title: meal.title,
@@ -129,7 +149,23 @@ export async function POST(request: Request) {
       conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)
         .map((entry) => ({ ...entry, text: entry.text.slice(0, limits.mealText) })),
     };
-    const firstResponse = await runMealAssistant(assistantInput, { trace, learnedFoods });
+    const priorQuestion = draft?.payload.question;
+    const target = priorQuestion?.kind === 'choice' && priorQuestion.options.includes(message.trim()) ? priorQuestion.index : null;
+    const original = target == null ? null : state.currentMealItems[target];
+    // Resolve a tapped option alone so it cannot append a duplicate or replace a neighbour.
+    const firstResponse = await runMealAssistant(original ? {
+      ...assistantInput, state: mealAssistantStateSchema.parse({ mealType: state.mealType }),
+      message: original.quantity === 1 ? message : original.quantity + ' ' + message, conversationHistory: [],
+    } : assistantInput, { trace, learnedFoods });
+    if (original) {
+      const candidate = firstResponse.meal.items.length === 1 ? firstResponse.meal.items[0] : null;
+      const replacement = candidate?.quantity === original.quantity ? candidate : null;
+      const items = state.currentMealItems.map((item, i) => i === target && replacement ? replacement : item);
+      firstResponse.meal = { ...firstResponse.meal, items, totals: sumNutrition(items) };
+      firstResponse.next_state = createReadyPendingMeal({ state, items, rawText: null, replace: false });
+      firstResponse.assistant_reply = replacement ? 'Updated ' + replacement.food_name + '.' : 'Check the food and portion before saving.';
+      firstResponse.should_save_meal = false;
+    }
     // A listed food the reply left out: parse just those words once, on their own, and add what covers them.
     const { response, repair } = await repairMissedFoods(firstResponse, message, async (text, freshState) => {
       const repairTrace = createFoodPipelineTrace({ requestId: trace.requestId });
@@ -161,9 +197,10 @@ export async function POST(request: Request) {
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
     const finalized = noteMissingFoods(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
-    const finalizedResponse = applyHotfixesToAssistant(finalized, await loadFoodHotfixes(), said);
+    const rules = await loadFoodHotfixes();
+    const finalizedResponse = applyHotfixesToAssistant(finalized, rules, said);
     // Answering "which one was it?": remember the food they picked under the words they first used.
-    const choicePhrase = pendingChoicePhrase(state);
+    const choicePhrase = draft ? (priorQuestion?.kind === 'choice' ? priorQuestion.phrase : null) : pendingChoicePhrase(state);
     const chosen = choicePhrase ? chosenFoodToRemember(choicePhrase, previousItems(state), finalizedResponse.meal.items) : null;
     const remembered = Boolean(chosen && user?.id && await rememberFoodChoice({
       userId: user.id,
@@ -175,6 +212,43 @@ export async function POST(request: Request) {
       : finalizedResponse;
     // Not sure the record is the food they named: ask which one instead of presenting a guess.
     const screenedResponse = askAboutUncertainFood(confirmed, message);
+    if (owner) {
+      const next = screenedResponse.next_state;
+      const items = next.currentMealItems.length ? next.currentMealItems : next.pendingMeal?.items ?? [];
+      const choice = screenedResponse.food_choice;
+      const index = items.findIndex(isUncertainIdentity);
+      const amount = next.activeQuestion === 'Which food should I change?'
+        ? parseCountOnlyCorrection(next.previousUserMessage ?? message) : null;
+      const question = amount ? {
+        kind: 'count' as const, options: [], index: null,
+        phrase: 'count' in amount ? 'make that ' + amount.count : amount.factor === 2 ? 'double it' : 'triple it',
+      } : choice ? {
+        kind: 'choice' as const, phrase: choice.askedFor, options: choice.options, index: index < 0 ? null : index,
+      } : next.pendingClarification ? {
+        kind: 'clarification' as const, phrase: next.pendingClarification.slice(0, 240), options: [], index: null,
+      } : null;
+      const trails = items.map((food, i) => {
+        const picked = Boolean(chosen && priorQuestion?.index === i);
+        const prior = draft?.payload;
+        const hotfix = findHotfix(rules, { name: food.food_name, ids: [food.sourceId, food.providerCandidateId, food.catalog_food_id] },
+          [food.userTextSpan, food.original_user_text, food.matched_query, said]);
+        return decisionSteps(food, {
+          provider: trace.selectedProvider, repaired: repair.added, hotfix: hotfix?.id,
+          asked: Boolean(choice && i === index), chosen: picked,
+          previous: picked || prior?.items[i]?.food_name === food.food_name ? prior?.trails[i] : undefined,
+        });
+      });
+      delete next.draftId;
+      delete next.draftVersion;
+      if (!next.saved && screenedResponse.intent !== 'start_new_meal' && next.pendingMeal?.status !== 'discarded') {
+        const saved = await writeDraft(owner, draft, {
+          items, mealType: next.mealType, question, trails, focus: next.countFocus?.index,
+        }).catch(() => null);
+        if (saved) Object.assign(next, { draftId: saved.draftId, draftVersion: saved.version });
+      } else if (draft) {
+        await prisma.mealDraft.deleteMany({ where: { ownerId: owner, draftId: draft.draftId, version: draft.version } });
+      }
+    }
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;
@@ -188,4 +262,15 @@ export async function POST(request: Request) {
     trace.failureReasons.push('route_error');
     return apiFailure('/api/meal-assistant', trace.requestId);
   }
+}
+
+export async function DELETE(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+  const user = await getCurrentUserWithProfile();
+  const draftId = new URL(request.url).searchParams.get('draftId');
+  if (user && draftId && draftId.length <= 64) {
+    await prisma.mealDraft.deleteMany({ where: { ownerId: user.id, draftId } });
+  }
+  return NextResponse.json({ discarded: true });
 }

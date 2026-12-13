@@ -2,6 +2,7 @@
 // MacroMesh iOS — Phase 3C meal management coverage
 import AVFoundation
 import XCTest
+import SwiftUI
 import UIKit
 @testable import CalorieCompass
 
@@ -1608,4 +1609,57 @@ private final class InMemoryAuthStorage: SecureAuthStorage {
     func readSessionToken() -> String? { token }
     func saveSessionToken(_ token: String) throws { self.token = token }
     func clearSessionToken() { token = nil }
+}
+
+final class DraftChoiceTests: XCTestCase {
+    @MainActor
+    func testQuestionCaptures() async throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for size in [DynamicTypeSize.large, .accessibility3] {
+                let view = VStack(alignment: .leading, spacing: 12) {
+                    ChatBubble(role: "assistant", text: "Which milk did you have?")
+                    MealChoiceButtons(options: ["Whole milk", "Skim milk", "Unsweetened almond milk"],
+                                      choose: { _ in }, other: {})
+                    Spacer()
+                }
+                .padding()
+                .frame(width: 390, height: 844)
+                .background(Color(uiColor: .systemBackground))
+                .environment(\.colorScheme, scheme)
+                .environment(\.dynamicTypeSize, size)
+                let capture = XCTAttachment(image: try XCTUnwrap(ImageRenderer(content: view).uiImage))
+                capture.name = "food-choice-\(scheme)-\(size)"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+
+    func testRoundTripAndTolerantOptions() throws {
+        var state = MealAssistantState()
+        state.draftId = "opaque"
+        state.draftVersion = 4
+        let stateData = try JSONEncoder().encode(state)
+        var body: [String: Any] = [
+            "assistant_reply": "Which one?",
+            "next_state": try JSONSerialization.jsonObject(with: stateData),
+            "meal": ["items": [String](), "confidence_score": 0.8,
+                     "totals": ["calories": 0, "protein": 0, "carbs": 0, "fat": 0, "fiber": 0, "sugar": 0, "sodium": 0]] as [String: Any]
+        ]
+        func decode() throws -> MealAssistantResponse {
+            try JSONDecoder().decode(MealAssistantResponse.self, from: JSONSerialization.data(withJSONObject: body))
+        }
+        XCTAssertNil(try decode().food_choice)
+        body["food_choice"] = "invalid"
+        XCTAssertNil(try decode().food_choice)
+        body["food_choice"] = ["askedFor": "Milk", "options": ["Whole milk", "Skim milk"], "extra": true] as [String: Any]
+        let response = try decode()
+        XCTAssertEqual(response.next_state.draftId, "opaque")
+        XCTAssertEqual(response.next_state.draftVersion, 4)
+        for taps in 1...2 {
+            var choice = response.food_choice
+            let sends = (0..<taps).compactMap { _ in MealFoodChoice.take("Whole milk", from: &choice) }
+            XCTAssertEqual(sends, ["Whole milk"])
+        }
+    }
 }

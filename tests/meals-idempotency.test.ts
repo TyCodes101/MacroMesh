@@ -6,6 +6,7 @@ import { DuplicateMealSaveError, saveConfirmedMeal } from '@/lib/meals';
 
 const mocks = vi.hoisted(() => {
   const tx = {
+    mealDraft: { findFirst: vi.fn(), deleteMany: vi.fn() },
     meal: {
       findFirst: vi.fn(),
       create: vi.fn(),
@@ -89,6 +90,20 @@ describe('saveConfirmedMeal idempotency', () => {
       totalCalories: 390,
       items: [{ id: 'item-1' }],
     });
+  });
+
+  it('consumes the owned draft on save and returns the same meal on retry', async () => {
+    const draftId = 'opaque';
+    const steps = [{ code: 'route', value: 'catalog' }];
+    mocks.tx.mealDraft.findFirst.mockResolvedValueOnce({
+      draftId, version: 2, payload: { items: payload.items, mealType: 'lunch', trails: [steps], question: null },
+    });
+    const meal = await saveConfirmedMeal({ ...payload, draftId });
+    expect(mocks.tx.meal.create.mock.calls[0][0].data.decisions.create.snapshot).toMatchObject({ version: 2, items: [{ steps }] });
+    expect(mocks.tx.mealDraft.deleteMany).toHaveBeenCalledWith({ where: { ownerId: 'user-1', draftId, version: 2 } });
+    mocks.tx.meal.findFirst.mockResolvedValueOnce(meal);
+    expect(await saveConfirmedMeal({ ...payload, draftId })).toEqual(meal);
+    expect(mocks.tx.meal.create).toHaveBeenCalledOnce();
   });
 
   it('rejects a duplicate idempotency key before creating another meal', async () => {

@@ -294,6 +294,8 @@ struct LogChatView: View {
     @State private var showFavorites = false
     @State private var replyPreviews: [Int: String] = [:]
     @State private var messages: [MealAssistantTranscriptMessage] = []
+    @State private var choice: MealFoodChoice?
+    @State private var choiceIndex: Int?
     @State private var inputText = ""
     @State private var isLoading = false
     @State private var activeMealAssistantRequestID: UUID?
@@ -346,7 +348,7 @@ struct LogChatView: View {
 
     // Keep the transcript intact for follow-ups, but show the latest answer with its estimate.
     private var reviewReplyIndex: Int? {
-        guard showReviewCard, !isLoading, !reviewItems.isEmpty,
+        guard choice == nil, showReviewCard, !isLoading, !reviewItems.isEmpty,
               let index = messages.indices.last, messages[index].role == "assistant" else { return nil }
         return index
     }
@@ -367,6 +369,18 @@ struct LogChatView: View {
                                 if index != reviewReplyIndex {
                                     ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
                                         .id(index)
+                                    if let active = choice, choiceIndex == index, index == messages.indices.last, msg.role == "assistant" {
+                                        MealChoiceButtons(options: active.options) { option in
+                                            guard !isLoading, !isSavingMeal,
+                                                  let text = MealFoodChoice.take(option, from: &choice) else { return }
+                                            inputText = text
+                                            sendMessage()
+                                        } other: {
+                                            choice = nil
+                                            mealInputFocused = true
+                                        }
+                                        .disabled(isLoading || isSavingMeal)
+                                    }
                                 }
                             }
                             if isLoading {
@@ -1045,6 +1059,7 @@ struct LogChatView: View {
         if trimmedInput.count > 1000 {
             messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "I’ll use the first 1,000 characters. You can send the rest separately."))
         }
+        choice = nil
         if !isRetry {
             messages.append(MealAssistantTranscriptMessage(role: "user", text: userMessage))
         }
@@ -1061,7 +1076,7 @@ struct LogChatView: View {
         }
 
         let activeItems = reviewItems.map { $0.asMealRequestItem() }
-        let startsNewDraft = !activeItems.isEmpty &&
+        let startsNewDraft = choiceIndex == nil && !activeItems.isEmpty &&
             MealAssistantClientLogic.shouldStartNewMealDraft(message: userMessage, activeItems: activeItems)
 
         isLoading = true
@@ -1070,9 +1085,11 @@ struct LogChatView: View {
         retryMessage = nil
 
         let conversationHistory = messages
-        let requestState = startsNewDraft
+        var requestState = startsNewDraft
             ? MealAssistantClientLogic.applyingMealType(selectedMealType, to: MealAssistantState())
             : buildAssistantRequestState(for: userMessage)
+        requestState.supportsDrafts = true
+        choiceIndex = nil
         let req = MealAssistantRequest(
             message: userMessage,
             state: requestState,
@@ -1110,12 +1127,16 @@ struct LogChatView: View {
                         saved: resp.next_state.saved
                     )
                     // Keep the original reply for follow-up requests.
-                    if !authoritativeItems.isEmpty, !resp.next_state.saved, resp.clarification_question == nil {
+                    choice = resp.food_choice
+                    choiceIndex = choice == nil ? nil : messages.count
+                    if choice == nil, !authoritativeItems.isEmpty, !resp.next_state.saved, resp.clarification_question == nil {
                         replyPreviews[messages.count] = LogReplyCopy.preview(assistantReply, intent: resp.intent)
                     }
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantReply))
                     if !startsNewDraft && MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: activeItemsBeforeResponse, responseItems: authoritativeItems, responseSaved: resp.next_state.saved, incomingUserMessage: userMessage) {
                         assistantState = resp.next_state
+                        assistantState.draftId = nil
+                        assistantState.draftVersion = nil
                         assistantState.currentMealItems = activeItemsBeforeResponse
                         selectedMealType = assistantState.mealType
                         showReviewCard = true
@@ -1288,7 +1309,14 @@ struct LogChatView: View {
     }
 
     private func syncActiveMealItems(_ items: [MealItem]) {
-        assistantState.currentMealItems = items.map { $0.asMealRequestItem() }
+        let updated = items.map { $0.asMealRequestItem() }
+        if updated.map(\.id) != assistantState.currentMealItems.map(\.id) {
+            assistantState.draftId = nil
+            assistantState.draftVersion = nil
+            choice = nil
+            choiceIndex = nil
+        }
+        assistantState.currentMealItems = updated
         assistantState.saved = false
         if !items.isEmpty {
             assistantState.activeMode = "logging_mode"
@@ -1302,6 +1330,9 @@ struct LogChatView: View {
     }
 
     private func discardActiveMeal() {
+        if let id = assistantState.draftId { BackendService.discardDraft(id) }
+        choice = nil
+        choiceIndex = nil
         resetAssistantDraft()
         showReviewCard = false
         saveError = nil
@@ -1341,6 +1372,7 @@ struct LogChatView: View {
         let key = pending.key ?? (saveAttempt?.signature == saveSignature ? saveAttempt?.key : nil) ?? UUID().uuidString
         saveAttempt = (saveSignature, key)
         let req = PostMealRequest(
+            draftId: assistantState.draftId,
             meal_type: assistantState.mealType,
             confidence_score: assistantState.confidenceScore,
             raw_text: assistantState.currentMealText,
