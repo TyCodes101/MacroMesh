@@ -3,7 +3,6 @@ import { notFound, redirect } from 'next/navigation';
 import {
   AccountSettingsForm,
   GoalsSettingsForm,
-  NotificationsSettingsForm,
   NutritionTargetsForm,
   PreferencesSettingsForm,
 } from '@/components/profile-settings-client';
@@ -20,6 +19,11 @@ function isProfileSectionSlug(value: string): value is ProfileSectionSlug {
 
 export default async function ProfileSectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
+
+  // The web notifications page was removed (its settings were never used); send old links back to Profile.
+  if (section === 'notifications') {
+    redirect('/profile');
+  }
 
   if (!isProfileSectionSlug(section)) {
     notFound();
@@ -41,8 +45,6 @@ export default async function ProfileSectionPage({ params }: { params: Promise<{
       return <NutritionTargetsForm initial={initial} />;
     case 'preferences':
       return <PreferencesSettingsForm />;
-    case 'notifications':
-      return <NotificationsSettingsForm />;
     case 'account':
       return <AccountSettingsForm initial={initial} account={account} />;
     default:

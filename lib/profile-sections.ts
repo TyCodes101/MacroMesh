@@ -11,13 +11,8 @@ export const profileSections = [
   },
   {
     slug: 'preferences',
-    label: 'Units and preferences',
-    description: 'Set how the app should display units, energy, and your default start screen.',
-  },
-  {
-    slug: 'notifications',
-    label: 'Notifications',
-    description: 'Control reminders, summaries, and quiet hours without making the app noisy.',
+    label: 'Start screen',
+    description: 'Choose which screen opens first in this browser.',
   },
   {
     slug: 'account',

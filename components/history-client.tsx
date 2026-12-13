@@ -252,10 +252,10 @@ export function HistoryClient({
         {history.map((group) => {
           const dayCalories = Math.round(group.meals.reduce((sum, meal) => sum + meal.totalCalories, 0));
           return (
-            <section key={group.date} className="min-w-0" aria-label={new Date(group.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', weekday: 'long' })}>
+            <section key={group.date} className="min-w-0" aria-label={new Date(group.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' })}>
               <div className="sticky top-0 z-10 -mx-1 flex items-baseline justify-between gap-3 px-1 py-2" style={{ background: 'var(--background)' }}>
                 <h2 className="text-[0.9375rem] font-semibold text-slate-950">
-                  {new Date(group.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', weekday: 'long' })}
+                  {new Date(group.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' })}
                 </h2>
                 <p className="mm-numeric text-sm font-semibold mm-secondary">{dayCalories} cal</p>
               </div>

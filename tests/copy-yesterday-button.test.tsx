@@ -34,7 +34,7 @@ describe('copy yesterday button', () => {
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: /copy yesterday/i })).toBeInTheDocument();
-    expect(screen.getByText(/nothing saves until the copied meals are created for review/i)).toBeInTheDocument();
+    expect(screen.getByText(/the copied meals save right away/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /copy meals/i }));
 

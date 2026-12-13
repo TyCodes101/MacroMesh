@@ -7,6 +7,7 @@ import { MacroProgress } from '@/components/macro-progress';
 import { TrustBadge } from '@/components/trust-badge';
 import { TrendChartPanel } from '@/components/trend-chart-panel';
 import { getDashboardData } from '@/lib/dashboard';
+import { getRequestTimeZone } from '@/lib/request-day';
 import { CopyYesterdayButton } from '@/components/copy-yesterday-button';
 import { OfflineStatus } from '@/components/offline-status';
 
@@ -31,7 +32,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const params = searchParams ? await searchParams : undefined;
   const saved = pickFirst(params?.saved);
   const updated = pickFirst(params?.updated);
-  const dashboard = await getDashboardData();
+  const [dashboard, requestTimeZone] = await Promise.all([getDashboardData(), getRequestTimeZone()]);
+  // Format in the person's zone, not the server's (UTC), so the date line and meal times match their clock.
+  const timeZone = requestTimeZone ?? undefined;
 
   if (!dashboard) {
     redirect('/onboarding');
@@ -41,7 +44,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const caloriesEaten = Math.round(dashboard.totals.calories);
   const isOver = dashboard.remainingCalories < 0;
   const caloriePercent = calorieGoal > 0 ? Math.max(0, Math.min(100, Math.round((caloriesEaten / calorieGoal) * 100))) : 0;
-  const todayLabel = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const todayLabel = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', timeZone });
 
   return (
     <>
@@ -158,7 +161,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       <div className="shrink-0 text-right">
                         <p className="mm-numeric text-[0.9375rem] font-bold text-slate-950">{Math.round(meal.totalCalories)} cal</p>
                         <p className="mm-numeric mt-0.5 text-xs mm-tertiary">
-                          {new Date(meal.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                          {new Date(meal.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone })}
                         </p>
                       </div>
                     </div>

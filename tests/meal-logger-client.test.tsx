@@ -331,20 +331,31 @@ describe('meal logger client', () => {
     expect(screen.getByLabelText(/barcode digits/i)).toBeInTheDocument();
   });
 
-  it('handles voice logging requests gracefully without breaking the chat flow', async () => {
-    const fetchMock = vi.fn();
+  it.each([
+    '1 cup snap peas with my salmon meal',
+    'snap peas and this chicken',
+    'chicken salad, took a picture of this meal',
+    'use the label, 2 servings of granola',
+    'can I log by voice?',
+  ])('sends meal text that mentions a mode word to the assistant instead of swallowing it: %s', async (message) => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => buildAssistantResponse({ assistant_reply: 'Here is what I found.' }),
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[buildRecentMeal()]} />);
 
     fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
-      target: { value: 'can I log by voice?' },
+      target: { value: message },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
 
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await screen.findByText(/voice logging is next up/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/barcode digits/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}')).message).toBe(message);
+    expect(screen.queryByText(/photo logging is on deck|voice logging is next up/i)).not.toBeInTheDocument();
   });
 
   it('uses the meal-assistant route for conversational logging and still saves the reviewed meal', async () => {

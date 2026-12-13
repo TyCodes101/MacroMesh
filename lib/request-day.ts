@@ -1,6 +1,9 @@
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+
+import { timeZoneCookieName } from '@/lib/time-zone-cookie-name';
 
 export const timeZoneHeaderName = 'x-calorie-compass-timezone';
+export { timeZoneCookieName };
 
 /** Returns the IANA time zone if the runtime recognizes it, otherwise null. */
 export function normalizeTimeZone(value: string | null | undefined) {
@@ -27,10 +30,12 @@ export function calendarDayInTimeZone(now: Date, timeZone: string | null) {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-async function readRequestTimeZone() {
+/** The caller's IANA time zone: the iOS header first, then the web cookie, otherwise null (UTC). */
+export async function getRequestTimeZone() {
   try {
-    const headerStore = await headers();
-    return normalizeTimeZone(headerStore.get(timeZoneHeaderName));
+    const fromHeader = normalizeTimeZone((await headers()).get(timeZoneHeaderName));
+    if (fromHeader) return fromHeader;
+    return normalizeTimeZone((await cookies()).get(timeZoneCookieName)?.value);
   } catch {
     return null;
   }
@@ -41,5 +46,5 @@ async function readRequestTimeZone() {
  * user's clock: with the UTC day, an evening meal in the Americas lands on tomorrow and "today" resets at 7 or 8 PM.
  */
 export async function getRequestToday(now: Date = new Date()) {
-  return calendarDayInTimeZone(now, await readRequestTimeZone());
+  return calendarDayInTimeZone(now, await getRequestTimeZone());
 }

@@ -76,7 +76,7 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
       <AppModal
         open={confirmOpen}
         title="Copy yesterday"
-        description="Review this repeat action before it changes today. MacroMesh will copy yesterday's saved meals only if today is still empty."
+        description="Copy yesterday's saved meals to today. This only works while today is still empty."
         onClose={() => {
           if (!loading) setConfirmOpen(false);
         }}
@@ -93,8 +93,8 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
         }
       >
         <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-          <p className="font-medium text-slate-900">Nothing saves until the copied meals are created for review.</p>
-          <p className="mt-2">If you already logged today, the copy is blocked so your current day stays intact.</p>
+          <p className="font-medium text-slate-900">The copied meals save right away and today’s totals update.</p>
+          <p className="mt-2">You can edit or delete any of them afterward. If you already logged today, nothing is copied.</p>
         </div>
       </AppModal>
     </div>

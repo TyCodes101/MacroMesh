@@ -3,69 +3,32 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useMemo, useState } from 'react';
-import { ArrowLeft, BellRing, CheckCircle2, ChevronRight, LoaderCircle, MoonStar, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronRight, LoaderCircle } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
 import type { AccountFoundationSnapshot } from '@/lib/auth-session';
 import type { ProfileSettingsSnapshot } from '@/lib/profile-settings';
 
+// Only the start screen is stored. Unit and notification controls were removed because nothing read them.
 type PreferencesState = {
-  energyUnit: 'calories' | 'kilojoules';
-  weightUnit: 'lb' | 'kg';
-  heightUnit: 'cm' | 'ft-in';
   defaultScreen: 'dashboard' | 'logger' | 'history' | 'insights';
 };
 
-type NotificationsState = {
-  mealReminder: boolean;
-  eveningReview: boolean;
-  weeklySummary: boolean;
-  reminderTime: string;
-  quietHours: boolean;
-  quietStart: string;
-  quietEnd: string;
-};
-
 const defaultPreferences: PreferencesState = {
-  energyUnit: 'calories',
-  weightUnit: 'lb',
-  heightUnit: 'cm',
   defaultScreen: 'dashboard',
 };
 
-const defaultNotifications: NotificationsState = {
-  mealReminder: true,
-  eveningReview: true,
-  weeklySummary: true,
-  reminderTime: '18:00',
-  quietHours: true,
-  quietStart: '22:00',
-  quietEnd: '08:00',
-};
-
-function readStoredPreferences() {
+function readStoredPreferences(): PreferencesState {
   if (typeof window === 'undefined') {
     return defaultPreferences;
   }
 
   try {
     const stored = window.localStorage.getItem('calorie-compass.preferences');
-    return stored ? { ...defaultPreferences, ...JSON.parse(stored) } : defaultPreferences;
+    const defaultScreen = stored ? JSON.parse(stored)?.defaultScreen : null;
+    return defaultScreen ? { defaultScreen } : defaultPreferences;
   } catch {
     return defaultPreferences;
-  }
-}
-
-function readStoredNotifications() {
-  if (typeof window === 'undefined') {
-    return defaultNotifications;
-  }
-
-  try {
-    const stored = window.localStorage.getItem('calorie-compass.notifications');
-    return stored ? { ...defaultNotifications, ...JSON.parse(stored) } : defaultNotifications;
-  } catch {
-    return defaultNotifications;
   }
 }
 
@@ -182,34 +145,6 @@ async function saveProfilePatch(patch: Partial<ProfileSettingsSnapshot>) {
   }
 
   return data;
-}
-
-function ToggleRow({
-  title,
-  description,
-  checked,
-  onChange,
-}: {
-  title: string;
-  description: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-[24px] border border-slate-200 bg-white px-4 py-4 text-left transition hover:border-slate-300 active:scale-[0.99]"
-    >
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-950">{title}</p>
-        <p className="mt-1 text-sm leading-6 text-slate-600">{description}</p>
-      </div>
-      <span className={`relative inline-flex h-7 w-12 shrink-0 rounded-full transition ${checked ? 'bg-teal-500' : 'bg-slate-200'}`}>
-        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition ${checked ? 'left-6' : 'left-1'}`} />
-      </span>
-    </button>
-  );
 }
 
 export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapshot }) {
@@ -390,51 +325,9 @@ export function PreferencesSettingsForm() {
   );
 
   return (
-    <SectionLayout title="Units and preferences" description="Tune how the app feels on this device, including units and your default landing screen." badge={badge}>
+    <SectionLayout title="Start screen" description="Choose which screen opens first in this browser." badge={badge}>
       <section className="app-card min-w-0 rounded-[32px] p-6">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Energy unit</span>
-            <select
-              value={preferences.energyUnit}
-              onChange={(event) => {
-                setPreferences((current) => ({ ...current, energyUnit: event.target.value as PreferencesState['energyUnit'] }));
-                setSaved(false);
-              }}
-              className="app-select px-4 py-3"
-            >
-              <option value="calories">Calories</option>
-              <option value="kilojoules">Kilojoules</option>
-            </select>
-          </label>
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Weight unit</span>
-            <select
-              value={preferences.weightUnit}
-              onChange={(event) => {
-                setPreferences((current) => ({ ...current, weightUnit: event.target.value as PreferencesState['weightUnit'] }));
-                setSaved(false);
-              }}
-              className="app-select px-4 py-3"
-            >
-              <option value="lb">Pounds</option>
-              <option value="kg">Kilograms</option>
-            </select>
-          </label>
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Height unit</span>
-            <select
-              value={preferences.heightUnit}
-              onChange={(event) => {
-                setPreferences((current) => ({ ...current, heightUnit: event.target.value as PreferencesState['heightUnit'] }));
-                setSaved(false);
-              }}
-              className="app-select px-4 py-3"
-            >
-              <option value="cm">Centimeters</option>
-              <option value="ft-in">Feet and inches</option>
-            </select>
-          </label>
           <label className="space-y-2 text-sm text-slate-600">
             <span>Default start screen</span>
             <select
@@ -454,131 +347,12 @@ export function PreferencesSettingsForm() {
         </div>
 
         <div className="mt-5 rounded-[24px] border border-sky-100 bg-sky-50/70 p-4 text-sm text-slate-600">
-          These preferences apply to the current phone or browser, so your default screen and unit choices stay consistent where you use the app most.
+          This choice is saved in this browser only.
         </div>
 
         <div className="mt-6 flex justify-end">
           <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 rounded-[18px] px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving...' : 'Save preferences'}
-          </button>
-        </div>
-      </section>
-    </SectionLayout>
-  );
-}
-
-export function NotificationsSettingsForm() {
-  const [notifications, setNotifications] = useState<NotificationsState>(readStoredNotifications);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(true);
-
-  async function save() {
-    setSaving(true);
-    setError(null);
-
-    try {
-      window.localStorage.setItem('calorie-compass.notifications', JSON.stringify(notifications));
-      setSaved(true);
-    } catch {
-      setError('We couldn’t save your notifications right now. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <SectionLayout
-      title="Notifications"
-      description="Keep reminders helpful instead of noisy, with settings that feel calm on mobile."
-      badge={<SaveState saving={saving} savedLabel={saved ? 'Saved on this device' : 'Unsaved'} error={error} />}
-    >
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="space-y-3">
-          <ToggleRow
-            title="Meal reminder"
-            description="Prompt a gentle check-in when you have not logged anything by the evening."
-            checked={notifications.mealReminder}
-            onChange={(value) => {
-              setNotifications((current) => ({ ...current, mealReminder: value }));
-              setSaved(false);
-            }}
-          />
-          <ToggleRow
-            title="Evening review"
-            description="Offer a quick daily wrap-up so unfinished meals do not slip through."
-            checked={notifications.eveningReview}
-            onChange={(value) => {
-              setNotifications((current) => ({ ...current, eveningReview: value }));
-              setSaved(false);
-            }}
-          />
-          <ToggleRow
-            title="Weekly summary"
-            description="Show a calm weekly recap with progress and consistency highlights."
-            checked={notifications.weeklySummary}
-            onChange={(value) => {
-              setNotifications((current) => ({ ...current, weeklySummary: value }));
-              setSaved(false);
-            }}
-          />
-          <ToggleRow
-            title="Quiet hours"
-            description="Suppress non-urgent prompts during the hours you are likely winding down or asleep."
-            checked={notifications.quietHours}
-            onChange={(value) => {
-              setNotifications((current) => ({ ...current, quietHours: value }));
-              setSaved(false);
-            }}
-          />
-        </div>
-
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Reminder time</span>
-            <input
-              type="time"
-              value={notifications.reminderTime}
-              onChange={(event) => {
-                setNotifications((current) => ({ ...current, reminderTime: event.target.value }));
-                setSaved(false);
-              }}
-              className="app-input px-4 py-3"
-            />
-          </label>
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Quiet start</span>
-            <input
-              type="time"
-              value={notifications.quietStart}
-              onChange={(event) => {
-                setNotifications((current) => ({ ...current, quietStart: event.target.value }));
-                setSaved(false);
-              }}
-              className="app-input px-4 py-3"
-            />
-          </label>
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Quiet end</span>
-            <input
-              type="time"
-              value={notifications.quietEnd}
-              onChange={(event) => {
-                setNotifications((current) => ({ ...current, quietEnd: event.target.value }));
-                setSaved(false);
-              }}
-              className="app-input px-4 py-3"
-            />
-          </label>
-        </div>
-
-        <div className="mt-5 rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
-          Notification settings stay on this device so the behavior you choose here matches the phone or browser you actually use day to day.
-        </div>
-
-        <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 rounded-[18px] px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-            {saving ? 'Saving...' : 'Save notifications'}
           </button>
         </div>
       </section>
@@ -782,41 +556,5 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
         </div>
       </AppModal>
     </SectionLayout>
-  );
-}
-
-export function NotificationsPreviewCard() {
-  return (
-    <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
-      <div className="flex items-center gap-2 text-slate-900">
-        <BellRing className="h-4 w-4 text-slate-500" />
-        <p className="font-semibold">Notification behavior stays calm by default</p>
-      </div>
-      <p className="mt-2 leading-6">Tune reminders and quiet hours without turning the app into a stream of noisy nudges.</p>
-    </div>
-  );
-}
-
-export function PreferencesPreviewCard() {
-  return (
-    <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
-      <div className="flex items-center gap-2 text-slate-900">
-        <MoonStar className="h-4 w-4 text-slate-500" />
-        <p className="font-semibold">Preferences stay consistent on this device</p>
-      </div>
-      <p className="mt-2 leading-6">Your start screen and unit choices stick where you actually use the app, which keeps the daily flow feeling steady.</p>
-    </div>
-  );
-}
-
-export function GoalsPreviewCard() {
-  return (
-    <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
-      <div className="flex items-center gap-2 text-slate-900">
-        <Sparkles className="h-4 w-4 text-slate-500" />
-        <p className="font-semibold">Goals stay connected to the rest of the app</p>
-      </div>
-      <p className="mt-2 leading-6">Your goal and activity choices shape targets across the dashboard, logger, and nutrition summaries.</p>
-    </div>
   );
 }

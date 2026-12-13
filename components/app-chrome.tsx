@@ -7,6 +7,7 @@ import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 import clsx from 'clsx';
 
 import { MobileNav } from '@/components/mobile-nav';
+import { TimeZoneCookie } from '@/components/time-zone-cookie';
 
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -22,6 +23,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         </header>
       ) : null}
 
+      <TimeZoneCookie />
       <main className={clsx('min-w-0', immersiveLogger && 'app-main-immersive')}>{children}</main>
       {!immersiveLogger && (
         <footer className="app-screen-wide flex flex-wrap justify-center gap-5 py-4 text-sm text-slate-600">
