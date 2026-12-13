@@ -1,9 +1,10 @@
+import { traceValue } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { nutritionVerificationLabels } from '@/lib/nutrition/verification';
 
 type TrustItemLike = Pick<
   ParsedFoodItem,
-  'is_trusted' | 'source_type' | 'source_name' | 'food_name' | 'notes' | 'confidence_label' | 'matched_query'
+  'is_trusted' | 'source_type' | 'source_name' | 'food_name' | 'notes' | 'confidence_label' | 'matched_query' | 'review_status' | 'modifier_resolution' | 'used_ai_fallback'
 >;
 
 export type ItemTrustPresentation = {
@@ -21,7 +22,15 @@ function textIncludes(value: string | null | undefined, fragments: string[]) {
 }
 
 export function isTrustedItem(item: TrustItemLike) {
-  return Boolean(item.is_trusted) && item.source_type !== 'AI_ESTIMATE';
+  const label = item.confidence_label ?? traceValue(item.notes, 'confidence');
+  return Boolean(item.is_trusted) && item.source_type !== 'AI_ESTIMATE' && !item.used_ai_fallback
+    && label !== 'Needs Review' && label !== 'Estimated' && !requiresReview(item);
+}
+
+function requiresReview(item: TrustItemLike) {
+  const modifier = item.modifier_resolution ?? traceValue(item.notes, 'modifierResolution');
+  return (item.review_status ?? traceValue(item.notes, 'reviewStatus')) === 'required'
+    || modifier === 'estimated' || modifier === 'unresolved';
 }
 
 export function getItemSourceLabel(item: TrustItemLike) {
@@ -57,10 +66,17 @@ export function getItemSourceLabel(item: TrustItemLike) {
 export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresentation {
   const sourceLabel = getItemSourceLabel(item);
 
-  const storedConfidence = item.notes?.match(/^Trace: (?:.*\| )?confidence=([^|\r\n]+)/m)?.[1]?.trim();
+  const storedConfidence = traceValue(item.notes, 'confidence');
   const explicitConfidence = item.confidence_label ?? nutritionVerificationLabels.find((label) => label === storedConfidence);
 
-  if (item.source_type === 'AI_ESTIMATE' || !item.is_trusted) {
+  if (requiresReview(item) || explicitConfidence === 'Needs Review') {
+    return {
+      badgeLabel: 'Needs Review', badgeTone: 'estimated', sourceLabel, confidenceLabel: 'Needs Review',
+      helperText: 'Check the food, serving and any changes before saving.', trusted: false,
+    };
+  }
+
+  if (!isTrustedItem(item)) {
     return {
       badgeLabel: explicitConfidence ?? 'Estimated',
       badgeTone: 'estimated',

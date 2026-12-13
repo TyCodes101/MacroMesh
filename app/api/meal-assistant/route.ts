@@ -133,10 +133,21 @@ export async function POST(request: Request) {
     };
     const firstResponse = await runMealAssistant(assistantInput, { trace, learnedFoods });
     // A listed food the reply left out: parse just those words once, on their own, and add what covers them.
-    const { response, repair } = await repairMissedFoods(firstResponse, message, (text, freshState) =>
-      runMealAssistant({ ...assistantInput, message: text, state: freshState, conversationHistory: [] }, { trace, learnedFoods }));
+    const { response, repair } = await repairMissedFoods(firstResponse, message, async (text, freshState) => {
+      const repairTrace = createFoodPipelineTrace({ requestId: trace.requestId });
+      try {
+        return await runMealAssistant({ ...assistantInput, message: text, state: freshState, conversationHistory: [] }, { trace: repairTrace, learnedFoods });
+      } finally {
+        finishFoodPipelineTrace(repairTrace);
+        log.info('meal.repair.parse', {
+          requestId: trace.requestId, elapsedMs: repairTrace.totalDurationMs, provider: repairTrace.selectedProvider,
+          match: repairTrace.selectedMatchType, plausibility: repairTrace.plausibilityOutcome,
+        });
+      }
+    });
     if (repair.status !== 'skipped') {
-      log.info('meal.repair.missed_foods', { status: repair.status, missed: repair.missed.length, added: repair.added.length, reason: repair.reason ?? null });
+      log.info('meal.repair.missed_foods', { requestId: trace.requestId, initialProvider: trace.selectedProvider,
+        initialMatch: trace.selectedMatchType, status: repair.status, missed: repair.missed.length, added: repair.added.length, reason: repair.reason ?? null });
     }
 
     finishFoodPipelineTrace(trace, {

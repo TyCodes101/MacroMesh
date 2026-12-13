@@ -1,3 +1,4 @@
+import { currentTrace, savedEvidence } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
@@ -127,6 +128,7 @@ function toParsedFoodItem(item: StoredMealItemLike | StoredReusableMealItemLike)
     sodium: item.sodium,
     notes: item.notes ?? null,
     is_trusted: Boolean(isTrusted),
+    ...(currentTrace(item.notes) ? savedEvidence(item.notes, sourceType, isTrusted) : {}),
     source_type: sourceType ?? null,
     source_name: sourceName ?? null,
     catalog_food_id: item.catalogFoodId ?? null,

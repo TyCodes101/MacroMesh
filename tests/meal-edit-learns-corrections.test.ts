@@ -76,6 +76,9 @@ describe('editing a saved meal remembers corrected foods', () => {
       items: [food('Smoothie', 380, { protein: 30 })],
     });
 
+    expect(mocks.tx.meal.update.mock.calls[0][0].data.decisions.create).toMatchObject({
+      action: 'edit', snapshot: { version: 1, items: [{ food: 'Smoothie', calories: 380 }] },
+    });
     expect(mocks.prisma.reusableMeal.create).toHaveBeenCalledTimes(1);
     const { data } = mocks.prisma.reusableMeal.create.mock.calls[0][0];
     expect(data).toMatchObject({ userId: 'user-1', rawText: 'Learned food: smoothie', isFavorite: false });

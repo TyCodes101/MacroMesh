@@ -1,5 +1,7 @@
 import { MealType, Prisma } from '@prisma/client';
 
+import { mealDecision } from '@/lib/mealDecision';
+import { withoutTrace } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -56,8 +58,10 @@ function normalizeIdempotencyKey(value: string | null | undefined) {
 }
 
 function buildStoredItemNotes(item: ParsedFoodItem) {
-  const baseNotes = item.notes?.trim() || '';
+  const baseNotes = withoutTrace(item.notes);
   const traceParts = [
+    item.match_type ? `matchType=${item.match_type}` : null,
+    typeof item.is_trusted === 'boolean' ? `trusted=${item.is_trusted ? 'yes' : 'no'}` : null,
     item.original_user_text ? `input=${item.original_user_text}` : null,
     item.matched_query ? `matched=${item.matched_query}` : null,
     item.provider_used ? `provider=${item.provider_used}` : null,
@@ -67,7 +71,7 @@ function buildStoredItemNotes(item: ParsedFoodItem) {
     item.modifier_resolution ? `modifierResolution=${item.modifier_resolution}` : null,
     item.review_status ? `reviewStatus=${item.review_status}` : null,
     typeof item.used_ai_fallback === 'boolean' ? `aiFallback=${item.used_ai_fallback ? 'yes' : 'no'}` : null,
-  ].filter(Boolean);
+  ].filter((part): part is string => Boolean(part)).map(part => part.replace(/[|\r\n]+/g, ' '));
 
   if (!traceParts.length) {
     return baseNotes || null;
@@ -173,6 +177,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
           totalFiber: totals.fiber,
           totalSugar: totals.sugar,
           totalSodium: totals.sodium,
+          decisions: { create: mealDecision('save', payload.items) },
           items: {
             create: normalizedItems,
           },
@@ -311,6 +316,7 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
           totalFiber: totals.fiber,
           totalSugar: totals.sugar,
           totalSodium: totals.sodium,
+          decisions: { create: mealDecision('edit', payload.items) },
           items: {
             deleteMany: {},
             create: normalizedItems,

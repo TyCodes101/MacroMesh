@@ -4,6 +4,7 @@ Step-by-step procedures for things that touch production or a phone. Each one sa
 
 - [Deploy the web app and API](deploy-web.md)
 - [Ship an iOS build to TestFlight](testflight.md)
+- [Diagnose and replay a meal decision](meal-decisions.md)
 - [Stop a wrong food in production](food-hotfix.md)
 
 Older, more detailed checklists: [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md), [release/APP_STORE_SUBMISSION_CHECKLIST.md](../release/APP_STORE_SUBMISSION_CHECKLIST.md), [backend/BACKUP_RESTORE.md](../backend/BACKUP_RESTORE.md).

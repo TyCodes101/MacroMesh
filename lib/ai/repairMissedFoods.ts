@@ -63,15 +63,20 @@ export async function repairMissedFoods(
   if (!repaired?.meal?.items?.length || repaired.next_state?.pendingClarification) return exhausted('repair_found_nothing');
 
   // Keep only items that cover a missed part: the repair can't add a food nobody named.
-  const originalTexts = response.meal.items.map((item) => loggedItemText(item, message));
+  const coveredTexts = response.meal.items.map((item) => loggedItemText(item, message));
+  let remaining = missed;
   const added = repaired.meal.items.filter((item) => {
     if (!Number.isFinite(item.calories) || item.calories < 0) return false;
-    return findMissingFoods(message, [...originalTexts, loggedItemText(item, message)]).length < missed.length;
+    const text = loggedItemText(item, message);
+    const next = findMissingFoods(message, [...coveredTexts, text]);
+    if (next.length >= remaining.length) return false;
+    coveredTexts.push(text);
+    remaining = next;
+    return true;
   });
   if (!added.length) return exhausted('repair_covered_nothing');
 
   const items = [...response.meal.items, ...added];
-  const stillMissed = findMissingFoods(message, items.map((item) => loggedItemText(item, message)));
   const nextState = syncPendingMealWithCurrentItems({ ...state, currentMealItems: items });
   const reply = buildPendingReviewReply({ ...nextState, lastAssistantReply: null }) ?? response.assistant_reply;
   return {
@@ -81,6 +86,6 @@ export async function repairMissedFoods(
       meal: { ...response.meal, items, totals: sumNutrition(items) },
       next_state: { ...nextState, lastAssistantReply: reply },
     },
-    repair: { status: stillMissed.length ? 'partial' : 'accepted', missed, added: added.map((item) => item.food_name) },
+    repair: { status: remaining.length ? 'partial' : 'accepted', missed, added: added.map((item) => item.food_name) },
   };
 }
