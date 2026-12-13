@@ -6,6 +6,16 @@ import SwiftUI
 import UIKit
 @testable import CalorieCompass
 
+final class SearchRequestTests: XCTestCase {
+    func testRepeatedSearchNeedsAnErrorOrChangedQuery() {
+        let query = "eggo  ".trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertFalse(shouldRequestFoodSearch(query, submitted: "eggo", inFlight: nil, failed: false))
+        XCTAssertFalse(shouldRequestFoodSearch(query, submitted: "eggo", inFlight: "eggo", failed: true))
+        XCTAssertTrue(shouldRequestFoodSearch(query, submitted: "eggo", inFlight: nil, failed: true))
+        XCTAssertTrue(shouldRequestFoodSearch("eggs", submitted: "eggo", inFlight: "eggo", failed: false))
+    }
+}
+
 final class PendingReadTests: XCTestCase {
     func testSharesPendingReadButFetchesAgainAfterCompletion() {
         let reads = PendingRead<Result<Int, Error>>()

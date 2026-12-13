@@ -1,3 +1,4 @@
+import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParsedMealResponse } from '@/lib/ai/types';
@@ -199,6 +200,22 @@ describe('LLM-assisted food search service', () => {
       sourceName: 'Coca-Cola nutrition reference',
       providerId: 'brand-provider',
     });
+  });
+
+  it('does not retry a rate-limited provider for an AI alias, but tries it again on a new search', async () => {
+    const limited = vi.fn().mockRejectedValue(new NutritionProviderError('rate_limited'));
+    const available = vi.fn().mockResolvedValue(null);
+    const options = {
+      ai: { resolveQuery: vi.fn(async () => resolverOutput({ normalizedQuery: 'Test cereal' })) },
+      providers: [{ id: 'limited', lookup: limited }, { id: 'available', lookup: available }],
+      catalogFoods: [],
+    };
+    const input = { query: 'zxcereal', customFoods: [], favoriteMeals: [], recentMeals: [] };
+    await buildFoodSearchResponse(input, options);
+    expect(available).toHaveBeenCalledWith(expect.objectContaining({ text: 'Test cereal' }));
+    expect(limited).toHaveBeenCalledOnce();
+    await buildFoodSearchResponse(input, options);
+    expect(limited).toHaveBeenCalledTimes(2);
   });
 
   it('uses cached resolver and ranking outputs for repeated identical searches', async () => {

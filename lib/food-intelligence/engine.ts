@@ -72,7 +72,7 @@ export async function searchFoodIntelligence(
     customFoods: input.customFoods ?? [],
     favoriteMeals: input.favoriteMeals ?? [],
     recentMeals: input.recentMeals ?? [],
-  }, dependencies.search);
+  }, { ...dependencies.search, preferExactCatalog: input.origin === 'search' });
 }
 
 export function foodIntelligenceResultToMealResponse(
@@ -167,10 +167,8 @@ export async function lookupBarcodeFoodIntelligence(
   });
   if (localResult.found) return { barcode, ...localResult };
 
-  const [cached, provider] = await Promise.all([
-    (dependencies.cachedBarcodeLookup ?? getCachedFoodByBarcode)(barcode),
-    (dependencies.providerBarcodeLookup ?? resolveBarcodeNutrition)(barcode, input.mealType ?? 'snack'),
-  ]);
+  // The cache already rejects unsafe legacy servings. Only a miss needs a provider.
+  const cached = await (dependencies.cachedBarcodeLookup ?? getCachedFoodByBarcode)(barcode);
 
   if (cached) {
     return {
@@ -179,6 +177,7 @@ export async function lookupBarcodeFoodIntelligence(
       result: markSearchResultAsBarcodeMatch(cachedFoodToSearchResult(cached), barcode),
     };
   }
+  const provider = await (dependencies.providerBarcodeLookup ?? resolveBarcodeNutrition)(barcode, input.mealType ?? 'snack');
   if (provider.found) return { barcode, ...provider };
   return { barcode, found: false, result: null };
 }
