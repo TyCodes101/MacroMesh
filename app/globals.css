@@ -802,6 +802,7 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
 }
 
 .chat-composer-textarea {
+  field-sizing: content;
   min-height: 1.6rem;
   max-height: 7rem;
   width: 100%;
