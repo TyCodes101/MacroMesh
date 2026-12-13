@@ -12,7 +12,7 @@ Phase 4F adds manual-readiness handoff docs for App Store metadata, screenshot p
 ## Apple / signing
 - Apple Developer account active.
 - Final Apple Developer Team selected in Xcode Signing & Capabilities for Debug, Release, and Archive.
-- Bundle identifier finalized and matched to the App Store Connect app record; current placeholder is `com.caloriecompass.ios`.
+- Bundle identifier finalized and matched to the App Store Connect app record (`com.tycodes.macromate`).
 - Version and build numbers set intentionally.
 - Shared scheme builds for Archive.
 - Archive upload tested from Xcode on macOS.

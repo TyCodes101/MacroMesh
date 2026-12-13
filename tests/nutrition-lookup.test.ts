@@ -372,7 +372,6 @@ describe('lookupNutrition', () => {
   it('does not use USDA DEMO_KEY when no private key is configured', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('USDA_FDC_API_KEY', '');
-    vi.stubEnv('FDC_API_KEY', '');
     const fetchMock = installUsdaFetchMock();
 
     const response = await lookupNutrition({ text: 'cottage cheese', mealType: 'snack' });

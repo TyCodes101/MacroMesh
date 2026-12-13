@@ -12,7 +12,7 @@ Phase 4E prepares the native iOS app for simulator and real-device QA. It does n
 
 ## iOS project configuration audit
 - App display name: `MacroMesh`.
-- Bundle identifier: `com.caloriecompass.ios`; still a placeholder until the App Store Connect record is final.
+- Bundle identifier: `com.tycodes.macromate`, matching the App Store Connect record.
 - Version/build: `MARKETING_VERSION = 1.0`, `CURRENT_PROJECT_VERSION = 1`.
 - Deployment target: iOS `17.0`.
 - Device family: iPhone and iPad (`TARGETED_DEVICE_FAMILY = "1,2"`).

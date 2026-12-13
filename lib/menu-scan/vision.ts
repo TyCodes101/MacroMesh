@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 
-import { getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { log } from '@/lib/observability/log';
 import { measuredCompletion } from '@/lib/observability/openai';
 import { estimateCostUsd } from '@/lib/observability/openai-usage';

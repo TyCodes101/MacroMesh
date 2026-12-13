@@ -18,7 +18,7 @@ _This document summarizes the minimum set of tasks, checklists, and manual execu
 
 ## Apple/Xcode-Side Manual Tasks
 - Open the Xcode project (`ios/CalorieCompass`) on a Mac
-- Set the correct **production bundle identifier** (e.g. `com.caloriecompass.<yourcompany>`)
+- Set the correct **production bundle identifier** (e.g. `com.tycodes.macromate`)
 - Set final Apple Developer Team for signing in Xcode > Target > Signing & Capabilities
 - Replace all **App Icon slots** in asset catalog with production artwork (all required scales/sizes)
 - Set the final **version** and **build number** before each archive (Xcode > Project Targets > General)

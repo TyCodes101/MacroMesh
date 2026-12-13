@@ -33,7 +33,6 @@ describe('nutrition candidate ranking', () => {
   beforeEach(() => {
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('USDA_FDC_API_KEY', '');
-    vi.stubEnv('FDC_API_KEY', '');
   });
 
   it('prefers Quest BBQ Protein Chips over generic chips or Quest bars', async () => {

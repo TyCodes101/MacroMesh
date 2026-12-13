@@ -51,7 +51,7 @@ function createRouteJwt() {
   const payload = encodeBase64Url(
     JSON.stringify({
       iss: appleIssuer,
-      aud: 'com.caloriecompass.ios',
+      aud: 'com.tycodes.macromate',
       sub: 'route-apple-subject',
       exp: Math.floor(Date.now() / 1000) + 3600,
       iat: Math.floor(Date.now() / 1000) - 60,
@@ -147,7 +147,7 @@ describe('native Apple auth route safety', () => {
   });
 
   it('rejects malformed configured Apple tokens without creating sessions', async () => {
-    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.tycodes.macromate');
     vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
 
     const response = await postAppleAuth({ provider: 'apple', identityToken: 'header.payload.signature', nonce: 'nonce-123' });
@@ -161,7 +161,7 @@ describe('native Apple auth route safety', () => {
 
   it('does not create fake sessions when durable persistence is unavailable', async () => {
     const { token, jwks } = createRouteJwt();
-    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.tycodes.macromate');
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(JSON.stringify(jwks), { status: 200, headers: { 'content-type': 'application/json' } })),
@@ -179,7 +179,7 @@ describe('native Apple auth route safety', () => {
 
   it('links verified Apple identity and issues a server-generated native session', async () => {
     const { token, jwks } = createRouteJwt();
-    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.tycodes.macromate');
     vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
     vi.stubGlobal(
       'fetch',
@@ -237,7 +237,7 @@ describe('native Apple auth route safety', () => {
 
   it('moves the authenticated guest profile and meals before issuing the Apple account session', async () => {
     const { token, jwks } = createRouteJwt();
-    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.tycodes.macromate');
     vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(jwks)));
     const guest = { id: 'apple-upgrade-guest', email: null, demo: true };
@@ -273,7 +273,7 @@ describe('native Apple auth route safety', () => {
 
   it('still signs in when a concurrent request already consumed the guest credential', async () => {
     const { token, jwks } = createRouteJwt();
-    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.tycodes.macromate');
     vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(jwks)));
     const guest = { id: 'apple-upgrade-guest-race', email: null, demo: true };

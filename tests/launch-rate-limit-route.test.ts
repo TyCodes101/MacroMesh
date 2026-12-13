@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST as guest } from '@/app/api/session/guest/route';
-import { POST as matchFood } from '@/app/api/food-match/route';
+import { POST as mealAssistant } from '@/app/api/meal-assistant/route';
 import { POST as diagnostics } from '@/app/api/diagnostics/route';
 import { memoryStore, minute } from '@/lib/rate-limit/core';
 import { limitRequest } from '@/lib/rate-limit/policy';
@@ -67,8 +67,10 @@ describe('launch route boundaries', () => {
   });
 
   it('rejects oversized AI input before it can reach the model', async () => {
-    const response = await matchFood(new Request('https://example.test/api/food-match', {
-      method: 'POST', body: JSON.stringify({ query: 'x'.repeat(1001) }),
+    const state = { currentMealItems: [], pendingMeal: null, pendingClarification: null, lastAssistantQuestion: null,
+      userCorrections: [], saved: false, mealType: 'lunch', userName: null, currentMealText: null, confidenceScore: 0.8 };
+    const response = await mealAssistant(new Request('https://example.test/api/meal-assistant', {
+      method: 'POST', body: JSON.stringify({ message: 'x'.repeat(1001), state, context: {} }),
     }));
     expect(response.status).toBe(413);
     expect(await response.json()).toHaveProperty('error');
