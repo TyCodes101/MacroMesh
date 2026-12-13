@@ -16,7 +16,7 @@ type SessionClient = Parameters<typeof issueNativeSessionForAppleIdentity>[0]['c
 function identity(overrides: Partial<VerifiedAppleIdentity> = {}): VerifiedAppleIdentity {
   return {
     subject: 'apple-sub-1',
-    audience: 'com.caloriecompass.ios',
+    audience: 'com.tycodes.macromate',
     issuer: 'https://appleid.apple.com',
     issuedAt: 1_700_000_000,
     expiresAt: 2_000_000_000,

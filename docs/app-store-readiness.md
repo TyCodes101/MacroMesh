@@ -18,7 +18,7 @@ Phase 4F tracks App Store/TestFlight asset preparation and manual QA support. Th
 - Use `docs/phase-4e-testflight-readiness.md` for the current project configuration audit.
 
 ## Bundle ID and signing
-- Choose the final production bundle identifier before upload; current placeholder is `com.caloriecompass.ios`.
+- Production bundle identifier: `com.tycodes.macromate`.
 - Create or select the matching App Store Connect app record.
 - Select the final Apple Developer Team in Xcode Signing & Capabilities.
 - Confirm automatic or manual signing works for Debug, Release, Archive, and TestFlight upload.

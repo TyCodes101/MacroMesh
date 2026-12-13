@@ -46,7 +46,7 @@ This Linux VPS cannot perform interactive simulator or physical-device QA. Befor
 
 ## Known limitations before TestFlight
 - Native sign-in is not implemented; session handling is safe/friendly but not a full auth flow.
-- Bundle id remains placeholder: `com.caloriecompass.ios`.
+- Bundle id: `com.tycodes.macromate`.
 - App icon assets are placeholders and need final artwork.
 - Apple Developer Team/signing is not finalized in this branch.
 - Privacy labels, export/delete native UX, and real-device QA are not complete.
