@@ -2,7 +2,7 @@ import { MealLoggerClient } from '@/components/meal-logger-client';
 import { getPreferredUserName } from '@/lib/auth-session';
 import { seedAssistantMemoryFromSavedMeals } from '@/lib/assistant-memory';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
-import { getDashboardData } from '@/lib/dashboard';
+import { getDayBudget } from '@/lib/dashboard';
 import { getRecentMealsForQuickLog } from '@/lib/history';
 import { getFavoriteMeals, getLoggerDraft } from '@/lib/reusable-meals';
 
@@ -27,6 +27,7 @@ export default async function LoggerPage({ searchParams }: LoggerPageProps) {
   const mealId = pickFirst(params?.mealId);
   const reusableMealId = pickFirst(params?.favorite);
   const editMealId = pickFirst(params?.editMealId);
+  const currentUser = getCurrentUserWithProfile();
   const [initialDraft, favoriteMeals, recentMeals, user, dashboard] = await Promise.all([
     getLoggerDraft({
       mealId,
@@ -35,8 +36,8 @@ export default async function LoggerPage({ searchParams }: LoggerPageProps) {
     }),
     getFavoriteMeals(),
     getRecentMealsForQuickLog(12),
-    getCurrentUserWithProfile(),
-    getDashboardData(),
+    currentUser,
+    currentUser.then(getDayBudget),
   ]);
   const seedAssistantMemory = seedAssistantMemoryFromSavedMeals({ favoriteMeals, recentMeals });
 

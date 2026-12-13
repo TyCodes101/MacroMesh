@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { getDashboardData } from '@/lib/dashboard';
+import { getCurrentUserWithProfile } from '@/lib/current-user';
+import { getDayBudget } from '@/lib/dashboard';
 import { MenuParseError, parseMenuModelOutput } from '@/lib/menu-scan/parse';
 import { resolveMenuNutrition } from '@/lib/menu-scan/nutrition';
 import { rankMenuDishes, remainingBudget } from '@/lib/menu-scan/rank';
@@ -22,7 +23,7 @@ const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
 
 async function todaysBudget(): Promise<{ remaining: MacroBudget | null; userId: string | null }> {
   try {
-    const dashboard = await getDashboardData();
+    const dashboard = await getDayBudget(await getCurrentUserWithProfile());
     if (!dashboard) return { remaining: null, userId: null };
     return { remaining: remainingBudget(dashboard.macroGoals, dashboard.totals), userId: dashboard.user.id };
   } catch {
