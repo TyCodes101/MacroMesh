@@ -12,3 +12,7 @@ Run the [design tour](https://github.com/TyCodes101/calorie-compass/actions/work
 | 4 | Add a packaged food | Enter Barcode with a synthetic code |
 | 5 | Revisit recent meals | History with two populated days |
 | 6 | Follow your progress | Progress with sample weight entries |
+
+## Release candidates
+
+The iOS CI job captures Today, Log, History and Progress with local synthetic data. In the first-week-screenshots artifact, open log-review and match the store-01 through store-04 attachments using the manifest. Confirm portrait pixel dimensions, legibility and the absence of warnings or overlays before uploading. The selected simulator falls back to smaller devices when Pro Max is unavailable. Never upload the entire QA bundle.

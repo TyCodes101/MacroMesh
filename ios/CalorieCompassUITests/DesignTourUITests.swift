@@ -2,6 +2,24 @@ import XCTest
 
 final class DesignTourUITests: XCTestCase {
     @MainActor
+    func testStoreScreens() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "filled")
+        waitForTarget(app, calories: "1450")
+        capture(app, "store-01-today")
+        app.tabBars.buttons["Log"].tap()
+        XCTAssertTrue(app.textFields["Meal description"].waitForExistence(timeout: 10))
+        capture(app, "store-02-log")
+        app.tabBars.buttons["History"].tap()
+        XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
+        capture(app, "store-03-history")
+        app.tabBars.buttons["Progress"].tap()
+        XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "store-04-progress")
+    }
+
+    @MainActor
     func testDesignTour() {
         continueAfterFailure = false
         let app = XCUIApplication()

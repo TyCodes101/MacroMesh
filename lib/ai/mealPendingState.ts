@@ -493,16 +493,20 @@ function buildPendingSourceSummary(items: ParsedFoodItem[]) {
     return 'Estimated.';
   }
 
+  if (items.some(item => item.review_status === 'required' || item.confidence_label === 'Needs Review')) {
+    return 'Check the flagged items.';
+  }
+  const estimates = items.filter(item => item.confidence_label === 'Estimated' || item.used_ai_fallback || item.source_type === 'AI_ESTIMATE').length;
+  if (estimates) return estimates === items.length ? 'Estimated.' : estimates + ' of ' + items.length + ' estimated.';
+  if (items.every(item => item.provider_used === 'user_correction')) return 'Your saved version.';
+  if (items.every(item => item.catalog_food_id?.startsWith('snack_'))) return 'Package label.';
+
   if (items.every((item) => item.source_type === 'OFFICIAL_RESTAURANT')) {
     return 'Restaurant verified.';
   }
 
   if (items.every((item) => item.source_type === 'GENERIC_REFERENCE')) {
     return 'Generic reference.';
-  }
-
-  if (items.every((item) => item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback)) {
-    return 'Estimated.';
   }
 
   if (items.some((item) => item.source_type === 'OFFICIAL_RESTAURANT')) {

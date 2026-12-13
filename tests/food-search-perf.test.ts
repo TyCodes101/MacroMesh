@@ -18,7 +18,7 @@ it('preserves local search ranking across exact, partial, typo and missing queri
       'catalog:mcdonalds_mcchicken', 'catalog:popeyes_chicken_sandwich', 'catalog:generic_grilled_chicken_breast'],
     ['catalog:chipotle_chicken'],
     ['catalog:generic_grilled_chicken_breast'],
-    [],
+    ['catalog:snack_kit_kat', 'catalog:snack_kit_kat_big_kat'],
     ['catalog:generic_cooked_white_rice', 'catalog:chipotle_white_rice', 'catalog:generic_rice_cake',
       'catalog:quaker_rice_cakes', 'catalog:quaker_white_cheddar_rice_cakes'],
     ['catalog:generic_large_egg'],

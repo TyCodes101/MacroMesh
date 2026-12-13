@@ -540,6 +540,9 @@ final class MealAssistantParityTests: XCTestCase {
         let recap = "Eggs and toast, about 310 calories total. Mixed sources: USDA match and Estimated."
         XCTAssertEqual(LogReplyCopy.preview(recap, intent: "new_food_item"), "That’s about 310 calories.")
         XCTAssertEqual(LogReplyCopy.preview("Got you, I added toast.", intent: "add_to_current_meal"), "Added toast.")
+        let pending = "Ready to review Eggs and toast for lunch: 310 calories, P18g C33g F12g. 1 of 2 estimated. Save when ready."
+        XCTAssertEqual(LogReplyCopy.preview(pending, intent: "new_food_item"), "About 310 calories. 1 of 2 estimated.")
+        XCTAssertNil(LogReplyCopy.preview(pending + " Check the portion.", intent: "new_food_item"))
         XCTAssertNil(LogReplyCopy.preview(recap, intent: "nutrition_question"))
         XCTAssertNil(LogReplyCopy.preview(recap + " Was that one slice?", intent: "new_food_item"))
         XCTAssertNil(LogReplyCopy.preview(recap + " Check the serving size.", intent: "new_food_item"))

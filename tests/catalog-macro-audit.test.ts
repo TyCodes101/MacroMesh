@@ -13,3 +13,21 @@ describe('verified catalog numbers add up', () => {
     expect(impossible).toEqual([]);
   });
 });
+
+it('requires unique exact snack aliases, a serving weight and an attributable label', () => {
+  const { foods, sources } = JSON.parse(readFileSync('data/nutrition-catalog.json', 'utf8'));
+  const aliases = new Set();
+  for (const food of foods) {
+    if (!food.id.startsWith('snack_')) continue;
+    const source = sources.find((s: {id: string}) => s.id === food.sourceId);
+    expect(source.citation).toMatch(/^https:\/\//);
+    expect(source.notes).toMatch(/Retrieved \d{4}-\d{2}-\d{2}/);
+    if (source.citation.includes('fdc.nal.usda.gov')) expect(source.notes).toMatch(/GTIN \d{8,14}/);
+    expect(food.servingGrams).toBeGreaterThan(0);
+    expect(food.calories / food.servingGrams).toBeLessThan(8);
+    for (const alias of food.aliases) {
+      expect(aliases.has(alias), alias).toBe(false);
+      aliases.add(alias);
+    }
+  }
+});
