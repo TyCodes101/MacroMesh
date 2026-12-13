@@ -1,0 +1,150 @@
+{"query": "Warheads Extreme Sour Hard Candy", "before": "empty", "previous": null, "after": "right", "expected": "warheads_extreme_sour"}
+{"query": "Warheads Sour Soda", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Warheads Sour Chewy Cubes", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Warheads Sour Jelly Beans", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Snickers", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Snickers Fun Size", "before": "empty", "previous": null, "after": "right", "expected": "snickers_fun_size"}
+{"query": "Snickers Protein Bar", "before": "wrong", "previous": "generic_protein_bar", "after": "empty", "expected": null}
+{"query": "Snickers Almond", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Snickers King Size", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Snickers Minis", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Reese's Peanut Butter Cups", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "Reese's Pieces", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Reese's Big Cup", "before": "wrong", "previous": "mcdonalds_big_mac", "after": "empty", "expected": null}
+{"query": "Reese's Fast Break", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Reese's Sticks", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Reese's Miniatures", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Reese's White Cups", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "M&M's Milk Chocolate", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "empty", "expected": null}
+{"query": "M&M's Peanut", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "empty", "expected": null}
+{"query": "M&M's Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "M&M's Minis", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "empty", "expected": null}
+{"query": "M&M's Fun Size", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "empty", "expected": null}
+{"query": "Twix", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Twix Fun Size", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Twix King Size", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Milky Way", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Milky Way Midnight", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "3 Musketeers", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Butterfinger", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "Baby Ruth", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Kit Kat", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Kit Kat Big Kat", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Kit Kat Duos", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hershey's Milk Chocolate", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hershey's Cookies N Creme", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hershey's Kisses", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Almond Joy", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Mounds", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "York Peppermint Pattie", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Skittles Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Skittles Wild Berry", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Starburst Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Starburst Fave Reds", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Sour Patch Kids", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Sour Patch Watermelon", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Swedish Fish", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Haribo Goldbears", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Haribo Twin Snakes", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Nerds Gummy Clusters", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Nerds Rope", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Jolly Rancher Hard Candy", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Twizzlers Strawberry", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Airheads Blue Raspberry", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Tootsie Roll", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Dum Dums", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Doritos Nacho Cheese", "before": "right", "previous": "doritos_nacho_cheese", "after": "right", "expected": "doritos_nacho_cheese"}
+{"query": "Doritos Cool Ranch", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Doritos Spicy Sweet Chili", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Doritos Flamin Hot", "before": "wrong", "previous": "cheetos_flamin_hot_crunchy", "after": "empty", "expected": null}
+{"query": "Doritos Salsa Verde", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Lay's Classic", "before": "right", "previous": "lays_classic_potato_chips", "after": "right", "expected": "lays_classic_potato_chips"}
+{"query": "Lay's BBQ", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "empty", "expected": null}
+{"query": "Lay's Sour Cream and Onion", "before": "wrong", "previous": "traderjoes_zero_sugar_sour_gummy_worms", "after": "empty", "expected": null}
+{"query": "Lay's Salt and Vinegar", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "empty", "expected": null}
+{"query": "Lay's Baked Original", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "empty", "expected": null}
+{"query": "Ruffles Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Ruffles Cheddar and Sour Cream", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Fritos Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Fritos Chili Cheese", "before": "wrong", "previous": "chipotle_cheese", "after": "empty", "expected": null}
+{"query": "Cheetos Crunchy", "before": "wrong", "previous": "cheetos_flamin_hot_crunchy", "after": "empty", "expected": null}
+{"query": "Cheetos Puffs", "before": "wrong", "previous": "cheetos_flamin_hot_crunchy", "after": "empty", "expected": null}
+{"query": "Cheetos Flamin Hot", "before": "right", "previous": "cheetos_flamin_hot_crunchy", "after": "right", "expected": "cheetos_flamin_hot_crunchy"}
+{"query": "Cheetos Baked", "before": "wrong", "previous": "cheetos_flamin_hot_crunchy", "after": "empty", "expected": null}
+{"query": "Tostitos Scoops", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Tostitos Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Takis Fuego", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Takis Blue Heat", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Pringles Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Pringles Cheddar", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Pringles Sour Cream and Onion", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "SunChips Harvest Cheddar", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "SunChips Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "PopCorners Kettle Corn", "before": "wrong", "previous": "chipotle_corn_salsa", "after": "empty", "expected": null}
+{"query": "Smartfood White Cheddar", "before": "wrong", "previous": "quaker_white_cheddar_rice_cakes", "after": "empty", "expected": null}
+{"query": "SkinnyPop Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Cape Cod Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Kettle Brand Sea Salt", "before": "wrong", "previous": "rxbar_chocolate_sea_salt", "after": "empty", "expected": null}
+{"query": "Funyuns Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Bugles Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Oreo", "before": "right", "previous": "oreo_cookies", "after": "right", "expected": "oreo_cookies"}
+{"query": "Oreo Double Stuf", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Oreo Thins", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Oreo Golden", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Oreo Mega Stuf", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Oreo Mini", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Chips Ahoy Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Chips Ahoy Chewy", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Nutter Butter", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "Nilla Wafers", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Keebler Fudge Stripes", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Milano Milk Chocolate", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Famous Amos Chocolate Chip", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "empty", "expected": null}
+{"query": "Tate's Chocolate Chip", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "empty", "expected": null}
+{"query": "Grandma's Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "Fig Newtons", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Ritz Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Ritz Whole Wheat", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Ritz Bits Cheese", "before": "wrong", "previous": "chipotle_cheese", "after": "empty", "expected": null}
+{"query": "Triscuit Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Wheat Thins Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Cheez-It Original", "before": "right", "previous": "cheezit_original", "after": "right", "expected": "cheezit_original"}
+{"query": "Cheez-It White Cheddar", "before": "wrong", "previous": "cheezit_original", "after": "empty", "expected": null}
+{"query": "Cheez-It Extra Toasty", "before": "wrong", "previous": "cheezit_original", "after": "empty", "expected": null}
+{"query": "Goldfish Cheddar", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Goldfish Flavor Blasted", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Goldfish Colors", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Club Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Town House Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Premium Saltines", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Snyder's Mini Pretzels", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Quest Chocolate Chip Cookie Dough", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "empty", "expected": null}
+{"query": "Quest Cookies and Cream", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Quest Birthday Cake", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Quest Chocolate Brownie", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Barebells Cookies and Cream", "before": "wrong", "previous": "barebells_protein_bar", "after": "empty", "expected": null}
+{"query": "Barebells Caramel Cashew", "before": "wrong", "previous": "barebells_protein_bar", "after": "empty", "expected": null}
+{"query": "Barebells Salty Peanut", "before": "wrong", "previous": "barebells_protein_bar", "after": "empty", "expected": null}
+{"query": "Clif Chocolate Chip", "before": "right", "previous": "clif_bar_chocolate_chip", "after": "right", "expected": "clif_bar_chocolate_chip"}
+{"query": "Clif Crunchy Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "Clif Builders Chocolate Mint", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "RXBAR Chocolate Sea Salt", "before": "right", "previous": "rxbar_chocolate_sea_salt", "after": "right", "expected": "rxbar_chocolate_sea_salt"}
+{"query": "RXBAR Blueberry", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "KIND Dark Chocolate Nuts and Sea Salt", "before": "wrong", "previous": "rxbar_chocolate_sea_salt", "after": "empty", "expected": null}
+{"query": "ONE Birthday Cake", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Pure Protein Chocolate Deluxe", "before": "wrong", "previous": "pure_protein_bar", "after": "empty", "expected": null}
+{"query": "Pure Protein Chewy Chocolate Chip", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "empty", "expected": null}
+{"query": "David Chocolate Chip Cookie Dough", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "empty", "expected": null}
+{"query": "David Cake Batter", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Nature Valley Oats and Honey", "before": "wrong", "previous": "generic_oats", "after": "empty", "expected": null}
+{"query": "Nature Valley Protein Peanut Butter Dark Chocolate", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
+{"query": "Hostess Twinkies", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hostess CupCakes", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hostess Ding Dongs", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hostess Donettes Powdered", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Little Debbie Swiss Rolls", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Little Debbie Zebra Cakes", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Little Debbie Cosmic Brownies", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Little Debbie Oatmeal Creme Pies", "before": "wrong", "previous": "generic_oatmeal_cooked", "after": "empty", "expected": null}
+{"query": "Little Debbie Nutty Buddy", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Drake's Devil Dogs", "before": "empty", "previous": null, "after": "empty", "expected": null}

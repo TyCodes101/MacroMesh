@@ -1,3 +1,4 @@
+import { permitsSnackMatch } from './snackIdentity';
 import catalogData from '@/data/nutrition-catalog.json';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
@@ -191,6 +192,10 @@ export function findCatalogFoodMatch(text: string, brand?: string | null) {
       .filter((food) => brandMatches(food.brand, brand, normalized))
       .map((food) => scoreCatalogFoodMatch(food, normalized, brand))
       .filter((candidate): candidate is CatalogFoodMatch => Boolean(candidate))
+      .filter(({ food, exactAlias }) => exactAlias || (
+        food.id !== 'warheads_extreme_sour' && food.id !== 'snickers_fun_size'
+        && permitsSnackMatch(normalized, [food.canonicalName, ...food.aliases])
+      ))
       .sort((left, right) => right.score - left.score || Number(right.exactAlias) - Number(left.exactAlias))[0] ?? null
   );
 }

@@ -1,3 +1,4 @@
+import { snackChoices } from '@/lib/nutrition/snackIdentity';
 import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { brandScopedMatchKey, isPlausibleLearnedFood, learnedFoodMatchKey, shouldRememberUnderLoggedName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -63,7 +64,7 @@ export function askAboutUncertainFood(response: MealAssistantResponse, message: 
   if (!target) return response;
   const askedFor = askedPhrase(target, message, items.length);
   const current = target.food_name.toLowerCase();
-  const options = (target.alternates ?? []).filter((name) => name.toLowerCase() !== current).slice(0, 3);
+  const options = snackChoices(askedFor) ?? (target.alternates ?? []).filter((name) => name.toLowerCase() !== current).slice(0, 3);
   const question = `${questionLead}${askedFor}. ${options.length ? listOptions(options) : `Which ${askedFor} was it?`} I'll remember your answer for next time.`;
   return {
     ...response,

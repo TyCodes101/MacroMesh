@@ -1,3 +1,5 @@
+import guide from '@/data/dominos-us.json';
+import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { MealAssistantItem } from '@/lib/ai/mealAssistantSchema';
 
 /**
@@ -109,4 +111,41 @@ export function mergeSplitPizzaToppings(message: string, items: MealAssistantIte
     if (index === firstIndex) return [merged];
     return pizzas.includes(item) ? [] : [item];
   });
+}
+
+// The guide gives single-topping portions only. Multiple toppings are estimated.
+export function dominosSlice(text: string, count: (word: string) => number): ParsedFoodItem | null {
+  const normalized = text.toLowerCase().replace(/['\u2019]/g, '').replace(/-/g, ' ').trim().replace(/[.!]$/, '');
+  const match = normalized.match(/^(?:i (?:ate|had) |log )?(\d+|one|two|three|four|five|six|seven|eight|a) slices? of dominos (?:(small|medium|large|extra large) )?(?:(hand tossed|handmade pan|crunchy thin)(?: crust)? )?(?:(cheese|pepperoni) )?pizza(?: with (.+))?$/);
+  if (!match || separatePizzas.test(normalized)) return null;
+  const [, raw, size, crust, style, toppings] = match;
+  const quantity = count(raw);
+  const key = [size ?? 'medium', crust ?? 'hand tossed'].join(' ');
+  const row = guide.rows[key as keyof typeof guide.rows];
+  // A quarter or third of a pie is a nutrition serving, not a reliable slice count.
+  if (!row || row.fraction !== '1/8' || quantity <= 0 || quantity > 16) return null;
+  const aliases: Record<string, string> = {
+    sausage: 'italian sausage', chicken: 'premium chicken', jalapenos: 'jalapeno peppers',
+    tomatoes: 'diced tomatoes', 'green pepper': 'green peppers', onion: 'onions',
+  };
+  const names = [...(style === 'pepperoni' ? [style] : []), ...(toppings?.split(/,\s*(?:and )?|\s+and\s+/) ?? [])]
+    .map(name => aliases[name] ?? name);
+  if (names.some(name => !Object.hasOwn(row.toppings, name)) || new Set(names).size !== names.length) return null;
+  const totals = [...(names.length ? row.toppedBase : row.cheese)];
+  for (const name of names) {
+    const values = row.toppings[name as keyof typeof row.toppings];
+    values.forEach((value, i) => { totals[i] += value; });
+  }
+  const [, calories, protein, carbs, fat, fiber, sugar, sodium] = totals.map(n => Math.round(n * quantity * 100) / 100);
+  const estimated = !size || !crust || names.length > 1 || (!style && !toppings);
+  return {
+    food_name: "Domino's " + key + ' pizza with ' + (names.join(', ') || 'cheese'),
+    quantity, unit: 'slice', calories, protein, carbs, fat, fiber, sugar, sodium,
+    source_type: 'OFFICIAL_RESTAURANT', source_name: "Domino's US Guide March 2025 p. " + row.page,
+    confidence_label: estimated ? 'Estimated' : 'Matched',
+    match_type: estimated ? 'fuzzy_restaurant' : 'exact_restaurant',
+    is_trusted: !estimated, original_user_text: text,
+    notes: (estimated ? 'Estimated using ' : 'Based on ') + key + ', regular sauce and cheese, one eighth per slice.'
+      + (names.length > 1 ? ' Used single-topping portions for each topping.' : ''),
+  };
 }

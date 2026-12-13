@@ -192,3 +192,41 @@ export function namedWordsInQuery(query: string, realWords?: ReadonlySet<string>
     return true;
   });
 }
+
+export function normalizeKnownFoodTypos(text: string) {
+  return text
+    .replace(/\bcotaage\b/g, 'cottage')
+    .replace(/\bcotage\b/g, 'cottage')
+    .replace(/\bcottagee\b/g, 'cottage')
+    .replace(/\bburgre\b/g, 'burger')
+    .replace(/\bsald\b/g, 'salad')
+    .replace(/\bfris\b/g, 'fries')
+    .replace(/\bpiza\b/g, 'pizza')
+    .replace(/\bshaake\b/g, 'shake')
+    .replace(/\bchis\b/g, 'chips')
+    .replace(/\bsuub\b/g, 'sub')
+    .replace(/\bpasa\b/g, 'pasta')
+    .replace(/\bchkn\b/g, 'chicken')
+    .replace(/\bchikn\b/g, 'chicken')
+    .replace(/\bchic\s+fil\s+a\b/g, 'chick fil a')
+    .replace(/\bchicfila\b/g, 'chickfila')
+    .replace(/\bsandwhich\b/g, 'sandwich')
+    .replace(/\bsandwhiches\b/g, 'sandwiches')
+    .replace(/\bceasers\b/g, 'caesars')
+    .replace(/\bcaesers\b/g, 'caesars')
+    .replace(/\bdiet\s+cooe\b/g, 'diet coke')
+    .replace(/\bcheeots\b/g, 'cheetos')
+    .replace(/\bcheetoos\b/g, 'cheetos')
+    .replace(/\bdoritoos\b/g, 'doritos')
+    .replace(/\blaays\b/g, 'lays')
+    .replace(/\bpop\s+tats\b/g, 'pop tarts')
+    .replace(/\bcoe\b/g, 'coke')
+    .replace(/\bpeepsi\b/g, 'pepsi')
+    .replace(/\bgaotrade\b/g, 'gatorade')
+    .replace(/\bre\s+dbull\b/g, 'red bull')
+    .replace(/\bclfi\b/g, 'clif')
+    .replace(/\bkidn\b/g, 'kind')
+    .replace(/\bgoldfsih\b/g, 'goldfish')
+    .replace(/\bcheezi\s*t\b/g, 'cheez it')
+    .replace(/\bnuggest\b/g, 'nuggets');
+}
