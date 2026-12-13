@@ -19,6 +19,7 @@ import {
   FATSECRET_TOKEN_URL,
   fatSecretScopeSupports,
   getFatSecretConfiguration,
+  type FatSecretConfiguration,
 } from '@/lib/nutrition/providers/providerConfig';
 import { NutritionProviderError, requestProviderJson } from '@/lib/nutrition/providers/providerHttp';
 
@@ -100,12 +101,14 @@ type FatSecretServing = z.infer<typeof fatSecretServingSchema>;
 
 type TokenCache = {
   clientId: string;
+  requestedScope: string;
   scope: string;
   accessToken: string;
   expiresAt: number;
 };
 
 let tokenCache: TokenCache | null = null;
+let tokenRefresh: { clientId: string; scope: string; request: Promise<TokenCache | null> } | null = null;
 
 function asArray<T>(value: T | T[] | null | undefined): T[] {
   if (!value) return [];
@@ -221,7 +224,7 @@ function foodToCandidate(food: FatSecretFood, query: NormalizedFoodQuery, barcod
   };
 }
 
-async function requestAccessToken(scope: string, config: ReturnType<typeof getFatSecretConfiguration>) {
+async function requestAccessToken(scope: string, config: FatSecretConfiguration) {
   if (!config.clientId || !config.clientSecret) return null;
   const authorization = Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64');
   const result = await requestProviderJson({
@@ -242,18 +245,34 @@ async function requestAccessToken(scope: string, config: ReturnType<typeof getFa
   return result?.data ?? null;
 }
 
-async function getAccessToken() {
-  const config = getFatSecretConfiguration();
+async function getAccessToken(config: FatSecretConfiguration) {
   if (!config.configured || !config.clientId || !config.clientSecret) return null;
   const now = Date.now();
   if (
     tokenCache
     && tokenCache.clientId === config.clientId
+    && tokenCache.requestedScope === config.scope
     && tokenCache.expiresAt > now + 60_000
   ) {
     return tokenCache;
   }
 
+  if (tokenRefresh?.clientId === config.clientId && tokenRefresh.scope === config.scope) {
+    return tokenRefresh.request;
+  }
+
+  const request = refreshAccessToken(config, config.clientId, now);
+  tokenRefresh = { clientId: config.clientId, scope: config.scope, request };
+  try {
+    const token = await request;
+    if (tokenRefresh?.request === request) tokenCache = token;
+    return token;
+  } finally {
+    if (tokenRefresh?.request === request) tokenRefresh = null;
+  }
+}
+
+async function refreshAccessToken(config: FatSecretConfiguration, clientId: string, now: number) {
   let scope = config.scope;
   let token: z.infer<typeof tokenSchema> | null = null;
   try {
@@ -268,19 +287,19 @@ async function getAccessToken() {
   }
   if (!token) return null;
 
-  tokenCache = {
-    clientId: config.clientId,
+  return {
+    clientId,
+    requestedScope: config.scope,
     scope,
     accessToken: token.access_token,
     expiresAt: now + Math.max(60, token.expires_in) * 1_000,
   };
-  return tokenCache;
 }
 
 async function searchFoods(query: NormalizedFoodQuery) {
   const config = getFatSecretConfiguration();
   if (!config.configured || !fatSecretScopeSupports(config.scope, 'search')) return [];
-  const token = await getAccessToken();
+  const token = await getAccessToken(config);
   if (!token) return [];
 
   const key = buildProviderCacheKey('fatsecret:v1:search', {
@@ -322,7 +341,7 @@ async function getFood(providerFoodId: string) {
   if (!/^\d{1,20}$/.test(providerFoodId)) return null;
   const config = getFatSecretConfiguration();
   if (!config.configured) return null;
-  const token = await getAccessToken();
+  const token = await getAccessToken(config);
   if (!token) return null;
   const key = buildProviderCacheKey('fatsecret:v1:food', providerFoodId);
   const cached = await withProviderCache({
@@ -357,7 +376,7 @@ async function getBarcodeFood(barcode: string) {
   if (!/^\d{8,13}$/.test(barcode)) return null;
   const config = getFatSecretConfiguration();
   if (!config.configured || !fatSecretScopeSupports(config.scope, 'barcode')) return null;
-  const token = await getAccessToken();
+  const token = await getAccessToken(config);
   if (!token || !fatSecretScopeSupports(token.scope, 'barcode')) return null;
   const gtin13 = barcode.padStart(13, '0');
   const key = buildProviderCacheKey('fatsecret:v1:barcode', gtin13);
@@ -389,6 +408,7 @@ async function getBarcodeFood(barcode: string) {
 
 export function resetFatSecretProviderState() {
   tokenCache = null;
+  tokenRefresh = null;
 }
 
 export const fatSecretProvider: NutritionLookupProvider = {

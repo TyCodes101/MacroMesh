@@ -15,7 +15,11 @@ vi.mock('@/lib/ai/runMealAssistant', () => ({ runMealAssistant: mocks.runMealAss
 vi.mock('@/lib/ai/openai', () => ({ parseMealText: mocks.parseMealText }));
 vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: mocks.guardRoute, aiLogIdentity: () => null }));
 vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: async () => null }));
-vi.mock('@/lib/reusable-meals', () => ({ getReusableMealLibrary: async () => ({ favoriteMeals: [], recentMeals: [] }) }));
+vi.mock('@/lib/reusable-meals', () => ({
+  getReusableMealLibrary: async () => ({ favoriteMeals: [], recentMeals: [] }),
+  getFavoriteMeals: async () => [],
+  getRecentMeals: async () => [],
+}));
 vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: async () => [] }));
 vi.mock('@/lib/food-intelligence/engine', () => ({ searchFoodIntelligence: mocks.search }));
 

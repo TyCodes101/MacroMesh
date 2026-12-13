@@ -214,15 +214,9 @@ struct ProfileView: View {
     }
 
     private func loadGrowthData() {
-        BackendService.fetchAnalytics { result in
+        BackendService.fetchGrowthData { summary, result in
             DispatchQueue.main.async {
-                if case .success(let response) = result {
-                    analytics = response
-                }
-            }
-        }
-        BackendService.fetchWeightEntries { result in
-            DispatchQueue.main.async {
+                if let summary { analytics = summary }
                 if case .success(let response) = result {
                     weightEntries = response
                 }
