@@ -120,33 +120,31 @@ Little Debbie Cosmic Brownies | 1 BROWNIE | 113 | 499 / 4.0 / 75.0 / 21.0 | [024
 Little Debbie Oatmeal Creme Pies | 1 COOKIE | 71 | 310 / 2.0 / 50.0 / 11.0 | [024300835612](https://fdc.nal.usda.gov/food-details/2035915/nutrients)
 Little Debbie Nutty Buddy | 1 COOKIE | 44 | 240 / 3.0 / 25.0 / 14.0 | [024300865664](https://fdc.nal.usda.gov/food-details/2035910/nutrients)
 Drake's Devil Dogs | 1 CAKE | 48 | 180 / 2.0 / 27.0 / 7.01 | [024300012013](https://fdc.nal.usda.gov/food-details/2320647/nutrients)
+Hostess Twinkies | 2 cakes | 77 | 280 / 2 / 47 / 9 | [Hostess](https://www.hostesscakes.com/everyday-snacks/twinkies)
+Hostess Ding Dongs | 2 cakes | 72 | 310 / 2 / 42 / 16 | [Hostess](https://www.hostesscakes.com/everyday-snacks/ding-dongs)
+Hostess Donettes Powdered | 3 donuts | 53 | 240 / 2 / 30 / 12 | [Hostess](https://www.hostesscakes.com/everyday-snacks/donettes-powdered)
+Hostess CupCakes | 1 cake | 45 | 170 / 1 / 29 / 6 | [Hostess](https://www.hostesscakes.com/everyday-snacks/cupcakes)
+Clif Crunchy Peanut Butter | 1 bar | 68 | 260 / 11 / 40 / 8 | [Clif](https://www.clifbar.com/products/clif-bar-crunchy-peanut-butter)
+Clif Builders Chocolate Mint | 1 bar | 68 | 280 / 20 / 31 / 9 | [Clif](https://www.clifbar.com/products/clif-builders-chocolate-mint/)
+David Chocolate Chip Cookie Dough | 1 bar | 62 | 150 / 28 / 12 / 2 | [David](https://davidprotein.com/products/chocolate-chip-cookie-dough)
+David Cake Batter | 1 bar | 62 | 150 / 28 / 12 / 2 | [David](https://davidprotein.com/products/cake-batter)
+Milano Milk Chocolate | 3 cookies | 33 | 170 / 2 / 22 / 9 | [Milano](https://www.pepperidgefarm.com/product/milano-milk-chocolate-cookies/)
+Oreo Thins | 4 cookies | 29 | 140 / 1 / 21 / 6 | [Oreo](https://www.oreo.com/products/oreo-thins-original-cookies)
+Quest Birthday Cake | 1 bar | 60 | 180 / 20 / 25 / 7 | [Quest](https://www.questnutrition.com/products/birthday-cake-protein-bar)
+Ritz Bits Cheese | 13 sandwichs | 29 | 150 / 2 / 17 / 9 | [Ritz](https://www.snackworks.com/products/ritz-bits-cheese-sandwich-crackers-snacks-for-kids-and-adults-lunch-snacks-88-oz/)
+Ritz Whole Wheat | 5 crackers | 15 | 70 / 1 / 10 / 2.5 | [Ritz](https://snackworks.com/products/ritz-whole-wheat-crackers-snacks-for-kids-and-adults-lunch-snacks-129-oz/)
+SunChips Original | 1 package | 42.5 | 210 / 3 / 28 / 10 | [028400073257](https://smartlabel.pepsico.info/028400073257-0017-en-US/index.html)
+Starburst Fave Reds | 6 pieces | 29 | 120 / 0 / 24 / 2.5 | [Starburst](https://www.starburst.com/products/candy/starburst-fave-reds-fruit-chews-candy-sharing-size-156-oz-chews)
+M&M's Minis | 2 tablespoons | 25 | 120 / 1 / 18 / 4.5 | [040000580164](https://www.mms.com/en-us/mms-candy-flavors/mini-mms-94oz/ct2136-p.html)
+ONE Birthday Cake | 1 bar | 60 | 220 / 20 / 24 / 7 | [788434108096](https://www.one1brands.com/products/one-bars-birthday-cake-flavored-protein-bars-2-12-oz-12-count-box.html)
+Goldfish Colors | 55 pieces | 30 | 140 / 3 / 20 / 5 | [Goldfish](https://goldfishsmiles.com/classics/colors-cheddar-baked-snack-crackers/)
+Lay's BBQ | 1 serving | 28 | 150 / 2 / 16 / 8.99 | [028400002714](https://fdc.nal.usda.gov/food-details/1600942/nutrients)
+Oreo Mega Stuf | 2 cookies | 36 | 180 / 1 / 25 / 9 | [00044000036645](https://fdc.nal.usda.gov/food-details/1459502/nutrients)
 
-## Pending verification
+## Queries that still need a label or clarification
 
-No unambiguous US label with the exact variant and serving was confirmed for these queries. Keep local lookup empty and continue to provider resolution.
+The local panel now has 145 exact results and five intentional misses. Do not substitute a regular candy bar, a different flavor, or a different pack.
 
-- Warheads Sour Soda
-- Snickers Protein Bar
-- Snickers King Size
-- M&M's Minis
-- Twix King Size
-- Kit Kat Duos
-- Starburst Fave Reds
-- Lay's BBQ
-- SunChips Original
-- Oreo Thins
-- Oreo Mega Stuf
-- Milano Milk Chocolate
-- Ritz Whole Wheat
-- Ritz Bits Cheese
-- Goldfish Colors
-- Quest Birthday Cake
-- Clif Crunchy Peanut Butter
-- Clif Builders Chocolate Mint
-- ONE Birthday Cake
-- David Chocolate Chip Cookie Dough
-- David Cake Batter
-- Hostess Twinkies
-- Hostess CupCakes
-- Hostess Ding Dongs
-- Hostess Donettes Powdered
+- Warheads Sour Soda and Kit Kat Duos need the flavor and package label.
+- Snickers Protein Bar needs a matching US label for the specific version.
+- Snickers King Size and Twix King Size need the weight consumed. The [Snickers share pack](https://www.snickers.com/products/chocolate/snickers-share-size-milk-chocolate-candy-bars-329-oz-bars) and [Twix share pack](https://www.twix.com/products/bars/twix-caramel-chocolate-cookie-bars-302-oz-share-size-pack-bars) list multiple servings. Neither establishes the amount eaten from a king size pack.

@@ -1,6 +1,11 @@
 {
   "_about": "Brand and variant vocabulary that keeps a fuzzy catalog hit from changing the snack the person named. Each family lists the brand words, the variant words that tell products apart, and the two likely choices to ask between. Every choice must name a catalog row or a common product; tests/snack-variants.test.ts checks the shape. Add products here, not in code.",
   "guardedBrands": ["butterfinger", "twix", "jolly rancher", "warheads?", "snickers", "reese s", "reeses", "m m s", "doritos", "lay s", "lays", "fritos", "cheetos", "popcorners", "smartfood", "kettle brand", "oreo", "nutter butter", "famous amos", "tate s", "grandma s", "ritz", "cheez it", "quest", "barebells", "clif", "rxbar", "kind dark", "pure protein", "david", "nature valley", "little debbie"],
+  "labelQuestions": {
+    "warheads sour soda": "Which flavor and can size did you have?",
+    "kit kat duos": "Which Duos flavor and bar size did you have?",
+    "snickers protein bar": "Which Snickers protein bar did you have, and how many grams was it?"
+  },
   "families": [
     { "brand": ["warheads?"], "variants": ["soda", "cubes", "jelly beans", "hard candy"], "choices": ["Warheads hard candy", "Warheads soda"] },
     { "brand": ["snickers"], "variants": ["protein", "fun size", "almond", "king size", "mini"], "choices": ["Snickers", "Snickers protein bar"] },

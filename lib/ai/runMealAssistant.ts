@@ -81,7 +81,7 @@ import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
-import { countedCandy, needsBagSize } from '@/lib/nutrition/snackIdentity';
+import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
@@ -9620,9 +9620,15 @@ export async function runMealAssistant(
       }
     }
     const labelText = text.includes('?') ? '' : text.trim().replace(/^(?:log |i (?:had|ate) )/i, '').replace(/[.!]$/, '');
-    const portion = labelText.match(/^(\d+(?:\.\d+)?|one|two|three|an|a)\s+(?:(g|grams?|oz|pieces?|bars?|cookies?|chips?|crackers?|bags?|packs?|sleeves?|servings?)\s+(?:of )?)?(.+)$/i);
+    const labelQuestion = /^one birthday cake$/i.test(labelText) && !snackLabel(labelText)
+      ? 'Do you mean a birthday cake or a ONE protein bar?'
+      : snackLabelQuestion(labelText);
+    if (labelQuestion) {
+      return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, labelQuestion), workingInput, context);
+    }
+    const portion = labelText.match(/^(\d+(?:\.\d+)?|one|two|three|an|a)\s+(?:(g|grams?|oz|pieces?|bars?|cookies?|chips?|crackers?|cakes?|donuts?|bags?|packs?|sleeves?|servings?)\s+(?:of )?)?(.+)$/i);
     const packageSize = labelText.match(/^(.+?) (?:king size|share size|family size|bag|sleeve|pack)$/i);
-    if (packageSize && snackLabel(packageSize[1])) {
+    if (packageSize && snackLabel(packageSize[1].replace(/^(?:a|one|1) /i, ''))) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams did you have from that package?'), workingInput, context);
     }
     const exact = snackLabel(labelText);

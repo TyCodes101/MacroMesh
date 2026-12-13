@@ -18,7 +18,7 @@
 {"query": "M&M's Milk Chocolate", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "right", "expected": "snack_m_m_s_milk_chocolate", "receipt": "https://fdc.nal.usda.gov/food-details/2091149/nutrients"}
 {"query": "M&M's Peanut", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "right", "expected": "snack_m_m_s_peanut", "receipt": "https://fdc.nal.usda.gov/food-details/2088304/nutrients"}
 {"query": "M&M's Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "right", "expected": "snack_m_m_s_peanut_butter", "receipt": "https://fdc.nal.usda.gov/food-details/2377684/nutrients"}
-{"query": "M&M's Minis", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "empty", "expected": null}
+{"query": "M&M's Minis", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "right", "expected": "snack_m_m_s_minis", "receipt": "https://www.mms.com/en-us/mms-candy-flavors/mini-mms-94oz/ct2136-p.html"}
 {"query": "M&M's Fun Size", "before": "wrong", "previous": "subway_italian_bmt_6in", "after": "right", "expected": "snack_m_m_s_fun_size", "receipt": "https://fdc.nal.usda.gov/food-details/2114197/nutrients"}
 {"query": "Twix", "before": "empty", "previous": null, "after": "right", "expected": "snack_twix", "receipt": "https://fdc.nal.usda.gov/food-details/2087907/nutrients"}
 {"query": "Twix Fun Size", "before": "empty", "previous": null, "after": "right", "expected": "snack_twix_fun_size", "receipt": "https://www.twix.com/products/bag/twix-fun-size-candy-bars-53oz-bag"}
@@ -40,7 +40,7 @@
 {"query": "Skittles Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_skittles_original", "receipt": "https://fdc.nal.usda.gov/food-details/2088015/nutrients"}
 {"query": "Skittles Wild Berry", "before": "empty", "previous": null, "after": "right", "expected": "snack_skittles_wild_berry", "receipt": "https://fdc.nal.usda.gov/food-details/1914521/nutrients"}
 {"query": "Starburst Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_starburst_original", "receipt": "https://fdc.nal.usda.gov/food-details/1914543/nutrients"}
-{"query": "Starburst Fave Reds", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Starburst Fave Reds", "before": "empty", "previous": null, "after": "right", "expected": "snack_starburst_fave_reds", "receipt": "https://www.starburst.com/products/candy/starburst-fave-reds-fruit-chews-candy-sharing-size-156-oz-chews"}
 {"query": "Sour Patch Kids", "before": "empty", "previous": null, "after": "right", "expected": "snack_sour_patch_kids", "receipt": "https://fdc.nal.usda.gov/food-details/1458341/nutrients"}
 {"query": "Sour Patch Watermelon", "before": "empty", "previous": null, "after": "right", "expected": "snack_sour_patch_watermelon", "receipt": "https://fdc.nal.usda.gov/food-details/1459772/nutrients"}
 {"query": "Swedish Fish", "before": "empty", "previous": null, "after": "right", "expected": "snack_swedish_fish", "receipt": "https://fdc.nal.usda.gov/food-details/1460135/nutrients"}
@@ -59,7 +59,7 @@
 {"query": "Doritos Flamin Hot", "before": "wrong", "previous": "cheetos_flamin_hot_crunchy", "after": "right", "expected": "snack_doritos_flamin_hot", "receipt": "https://fdc.nal.usda.gov/food-details/1728302/nutrients"}
 {"query": "Doritos Salsa Verde", "before": "empty", "previous": null, "after": "right", "expected": "snack_doritos_salsa_verde", "receipt": "https://fdc.nal.usda.gov/food-details/1634002/nutrients"}
 {"query": "Lay's Classic", "before": "right", "previous": "lays_classic_potato_chips", "after": "right", "expected": "lays_classic_potato_chips"}
-{"query": "Lay's BBQ", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "empty", "expected": null}
+{"query": "Lay's BBQ", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "right", "expected": "snack_lay_s_bbq", "receipt": "https://fdc.nal.usda.gov/food-details/1600942/nutrients"}
 {"query": "Lay's Sour Cream and Onion", "before": "wrong", "previous": "traderjoes_zero_sugar_sour_gummy_worms", "after": "right", "expected": "snack_lay_s_sour_cream_and_onion", "receipt": "https://fdc.nal.usda.gov/food-details/1663096/nutrients"}
 {"query": "Lay's Salt and Vinegar", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "right", "expected": "snack_lay_s_salt_and_vinegar", "receipt": "https://fdc.nal.usda.gov/food-details/1727020/nutrients"}
 {"query": "Lay's Baked Original", "before": "wrong", "previous": "lays_classic_potato_chips", "after": "right", "expected": "snack_lay_s_baked_original", "receipt": "https://fdc.nal.usda.gov/food-details/1728109/nutrients"}
@@ -79,7 +79,7 @@
 {"query": "Pringles Cheddar", "before": "empty", "previous": null, "after": "right", "expected": "snack_pringles_cheddar", "receipt": "https://fdc.nal.usda.gov/food-details/2193998/nutrients"}
 {"query": "Pringles Sour Cream and Onion", "before": "empty", "previous": null, "after": "right", "expected": "snack_pringles_sour_cream_and_onion", "receipt": "https://fdc.nal.usda.gov/food-details/2276659/nutrients"}
 {"query": "SunChips Harvest Cheddar", "before": "empty", "previous": null, "after": "right", "expected": "snack_sunchips_harvest_cheddar", "receipt": "https://fdc.nal.usda.gov/food-details/1457904/nutrients"}
-{"query": "SunChips Original", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "SunChips Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_sunchips_original", "receipt": "https://smartlabel.pepsico.info/028400073257-0017-en-US/index.html"}
 {"query": "PopCorners Kettle Corn", "before": "wrong", "previous": "chipotle_corn_salsa", "after": "right", "expected": "snack_popcorners_kettle_corn", "receipt": "https://fdc.nal.usda.gov/food-details/1968516/nutrients"}
 {"query": "Smartfood White Cheddar", "before": "wrong", "previous": "quaker_white_cheddar_rice_cakes", "after": "right", "expected": "snack_smartfood_white_cheddar", "receipt": "https://fdc.nal.usda.gov/food-details/1727899/nutrients"}
 {"query": "SkinnyPop Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_skinnypop_original", "receipt": "https://fdc.nal.usda.gov/food-details/1905389/nutrients"}
@@ -89,23 +89,23 @@
 {"query": "Bugles Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_bugles_original", "receipt": "https://fdc.nal.usda.gov/food-details/760170/nutrients"}
 {"query": "Oreo", "before": "right", "previous": "oreo_cookies", "after": "right", "expected": "oreo_cookies"}
 {"query": "Oreo Double Stuf", "before": "wrong", "previous": "oreo_cookies", "after": "right", "expected": "snack_oreo_double_stuf", "receipt": "https://fdc.nal.usda.gov/food-details/2107905/nutrients"}
-{"query": "Oreo Thins", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Oreo Thins", "before": "wrong", "previous": "oreo_cookies", "after": "right", "expected": "snack_oreo_thins", "receipt": "https://www.oreo.com/products/oreo-thins-original-cookies"}
 {"query": "Oreo Golden", "before": "wrong", "previous": "oreo_cookies", "after": "right", "expected": "snack_oreo_golden", "receipt": "https://fdc.nal.usda.gov/food-details/1458702/nutrients"}
-{"query": "Oreo Mega Stuf", "before": "wrong", "previous": "oreo_cookies", "after": "empty", "expected": null}
+{"query": "Oreo Mega Stuf", "before": "wrong", "previous": "oreo_cookies", "after": "right", "expected": "snack_oreo_mega_stuf", "receipt": "https://fdc.nal.usda.gov/food-details/1459502/nutrients"}
 {"query": "Oreo Mini", "before": "wrong", "previous": "oreo_cookies", "after": "right", "expected": "snack_oreo_mini", "receipt": "https://fdc.nal.usda.gov/food-details/1458391/nutrients"}
 {"query": "Chips Ahoy Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_chips_ahoy_original", "receipt": "https://fdc.nal.usda.gov/food-details/2256873/nutrients"}
 {"query": "Chips Ahoy Chewy", "before": "empty", "previous": null, "after": "right", "expected": "snack_chips_ahoy_chewy", "receipt": "https://fdc.nal.usda.gov/food-details/2368058/nutrients"}
 {"query": "Nutter Butter", "before": "wrong", "previous": "generic_butter", "after": "right", "expected": "snack_nutter_butter", "receipt": "https://fdc.nal.usda.gov/food-details/1460043/nutrients"}
 {"query": "Nilla Wafers", "before": "empty", "previous": null, "after": "right", "expected": "snack_nilla_wafers", "receipt": "https://fdc.nal.usda.gov/food-details/1973191/nutrients"}
 {"query": "Keebler Fudge Stripes", "before": "empty", "previous": null, "after": "right", "expected": "snack_keebler_fudge_stripes", "receipt": "https://fdc.nal.usda.gov/food-details/2124652/nutrients"}
-{"query": "Milano Milk Chocolate", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Milano Milk Chocolate", "before": "empty", "previous": null, "after": "right", "expected": "snack_milano_milk_chocolate", "receipt": "https://www.pepperidgefarm.com/product/milano-milk-chocolate-cookies/"}
 {"query": "Famous Amos Chocolate Chip", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "right", "expected": "snack_famous_amos_chocolate_chip", "receipt": "https://fdc.nal.usda.gov/food-details/2453551/nutrients"}
 {"query": "Tate's Chocolate Chip", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "right", "expected": "snack_tate_s_chocolate_chip", "receipt": "https://fdc.nal.usda.gov/food-details/2285133/nutrients"}
 {"query": "Grandma's Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "right", "expected": "snack_grandma_s_peanut_butter", "receipt": "https://fdc.nal.usda.gov/food-details/1663546/nutrients"}
 {"query": "Fig Newtons", "before": "empty", "previous": null, "after": "right", "expected": "snack_fig_newtons", "receipt": "https://fdc.nal.usda.gov/food-details/1461210/nutrients"}
 {"query": "Ritz Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_ritz_original", "receipt": "https://fdc.nal.usda.gov/food-details/1460965/nutrients"}
-{"query": "Ritz Whole Wheat", "before": "empty", "previous": null, "after": "empty", "expected": null}
-{"query": "Ritz Bits Cheese", "before": "wrong", "previous": "chipotle_cheese", "after": "empty", "expected": null}
+{"query": "Ritz Whole Wheat", "before": "empty", "previous": null, "after": "right", "expected": "snack_ritz_whole_wheat", "receipt": "https://snackworks.com/products/ritz-whole-wheat-crackers-snacks-for-kids-and-adults-lunch-snacks-129-oz/"}
+{"query": "Ritz Bits Cheese", "before": "wrong", "previous": "chipotle_cheese", "after": "right", "expected": "snack_ritz_bits_cheese", "receipt": "https://www.snackworks.com/products/ritz-bits-cheese-sandwich-crackers-snacks-for-kids-and-adults-lunch-snacks-88-oz/"}
 {"query": "Triscuit Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_triscuit_original", "receipt": "https://fdc.nal.usda.gov/food-details/2411508/nutrients"}
 {"query": "Wheat Thins Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_wheat_thins_original", "receipt": "https://fdc.nal.usda.gov/food-details/2181586/nutrients"}
 {"query": "Cheez-It Original", "before": "right", "previous": "cheezit_original", "after": "right", "expected": "cheezit_original"}
@@ -113,35 +113,35 @@
 {"query": "Cheez-It Extra Toasty", "before": "wrong", "previous": "cheezit_original", "after": "right", "expected": "snack_cheez_it_extra_toasty", "receipt": "https://fdc.nal.usda.gov/food-details/2482676/nutrients"}
 {"query": "Goldfish Cheddar", "before": "empty", "previous": null, "after": "right", "expected": "snack_goldfish_cheddar", "receipt": "https://fdc.nal.usda.gov/food-details/1954151/nutrients"}
 {"query": "Goldfish Flavor Blasted", "before": "empty", "previous": null, "after": "right", "expected": "snack_goldfish_flavor_blasted", "receipt": "https://fdc.nal.usda.gov/food-details/1996128/nutrients"}
-{"query": "Goldfish Colors", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Goldfish Colors", "before": "empty", "previous": null, "after": "right", "expected": "snack_goldfish_colors", "receipt": "https://goldfishsmiles.com/classics/colors-cheddar-baked-snack-crackers/"}
 {"query": "Club Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_club_original", "receipt": "https://fdc.nal.usda.gov/food-details/2164512/nutrients"}
 {"query": "Town House Original", "before": "empty", "previous": null, "after": "right", "expected": "snack_town_house_original", "receipt": "https://fdc.nal.usda.gov/food-details/1915998/nutrients"}
 {"query": "Premium Saltines", "before": "empty", "previous": null, "after": "right", "expected": "snack_premium_saltines", "receipt": "https://fdc.nal.usda.gov/food-details/2143491/nutrients"}
 {"query": "Snyder's Mini Pretzels", "before": "empty", "previous": null, "after": "right", "expected": "snack_snyder_s_mini_pretzels", "receipt": "https://fdc.nal.usda.gov/food-details/2434822/nutrients"}
 {"query": "Quest Chocolate Chip Cookie Dough", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "right", "expected": "snack_quest_chocolate_chip_cookie_dough", "receipt": "https://fdc.nal.usda.gov/food-details/2425708/nutrients"}
 {"query": "Quest Cookies and Cream", "before": "empty", "previous": null, "after": "right", "expected": "snack_quest_cookies_and_cream", "receipt": "https://fdc.nal.usda.gov/food-details/1903553/nutrients"}
-{"query": "Quest Birthday Cake", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Quest Birthday Cake", "before": "empty", "previous": null, "after": "right", "expected": "snack_quest_birthday_cake", "receipt": "https://www.questnutrition.com/products/birthday-cake-protein-bar"}
 {"query": "Quest Chocolate Brownie", "before": "empty", "previous": null, "after": "right", "expected": "snack_quest_chocolate_brownie", "receipt": "https://fdc.nal.usda.gov/food-details/2411255/nutrients"}
 {"query": "Barebells Cookies and Cream", "before": "wrong", "previous": "barebells_protein_bar", "after": "right", "expected": "snack_barebells_cookies_and_cream", "receipt": "https://shop.barebells.com/products/barebells-cookies-cream-protein-bar"}
 {"query": "Barebells Caramel Cashew", "before": "wrong", "previous": "barebells_protein_bar", "after": "right", "expected": "snack_barebells_caramel_cashew", "receipt": "https://shop.barebells.com/products/barebells-caramel-cashew"}
 {"query": "Barebells Salty Peanut", "before": "wrong", "previous": "barebells_protein_bar", "after": "right", "expected": "snack_barebells_salty_peanut", "receipt": "https://shop.barebells.com/products/salty-peanut"}
 {"query": "Clif Chocolate Chip", "before": "right", "previous": "clif_bar_chocolate_chip", "after": "right", "expected": "clif_bar_chocolate_chip"}
-{"query": "Clif Crunchy Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "empty", "expected": null}
-{"query": "Clif Builders Chocolate Mint", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Clif Crunchy Peanut Butter", "before": "wrong", "previous": "generic_butter", "after": "right", "expected": "snack_clif_crunchy_peanut_butter", "receipt": "https://www.clifbar.com/products/clif-bar-crunchy-peanut-butter"}
+{"query": "Clif Builders Chocolate Mint", "before": "empty", "previous": null, "after": "right", "expected": "snack_clif_builders_chocolate_mint", "receipt": "https://www.clifbar.com/products/clif-builders-chocolate-mint/"}
 {"query": "RXBAR Chocolate Sea Salt", "before": "right", "previous": "rxbar_chocolate_sea_salt", "after": "right", "expected": "rxbar_chocolate_sea_salt"}
 {"query": "RXBAR Blueberry", "before": "empty", "previous": null, "after": "right", "expected": "snack_rxbar_blueberry", "receipt": "https://fdc.nal.usda.gov/food-details/2406247/nutrients"}
 {"query": "KIND Dark Chocolate Nuts and Sea Salt", "before": "wrong", "previous": "rxbar_chocolate_sea_salt", "after": "right", "expected": "snack_kind_dark_chocolate_nuts_and_sea_salt", "receipt": "https://fdc.nal.usda.gov/food-details/1864907/nutrients"}
-{"query": "ONE Birthday Cake", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "ONE Birthday Cake", "before": "empty", "previous": null, "after": "right", "expected": "snack_one_birthday_cake", "receipt": "https://www.one1brands.com/products/one-bars-birthday-cake-flavored-protein-bars-2-12-oz-12-count-box.html"}
 {"query": "Pure Protein Chocolate Deluxe", "before": "wrong", "previous": "pure_protein_bar", "after": "right", "expected": "snack_pure_protein_chocolate_deluxe", "receipt": "https://fdc.nal.usda.gov/food-details/2409104/nutrients"}
 {"query": "Pure Protein Chewy Chocolate Chip", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "right", "expected": "snack_pure_protein_chewy_chocolate_chip", "receipt": "https://fdc.nal.usda.gov/food-details/2490706/nutrients"}
-{"query": "David Chocolate Chip Cookie Dough", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "empty", "expected": null}
-{"query": "David Cake Batter", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "David Chocolate Chip Cookie Dough", "before": "wrong", "previous": "quest_chocolate_chip_cookie", "after": "right", "expected": "snack_david_chocolate_chip_cookie_dough", "receipt": "https://davidprotein.com/products/chocolate-chip-cookie-dough"}
+{"query": "David Cake Batter", "before": "empty", "previous": null, "after": "right", "expected": "snack_david_cake_batter", "receipt": "https://davidprotein.com/products/cake-batter"}
 {"query": "Nature Valley Oats and Honey", "before": "wrong", "previous": "generic_oats", "after": "right", "expected": "snack_nature_valley_oats_and_honey", "receipt": "https://fdc.nal.usda.gov/food-details/1630991/nutrients"}
 {"query": "Nature Valley Protein Peanut Butter Dark Chocolate", "before": "wrong", "previous": "generic_butter", "after": "right", "expected": "snack_nature_valley_protein_peanut_butter_dark_chocolate", "receipt": "https://fdc.nal.usda.gov/food-details/1663578/nutrients"}
-{"query": "Hostess Twinkies", "before": "empty", "previous": null, "after": "empty", "expected": null}
-{"query": "Hostess CupCakes", "before": "empty", "previous": null, "after": "empty", "expected": null}
-{"query": "Hostess Ding Dongs", "before": "empty", "previous": null, "after": "empty", "expected": null}
-{"query": "Hostess Donettes Powdered", "before": "empty", "previous": null, "after": "empty", "expected": null}
+{"query": "Hostess Twinkies", "before": "empty", "previous": null, "after": "right", "expected": "snack_hostess_twinkies", "receipt": "https://www.hostesscakes.com/everyday-snacks/twinkies"}
+{"query": "Hostess CupCakes", "before": "empty", "previous": null, "after": "right", "expected": "snack_hostess_cupcakes", "receipt": "https://www.hostesscakes.com/everyday-snacks/cupcakes"}
+{"query": "Hostess Ding Dongs", "before": "empty", "previous": null, "after": "right", "expected": "snack_hostess_ding_dongs", "receipt": "https://www.hostesscakes.com/everyday-snacks/ding-dongs"}
+{"query": "Hostess Donettes Powdered", "before": "empty", "previous": null, "after": "right", "expected": "snack_hostess_donettes_powdered", "receipt": "https://www.hostesscakes.com/everyday-snacks/donettes-powdered"}
 {"query": "Little Debbie Swiss Rolls", "before": "empty", "previous": null, "after": "right", "expected": "snack_little_debbie_swiss_rolls", "receipt": "https://fdc.nal.usda.gov/food-details/2273496/nutrients"}
 {"query": "Little Debbie Zebra Cakes", "before": "empty", "previous": null, "after": "right", "expected": "snack_little_debbie_zebra_cakes", "receipt": "https://fdc.nal.usda.gov/food-details/2070405/nutrients"}
 {"query": "Little Debbie Cosmic Brownies", "before": "empty", "previous": null, "after": "right", "expected": "snack_little_debbie_cosmic_brownies", "receipt": "https://fdc.nal.usda.gov/food-details/470550/nutrients"}
