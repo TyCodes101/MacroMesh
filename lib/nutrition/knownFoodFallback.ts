@@ -170,7 +170,7 @@ export function makeWholeMilkItem(message: string, quantity = 1) {
 
 // Consume specific phrases before broad detectors can turn "chicken noodle soup"
 // into chicken, or "oat milk latte" into oatmeal and milk.
-function extractCommonServings(text: string, message: string) {
+export function extractCommonServings(text: string, message: string) {
   const items: ParsedFoodItem[] = [];
   const serving = (pattern: RegExp, label: string, unit: string, defaultCount: number, grams: number,
     calories: number, protein: number, carbs: number, fat: number) => {

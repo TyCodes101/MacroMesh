@@ -1,0 +1,166 @@
+import { extractCommonServings } from './knownFoodFallback';
+import references from '@/data/portion-references.json';
+import { findCatalogFoodById, scaleCatalogFood, snackLabel } from './catalog';
+import type { ParsedFoodItem } from '@/lib/ai/types';
+import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
+
+// USDA SR Legacy, April 2018. Measures refer to the named preparation only.
+// Whole-phrase matching prevents "milk" from swallowing a brand or "oats" from swallowing a bar.
+const portions = references.map(row => ({ ...row, pattern: new RegExp('^(?:' + row.match + ')$') }));
+const quantityPattern = /^(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|an?)(?:\s+of)?(?:\s+an?)?(?:\s+|(?=\d*(?:g|oz)\b))(.+)$/;
+const measurePattern = /^(cups?|c|g|grams?|oz|ounces?|fl oz|fluid ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|cans?|glasses|glass|containers?|dozen)\s+(?:of\s+)?(.+)$/;
+const weight: Record<string, number> = { g: 1, oz: 28.35 };
+
+export function portionReference(text: string): ParsedFoodItem | null {
+  const normalized = normalizeQuantityNotation(text.toLowerCase().replace(/^\.(?=\d)/, '0.').replace(/^(\S+) (?:oz|ounces?) oj$/, '$1 fl oz orange juice').replace(/(\w)-(?=[a-z])/g, '$1 ')
+    .replace(/\b80\/20\b/g, '80 percent lean').replace(/^(eleven|twelve|thirteen|fourteen|fifteen|sixteen)\b/,
+      word => String(11 + ['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'].indexOf(word)))).trim();
+  const parsed = normalized.match(quantityPattern);
+  if (!parsed || Number(parsed[1]) === 0 || /^quarter pounder/.test(normalized)) return null;
+  const [, count, rest] = parsed;
+  const measure = rest.match(measurePattern);
+  const food = measure?.[2] ?? rest;
+  // Keep existing household measures consistent with the single-food parser.
+  if (/^(?:(?:raw )?almonds|(?:cooked )?quinoa)$/.test(food) &&
+      (!measure || /^(?:cups?|c|g|grams?|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?)$/.test(measure[1]))) {
+    const canonical = [parseCount(count), measure?.[1] === 'c' ? 'cup' : measure?.[1], food].filter(Boolean).join(' ');
+    return extractCommonServings(canonical, text).items[0] ?? null;
+  }
+  const size = food.match(/^(small|medium|large) (.+)$/);
+  const row = portions.find(entry => entry.pattern.test(food) ||
+    (size && Object.hasOwn(entry.grams, size[1]) && entry.pattern.test(size[2])));
+  if (!row) return null;
+
+  const grams: Record<string, number | undefined> = row.grams;
+  const [piece] = Object.keys(grams);
+  const sized = size && grams[size[1]] ? size[1] : null;
+  const byCount = !measure || measure[1] === 'dozen';
+  if (byCount && ['g', 'oz', 'cup', 'tbsp', 'tsp', 'slice', 'container', 'floz'].includes(piece)) return null;
+  if (measure?.[1] === 'dozen' && piece !== 'egg') return null;
+  const rawUnit = measure?.[1] ?? '';
+  const aliases: Record<string, string> = { c: 'cup', glasses: 'glass', containers: 'container', cans: 'can' };
+  const unit = byCount ? piece : /^(fl oz|fluid ounce)/.test(rawUnit) || (rawUnit === 'oz' && grams.floz) ? 'fl oz'
+    : /^pieces?$/.test(rawUnit) && piece === 'slice' ? 'slice'
+    : aliases[rawUnit] ?? normalizeQuantityUnit(rawUnit) ?? rawUnit;
+  const perUnit = byCount && sized ? grams[sized] : unit === 'fl oz' ? grams.floz
+    : unit === 'oz' && grams.floz ? undefined : weight[unit] ?? grams[unit];
+  if (!perUnit) return null;
+  const quantity = parseCount(count) * (measure?.[1] === 'dozen' ? 12 : 1);
+  const amount = perUnit * quantity;
+  if (amount > 2000 || amount < 0.1 || (byCount && quantity > 100)) return null;
+
+  const scale = (v: number) => Math.round(v * amount / 10) / 10;
+  const n = row.per100g;
+  const label = sized ? sized + ' ' + row.name.toLowerCase() : row.name;
+  return {
+    food_name: label, quantity, unit, calories: Math.round(n.calories * amount / 100),
+    protein: scale(n.protein), carbs: scale(n.carbs), fat: scale(n.fat),
+    fiber: scale(n.fiber ?? 0), sugar: scale(n.sugar ?? 0), sodium: scale(n.sodium ?? 0),
+    normalizedGrams: Math.round(amount * 100) / 100, original_user_text: text, userTextSpan: text,
+    source_type: 'GENERIC_REFERENCE', source_name: 'USDA FoodData Central SR Legacy ' + row.fdcId,
+    sourceId: String(row.fdcId), provider_used: 'database-match', matched_query: text,
+    match_type: 'generic_estimate', used_ai_fallback: false, confidence_label: 'Estimated', is_trusted: false,
+    notes: 'Estimated as ' + label.toLowerCase() + ' using about ' + Math.round(amount * 10) / 10 + ' g.',
+  };
+}
+
+// These are serving assumptions for the offline parser, never verified identities.
+const catalogNames: Array<[RegExp, string]> = [
+  [/^(?:cfa|chick[ -]?fil[ -]?a) (?:chicken )?sandwich(?:es)?$/, 'chickfila_sandwich'],
+  [/^(?:starbucks |sbux )?(?:tall (?:2% )?latte|latte tall)$/, 'starbucks_latte_tall'],
+  [/^(?:starbucks |sbux )?(?:grande (?:2% )?latte|latte grande)$/, 'starbucks_latte_grande'],
+  [/^(?:starbucks |sbux )?(?:venti (?:2% )?latte|latte venti)$/, 'starbucks_latte_venti'],
+  [/^(?:(?:mickey ds|mcd's|mcdonald'?s) )?big macs?$/, 'mcdonalds_big_mac'],
+  [/^(?:(?:mickey ds|mcd's|mcdonald'?s) )?mcchickens?$/, 'mcdonalds_mcchicken'],
+  [/^(?:starbucks )?grande caramel macchiato$/, 'starbucks_caramel_macchiato_grande'],
+  [/^kit ?kat (?:4 finger )?bar$/, 'snack_kit_kat'],
+  [/^full size snickers$/, 'snack_snickers'],
+  [/^reese'?s peanut butter cups 2 pack$/, 'snack_reese_s_peanut_butter_cups'],
+  [/^1 oz bag of lay'?s classic chips$/, 'lays_classic_potato_chips'],
+  [/^nature valley oats (?:n|and) honey bar pack$/, 'snack_nature_valley_oats_and_honey'],
+  [/^bottle of gatorade fruit punch$/, 'gatorade_bottle'],
+  [/^can of celsius$/, 'celsius_energy_drink'],
+  [/^oreos?(?: cookies?)?$/, 'oreo_cookies'],
+  [/^(?:chocolate sea salt rx ?bar|rx ?bar chocolate sea salt)$/, 'rxbar_chocolate_sea_salt'],
+  [/^(?:chocolate chip clif bar|clif bar chocolate chip)$/, 'clif_bar_chocolate_chip'],
+  [/^celsius(?: energy drink)?$/, 'celsius_energy_drink'],
+  [/^(?:can of )?(?:coke zero|coca cola zero)$/, 'coke_zero_can'],
+  [/^(?:can of )?diet coke$/, 'diet_coke_can'],
+  [/^orange chicken from panda(?: express)?$/, 'pandaexpress_orange_chicken'],
+];
+
+export function measuredItem(text: string): ParsedFoodItem | null {
+  const phrase = text.toLowerCase().trim().replace(/^(?:just )?(?:(?:i )?(?:had|ate|grabbed|drank)|(?:lunch|breakfast|dinner) was) /, '');
+  const exact = portionReference(phrase.replace(/^(\d+|one|two|three|four|five|six|eight|ten)\s+(?:pc|piece|count)s?\s+(?=(?:chicken )?mcnuggets?$)/, '$1 ')
+    .replace(/^(\d+)\s+(?:pc|piece|count)s?\s+mcdonald'?s (?:chicken )?nuggets$/, '$1 mcdonalds mcnuggets'));
+  if (exact) return exact;
+  const count = phrase.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|an?) (.+)$/);
+  const name = count?.[2] ?? phrase;
+  const quantity = count ? parseCount(count[1]) : 1;
+  if (quantity > 20 || quantity <= 0) return null;
+  const id = catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
+  const label = id ? findCatalogFoodById(id) : snackLabel(text);
+  if (label) {
+    const number = id === 'oreo_cookies' && count ? quantity : label.servingQuantity * quantity;
+    const item = scaleCatalogFood(label, number, label.servingUnit);
+    return { ...item, is_trusted: false, confidence_label: 'Estimated', original_user_text: text,
+      userTextSpan: text, notes: 'Assumed ' + number + ' ' + label.servingUnit + ' of ' + label.canonicalName + '.' };
+  }
+
+  // Full aliases only. Keep the requested name when using a comparable generic product.
+  if (/^in[ -]n[ -]out double[ -]double$/.test(name)) {
+    // https://www.in-n-out.com/menu/nutrition-info (with onion), retrieved 2026-12-13.
+    return {
+      food_name: 'In-N-Out Double-Double', quantity, unit: 'burger', calories: 610 * quantity,
+      protein: 34 * quantity, carbs: 42 * quantity, fat: 34 * quantity, fiber: 2 * quantity,
+      sugar: 9 * quantity, sodium: 1670 * quantity, normalizedGrams: 287 * quantity,
+      original_user_text: text, userTextSpan: text, source_name: 'In-N-Out nutrition information',
+      source_type: 'OFFICIAL_RESTAURANT', confidence_label: 'Estimated', is_trusted: false,
+      notes: 'Assumed the standard 287 g burger with onion.',
+    };
+  }
+  const aliases: Array<[RegExp, string, string?]> = [
+    [/^nanners?$/, 'banana'],
+    [/^krispy kreme (?:original glazed|glazed doughnuts?|glazed donuts?)$/, 'glazed donut', 'Krispy Kreme glazed donut'],
+    [/^strawberry pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Strawberry Pop-Tart'],
+    [/^cup o(?:f)? joe black$/, 'cup black coffee'],
+    [/^(?:dunkies|dunkin) glazed donuts?$|^glazed donuts? from dunkin$/, 'glazed donut', 'Dunkin glazed donut'],
+    [/^(?:cans? of dr\.? pepper|dr\.? pepper 12 ?oz)$/, '12 fl oz pepper soda', 'Dr Pepper'],
+    [/^12 ?oz coca[ -]cola$/, '12 fl oz cola', 'Coca-Cola'],
+    [/^frosted strawberry pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Frosted strawberry Pop-Tart'],
+  ];
+  for (const [pattern, substitute, display] of aliases) {
+    if (!pattern.test(name)) continue;
+    const measured = portionReference(substitute.startsWith('12 fl oz ')
+      ? (12 * quantity) + substitute.slice(2) : quantity + ' ' + substitute);
+    if (measured) return { ...measured, food_name: display ?? measured.food_name, userTextSpan: text, original_user_text: text };
+  }
+  if (/^12 ?oz (?:light )?beers?$/.test(name)) return portionReference(quantity + ' ' + name.replace(/^12 ?oz /, ''));
+  if (/^za slice, pepperoni$/.test(name)) return portionReference(quantity + ' slices pepperoni pizza');
+  const rice = phrase.match(/^(.+) jasmine rice$/);
+  if (rice) {
+    const item = portionReference(rice[1] + ' white rice');
+    if (item) return { ...item, food_name: 'Jasmine rice', original_user_text: text, userTextSpan: text };
+  }
+  if (/^(?:a |one |1 )?cup (?:of )?plain pasta$/.test(phrase)) {
+    const item = portionReference('1 cup cooked spaghetti');
+    if (item) return { ...item, food_name: 'Cooked plain pasta', original_user_text: text, userTextSpan: text };
+  }
+  if (count) return null;
+  const implicit = portionReference('1 ' + phrase);
+  return implicit && { ...implicit, original_user_text: text, userTextSpan: text };
+}
+
+// Peel only unambiguous measured sides from the right. A restaurant build and its
+// toppings stay together, as do compound names like "cookies and cream".
+export function measuredSides(message: string) {
+  const parts = message.trim().replace(/[.!]$/, '').split(/(,\s*(?:plus\s+|and\s+)?|\s*\+\s*|\s+(?:and|plus)\s+|\n+)/i);
+  const sides: ParsedFoodItem[] = [];
+  while (parts.length > 2 && sides.length < 10) {
+    const item = measuredItem(parts.at(-1)!);
+    if (!item) break;
+    sides.unshift(item);
+    parts.splice(-2);
+  }
+  return { main: parts.join('').trim(), sides };
+}
