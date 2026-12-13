@@ -131,7 +131,7 @@ export async function getDayBudget(user: CurrentUser) {
 export async function getDashboardData(inputDate?: Date | string) {
   const day = await dayContext(await getCurrentUserWithProfile(), inputDate);
   if (!day) return null;
-  const { user, profile, date, nextDay, macroGoals, where } = day;
+  const { user, profile, date, macroGoals, where } = day;
 
   if (!hasDatabaseConnectionString()) {
     return {
@@ -188,16 +188,19 @@ export async function getDashboardData(inputDate?: Date | string) {
 
   const dailyTotals = sumMealTotals(todayMeals);
 
-  const weeklyMeals = (await prisma.meal.findMany({
+  const historyMeals = (await prisma.meal.findMany({
     where: {
       userId: user.id,
       date: {
         gte: addDaysUtc(date, -13),
-        lt: nextDay,
+        lt: date,
       },
     },
     select: mealSummaryFields,
   })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
+
+  // Today is already loaded with its full food details. Reuse those rows in the trend.
+  const weeklyMeals = [...historyMeals, ...todayMeals];
 
   const weeklyTrend = buildWeeklyTrendFromMeals(weeklyMeals, date, profile.dailyCalorieGoal);
   const weeklyInsights = buildWeeklyInsights({

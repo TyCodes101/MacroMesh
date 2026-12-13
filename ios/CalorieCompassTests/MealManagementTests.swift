@@ -5,6 +5,48 @@ import XCTest
 import UIKit
 @testable import CalorieCompass
 
+final class PendingReadTests: XCTestCase {
+    func testSharesPendingReadButFetchesAgainAfterCompletion() {
+        let reads = PendingRead<Result<Int, Error>>()
+        var calls = 0
+        var finish: ((Result<Int, Error>) -> Void)?
+        var values: [Int] = []
+        let start: (@escaping (Result<Int, Error>) -> Void) -> Void = { done in
+            calls += 1
+            finish = done
+        }
+        let receive: (Result<Int, Error>) -> Void = { values.append((try? $0.get()) ?? -1) }
+        reads.run(key: "account-a", start: start, completion: receive)
+        reads.run(key: "account-a", start: start, completion: receive)
+        XCTAssertEqual(calls, 1)
+        finish?(.success(8))
+        XCTAssertEqual(values, [8, 8])
+        reads.run(key: "account-a", start: start, completion: receive)
+        XCTAssertEqual(calls, 2)
+        finish?(.failure(NSError(domain: "test", code: 1)))
+        reads.run(key: "account-a", start: start, completion: receive)
+        XCTAssertEqual(calls, 3)
+    }
+
+    func testWriteInvalidationAndSeparateAccountsKeepTheirCallbacks() {
+        let reads = PendingRead<Int>()
+        var finishes: [(Int) -> Void] = []
+        var values: [Int] = []
+        let start: (@escaping (Int) -> Void) -> Void = { finishes.append($0) }
+        reads.run(key: "a", start: start) { values.append($0) }
+        reads.run(key: "b", start: start) { values.append($0) }
+        reads.invalidate()
+        reads.run(key: "a", start: start) { values.append($0) }
+        XCTAssertEqual(finishes.count, 3)
+        finishes[0](1)
+        reads.run(key: "a", start: start) { values.append($0) }
+        XCTAssertEqual(finishes.count, 3, "Old completion must not evict the replacement request")
+        finishes[2](3)
+        finishes[1](2)
+        XCTAssertEqual(values, [1, 3, 3, 2])
+    }
+}
+
 final class MealCountFocusTests: XCTestCase {
     func testCorrectionFocusRoundTripAndLegacyState() throws {
         let encoder = JSONEncoder()
