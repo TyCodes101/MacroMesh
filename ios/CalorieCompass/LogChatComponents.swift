@@ -106,20 +106,6 @@ struct LogActionGlyph: View {
     }
 }
 
-struct LogActionButton: View {
-    let title: String
-    let icon: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            LogActionGlyph(icon: icon)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-}
-
 struct CitrusMark: View {
     var body: some View {
         ZStack {
@@ -226,11 +212,11 @@ struct ChatBubble: View {
         HStack(spacing: 0) {
             if isUser { Spacer(minLength: 24) }
             Text(text)
-                .font(MacroMeshTokens.TypeStyle.callout)
+                .font(.body)
                 .foregroundStyle(isUser ? MacroMeshTokens.onAccent : MacroMeshTokens.textPrimary)
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, MacroMeshTokens.Space.sm)
-                .padding(.vertical, MacroMeshTokens.Space.xs)
+                .padding(.horizontal, isUser ? 14 : 0)
+                .padding(.vertical, isUser ? 10 : 0)
                 .background(
                     isUser ? MacroMeshTokens.accent : Color.clear,
                     in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium)

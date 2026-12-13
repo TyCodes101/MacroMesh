@@ -12,7 +12,7 @@ export default async function OnboardingPage() {
   return (
     <div className="app-page app-screen-narrow min-w-0 space-y-5 py-6">
       <header className="px-1 pt-2">
-        <span className="app-brand-mark" aria-hidden="true">M</span>
+        <span className="app-brand-mark" aria-hidden="true" />
         <h1 className="mm-title mt-4 md:text-[2rem]">Let’s set your daily targets</h1>
         <p className="mt-2 max-w-xl text-[0.9375rem] leading-6 mm-secondary">
           A few basics make Today useful right away. Your first meal log is right after this.

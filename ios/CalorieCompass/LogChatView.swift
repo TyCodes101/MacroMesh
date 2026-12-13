@@ -344,6 +344,13 @@ struct LogChatView: View {
         self.onMealSaved = onMealSaved
     }
 
+    // Keep the transcript intact for follow-ups, but show the latest answer with its estimate.
+    private var reviewReplyIndex: Int? {
+        guard showReviewCard, !isLoading, !reviewItems.isEmpty,
+              let index = messages.indices.last, messages[index].role == "assistant" else { return nil }
+        return index
+    }
+
     var body: some View {
         NavigationView {
             ZStack {
@@ -354,27 +361,37 @@ struct LogChatView: View {
                             OfflineStatusBanner()
                             if messages.isEmpty && !showReviewCard {
                                 logStart
+                                NutritionDisclaimerView()
                             }
-                            NutritionDisclaimerView()
                             ForEach(Array(messages.enumerated()), id: \.offset) { index, msg in
-                                ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
-                                    .id(index)
+                                if index != reviewReplyIndex {
+                                    ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
+                                        .id(index)
+                                }
                             }
                             if isLoading {
                                 AssistantTypingCard()
                                     .id(typingAnchorID)
                             }
                             if showReviewCard {
-                                MealReviewCard(items: $reviewItems, onFindExact: { swapTarget = $0 })
+                                MealReviewCard(
+                                    items: $reviewItems,
+                                    onFindExact: { swapTarget = $0 },
+                                    reply: reviewReplyIndex.map { replyPreviews[$0] ?? messages[$0].text }
+                                )
                                     .disabled(isSavingMeal || isLoading)
                                     .id(reviewCardAnchorID)
                                     .onChange(of: reviewItems) { _, nextItems in
                                         syncActiveMealItems(nextItems)
                                     }
-                                // Saves straight to Favorites as one serving. No servings prompt (Tyler, 2026-12-13).
-                                Button(isSavingRecipe ? "Adding to Favorites…" : "Add to Favorites", action: saveRecipe)
-                                .buttonStyle(SecondaryCTAButtonStyle())
-                                .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
+                                HStack {
+                                    Spacer(minLength: 4)
+                                    Button(isSavingRecipe ? "Adding to Favorites…" : "Add to Favorites", action: saveRecipe)
+                                    .frame(minHeight: 44)
+                                    .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
+                                }
+                                .font(.subheadline)
+                                .tint(MacroMeshTokens.accent)
                                 if let recipeStatus {
                                     Text(recipeStatus)
                                         .font(.caption)
@@ -420,24 +437,40 @@ struct LogChatView: View {
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        VStack(spacing: 0) {
-                            if showReviewCard && !mealInputFocused && !isLoading { reviewActions }
-                            composer.disabled(isSavingMeal)
-                        }
+                        composer.disabled(isSavingMeal)
                     }
                 }
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(mealInputFocused ? .hidden : .visible, for: .tabBar)
             .toolbar {
                 if mealInputFocused {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Done") { mealInputFocused = false }
                     }
-                } else if showReviewCard && !isLoading && dynamicTypeSize.isAccessibilitySize {
-                    ToolbarItem(placement: .topBarTrailing) {
+                } else if showReviewCard && !isLoading {
+                    ToolbarItem(placement: .principal) { mealPicker }
+                    ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", action: discardActiveMeal)
                             .disabled(isSavingMeal)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button {
+                            saveMeal(items: reviewItems)
+                        } label: {
+                            if isSavingMeal { ProgressView() } else { Text("Save") }
+                        }
+                        .accessibilityLabel("Save meal")
+                        .disabled(isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { mealPicker }
+                    if !showsSearchShortcut {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Food Search", systemImage: "magnifyingglass") { activeSheet = .foodSearch }
+                                .disabled(isLoading)
+                        }
                     }
                 }
             }
@@ -594,25 +627,18 @@ struct LogChatView: View {
     }
 
     private var logStart: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                    Text("What did you have?")
-                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
-                        .foregroundStyle(MacroMeshTokens.accent)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text("What did you have?")
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(MacroMeshTokens.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if dynamicTypeSize < .xxLarge {
-                    CitrusMark()
+                    CitrusMark().scaleEffect(0.6).frame(width: 50, height: 50)
                 }
             }
-            .padding(.top, 6)
-
             if sessionStore.state.isPreparingSession {
                 Text("You can type while I get things ready.")
                     .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -652,73 +678,57 @@ struct LogChatView: View {
         .tint(MacroMeshTokens.accent)
     }
 
-    private var reviewActions: some View {
-        HStack(spacing: MacroMeshTokens.Space.sm) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                Button("Cancel", action: discardActiveMeal)
-                    .buttonStyle(LogToolButtonStyle.secondary)
-                    .disabled(isSavingMeal)
+    private var mealPicker: some View {
+        Menu {
+            mealTypeChoices
+        } label: {
+            HStack(spacing: 4) {
+                Text(selectedMealType.capitalized)
+                Image(systemName: "chevron.down").font(.caption2)
             }
-            Button {
-                saveMeal(items: reviewItems)
-            } label: {
-                HStack(spacing: MacroMeshTokens.Space.xs) {
-                    if isSavingMeal {
-                        ProgressView()
-                            .tint(MacroMeshTokens.onAccent)
-                            .accessibilityHidden(true)
-                    }
-                    Text("Save meal")
-                }
-            }
-            .buttonStyle(LogToolButtonStyle.primary)
-            .disabled(isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
+            .font(.subheadline.weight(.medium))
+            .frame(minWidth: 44, minHeight: 44)
         }
-        .padding(.horizontal, MacroMeshTokens.Space.md)
-        .padding(.vertical, MacroMeshTokens.Space.xs)
-        .background(MacroMeshTokens.groupedBackground)
+        .accessibilityLabel("Meal type")
+        .accessibilityValue(selectedMealType.capitalized)
+        .disabled(isLoading || isSavingMeal)
     }
 
     private var composer: some View {
-        VStack(spacing: MacroMeshTokens.Space.xxs) {
-            if !mealInputFocused { composerTools.disabled(isLoading) }
+        HStack(spacing: 4) {
+            compactTools
             if aiConsent == .denied {
                 Button("Log without AI") { activeSheet = .foodSearch }
                     .buttonStyle(PrimaryCTAButtonStyle())
             } else {
-                HStack(spacing: MacroMeshTokens.Space.xs) {
-                    if mealInputFocused { compactTools }
-                    TextField(
-                        logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : (showReviewCard ? "Add or change something…" : "Describe what you ate"),
-                        text: $inputText
-                    )
-                        .textFieldStyle(.plain)
-                        .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .body)
-                        .padding(.horizontal, MacroMeshTokens.Space.sm)
-                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
-                        .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: 16))
-                        .disabled(isLoading || sessionStore.state.isActionBlocked)
-                        .focused($mealInputFocused)
-                        .submitLabel(.send)
-                        .onSubmit { sendMessage() }
-                        .accessibilityLabel("Meal description")
-
-                    Button { sendMessage() } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.headline.weight(.bold))
-                            .frame(width: 44, height: 44)
-                            .foregroundStyle(MacroMeshTokens.onAccent)
-                            .background(MacroMeshTokens.accent, in: Circle())
-                            .opacity(composerSendDisabled ? 0.4 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(composerSendDisabled)
-                    .accessibilityLabel("Send meal description")
+                TextField(
+                    logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : (showReviewCard ? "Tell me what to change" : "Describe what you ate"),
+                    text: $inputText
+                )
+                    .textFieldStyle(.plain)
+                    .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .body)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
+                    .disabled(isLoading || sessionStore.state.isActionBlocked)
+                    .focused($mealInputFocused)
+                    .submitLabel(.send)
+                    .onSubmit { sendMessage() }
+                    .accessibilityLabel("Meal description")
+                Button { sendMessage() } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 34, height: 34)
+                        .foregroundStyle(MacroMeshTokens.onAccent)
+                        .background(MacroMeshTokens.accent, in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                        .opacity(composerSendDisabled ? 0.4 : 1)
                 }
+                .buttonStyle(.plain)
+                .disabled(composerSendDisabled)
+                .accessibilityLabel("Send meal description")
             }
         }
-        .padding(.horizontal, MacroMeshTokens.Space.sm)
-        .padding(.bottom, MacroMeshTokens.Space.xs)
+        .padding(6)
         .background { composerSurface }
         .padding(.horizontal, MacroMeshTokens.Space.xs)
         .padding(.vertical, MacroMeshTokens.Space.xxs)
@@ -792,60 +802,21 @@ struct LogChatView: View {
             }
             moreFoodTools
         } label: {
-            LogActionGlyph(icon: "plus.circle")
+            LogActionGlyph(icon: "plus")
         }
-        .accessibilityLabel("Meal type and food tools")
+        .accessibilityLabel(mealInputFocused ? "Meal type and food tools" : "More food tools")
         .disabled(isLoading)
-    }
-
-    private var composerTools: some View {
-        HStack(spacing: 0) {
-            Menu {
-                mealTypeChoices
-            } label: {
-                Group {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        Image(systemName: "fork.knife")
-                            .font(.system(size: 18, weight: .semibold))
-                    } else {
-                        ViewThatFits(in: .horizontal) {
-                            Label(selectedMealType.capitalized, systemImage: "fork.knife")
-                                .fixedSize(horizontal: true, vertical: false)
-                            Image(systemName: "fork.knife")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                    }
-                }
-                .foregroundStyle(MacroMeshTokens.accent)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Meal type")
-            .accessibilityValue(selectedMealType.capitalized)
-
-            Spacer(minLength: 0)
-            LogActionButton(title: LogToolCatalog.foodToolTitles[0], icon: "magnifyingglass") {
-                activeSheet = .foodSearch
-            }
-            LogActionButton(title: LogToolCatalog.cameraToolTitles[0], icon: "barcode.viewfinder") {
-                activeSheet = .barcode(prefersCamera: true)
-            }
-            LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "camera") {
-                activeSheet = .nutritionLabel()
-            }
-            Menu {
-                moreFoodTools
-            } label: {
-                LogActionGlyph(icon: "ellipsis")
-            }
-            .accessibilityLabel("More food tools")
-        }
     }
 
     private func selectMealType(_ mealType: String) {
         selectedMealType = mealType
         mealTypePickedByUser = true
         assistantState = MealAssistantClientLogic.applyingMealType(mealType, to: assistantState)
+    }
+
+    private var showsSearchShortcut: Bool {
+        messages.isEmpty && !showReviewCard && recentMeals.isEmpty && favoriteMeals.isEmpty
+            && (!showSetupExamples || aiConsent == .denied)
     }
 
     private var quickRepeatSection: some View {
@@ -869,14 +840,15 @@ struct LogChatView: View {
                     }
                     Divider()
                 }
-            } else if !showSetupExamples || aiConsent == .denied {
+            } else if showsSearchShortcut {
                 Button {
                     activeSheet = .foodSearch
                 } label: {
                     Label("Search foods", systemImage: "magnifyingglass")
-                        .font(.headline)
+                        .font(.subheadline.weight(.medium))
                         .frame(minHeight: 44)
                 }
+                .accessibilityLabel("Food Search")
                 .tint(MacroMeshTokens.accent)
             }
             if let quickActionMessage {
@@ -1180,7 +1152,8 @@ struct LogChatView: View {
     }
 
     private enum ScrollTarget: Equatable {
-        case typing, saveFailure, review, failure
+        case typing, saveFailure, failure
+        case review(Int)
         case reply(Int), end(Int)
     }
 
@@ -1189,8 +1162,8 @@ struct LogChatView: View {
         if showReviewCard && saveError != nil { return .saveFailure }
         if error != nil { return .failure }
         if showReviewCard {
-            if let index = messages.indices.last { return .reply(index) }
-            return .review
+            if reviewReplyIndex == nil, let index = messages.indices.last { return .reply(index) }
+            return .review(messages.count)
         }
         return .end(messages.count)
     }
