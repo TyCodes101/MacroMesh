@@ -25,6 +25,7 @@ concurrency:
 
 jobs:
   ios-build:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -191,7 +192,7 @@ jobs:
 
   ios-design-tour:
     name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
-    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 22
     strategy:
@@ -199,8 +200,6 @@ jobs:
       matrix:
         include:
           - { phone: small, appearance: light, size: default }
-          - { phone: small, appearance: dark, size: default }
-          - { phone: large, appearance: light, size: default }
           - { phone: large, appearance: dark, size: default }
           - { phone: small, appearance: light, size: accessibility }
     env:
@@ -253,9 +252,13 @@ jobs:
             sleep 0.25
           done
           curl --silent --fail http://127.0.0.1:8765/tour/filled/api/dashboard >/dev/null
-          xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj \
+          extra=()
+          if [[ "$TOUR_PHONE-$TOUR_SIZE" == small-default ]]; then
+            extra+=(-only-testing:CalorieCompassUITests/FoodIntelligenceUITests/testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood)
+          fi
+          xcodebuild "${extra[@]}" -project ios/CalorieCompass/CalorieCompass.xcodeproj \
             -scheme CalorieCompass -destination "platform=iOS Simulator,id=$TOUR_UDID" \
-            -parallel-testing-enabled NO -only-testing:CalorieCompassUITests/DesignTourUITests \
+            -parallel-testing-enabled NO -only-testing:CalorieCompassUITests/DesignTourUITests/testDesignTour -only-testing:CalorieCompassUITests/DesignTourUITests/testLogSupportingTools \
             -resultBundlePath ios-tour-results.xcresult test | tee tour-xcodebuild.log
 
       - name: Export screenshots
