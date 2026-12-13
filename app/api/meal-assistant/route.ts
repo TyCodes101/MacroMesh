@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { noteMissingFoods } from '@/lib/ai/missingFoods';
+import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { applyMealContract } from '@/lib/ai/mealContract';
 import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
       ? context.recentMeals
       : reusableMeals.recentMeals.map(toMemoryMeal);
 
-    const response = await runMealAssistant({
+    const assistantInput = {
       message: Array.from(message).slice(0, 1000).join(''),
       state: {
         ...state,
@@ -129,7 +130,14 @@ export async function POST(request: Request) {
       userPreferences: context?.nutritionPreferences ?? user?.profile?.aiPreferenceNotes ?? null,
       conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)
         .map((entry) => ({ ...entry, text: entry.text.slice(0, limits.mealText) })),
-    }, { trace, learnedFoods });
+    };
+    const firstResponse = await runMealAssistant(assistantInput, { trace, learnedFoods });
+    // A listed food the reply left out: parse just those words once, on their own, and add what covers them.
+    const { response, repair } = await repairMissedFoods(firstResponse, message, (text, freshState) =>
+      runMealAssistant({ ...assistantInput, message: text, state: freshState, conversationHistory: [] }, { trace, learnedFoods }));
+    if (repair.status !== 'skipped') {
+      log.info('meal.repair.missed_foods', { status: repair.status, missed: repair.missed.length, added: repair.added.length, reason: repair.reason ?? null });
+    }
 
     finishFoodPipelineTrace(trace, {
       clarificationRequired: Boolean(response.next_state.pendingClarification),
