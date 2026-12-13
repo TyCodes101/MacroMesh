@@ -51,3 +51,27 @@ it('preserves missing profiles, empty days and offline goals without reading sto
   expect(await getDayBudget(user)).toEqual(empty);
   expect(mocks.findMany).toHaveBeenCalledTimes(1);
 });
+
+
+it('reads each day once while retaining today in the weekly trend', async () => {
+  const row = (date: string, calories: number) => ({
+    date: new Date(date), createdAt: new Date(date), mealType: 'LUNCH',
+    rawText: 'toast', items: [], totalCalories: calories, totalProtein: 5,
+    totalCarbs: 10, totalFat: 3, totalFiber: 1, totalSugar: 1, totalSodium: 100,
+  });
+  const rows = [row('2026-12-31', 300), row('2026-12-30', 200), row('2026-12-17', 900)];
+  let returnedRows = 0;
+  mocks.findMany.mockImplementation(async ({ where }) => {
+    const result = rows.filter(meal => meal.date >= where.date.gte && meal.date < where.date.lt);
+    returnedRows += result.length;
+    return result;
+  });
+  const dashboard = await getDashboardData();
+  expect(returnedRows).toBe(2);
+  expect(dashboard?.totals.calories).toBe(300);
+  expect(dashboard?.mealCount).toBe(1);
+  expect(dashboard?.weeklyTrend.map(day => day.calories).slice(-2)).toEqual([200, 300]);
+  expect(mocks.findMany.mock.calls[1][0].where.date).toEqual({
+    gte: new Date('2026-12-18'), lt: new Date('2026-12-31'),
+  });
+});

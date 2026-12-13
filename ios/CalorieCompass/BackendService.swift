@@ -1351,7 +1351,64 @@ enum BackendError: LocalizedError, Equatable {
     }
 }
 
+// Shares only unfinished reads. Completion and invalidation both allow a fresh request.
+final class PendingRead<Value> {
+    private final class Entry {
+        var callbacks: [(Value) -> Void] = []
+    }
+    private let lock = NSLock()
+    private var entries: [String: Entry] = [:]
+
+    func invalidate() {
+        lock.lock()
+        entries.removeAll()
+        lock.unlock()
+    }
+
+    func run(key: String, start: (@escaping (Value) -> Void) -> Void, completion: @escaping (Value) -> Void) {
+        lock.lock()
+        if let entry = entries[key] {
+            entry.callbacks.append(completion)
+            lock.unlock()
+            return
+        }
+        let entry = Entry()
+        entry.callbacks.append(completion)
+        entries[key] = entry
+        lock.unlock()
+
+        start { value in
+            self.lock.lock()
+            if self.entries[key] === entry { self.entries.removeValue(forKey: key) }
+            let callbacks = entry.callbacks
+            entry.callbacks.removeAll()
+            self.lock.unlock()
+            callbacks.forEach { $0(value) }
+        }
+    }
+}
+
 class BackendService {
+    private static let profileReads = PendingRead<Result<ProfileData, Error>>()
+    private static let dashboardReads = PendingRead<Result<DashboardResponse, Error>>()
+    private static let growthReads = PendingRead<(AnalyticsResponse?, Result<WeightEntriesResponse, Error>)>()
+
+    private static func invalidateReads() {
+        profileReads.invalidate()
+        dashboardReads.invalidate()
+        growthReads.invalidate()
+    }
+
+    private static func readKey(_ request: URLRequest) -> String {
+        let cookies = request.url.flatMap { HTTPCookieStorage.shared.cookies(for: $0) } ?? []
+        let cookieHeader = HTTPCookie.requestHeaderFields(with: cookies)["Cookie"] ?? ""
+        let headers = (request.allHTTPHeaderFields ?? [:]).sorted { $0.key < $1.key }
+            .map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
+        // Include credentials, timezone, cookies and local day without retaining a completed response.
+        let day = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        return "\(request.url?.absoluteString ?? "")\n\(headers)\n\(cookieHeader)\n\(day)"
+    }
+
     static var baseURL: URL { AppConfig.current.backendBaseURL }
     static var nativeSessionTokenProvider: () -> String? = {
         KeychainAuthStorage().readBackendSessionToken()
@@ -1364,7 +1421,14 @@ class BackendService {
         observeFailure: ((Int?, Error?) -> Void)? = nil,
         completion: @escaping (Result<T, Error>) -> Void
     ) -> Task<Void, Never> {
-        Task {
+        let isWrite = (urlRequest.httpMethod ?? "GET") != "GET"
+        if isWrite { invalidateReads() }
+        let deliver: (Result<T, Error>) -> Void = { result in
+            if isWrite { invalidateReads() }
+            completion(result)
+        }
+        return Task {
+            defer { if isWrite { invalidateReads() } }
             let path = urlRequest.url?.path ?? ""
             for attempt in 0...1 {
                 if Task.isCancelled { return }
@@ -1373,12 +1437,12 @@ class BackendService {
                     if Task.isCancelled { return }
                     guard let http = response as? HTTPURLResponse else {
                         observeFailure?(nil, nil)
-                        completion(.failure(BackendError.malformedResponse))
+                        deliver(.failure(BackendError.malformedResponse))
                         return
                     }
                     if !(200...299).contains(http.statusCode) {
                         if let recovered = recover?(http.statusCode, data) {
-                            completion(.success(recovered))
+                            deliver(.success(recovered))
                             return
                         }
                         if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, status: http.statusCode) {
@@ -1387,18 +1451,18 @@ class BackendService {
                         }
                         if http.statusCode >= 500 { AppErrorReporter.shared.backendFailure(path: path, status: http.statusCode) }
                         observeFailure?(http.statusCode, nil)
-                        completion(.failure(mapHTTPError(statusCode: http.statusCode, data: data)))
+                        deliver(.failure(mapHTTPError(statusCode: http.statusCode, data: data)))
                         return
                     }
                     guard !data.isEmpty else {
                         observeFailure?(nil, nil)
-                        completion(.failure(BackendError.noData))
+                        deliver(.failure(BackendError.noData))
                         return
                     }
-                    do { completion(.success(try JSONDecoder().decode(T.self, from: data))) }
+                    do { deliver(.success(try JSONDecoder().decode(T.self, from: data))) }
                     catch {
                         observeFailure?(nil, nil)
-                        completion(.failure(BackendError.malformedResponse))
+                        deliver(.failure(BackendError.malformedResponse))
                     }
                     return
                 } catch {
@@ -1409,7 +1473,7 @@ class BackendService {
                     }
                     AppErrorReporter.shared.backendFailure(path: path, status: 0)
                     observeFailure?(nil, error)
-                    completion(.failure(mapTransportError(error)))
+                    deliver(.failure(mapTransportError(error)))
                     return
                 }
             }
@@ -1745,7 +1809,9 @@ class BackendService {
 
     static func fetchDashboard(completion: @escaping (Result<DashboardResponse, Error>) -> Void) {
         guard let urlRequest = request(path: "api/dashboard", method: "GET") else { completion(.failure(BackendError.badURL)); return }
-        perform(urlRequest, completion: completion)
+        dashboardReads.run(key: readKey(urlRequest), start: { done in
+            perform(urlRequest, completion: done)
+        }, completion: completion)
     }
 
     static func fetchGrowthData(completion: @escaping (AnalyticsResponse?, Result<WeightEntriesResponse, Error>) -> Void) {
@@ -1755,17 +1821,19 @@ class BackendService {
             completion(nil, .failure(BackendError.badURL))
             return
         }
-        perform(analyticsRequest) { (result: Result<AnalyticsResponse, Error>) in
-            let analytics = try? result.get()
-            if let history = analytics?.weightHistory {
-                completion(analytics, .success(history))
-                return
+        growthReads.run(key: readKey(analyticsRequest), start: { done in
+            perform(analyticsRequest) { (result: Result<AnalyticsResponse, Error>) in
+                let analytics = try? result.get()
+                if let history = analytics?.weightHistory {
+                    done((analytics, .success(history)))
+                    return
+                }
+                // Older servers and degraded analytics responses omit weight history.
+                perform(fallback) { (weights: Result<WeightEntriesResponse, Error>) in
+                    done((analytics, weights))
+                }
             }
-            // Older servers and degraded analytics responses omit weight history.
-            perform(fallback) { (weights: Result<WeightEntriesResponse, Error>) in
-                completion(analytics, weights)
-            }
-        }
+        }, completion: { completion($0.0, $0.1) })
     }
 
     static func createWeightEntry(weightLbs: Double, date: String? = nil, completion: @escaping (Result<WeightEntry, Error>) -> Void) {
@@ -1786,7 +1854,9 @@ class BackendService {
 
     static func fetchProfile(completion: @escaping (Result<ProfileData, Error>) -> Void) {
         guard let urlRequest = request(path: "api/profile", method: "GET") else { completion(.failure(BackendError.badURL)); return }
-        perform(urlRequest, completion: completion)
+        profileReads.run(key: readKey(urlRequest), start: { done in
+            perform(urlRequest, completion: done)
+        }, completion: completion)
     }
 
     static func sendUsageEvents(_ payload: UsageEventBatch) async -> Bool {
