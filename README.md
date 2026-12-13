@@ -24,7 +24,7 @@ This independent software engineering project combines **Next.js, React, TypeScr
 
 An internal fixed branded-food benchmark improved from **3/25 to 21/25 passing cases**. A separately recorded **offline test benchmark passed 1,000/1,000 cases** on its documented run. These metrics describe internal tests, **not 100% real-world nutrition accuracy**.
 
-For deeper implementation details, see [Food Intelligence architecture](docs/food-intelligence/ARCHITECTURE.md), [food resolution pipeline](docs/FOOD_RESOLUTION_PIPELINE.md), [benchmark record](docs/benchmarks/nutrition-accuracy-baseline.md), and [release checklist](docs/RELEASE_CHECKLIST.md).
+For deeper implementation details, see the [architecture map](docs/architecture.md), [decision records](docs/decisions/README.md), [Food Intelligence architecture](docs/food-intelligence/ARCHITECTURE.md), [food resolution pipeline](docs/FOOD_RESOLUTION_PIPELINE.md), [benchmark record](docs/benchmarks/nutrition-accuracy-baseline.md), and [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Product screenshots
 
