@@ -9,7 +9,7 @@ import { finalizeParsedResponse, inferMealType } from '@/lib/ai/orchestrate';
 import { hydrateParsedMealWithProviders } from '@/lib/nutrition/nutritionLookup';
 import { resolveNutritionEstimate, type NutritionLabelInput } from '@/lib/nutrition/resolver';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
-import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { measuredCompletion } from '@/lib/observability/openai';
 

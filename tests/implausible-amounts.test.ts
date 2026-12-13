@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
+import { askToCheckLargeAmounts as flagImplausibleAmounts } from '@/lib/nutrition/trust/finalize';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { sumNutrition } from '@/lib/nutrition';
 

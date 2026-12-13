@@ -27,6 +27,11 @@ export function getOpenAIMealModel(env: RuntimeEnv = process.env) {
 
 // The parser is what splits a meal into foods. When it times out the app falls back to a much weaker parse,
 // so give it room: a live run of 141 meals timed out a third of the time at 4.5s.
+/** Food search's own model, falling back to the meal model. */
+export function getFoodSearchModel(env: RuntimeEnv = process.env) {
+  return readNonEmpty(env, 'OPENAI_FOOD_SEARCH_MODEL') ?? getOpenAIMealModel(env).name;
+}
+
 export function getOpenAIFoodIntelligenceTimeoutMs(env: RuntimeEnv = process.env) {
   const raw = Number(readNonEmpty(env, 'OPENAI_FOOD_INTELLIGENCE_TIMEOUT_MS'));
   return Number.isFinite(raw) && raw > 0 ? raw : 12_000;
@@ -47,7 +52,7 @@ export type FoodPipelineEnvironmentStatus = {
   nodeEnv: string;
   openaiApiKey: { present: boolean; nonEmpty: boolean };
   openaiMealModel: { present: boolean; configured: boolean; name: string };
-  usdaApiKey: { present: boolean; nonEmpty: boolean; variable: 'USDA_FDC_API_KEY' | 'FDC_API_KEY' | null };
+  usdaApiKey: { present: boolean; nonEmpty: boolean; variable: 'USDA_FDC_API_KEY' | null };
   nutritionixAppId: { present: boolean; nonEmpty: boolean };
   nutritionixApiKey: { present: boolean; nonEmpty: boolean };
   fatSecretClientId: { present: boolean; nonEmpty: boolean };
@@ -61,7 +66,6 @@ export function getFoodPipelineEnvironmentStatus(env: RuntimeEnv = process.env):
   const openaiApiKey = readNonEmpty(env, 'OPENAI_API_KEY');
   const configuredModel = readNonEmpty(env, 'OPENAI_MEAL_MODEL');
   const usdaApiKey = readNonEmpty(env, 'USDA_FDC_API_KEY');
-  const compatibilityUsdaApiKey = readNonEmpty(env, 'FDC_API_KEY');
   const nutritionixAppId = readNonEmpty(env, 'NUTRITIONIX_APP_ID');
   const nutritionixApiKey = readNonEmpty(env, 'NUTRITIONIX_API_KEY');
   const fatSecret = getFatSecretConfiguration(env);
@@ -76,9 +80,9 @@ export function getFoodPipelineEnvironmentStatus(env: RuntimeEnv = process.env):
       name: configuredModel ?? DEFAULT_MEAL_MODEL,
     },
     usdaApiKey: {
-      present: usdaApiKey !== null || compatibilityUsdaApiKey !== null,
-      nonEmpty: usdaApiKey !== null || compatibilityUsdaApiKey !== null,
-      variable: usdaApiKey !== null ? 'USDA_FDC_API_KEY' : compatibilityUsdaApiKey !== null ? 'FDC_API_KEY' : null,
+      present: usdaApiKey !== null,
+      nonEmpty: usdaApiKey !== null,
+      variable: usdaApiKey !== null ? 'USDA_FDC_API_KEY' : null,
     },
     nutritionixAppId: { present: nutritionixAppId !== null, nonEmpty: nutritionixAppId !== null },
     nutritionixApiKey: { present: nutritionixApiKey !== null, nonEmpty: nutritionixApiKey !== null },

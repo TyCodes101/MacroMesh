@@ -20,6 +20,7 @@ import { brandConflict, foodIdentityViolations, identityReviewReason, type Ident
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { getFoodSearchModel } from '@/lib/ai/runtimeConfig';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -923,7 +924,7 @@ export async function defaultResolveQuery(input: { rawQuery: string }) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
 
-  const model = process.env.OPENAI_FOOD_SEARCH_MODEL ?? process.env.OPENAI_MEAL_MODEL ?? 'gpt-4.1-mini';
+  const model = getFoodSearchModel();
   logFoodSearchDebug('resolver invoked', { model });
   const client = new OpenAI({ apiKey, timeout: foodSearchAiTimeoutMs(), maxRetries: 0 });
   const completion = await client.chat.completions.create({

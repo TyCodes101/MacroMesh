@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getFoodPipelineEnvironmentStatus,
+  getFoodSearchModel,
   getOpenAIMealModel,
   getServerOpenAIApiKey,
   isMockMealParserAllowed,
@@ -24,7 +25,6 @@ describe('food pipeline runtime policy', () => {
       OPENAI_API_KEY: '   ',
       OPENAI_MEAL_MODEL: '  ',
       USDA_FDC_API_KEY: '',
-      FDC_API_KEY: '  ',
       NUTRITIONIX_APP_ID: '\t',
       NUTRITIONIX_API_KEY: undefined,
       FATSECRET_CLIENT_ID: ' ',
@@ -77,6 +77,9 @@ describe('food pipeline runtime policy', () => {
   it('reads the model and API key dynamically from the supplied environment', () => {
     expect(getOpenAIMealModel({ OPENAI_MEAL_MODEL: 'gpt-dynamic' })).toMatchObject({ name: 'gpt-dynamic', configured: true });
     expect(getOpenAIMealModel({})).toMatchObject({ name: 'gpt-4.1-mini', configured: false });
+    expect(getFoodSearchModel({ OPENAI_FOOD_SEARCH_MODEL: 'gpt-search', OPENAI_MEAL_MODEL: 'gpt-meal' })).toBe('gpt-search');
+    expect(getFoodSearchModel({ OPENAI_FOOD_SEARCH_MODEL: ' ', OPENAI_MEAL_MODEL: 'gpt-meal' })).toBe('gpt-meal');
+    expect(getFoodSearchModel({})).toBe('gpt-4.1-mini');
     expect(getServerOpenAIApiKey({ OPENAI_API_KEY: '  key  ' })).toBe('key');
     expect(getServerOpenAIApiKey({ OPENAI_API_KEY: ' ' })).toBeNull();
   });
@@ -101,7 +104,6 @@ describe('nutrition provider availability', () => {
 
   it('reports USDA as not configured without using DEMO_KEY', async () => {
     vi.stubEnv('USDA_FDC_API_KEY', '');
-    vi.stubEnv('FDC_API_KEY', '');
     const fetchMock = vi.spyOn(globalThis, 'fetch');
 
     expect(usdaProvider.getStatus?.()).toMatchObject({ configured: false, reason: 'usda_not_configured' });
