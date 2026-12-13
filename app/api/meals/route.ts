@@ -3,6 +3,7 @@ import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
 import { z } from 'zod';
+import { foodMatchTypes } from '@/lib/ai/types';
 
 import { isValidLogDateInput } from '@/lib/date';
 
@@ -58,7 +59,7 @@ const parsedItemSchema = z.object({
   source_type: z.enum(['OFFICIAL_RESTAURANT', 'GENERIC_REFERENCE', 'AI_ESTIMATE']).nullable().optional(),
   source_name: z.string().nullable().optional(),
   confidence_label: z.preprocess((value) => (value == null ? value : normalizeNutritionVerificationLabel(value)), z.enum(nutritionVerificationLabels).nullable()).optional(),
-  match_type: z.enum(['exact_branded', 'exact_restaurant', 'fuzzy_branded', 'fuzzy_restaurant', 'verified_database', 'generic_estimate', 'ai_estimate', 'unknown']).nullable().optional(),
+  match_type: z.enum(foodMatchTypes).nullable().optional(),
   matched_query: z.string().nullable().optional(),
   original_user_text: z.string().nullable().optional(),
   provider_used: z.string().nullable().optional(),
@@ -173,6 +174,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ meal: mapMealForNative(meal), dashboard });
   } catch (error) {
     if (error instanceof ApiRequestParseError) {
+      // A rejected save used to leave no trace in the logs. Record which fields failed, never their values.
+      if (error.details instanceof z.ZodError) {
+        console.warn('[db] meal.save.invalid', {
+          traceId,
+          fields: [...new Set(error.details.issues.map((issue) => issue.path.map(String).map((part) => (/^\d+$/.test(part) ? '#' : part)).join('.')))].slice(0, 10),
+        });
+      }
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
 

@@ -312,8 +312,6 @@ struct LogChatView: View {
 
     @State private var reviewItems: [MealItem] = []
     @State private var showReviewCard = false
-    @State private var showSaveRecipe = false
-    @State private var recipeServings = "1"
     @State private var isSavingRecipe = false
     @State private var recipeStatus: String?
     @State private var isSavingMeal = false
@@ -373,10 +371,8 @@ struct LogChatView: View {
                                     .onChange(of: reviewItems) { _, nextItems in
                                         syncActiveMealItems(nextItems)
                                     }
-                                Button("Save as my meal") {
-                                    recipeServings = "1"
-                                    showSaveRecipe = true
-                                }
+                                // Saves straight to Favorites as one serving. No servings prompt (Tyler, 2026-12-13).
+                                Button(isSavingRecipe ? "Adding to Favorites…" : "Add to Favorites", action: saveRecipe)
                                 .buttonStyle(SecondaryCTAButtonStyle())
                                 .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
                                 if let recipeStatus {
@@ -492,14 +488,6 @@ struct LogChatView: View {
                     FoodReportSheet(mealID: mealID, items: meal.items) { foodReportMeal = nil }
                         .presentationDetents([.medium, .large])
                 }
-            }
-            .alert("Save as my meal", isPresented: $showSaveRecipe) {
-                TextField("Number of servings", text: $recipeServings)
-                    .keyboardType(.numberPad)
-                Button("Save per serving", action: saveRecipe)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("How many servings does the full meal make? One serving will be saved for next time.")
             }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
@@ -1000,18 +988,14 @@ struct LogChatView: View {
     }
 
     private func saveRecipe() {
-        guard let servings = Int(recipeServings), (1...100).contains(servings) else {
-            recipeStatus = "Enter a number of servings from 1 to 100."
-            return
-        }
-        guard !reviewItems.isEmpty else { return }
+        guard !isSavingRecipe, !reviewItems.isEmpty else { return }
         let request = FavoriteMealRequest(
             reusable_meal_id: nil,
             meal_type: selectedMealType,
             confidence_score: assistantState.confidenceScore,
             raw_text: assistantState.currentMealText ?? reviewItems.map(\.name).joined(separator: ", "),
             items: reviewItems.map { $0.asMealRequestItem() },
-            servings: servings
+            servings: 1
         )
         isSavingRecipe = true
         recipeStatus = nil
@@ -1020,7 +1004,7 @@ struct LogChatView: View {
                 isSavingRecipe = false
                 switch result {
                 case .success:
-                    recipeStatus = "Saved one serving in Favorites."
+                    recipeStatus = "Added to Favorites."
                     loadReusableMeals()
                 case .failure:
                     recipeStatus = "Couldn’t save that meal. Try again."
