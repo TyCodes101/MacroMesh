@@ -38,6 +38,8 @@ final class DesignTourUITests: XCTestCase {
 
         let review = app.staticTexts["Review meal"]
         reveal(review, in: app)
+        XCTAssertEqual(review.label, "About 560 calories.")
+        XCTAssertTrue(app.buttons["Meal type"].exists)
         capture(app, "05-review-mixed-sources")
         let save = app.buttons["Save meal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))

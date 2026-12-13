@@ -346,6 +346,13 @@ struct LogChatView: View {
         self.onMealSaved = onMealSaved
     }
 
+    // Keep the transcript intact for follow-ups, but show the latest answer with its estimate.
+    private var reviewReplyIndex: Int? {
+        guard showReviewCard, !isLoading, !reviewItems.isEmpty,
+              let index = messages.indices.last, messages[index].role == "assistant" else { return nil }
+        return index
+    }
+
     var body: some View {
         NavigationView {
             ZStack {
@@ -359,22 +366,27 @@ struct LogChatView: View {
                                 NutritionDisclaimerView()
                             }
                             ForEach(Array(messages.enumerated()), id: \.offset) { index, msg in
-                                ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
-                                    .id(index)
+                                if index != reviewReplyIndex {
+                                    ChatBubble(role: msg.role, text: replyPreviews[index] ?? msg.text)
+                                        .id(index)
+                                }
                             }
                             if isLoading {
                                 AssistantTypingCard()
                                     .id(typingAnchorID)
                             }
                             if showReviewCard {
-                                MealReviewCard(items: $reviewItems, onFindExact: { swapTarget = $0 })
+                                MealReviewCard(
+                                    items: $reviewItems,
+                                    onFindExact: { swapTarget = $0 },
+                                    reply: reviewReplyIndex.map { replyPreviews[$0] ?? messages[$0].text }
+                                )
                                     .disabled(isSavingMeal || isLoading)
                                     .id(reviewCardAnchorID)
                                     .onChange(of: reviewItems) { _, nextItems in
                                         syncActiveMealItems(nextItems)
                                     }
                                 HStack {
-                                    mealPicker
                                     Spacer(minLength: 4)
                                     Button("Save as my meal") {
                                         recipeServings = "1"
@@ -443,6 +455,7 @@ struct LogChatView: View {
                         Button("Done") { mealInputFocused = false }
                     }
                 } else if showReviewCard && !isLoading {
+                    ToolbarItem(placement: .principal) { mealPicker }
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", action: discardActiveMeal)
                             .disabled(isSavingMeal)
@@ -630,13 +643,13 @@ struct LogChatView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text("What did you have?")
-                    .font(.system(.title2, design: .serif, weight: .semibold))
+                    .font(.title.weight(.semibold))
                     .foregroundStyle(MacroMeshTokens.accent)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if dynamicTypeSize < .xxLarge {
-                    CitrusMark().scaleEffect(0.52).frame(width: 44, height: 44)
+                    CitrusMark().scaleEffect(0.6).frame(width: 50, height: 50)
                 }
             }
             if sessionStore.state.isPreparingSession {
@@ -702,7 +715,7 @@ struct LogChatView: View {
                     .buttonStyle(PrimaryCTAButtonStyle())
             } else {
                 TextField(
-                    logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : (showReviewCard ? "Add or change something…" : "Describe what you ate"),
+                    logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : (showReviewCard ? "Tell me what to change" : "Describe what you ate"),
                     text: $inputText
                 )
                     .textFieldStyle(.plain)
@@ -728,7 +741,7 @@ struct LogChatView: View {
                 .accessibilityLabel("Send meal description")
             }
         }
-        .padding(4)
+        .padding(6)
         .background { composerSurface }
         .padding(.horizontal, MacroMeshTokens.Space.xs)
         .padding(.vertical, MacroMeshTokens.Space.xxs)
@@ -1156,7 +1169,8 @@ struct LogChatView: View {
     }
 
     private enum ScrollTarget: Equatable {
-        case typing, saveFailure, review, failure
+        case typing, saveFailure, failure
+        case review(Int)
         case reply(Int), end(Int)
     }
 
@@ -1165,8 +1179,8 @@ struct LogChatView: View {
         if showReviewCard && saveError != nil { return .saveFailure }
         if error != nil { return .failure }
         if showReviewCard {
-            if let index = messages.indices.last { return .reply(index) }
-            return .review
+            if reviewReplyIndex == nil, let index = messages.indices.last { return .reply(index) }
+            return .review(messages.count)
         }
         return .end(messages.count)
     }
