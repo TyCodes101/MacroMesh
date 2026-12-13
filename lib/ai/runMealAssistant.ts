@@ -5428,6 +5428,14 @@ async function resolveFoodTextForMealMutation(args: {
   );
 }
 
+// "a protein bar" -> "it was quest cookies and cream" names the bar's brand and flavor, not a new
+// kind of food: carry the target's kind word so the brand's bar is found instead of a free estimate.
+function withTargetKind(foodText: string, target: ParsedFoodItem) {
+  const kind = target.food_name.toLowerCase().match(/\b(bar|shake|chips|yogurt)s?$/)?.[1];
+  if (!kind || new RegExp(`\\b${kind}s?\\b`, 'i').test(foodText)) return foodText;
+  return `${foodText} ${kind}`;
+}
+
 function preserveFrySizeCorrectionLabel(items: ParsedFoodItem[], message: string, targetItem: ParsedFoodItem | null) {
   if (!targetItem || !/\bfr(?:y|ies)\b/i.test(targetItem.food_name) || !/\bmedium\b/i.test(message) || !/\blarge\b/i.test(message)) {
     return items;
@@ -6057,7 +6065,7 @@ async function buildAdaptiveMealMutationReply(
 
     const keepAmount = !correctionFoodReplacement.statedAmount;
     const replacementItems = matchSwapAmount(await resolveFoodTextForMealMutation({
-      foodText: correctionFoodReplacement.foodText,
+      foodText: keepAmount ? withTargetKind(correctionFoodReplacement.foodText, targetItem) : correctionFoodReplacement.foodText,
       state: input.state,
       resolveItemNutrition,
       action: 'replace',

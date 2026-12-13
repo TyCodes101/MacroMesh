@@ -1,12 +1,14 @@
+import variants from '@/data/snack-variants.json';
+
 // Keep a fuzzy catalog hit from silently changing the package, flavor or product.
-const snackBrand = /^(?:butterfinger|twix|jolly rancher|warheads?|snickers|reese s|reeses|m m s|doritos|lay s|lays|fritos|cheetos|popcorners|smartfood|kettle brand|oreo|nutter butter|famous amos|tate s|grandma s|ritz|cheez it|quest|barebells|clif|rxbar|kind dark|pure protein|david|nature valley|little debbie)\b/;
-const families = [
-  { brand: /\bwarheads?\b/, option: /\b(soda|cubes|jelly beans|hard candy)\b/ },
-  { brand: /\bsnickers\b/, option: /\b(protein|fun size|almond|king size|mini)\b/ },
-  { brand: /\breese s\b|\breeses\b/, option: /\b(pieces|cups?)\b/ },
-  { brand: /\bdoritos\b/, option: /\b(cool ranch|nacho cheese|spicy sweet chili|flamin hot|salsa verde)\b/ },
-  { brand: /\boreo[s]?\b/, option: /\b(double stuf+|golden|thins|mega stuf+|mini)\b/ },
-];
+// The vocabulary lives in data/snack-variants.json so new products need no code change.
+const words = (list: string[]) => list.join('|');
+const snackBrand = new RegExp(`^(?:${words(variants.guardedBrands)})\\b`);
+const families = variants.families.map(family => ({
+  brand: new RegExp(family.brand.map(word => `\\b${word}\\b`).join('|')),
+  option: new RegExp(`\\b(${words(family.variants)})\\b`),
+  choices: family.choices,
+}));
 
 function clean(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -45,13 +47,5 @@ export function countedCandy(text: string, count: (word: string) => number) {
 }
 
 export function snackChoices(phrase: string) {
-  const pairs = [
-    ['Warheads hard candy', 'Warheads soda'],
-    ['Snickers', 'Snickers protein bar'],
-    ["Reese's Cups", "Reese's Pieces"],
-    ['Doritos Nacho Cheese', 'Doritos Cool Ranch'],
-    ['Oreo', 'Oreo Double Stuf'],
-  ];
-  const index = families.findIndex(({ brand }) => brand.test(clean(phrase)));
-  return pairs[index];
+  return families.find(({ brand }) => brand.test(clean(phrase)))?.choices;
 }
