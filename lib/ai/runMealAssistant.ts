@@ -1,4 +1,4 @@
-import { portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
+import { revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
@@ -9723,7 +9723,12 @@ export async function runMealAssistant(
   }
 
   function measuredFollowUp() {
-    if (state.saved || state.editingMealId || state.currentMealItems.length > 1 || mixedIntent.followUpMessage) return null;
+    if (state.saved || state.editingMealId || mixedIntent.followUpMessage) return null;
+    const revised = !state.pendingClarification && revisePortion(state.currentMealItems, rawInput.message);
+    if (revised) return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput, state, items: revised, context, intent: 'clarification_answer',
+    }), workingInput, context);
+    if (state.currentMealItems.length > 1) return null;
     const current = state.currentMealItems[0];
     const previous = current?.food_name ?? state.previousUserMessage ?? '';
     // Keep database-backed corrections on their existing resolver path.
@@ -10245,6 +10250,17 @@ export async function runMealAssistant(
     const text = message.trim().replace(/\boj\b/gi, 'orange juice')
       .replace(/\bcold brew (?:with )?no sweetener\b/gi, 'unsweetened cold brew')
       .replace(/\b(?:a )?bowl of (cap'? ?n crunch(?: cereal)?),?\s+(\d+(?:\.\d+)? cups?) (?:with )?no milk\b/gi, '$2 $1');
+    // A complete reference for a customized restaurant order can carry the
+    // exclusion itself. Never drop a negation to get a match.
+    if (!state.pendingClarification && !state.editingMealId && !mixedIntent.followUpMessage &&
+        !state.currentMealItems.length && /\b(?:without|no|hold the)\b/i.test(text)) {
+      const order = measuredItem(text, true);
+      if (order?.source_name?.startsWith('USDA FoodData Central SR Legacy')) {
+        return finalizeResponse(buildDirectFoodEstimateResponse({
+          input: statefulWorkingInput, state, items: [order], context, intent: 'new_food_item',
+        }), workingInput, context);
+      }
+    }
     if (state.pendingClarification || state.editingMealId || mixedIntent.followUpMessage ||
         /[?]|\b(?:instead|without|remove|replace|change|actually|save|delete|not|skip|minus|no|should|could|would|how|what|can i|did i|compare|versus|or)\b/i.test(text)) return null;
     const active = state.currentMealItems.length > 0;
@@ -10260,11 +10276,12 @@ export async function runMealAssistant(
           'Roughly how much did you have, in cups, pieces or grams?'), workingInput, context);
       }
     }
-    const addition = /^(?:(?:also )?add|oh and|and|plus|also)\s+/i;
+    const addition = /^(?:also had|(?:also )?add|oh and|and|plus|also)\s+/i;
     const append = active ? addition.test(text) : /^(?:also )?add\s+/i.test(text);
     if (active && (!append || state.saved)) return null;
-    const mealPrefix = /^(?:(?:for (?:breakfast|lunch|dinner) )?(?:i )?(?:had|ate)|(?:breakfast|lunch|dinner)(?: was|:)|log)\s+/i;
-    const { main, sides } = measuredSides(text.replace(append ? addition : mealPrefix, ''));
+    const mealPrefix = /^(?:(?:for (?:breakfast|lunch|dinner) )?(?:i )?(?:had|ate)|(?:breakfast|lunch|dinner)(?: was|:)|for (?:lunch|dinner|breakfast)|my snack was|log)\s+/i;
+    const mealText = text.replace(append ? addition : mealPrefix, '');
+    const { main, sides } = measuredSides(mealText);
     const exact = measuredItem(main, !sides.length && !append);
     const correction = !exact && !active && !sides.length ? correctedPortion(main) : null;
     const reference = exact ?? correction;
@@ -10274,9 +10291,9 @@ export async function runMealAssistant(
       const measured = /(?:^|\s|\d)(?:g|grams?|oz|ounces?|cups?|c|tbsp|tsp|tablespoons?|teaspoons?|dozen|count|piece|pc|cans?|bottles?)\b/i.test(main);
       const counted = /^(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\s/i.test(main)
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
-      const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
+      const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffins?|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
       const explicitMenu = reference?.sourceId?.startsWith('menu-');
-      const namedServing = /\b(?:strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
+      const namedServing = /\b(?:brazil nuts?|filet-o-fish|sausage mcmuffin|whopper with cheese|croissan'?wich|burrito supreme|plain hamburger|strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
       if (!measured && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
     }
     if (!reference && (!main || !sides.length || active)) return null;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { finalizeFoodItem } from '@/lib/nutrition/trust/finalize';
 import { modifierMiss, restaurantItemMiss, sizeMiss, statedCountMiss } from '@/lib/nutrition/trust/restaurantIdentity';
 import { fallbackNamesOtherFood } from '@/lib/nutrition/fallbackIdentity';
 import { detectKnownFoodEstimates } from '@/lib/nutrition/knownFoodFallback';
@@ -136,5 +137,21 @@ describe('fries sizes and chains', () => {
 
   it('counts "fries" as naming a fry record', () => {
     expect(restaurantItemMiss("McDonald's large fry", 'large fries from mcdonalds')).toBe(false);
+  });
+});
+
+describe('customizations that are missing from a standard restaurant record', () => {
+  it.each([
+    ["McDonald's Big Mac", 'a Big Mac without Big Mac sauce'],
+    ["McDonald's McChicken", 'McChicken, hold the mayo'],
+    ['Burger King Whopper', 'a Whopper with cheese'],
+    ['Burger King Whopper', 'Whopper with extra bacon'],
+    ["McDonald's Big Mac", 'Big Mac no pickles'],
+  ])('demotes %s for "%s" even when the match used a plain alias', (food_name, message) => {
+    const item = { ...createQaItem({ food_name, calories: 400, protein: 25, fat: 20, carbs: 30 }),
+      source_type: 'OFFICIAL_RESTAURANT', confidence_label: 'Verified', is_trusted: true } as const;
+    expect(finalizeFoodItem(item, food_name, message)).toMatchObject({
+      confidence_label: 'Needs Review', is_trusted: false, review_status: 'required',
+    });
   });
 });
