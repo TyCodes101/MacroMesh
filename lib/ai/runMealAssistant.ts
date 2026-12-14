@@ -3019,6 +3019,8 @@ function scaleSelectedItemToServing(item: ParsedFoodItem, nextQuantity: number, 
 }
 
 function findIdentityServingEdit(message: string, items: ParsedFoodItem[]) {
+  // "Also add ground beef" is not a serving edit to ground turkey.
+  if (/^(?:also\s+)?add\s+/i.test(message.trim())) return null;
   const serving = parseExplicitServingMention(message);
   if (!serving || !items.length) return null;
   const messageText = normalizeFoodText(message);
@@ -10218,7 +10220,9 @@ export async function runMealAssistant(
       const counted = /^(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\s/i.test(main)
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
       const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
-      if (!measured && !counted && !specialty) return null;
+      const explicitMenu = reference?.sourceId?.startsWith('menu-');
+      const namedServing = /\b(?:kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
+      if (!measured && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
     }
     if (!reference && (!main || !sides.length || active)) return null;
     const primary = reference ? [reference] : detectKnownFoodEstimatesWithTrustedRestaurantFallback(main, state.mealType);

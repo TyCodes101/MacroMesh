@@ -57,6 +57,14 @@ All 580 changed cases went from incomplete or off to in range. Remaining misses 
 
 The expanded portion file adds 55 SR Legacy records to the initial 83. Source ids refer to the USDA archive above. Some SR rows lack sugar or fiber data, which the numeric fallback represents as zero. Assumptions for packaged products use the [Maruchan chicken label](https://maruchan.com/products/ramen/chicken-flavor) and [Canadian White Claw Black Cherry label](https://ca.whiteclaw.com/products/black-cherry/). These are estimates when the product, region or serving is inferred.
 
+## Restaurant and packaged portions after #156
+
+Against 1e03255, the unchanged 5,000-case stress panel went from 4,561 in range, 202 incomplete and 237 off target to 5,000 in range as estimates. Both runs had zero confidently wrong conversations. The 439 improvements include 208 restaurant orders, 198 branded foods, 28 slang cases and five measured servings. Run the PowerShell command above to check all 6,251 turns. The optional stress run now fails on any incomplete or out-of-range outcome.
+
+The separate original 1,000 conversations improved from 194 incomplete and 137 off target to 167 and 98 respectively. The 100 global cases stayed in range. These tests use the offline route with fixed mocks, repeated food combinations and calorie tolerances. They do not establish exact nutrition or accuracy on unseen meals.
+
+See [menu portion sources](../../data/menu-portions.json) for serving descriptions, dates and links. Estimated restaurant references include secondary listings. Flavor comparisons and pack defaults carry an assumption and stay Estimated. A hot tall or venti macchiato scales from the 16 fl oz grande reference, so syrup and milk ratios can differ from the actual recipe.
+
 ## Runtime sample
 
 Pipe matching Vercel JSONL windows to the summarizer in a linked project. Never save raw production logs to a fixture. Use the same time bounds for both queries.
