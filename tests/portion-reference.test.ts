@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredItem, measuredSides, portionReference } from '@/lib/nutrition/portionReference';
 
 it.each([
@@ -73,4 +74,31 @@ it.each([
   ['whole pack of Maruchan chicken ramen', 1, 380],
 ] as const)('uses one scaling factor for %s', (text, quantity, calories) => {
   expect(measuredItem(text)).toMatchObject({ quantity, calories, confidence_label: 'Estimated', is_trusted: false });
+});
+
+it.each([
+  ['one plain baegl', 'one plain bagel'],
+  ['2 oz roasted cashhews', '2 oz roasted cashews'],
+  ['4 oz of 93/7 ground trkey', '4 oz of 93/7 ground turkey'],
+  ['three slces of bacon', 'three slices of bacon'],
+] as const)('discloses a single spelling repair and preserves the portion for %s', (text, corrected) => {
+  const expected = measuredItem(corrected);
+  expect(expected).toBeTruthy();
+  expect(correctedPortion(text)).toMatchObject({
+    original_user_text: text, userTextSpan: text, notes: expect.stringContaining(corrected),
+    normalizedGrams: expected?.normalizedGrams, calories: expected?.calories,
+    confidence_label: 'Estimated', is_trusted: false,
+  });
+});
+
+it.each(['2 slices of bacon', '2 slces of bcon', 'whole wheat baegl with unknown filling',
+  '3 silk', 'two vanilla almod drinks', '0 oz roasted cashhews'])(
+  'does not infer an unsupported correction for %s', text => expect(correctedPortion(text)).toBeNull(),
+);
+
+it('keeps the pack volume separate from a count and preserves mixed numbers', () => {
+  const { sides } = measuredSides('one apple with one and a half cups cooked brown rice, 20 oz gatorade');
+  expect(sides.map(item => item.quantity)).toEqual([1.5, 1]);
+  expect(sides[1]).toMatchObject({ calories: 140, confidence_label: 'Estimated' });
+  expect(measuredSides('unknown sandwich with 2 eggs').sides).toEqual([]);
 });

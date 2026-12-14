@@ -40,6 +40,9 @@ vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), 
 type Item = { food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_type?: string; source_name?: string; review_status?: string };
 
 it.each([
+  ['dinner: 2 navel oranges with 20 oz gatorade', /gatorade/i, 140],
+  ['one cup of mango chunks and 2 oz roasted cashews', /mango/i, 99],
+  ['had \u{1F34A}\u{1F34A} for breakfast', /orange/i, 123],
   ['grabbed chickfila sandwich, plus a piece of whole wheat toast', /sandwich/i, 420],
   ['3 tablespoons peanut butter + half a cup of plain nonfat greek yogurt', /peanut butter/i, 287],
   ['chipotle burrito bowl with carnitas, white rice and lettuce + 200g of skinless chicken breast', /chipotle/i, 425],
