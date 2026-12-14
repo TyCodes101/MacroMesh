@@ -45,6 +45,9 @@ function cleanText(message: string) {
     .toLowerCase()
     .replace(/[’'`]/g, '')
     .replace(/&/g, ' and ')
+    // Keep explicit second servings separate before punctuation is stripped.
+    // The splitter requires another amount, so product names stay intact.
+    .replace(/\+/g, ' plus ')
     .replace(/[^a-z0-9.,\s-]+/g, ' ')
     .replace(/(\d)\s*-\s*(?=[a-z])/g, '$1 ')
     // "1 and a half cups" -> "1.5 cups"; "a half cup" / "a quarter cup" -> "0.5 cup" / "0.25 cup".

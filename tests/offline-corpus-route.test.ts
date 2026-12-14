@@ -99,7 +99,7 @@ const panels = process.env.MM_GENERAL === '1' ? ['general']
   : process.env.MM_FRESH === '1' ? ['fresh']
   : process.env.MM_GLOBAL === '1' ? ['global']
   : process.env.MM_STRESS === '1' ? ['stress']
-  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global', 'fresh', 'general', 'confirmation', 'independent', 'variants'];
+  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global', 'fresh', 'general', 'confirmation', 'independent', 'variants', 'menu-review'];
 
 it.each(panels)('route-level offline corpus meets its %s baseline', async panel => {
   vi.stubEnv('OPENAI_API_KEY', '');
@@ -109,8 +109,8 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
     const results = [];
     const stress = panel === 'stress';
     const globalPanel = panel === 'global';
-    const fixtures = ['fresh-meal-holdout', 'meal-generalization', 'meal-confirmation', 'meal-independent', 'meal-variants'];
-    const index = ['fresh', 'general', 'confirmation', 'independent', 'variants'].indexOf(panel);
+    const fixtures = ['fresh-meal-holdout', 'meal-generalization', 'meal-confirmation', 'meal-independent', 'meal-variants', 'meal-menu-review'];
+    const index = ['fresh', 'general', 'confirmation', 'independent', 'variants', 'menu-review'].indexOf(panel);
     const fresh = index >= 0;
     const loadPanel = (file: string) => JSON.parse(readFileSync(new URL('./fixtures/' + file + '.json', import.meta.url), 'utf8')) as typeof chatConversations;
     const conversations = fresh
@@ -155,6 +155,22 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
       for (const file of fixtures.slice(0, index)) {
         const previous = loadPanel(file);
         for (const c of previous) known.add(key(c.turns[0].text));
+      }
+      if (panel === 'menu-review') {
+        for (const [id, dish, calories] of [
+          ['F076', /classic single hamburger.*cheese/i, 522],
+          ['F088', /homestyle chicken/i, 492],
+          ['F098', /mcflurry.*oreo/i, 556],
+        ] as const) {
+          const items = results.find(r => r.id === id)?.turns[0]?.items;
+          expect.soft(items, id).toEqual([[expect.stringMatching(dish), 1, expect.any(String), calories,
+            'Estimated', 'GENERIC_REFERENCE', expect.stringContaining('USDA'), undefined]]);
+        }
+        for (const id of ['F026', 'F031', 'F036', 'F041', 'F046']) {
+          const items = results.find(r => r.id === id)?.turns[0]?.items;
+          expect.soft(items?.map(i => i[4]), id).toEqual(['Estimated', 'Estimated']);
+          expect.soft(items?.some(i => i[7] === 'required'), id).toBe(false);
+        }
       }
       if (panel === 'variants') {
         // The broad calorie grader accepts any pizza for E099. Check the

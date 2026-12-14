@@ -275,6 +275,10 @@ export function variantMiss(recordName: string, said: string, catalogId?: string
     const size = part.match(/\b(single|double|triple|quadruple)\s+(?:(?:bacon|classic|cheese) )?(?:cheeseburger|hamburger|burger|whopper|quarter pounder)s?\b/);
     if (size && !record.includes(' ' + size[1] + ' ')) return true;
   }
+  if (/\bchicken (?:fillet )?sandwich\b/.test(record)) {
+    const style = part.match(/\b(homestyle|spicy|grilled) chicken (?:fillet )?sandwich(?:es)?\b/);
+    if (style && !record.includes(' ' + style[1] + ' ')) return true;
+  }
   if (/\b(?:sundae|mcflurry|shake|ice cream)\b/.test(record)) {
     for (const flavor of part.match(/\b(?:oreo|strawberry|chocolate|vanilla|caramel|fudge|mint|banana)\b/g) ?? []) {
       if (!record.includes(' ' + flavor + ' ')) return true;
