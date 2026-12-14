@@ -1,3 +1,5 @@
+import { computeAmount } from './ir/amountMath';
+import { emptyIrItem, field } from './ir/mealIr';
 import { menuPortion } from './menuPortion';
 import { crunchwrapReference } from './restaurantPortions';
 import { detectKnownFoodEstimates, extractCommonServings } from './knownFoodFallback';
@@ -29,13 +31,21 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
     return extractCommonServings(canonical, text).items[0] ?? null;
   }
   const size = food.match(/^(small|medium|large) (.+)$/);
-  const row = portions.find(entry => entry.pattern.test(food) ||
-    (size && Object.hasOwn(entry.grams, size[1]) && entry.pattern.test(size[2])));
+  const simple = food.replace(/^(?:raw|fresh|uncooked) /, '').replace(/ (?:slices|segments|sections|cubes|sticks)$/, '');
+  const cut = measure && /^(?:g|grams?|oz|ounces?)$/.test(measure[1]) ? food.replace(/^(?:grated|shredded|sliced|diced|chopped) /, '') : food;
+  const footlong = /^subway 12 inch /.test(food) && !measure;
+  const lookup = footlong ? food.replace('12 inch', '6 inch') : food;
+  const row = portions.find(entry => entry.pattern.test(lookup) || (cut !== food && entry.pattern.test(cut)) ||
+    (size && Object.hasOwn(entry.grams, size[1]) && entry.pattern.test(size[2]))) ??
+    // Only preparation-neutral cuts of raw produce may use the raw weight row.
+    (measure && /^(?:g|grams?|oz|ounces?)$/.test(measure[1]) ? portions.find(entry =>
+      /^(?:Raw |Yellow peach|Honeydew melon|Mandarin orange|Pink grapefruit|Red bell pepper|White mushrooms|Zucchini|Romaine lettuce)/i.test(entry.name) &&
+      entry.pattern.test(simple.replace(/^baby spinach$/, 'spinach'))) : undefined);
   if (!row) return null;
   // The existing egg parser has a count-based serving. Use SR for weighed portions.
   if (!measure && /boiled eggs?$/.test(food)) {
     if (!allowEggCount || parseCount(count) > 100) return null;
-    const egg = detectKnownFoodEstimates(parseCount(count) + ' ' + food)[0];
+    const egg = detectKnownFoodEstimates(parseCount(count) + ' ' + food.replace(/^large /, ''))[0];
     return egg ? { ...egg, original_user_text: text, userTextSpan: text } : null;
   }
 
@@ -54,17 +64,22 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
     : unit === 'oz' && grams.floz ? undefined : weight[unit] ?? grams[unit];
   if (!perUnit) return null;
   const quantity = parseCount(count) * (measure?.[1] === 'dozen' ? 12 : 1);
-  const amount = perUnit * quantity;
+  const amount = perUnit * quantity * (footlong ? 2 : 1);
   if (amount > 2000 || amount < 0.1 || (byCount && quantity > 100)) return null;
 
-  const scale = (v: number) => Math.round(v * amount / 10) / 10;
   const n = row.per100g;
-  const label = food === 'cooked oats' ? 'Cooked oats in water'
+  const ir = emptyIrItem('reference', text);
+  ir.amount = field({ qty: amount, unit: 'g' }, 'deterministic');
+  const { nutrition } = computeAmount(ir, { kind: 'generic', per100g: {
+    kcal: n.calories, proteinG: n.protein, carbsG: n.carbs, fatG: n.fat,
+    fiberG: n.fiber, sugarG: n.sugar, sodiumMg: n.sodium,
+  } });
+  const label = footlong ? row.name.replace('6 inch', '12 inch') : food === 'cooked oats' ? 'Cooked oats in water'
     : sized ? sized + ' ' + row.name.toLowerCase() : row.name;
   return {
-    food_name: label, quantity, unit, calories: Math.round(n.calories * amount / 100),
-    protein: scale(n.protein), carbs: scale(n.carbs), fat: scale(n.fat),
-    fiber: scale(n.fiber ?? 0), sugar: scale(n.sugar ?? 0), sodium: scale(n.sodium ?? 0),
+    food_name: label, quantity, unit, calories: nutrition.kcal,
+    protein: nutrition.proteinG, carbs: nutrition.carbsG, fat: nutrition.fatG,
+    fiber: nutrition.fiberG ?? 0, sugar: nutrition.sugarG ?? 0, sodium: nutrition.sodiumMg ?? 0,
     normalizedGrams: Math.round(amount * 100) / 100, original_user_text: text, userTextSpan: text,
     source_type: 'GENERIC_REFERENCE', source_name: 'USDA FoodData Central SR Legacy ' + row.fdcId,
     sourceId: String(row.fdcId), provider_used: 'database-match', matched_query: text,
@@ -159,6 +174,23 @@ function comparisonPortion(text: string, name: string, quantity: number): Parsed
 // Move trailing weights in front of their own food. Do not turn a per-piece
 // amount into a package total, or multiply an explicit total by a count again.
 function normalizeServing(phrase: string) {
+  phrase = phrase
+    .replace(/^(?:i (?:had|ate|drank|ordered)|my (?:afternoon )?snack was|late snack|dinner was|a snack of) /, '')
+    .replace(/ (?:for dipping|too|for lunch|for dinner|for breakfast)$/, '')
+    .replace(/^a (?:cup|c) and a half (?:of )?/, '1.5 cups ')
+    .replace(/^a (half|quarter) (?:a )?/, '$1 ')
+    .replace(/^a whole cup /, '1 cup ')
+    .replace(/^(\d+(?:\.\d+)?)\s*(kg|kilograms?|lbs?|pounds?) (?:of )?/, (_, n, unit) =>
+      Number(n) * (unit.startsWith('k') ? 1000 : 453.592) + ' g ')
+    .replace(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?) (?:piece|wedge|slice|portion|serving) of /, '$1 $2 ')
+    .replace(/^(?:a|one) (?:wedge|piece|bowl|side|portion|serving) of (.+?) (?:weighing )?\(?(\d+ ?(?:g|grams?|oz))\)?$/, '$2 $1')
+    .replace(/^(?:a |one )?(\d+(?:\.\d+)?) (fl oz|oz) (?:glass|cup) of /, '$1 $2 ')
+    .replace(/^(?:a |one )?(\d+)\s*(?:grams?|g) (?:piece|portion|serving|wedge) of /, '$1 g ')
+    .replace(/^(?:a |one )?(\d+) (?:gram|g) /, '$1 g ')
+    .replace(/^(?:(?:a|one) )?(small|medium|large) order of /, '$1 ')
+    .replace(/^(.*) (?:with )?no yolks$/, '$1')
+    .replace(/,\s+(peeled|lean only|no toppings)$/, ' $1')
+    .replace(/ (?:peeled)$/, '');
   const total = phrase.match(/^(?:\d+|one|two|three|four) ([a-z ]+) \((\d+(?:\.\d+)? ?g) total\)$/);
   if (total) return total[2] + ' ' + total[1];
   const weightLast = phrase.match(/^(?:a scoop of )?([a-z][a-z' -]+?)(?:,? | - )\(?(\d+(?:\.\d+)? ?(?:g|grams?|oz))\)?$/);
@@ -168,31 +200,47 @@ function normalizeServing(phrase: string) {
 
 // Normalize a trailing restaurant name only for a full match against its own menu.
 function menuServing(phrase: string) {
-  const tail = phrase.match(/^(.+?) (?:at|from) (mcdonald'?s|taco bell|burger king|wendy'?s)(.*)$/);
+  phrase = phrase.replace(/\bbk /, 'burger king ')
+    .replace(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?) (?:of )?/, '$1 $2 ')
+    .replace(/^(\d+(?:\.\d+)? (?:g|grams?|oz|ounces?) )(small|medium|large) (burger king|mcdonald'?s) /, '$1$3 $2 ')
+    // Compare by mass only. Without a diameter we cannot infer the size of a slice.
+    .replace(/^(\d+(?:\.\d+)? (?:g|grams?|oz|ounces?) domino'?s )((?:crunchy )?thin crust )/, (_, prefix, crust) => prefix + '14 inch ' + crust)
+    .replace(/^small (?:order of )?burger king fries$/, 'burger king small fries')
+    .replace(/^(\d+|one|two|three|four) slices? (?:from|of) (?:a )?(\d+) inch (domino'?s) /, '$1 slices $3 $2 inch ')
+    .replace(/^(?:a |one )?footlong subway /, '1 subway 12 inch ')
+    .replace(/^subway (\d+) inch /, 'one subway $1 inch ')
+    .replace(/^(?:a |one )?(small|medium|large) (burger king|mcdonald'?s) /, '$2 $1 ')
+    .replace(/^(popeye'?s mild fried chicken), (\w+) /, '$2 $1 ');
+  const tail = phrase.match(/^(.+?) (?:at|from) (mcdonald'?s|taco bell|burger king|wendy'?s|popeye'?s|kfc|subway)(.*)$/);
   if (!tail) return phrase;
   const [, dish, chain, rest] = tail;
   const parsed = dish.match(/^((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|an?) (?:piece )?)?(.+)$/);
   if (!parsed) return phrase;
   const [, count, food] = parsed;
-  return (count ?? '') + chain + ' ' + food + rest;
+  const weight = food.match(/^(g|grams?|oz|ounces?) (?:of )?(.+)$/);
+  return (count ?? '') + (weight ? weight[1] + ' ' : '') + chain + ' ' + (weight?.[2] ?? food) + rest;
 }
 
 export function measuredItem(text: string, standalone = false): ParsedFoodItem | null {
   const clean = text.toLowerCase().trim()
-    .replace(/^(?:i (?:weighed(?: out)?|snacked on|just ate)|weighed|snack was|about) /, '')
+    .replace(/^(?:i (?:weighed(?: out)?|snacked on|just ate)|weighed(?: out)?|snack was|about) /, '')
     .replace(/ (?:as a snack|for breakfast|for lunch|for dinner)$/, '');
   const each = clean.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (.+?),? (\d+(?:\.\d+)?) ?(?:g|grams?) each$/);
   if (each) {
     const count = parseCount(each[1]);
     const grams = Number(each[3]);
-    const base = portionReference(count * grams + ' g ' + each[2]);
+    const base = portionReference(count * grams + ' g ' + each[2].replace(/^(?:small|large|medium) /, ''));
     if (base && count > 0 && count <= 100) return {
       ...base, quantity: count, unit: 'piece', original_user_text: text, userTextSpan: text,
       notes: 'Estimated using ' + count + ' pieces at ' + grams + ' g each.',
     };
   }
   const serving = normalizeServing(clean);
+  // Do not discard a named ingredient or change a whole egg into an egg white.
+  if (/\bno yolks$/.test(clean) && !/\begg whites?\b/.test(clean)) return null;
   const menuText = menuServing(serving)
+    .replace(/^(?:(an?|one|\d+) )?(mcdonald'?s )?(?:regular )?big mac with standard sauce$/, '$1 $2big mac').trim().replace(/  +/g, ' ')
+    .replace(/\bmcchicken sandwich$/, 'mcchicken')
     .replace(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:piece )?(?:mcdonald'?s )?(?:chicken )?mcnuggets,? no sauce$/, '$1 mcdonalds mcnuggets')
     .replace(/^(?:(?:an?|one) )?(\d+) (?:gram|g) /, '$1 g ');
   if (menuText !== text) {
@@ -372,7 +420,15 @@ function measuredCore(text: string, standalone: boolean): ParsedFoodItem | null 
 // Peel only unambiguous measured sides from the right. A restaurant build and its
 // toppings stay together, as do compound names like "cookies and cream".
 export function measuredSides(message: string) {
+  // Let the mixed-number parser own compound portions. Never peel a
+  // fractional suffix off the preceding number as a separate side.
+  if (/\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten) and (?:a |one )?(?:half|quarter)\b/i.test(message)) {
+    return { main: message, sides: [] as ParsedFoodItem[] };
+  }
   const parts = message.trim()
+    .replace(/,\s+(?=\d+ ?(?:g|grams?|oz) each\b)/gi, ' ')
+    .replace(/,\s+(?=peeled$|lean only$|no toppings$)/i, ' ')
+    .replace(/\b((?:one|a) (?:cooked |grilled |roasted )?chicken breast), (\d+ ?g) skinless\b/gi, '$2 skinless chicken breast')
     .replace(/\bone and a half\b/gi, '1.5')
     .replace(/\b((?:small |medium |large )?)(russet )?potato(es)?,\s*baked\b/gi, '$1baked $2potato$3')
     .replace(/,\s+(?=\d+ ?(?:g|grams?|oz)$)/i, ' ')
