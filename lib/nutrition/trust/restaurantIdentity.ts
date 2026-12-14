@@ -91,6 +91,9 @@ const singular = (word: string) => (word.length > 4 && word.endsWith('es') && /(
 function forms(word: string) {
   const base = singular(word);
   const out = new Set([word, base]);
+  // "fry" and "fries" name each other, as do "berry" and "berries".
+  if (/[^aeiou]y$/.test(base)) out.add(`${base.slice(0, -1)}ies`);
+  if (/[^aeiou]ies$/.test(word)) out.add(`${word.slice(0, -3)}y`);
   // McNugget is named by "nugget", but McChicken is not named by "chicken" (every chain has one).
   if (/^mc[a-z]{4,}/.test(base) && !weakWords.has(base.slice(2))) out.add(base.slice(2));
   return [...out].filter((form) => form.length >= 3);

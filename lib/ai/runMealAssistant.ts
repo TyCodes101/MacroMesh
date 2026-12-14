@@ -5772,16 +5772,26 @@ async function buildSizeOnlyCorrectionReply(
   const index = targetIndex >= 0 ? targetIndex : currentItems.length - 1;
   const targetItem = currentItems[index];
   if (!correctedSize || !targetItem) return null;
-  const replacementItems = await resolveFoodTextForMealMutation({
-    foodText: withSize(targetItem.food_name, correctedSize),
+  const resizedText = withSize(targetItem.food_name, correctedSize);
+  const sizeWord = withSize('', correctedSize).trim().split(' ')[0]!;
+  const namesSize = (item: ParsedFoodItem) => new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${item.food_name} ${item.unit}`);
+  // A chain item resized through the same local menu rows the first message used ("McDonald's
+  // medium fries" -> small fries), before any search that could name a generic record after the size.
+  const menuRows = targetItem.source_type === 'OFFICIAL_RESTAURANT'
+    ? detectKnownFoodEstimatesWithTrustedRestaurantFallback(resizedText, input.state.mealType)
+    : [];
+  const menuRow = menuRows.length === 1 && menuRows[0]!.source_type === 'OFFICIAL_RESTAURANT' && namesSize(menuRows[0]!) ? menuRows[0]! : null;
+  const replacementItems = menuRow ? [menuRow] : await resolveFoodTextForMealMutation({
+    foodText: resizedText,
     state: input.state,
     resolveItemNutrition,
     action: 'replace',
   });
   const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
   // Only a record that carries the new size; otherwise the usual correction path handles it.
-  const sizeWord = withSize('', correctedSize).trim().split(' ')[0]!;
-  const carriesSize = replacement && replacement.calories > 0 && new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`);
+  // The same calories at a different size is the old record renamed, not a record for the new size.
+  const carriesSize = replacement && replacement.calories > 0 && namesSize(replacement)
+    && Math.round(replacement.calories) !== Math.round(targetItem.calories);
   // No record for the new size. The logged size is no longer what the person had, so it can't stay
   // Verified or Matched: drink sizes scale by their ounces (Estimated), anything else is flagged.
   const resized = carriesSize ? replacement : resizeWithoutRecord(targetItem, correctedSize, input.message);
