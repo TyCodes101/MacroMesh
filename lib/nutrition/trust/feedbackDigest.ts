@@ -33,6 +33,8 @@ export type Digest = {
   correctionRateByLabel: Record<string, { corrected: number; saved: number; rate: number | null }>;
   verifiedTooLoose: boolean;
   groups: DigestGroup[];
+  // Private operator view. Never render notes or decisions into published digests.
+  details: { foodKey:string; reason:string; decision:unknown; note:string }[];
   draftCases: Array<{ id: string; query: string; rung: string; observed: string; correctedTo: string | null; expect: null; source: string }>;
 };
 
@@ -80,6 +82,7 @@ export function buildFeedbackDigest(events: FeedbackEvent[], options: { from: Da
     };
     if (isReport) {
       reports += 1;
+      if (text(event.props.note)) notes++;
       group.reports += 1;
       const reason = text(event.props.reason) || 'other';
       group.reasons[reason] = (group.reasons[reason] ?? 0) + 1;
@@ -126,6 +129,9 @@ export function buildFeedbackDigest(events: FeedbackEvent[], options: { from: Da
     correctionRateByLabel,
     verifiedTooLoose: typeof verifiedRate === 'number' && verifiedRate > 0.03,
     groups: ranked,
+    details: events.filter(e => e.name === 'food_reported' && e.props.decision).map(({props}) => ({
+      foodKey:text(props.foodKey), reason:text(props.reason), decision:props.decision, note:text(props.note),
+    })),
     draftCases: ranked.slice(0, 50).map((group, index) => ({
       id: `feedback-${week}-${index + 1}`,
       query: group.foodKey,

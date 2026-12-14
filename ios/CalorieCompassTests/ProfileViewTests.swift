@@ -3,6 +3,7 @@
 import XCTest
 @testable import CalorieCompass
 import SwiftUI
+import UIKit
 import UserNotifications
 
 @MainActor
@@ -410,5 +411,33 @@ final class ProfileViewTests: XCTestCase {
         XCTAssertEqual(response.deleted?.totalAccountDataRows, 9)
         XCTAssertEqual(response.revokedSessions, 2)
         XCTAssertTrue(response.successMessage.contains("Account data deleted"))
+    }
+}
+
+final class FoodReportCaptureTests: XCTestCase {
+    @MainActor
+    func testPhoneReportSheet() {
+        let item = MealRequestItem(food_name: "Big Mac", quantity: 1, unit: "sandwich", calories: 590, protein: 25, carbs: 46, fat: 34,
+                                   fiber: 3, sugar: 9, sodium: 1050, notes: nil, source_type: "OFFICIAL_RESTAURANT", source_name: "McDonald's", confidence_label: "Verified")
+        let frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        for (name, style, size) in [("light", ColorScheme.light, DynamicTypeSize.large),
+                                    ("dark", ColorScheme.dark, DynamicTypeSize.large),
+                                    ("large-text", ColorScheme.light, DynamicTypeSize.accessibility3)] {
+            let host = UIHostingController(rootView: FoodReportSheet(mealID: "demo", items: [item], onDone: {})
+                .environment(\.colorScheme, style).dynamicTypeSize(size))
+            let window = UIWindow(frame: frame)
+            window.rootViewController = host
+            window.isHidden = false
+            host.view.frame = frame
+            host.view.layoutIfNeeded()
+            let image = UIGraphicsImageRenderer(bounds: frame).image { context in
+                host.view.layer.render(in: context.cgContext)
+            }
+            let capture = XCTAttachment(image: image)
+            capture.name = "report-" + name
+            capture.lifetime = .keepAlways
+            add(capture)
+            window.isHidden = true
+        }
     }
 }
