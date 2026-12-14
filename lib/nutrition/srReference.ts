@@ -15,6 +15,8 @@ const chain = /\b(?:mcdonalds|burger king|wendys|kfc|popeyes|subway|taco bell|pi
 // remaining tokens, never a nearest name. Negations stay part of the key.
 function menuKey(text: string) {
   const clean = text.toLowerCase().replace(/['’]/g, '').replace(/["”]/g, ' inch ')
+    // Keep a candy name atomic before treating an ampersand as a conjunction.
+    .replace(/\bm\s*(?:&|and)\s*ms?\b/g, 'mms').replace(/&/g, ' and ')
     .replace(/[.,()-]/g, ' ').replace(/\s+/g, ' ').trim();
   const brands = clean.match(chain);
   if (brands?.length !== 1) return '';
@@ -27,6 +29,7 @@ function menuKey(text: string) {
     .replace(/\bfried chicken\b(?=.*\b(?:breast|thigh|wing|drumstick)s?\b)/, '')
     .replace(/\bsix inch\b/g, '6 inch').replace(/\bwhite bread\b/g, 'white')
     .replace(/\bb l t\b/g, 'blt')
+    .replace(/\bfrost(?:ys|ies)\b/g, 'frosty')
     .replace(/\b(?:strips|biscuits|burgers|cheeseburgers|hamburgers|wings|drumsticks|thighs|breasts|burritos|sandwiches|slices|mcgriddles)\b/g,
       w => w === 'sandwiches' ? 'sandwich' : w.slice(0, -1))
     .replace(/\b(?:slice|order|serving|side of|from|at|of|a|the|with|sub)\b/g, ' ')
@@ -59,6 +62,11 @@ for (const row of data as Reference[]) {
     insert(menu, menuKey(product), row);
     insert(menu, menuKey('regular ' + product), row);
     insert(menu, menuKey('regular ' + name), row);
+  }
+  if (/\bFrosty Dairy Dessert$/i.test(name)) {
+    const shortened = name.replace(/ Dairy Dessert$/i, '');
+    insert(menu, menuKey(shortened), row);
+    if (/\bjunior\b/i.test(name)) insert(menu, menuKey(shortened.replace(/junior/i, 'jr')), row);
   }
   if (row.grams.slice) insert(menu, menuKey(name.replace(/ pizza,/i, ',')), row);
 }
