@@ -46,6 +46,6 @@ it('learns a reported replacement only after a confirmed choice, never a quantit
   const answer = createQaItem({food_name:'Chick-fil-A Chicken Sandwich',calories:420,protein:29,carbs:41,fat:18,source_type:'OFFICIAL_RESTAURANT'});
   const learned = chosenFoodToRemember('chicken sandwich',[old],[answer]);
   expect(learned).not.toBeNull();
-  expect(findLearnedFood({name:'chicken sandwich',quantity:1,unit:null},[learned!])?.foodName).toBe(answer.food_name);
+  expect(findLearnedFood({name:'chicken sandwich',brand:null,quantity:1,unit:null},[learned!])?.foodName).toBe(answer.food_name);
   expect(chosenFoodToRemember('chicken sandwich',[old],[{...old,quantity:2}])).toBeNull();
 });
