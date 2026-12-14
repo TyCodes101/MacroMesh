@@ -230,6 +230,25 @@ export function estimateBroccoli(quantity: number, message: string) {
   }, message);
 }
 
+/**
+ * "wendy's dave's single, large fries from mcdonalds": with both chains named, the fries belong to
+ * the chain named in their own part of the message. Null when only one chain is named or it's unclear.
+ */
+function friesChain(said: string): 'wendys' | 'mcdonalds' | null {
+  const chains = (text: string) => ({ wendys: /\bwendy'?s?\b/.test(text), mcdonalds: /\bmcdonald'?s?\b|\bmcd'?s\b/.test(text) });
+  const all = chains(said);
+  if (!all.wendys || !all.mcdonalds) return null;
+  const part = said.split(/[,;+]|\b(?:and|plus|with)\b/).find((segment) => /\b(?:fries|fry)\b/.test(segment));
+  const own = part ? chains(part) : null;
+  if (own && own.wendys !== own.mcdonalds) return own.wendys ? 'wendys' : 'mcdonalds';
+  // "wendy's dave's single and medium fries, big mac from mcdonalds": the chain named just before them.
+  const before = said.slice(0, said.search(/\b(?:fries|fry)\b/));
+  const lastAt = (pattern: RegExp) => Math.max(-1, ...[...before.matchAll(pattern)].map((match) => match.index ?? -1));
+  const wendysAt = lastAt(/\bwendy'?s?\b/g);
+  const mcdonaldsAt = lastAt(/\bmcdonald'?s?\b|\bmcd'?s\b/g);
+  return wendysAt === mcdonaldsAt ? null : wendysAt > mcdonaldsAt ? 'wendys' : 'mcdonalds';
+}
+
 export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   const lower = normalizeKnownFoodTypos(message.toLowerCase());
   const input = lower.replace(/\bstir[\s-]*fr(?:y|ies|ied)\b/g, 'stir');
@@ -1121,7 +1140,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\b(?:wendys|wendy s)\b/.test(normalized) && /\b(?:fries|fry)\b/.test(normalized)) {
+  if (/\b(?:wendys|wendy s)\b/.test(normalized) && /\b(?:fries|fry)\b/.test(normalized) && friesChain(lower) !== 'mcdonalds') {
     const isMedium = /\bmedium\b/.test(normalized);
     items.push(
       makeGenericEstimate(
@@ -1144,7 +1163,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bmcdonald'?s?\b/.test(normalized) && /\b(?:fries|fry)\b/.test(normalized)) {
+  if (/\bmcdonald'?s?\b/.test(normalized) && /\b(?:fries|fry)\b/.test(normalized) && friesChain(lower) !== 'wendys') {
     const isMedium = /\bmedium\b/.test(normalized);
     const isLarge = /\blarge\b/.test(normalized);
     const isSmall = /\bsmall\b/.test(normalized);
@@ -1152,13 +1171,14 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
       makeGenericEstimate(
         {
           key: 'mcdonalds fries',
-          label: isLarge ? 'McDonald\'s large fry' : isMedium ? 'McDonald\'s medium fries' : isSmall ? 'McDonald\'s small fries' : 'McDonald\'s fries',
+          label: isLarge ? 'McDonald\'s large fries' : isMedium ? 'McDonald\'s medium fries' : isSmall ? 'McDonald\'s small fries' : 'McDonald\'s fries',
           quantity: 1,
           unit: isLarge ? 'large order' : isMedium ? 'medium order' : isSmall ? 'small order' : 'order',
-          calories: isLarge ? 480 : isMedium ? 340 : isSmall ? 230 : 320,
+          // McDonald's US World Famous Fries small/medium/large = 230/320/480, as in the catalog row.
+          calories: isLarge ? 480 : isMedium ? 320 : isSmall ? 230 : 320,
           protein: isLarge ? 6 : isMedium ? 4 : isSmall ? 3 : 4,
-          carbs: isLarge ? 66 : isMedium ? 44 : isSmall ? 30 : 42,
-          fat: isLarge ? 23 : isMedium ? 16 : isSmall ? 11 : 15,
+          carbs: isLarge ? 66 : isMedium ? 43 : isSmall ? 30 : 42,
+          fat: isLarge ? 23 : isMedium ? 15 : isSmall ? 11 : 15,
           fiber: isLarge ? 6 : 4,
           sugar: 0,
           sodium: isLarge ? 560 : isMedium ? 420 : isSmall ? 290 : 390,

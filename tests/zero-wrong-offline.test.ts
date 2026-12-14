@@ -123,3 +123,18 @@ describe('a whole-sentence estimate next to the food it names', () => {
     expect(dropWholeMessageEstimates(response([whole, shake], message), message).meal.items.map((i) => i.food_name)).toEqual([shake.food_name]);
   });
 });
+
+describe('fries sizes and chains', () => {
+  it.each([
+    ['large fries from mcdonalds', [["McDonald's large fries", 480]]], // cc0888: "fry" in the record didn't count as "fries"
+    ["mcdonalds medium fries", [["McDonald's medium fries", 320]]], // McDonald's US medium is 320, as in the catalog row
+    ["ate wendy's dave's single, large fries from mcdonalds", [["McDonald's large fries", 480]]], // cc0751
+    ["mcdonalds big mac and wendy's fries", [["McDonald's Big Mac", 590], ["Wendy's fries", 320]]],
+  ])('"%s"', (said, expected) => {
+    expect(detectKnownFoodEstimates(said).map((item) => [item.food_name, item.calories])).toEqual(expected);
+  });
+
+  it('counts "fries" as naming a fry record', () => {
+    expect(restaurantItemMiss("McDonald's large fry", 'large fries from mcdonalds')).toBe(false);
+  });
+});
