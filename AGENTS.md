@@ -112,6 +112,8 @@ Use these names in assignments and handoffs. Morgan the Manager is the main sess
 
 ## Verify
 
+Use `npm run check:changed` by default while working. Run the full checks once per PR after review.
+
 Each of these ran clean on a fresh checkout (Node 22, no `DATABASE_URL`, no provider keys) on 2026-12-13.
 
 | Step | Command | Time |

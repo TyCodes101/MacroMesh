@@ -2,22 +2,31 @@ name: iOS CI
 
 on:
   workflow_dispatch:
+    inputs:
+      design_tour:
+        type: boolean
+        description: Capture the optional simulator design tour
+        default: false
   push:
-    branches:
-      - main
-      - codex/first-week
-      - codex/redesign
-      - feature/ios-phase3-meal-management
-      - feature/ios-phase4-app-store-polish
-      - feature/ios-phase4d-stabilization
-      - feature/ios-phase4e-testflight-readiness
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'scripts/ios/**'
+      - 'scripts/food-intelligence-ui-mock-server.mjs'
+      - 'lib/ai/foodItemContract.ts'
+      - 'lib/ai/types.ts'
+      - 'lib/ai/mealAssistantSchema.ts'
+      - '.github/workflows/ios-ci.yml'
   pull_request:
-    branches:
-      - main
-      - codex/release-candidate
-      - feature/ios-phase3-profile
-      - feature/ios-phase3-meal-management
-      - feature/ios-phase4b-native-auth
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'scripts/ios/**'
+      - 'scripts/food-intelligence-ui-mock-server.mjs'
+      - 'lib/ai/foodItemContract.ts'
+      - 'lib/ai/types.ts'
+      - 'lib/ai/mealAssistantSchema.ts'
+      - '.github/workflows/ios-ci.yml'
 
 concurrency:
   group: ios-ci-${{ github.head_ref || github.ref_name }}
@@ -196,7 +205,7 @@ jobs:
 
   ios-design-tour:
     name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
-    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign'
+    if: github.event_name == 'workflow_dispatch' && inputs.design_tour
     runs-on: macos-latest
     timeout-minutes: 22
     strategy:

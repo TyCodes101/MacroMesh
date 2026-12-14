@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
 import { buildQaState, resolveQaNutrition } from './utils/assistantQaHarness';
@@ -17,6 +17,10 @@ import { chatConversations, gradeTurn, worstOutcome } from './fixtures/chat-conv
  * MM_CORPUS_RESOLVER=qa uses the loose QA substring mock instead of the strict corpus resolver.
  * MM_CORPUS_OUT=<file> writes one graded line per conversation.
  */
+const ids = new Set(process.env.MM_CORPUS_IDS?.split(',').map(id => id.trim()).filter(Boolean));
+const pending = new Set(ids);
+afterAll(() => expect([...pending], 'Unknown IDs in selected panels').toEqual([]));
+
 const resolver = process.env.MM_CORPUS_RESOLVER === 'qa' ? resolveQaNutrition : resolveCorpusNutrition;
 
 vi.mock('@/lib/ai/runMealAssistant', async (orig) => {
@@ -39,7 +43,7 @@ vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), 
 
 type Item = { food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_type?: string; source_name?: string; review_status?: string };
 
-it.each([
+it.skipIf(ids.size > 0).each([
   ['dinner: 2 navel oranges with 20 oz gatorade', /gatorade/i, 140],
   ['one cup of mango chunks and 2 oz roasted cashews', /mango/i, 99],
   ['had \u{1F34A}\u{1F34A} for breakfast', /orange/i, 123],
@@ -95,7 +99,7 @@ function globalConversations() {
   });
 }
 
-it.each([
+it.skipIf(ids.size > 0).each([
   ['a 6 inch Subway steak and cheese on white with american cheese lettuce and tomato', '170310', 368],
   ['junior Frosty from Wendys', '170326', 149],
   ['a sausage egg and cheese McGriddle from McDonalds', '172060', 563],
@@ -121,18 +125,21 @@ it.each([
   }
 });
 
-const panels = process.env.MM_GENERAL === '1' ? ['general']
+const requested = process.env.MM_CORPUS_PANEL;
+const defaults = ['original', 'global', 'fresh', 'general', 'confirmation', 'independent', 'variants', 'menu-review'];
+if (requested && ![...defaults, 'stress'].includes(requested)) throw new Error('Unknown corpus panel: ' + requested);
+const panels = requested ? [requested] : process.env.MM_GENERAL === '1' ? ['general']
   : process.env.MM_FRESH === '1' ? ['fresh']
   : process.env.MM_GLOBAL === '1' ? ['global']
   : process.env.MM_STRESS === '1' ? ['stress']
-  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global', 'fresh', 'general', 'confirmation', 'independent', 'variants', 'menu-review'];
+  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : defaults;
 
 it.each(panels)('route-level offline corpus meets its %s baseline', async panel => {
   vi.stubEnv('OPENAI_API_KEY', '');
   vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
   try {
     const { POST } = await import('@/app/api/meal-assistant/route');
-    const results = [];
+
     const stress = panel === 'stress';
     const globalPanel = panel === 'global';
     const fixtures = ['fresh-meal-holdout', 'meal-generalization', 'meal-confirmation', 'meal-independent', 'meal-variants', 'meal-menu-review'];
@@ -143,7 +150,7 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
       ? loadPanel(fixtures[index])
       : globalPanel ? globalConversations() : stress ? stressConversations(chatConversations) : chatConversations;
     const elapsed: number[] = [];
-    for (const convo of conversations) {
+    const gradeConversation = async (convo: (typeof conversations)[number]) => {
       let state = buildQaState();
       const history: MealAssistantTranscriptMessage[] = [];
       const grades = [];
@@ -165,8 +172,30 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
         history.push({ role: 'user', text: turn.text }, { role: 'assistant', text: body.assistant_reply ?? '' });
         state = body.next_state ?? state;
       }
-      results.push({ id: convo.id, category: convo.category, outcome: worstOutcome(grades.map(g => g.outcome)),
-        issues: grades.flatMap(g => g.issues.map((issue: { code: string }) => issue.code)), turns });
+      return { id: convo.id, category: convo.category, outcome: worstOutcome(grades.map(g => g.outcome)),
+        issues: grades.flatMap(g => g.issues.map((issue: { code: string }) => issue.code)), turns };
+    }
+    const select = (wanted: Set<string>) => conversations.filter(c => wanted.has(c.id));
+    const selected = ids.size ? select(ids) : conversations;
+    const results = [];
+    for (const convo of selected) {
+      pending.delete(convo.id);
+      results.push(await gradeConversation(convo));
+    }
+    if (ids.size) {
+      if (results.length) {
+        console.log(panel, results.map(r => [r.id, r.outcome, r.issues]));
+        if (process.env.MM_CORPUS_OUT && panels.length === 1) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+        expect(results.filter(r => !['right_trusted', 'right_estimated', 'asked_ok'].includes(r.outcome))).toEqual([]);
+      }
+      return;
+    }
+    // Regrade a small selection with fresh state to catch history or order dependence.
+    if (panel === 'original') {
+      const selectedIds = new Set([results[0].id, results.at(-1)!.id]);
+      for (const convo of select(selectedIds)) {
+        expect(await gradeConversation(convo)).toEqual(results.find(r => r.id === convo.id));
+      }
     }
     expect(results).toHaveLength(globalPanel || fresh ? 100 : stress ? 5000 : chatConversations.length);
     const counts: Record<string, number> = {};

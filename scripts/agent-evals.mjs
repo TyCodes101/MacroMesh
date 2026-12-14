@@ -2,7 +2,18 @@ import { assessRun, caseId, checkBaseline } from './agent-verification.mjs';
 import { chatMetrics, conversationMetrics } from './chat-metrics.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+
+const roles = ['builder', 'designer', 'verifier'].map(role => 'calorie-compass-' + role);
+for (const [dir, ext] of [['.codex/agents', '.toml'], ['.claude/agents', '.md']]) {
+  const ids = readdirSync(dir).filter(f => f.endsWith(ext)).map(f => {
+    const id = f.slice(0, -ext.length);
+    const declared = readFileSync(dir + '/' + f, 'utf8').match(/^name\s*[:=]\s*["']?([\w-]+)/m)?.[1];
+    if (declared !== id) throw new Error(dir + '/' + f + ' has a mismatched role ID');
+    return id;
+  }).sort();
+  if (ids.join() !== roles.join()) throw new Error(dir + ' must define ' + roles.join(', '));
+}
 
 const suites = ['tests/logging-holdout-eval.test.ts', 'tests/agent-turns.test.ts'];
 const grader = createHash('sha256');
