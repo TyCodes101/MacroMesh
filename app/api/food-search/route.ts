@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
     }, { search: { diagnostics, ai } });
-    const finalized = { ...response, results: applyHotfixesToSearch(finalizeSearchResults(response.results), await loadFoodHotfixes(), query) };
+    const finalized = { ...response, results: applyHotfixesToSearch(finalizeSearchResults(response.results, query), await loadFoodHotfixes(), query) };
     return NextResponse.json(diagnostics ? { ...finalized, pipeline_debug: diagnostics } : finalized);
   } catch {
     return apiFailure('/api/food-search');

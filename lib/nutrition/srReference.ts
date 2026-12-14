@@ -68,6 +68,7 @@ for (const row of data as Reference[]) {
     insert(menu, menuKey(shortened), row);
     if (/\bjunior\b/i.test(name)) insert(menu, menuKey(shortened.replace(/junior/i, 'jr')), row);
   }
+  if (row.grams.piece) insert(menu, menuKey(name.replace(/s$/, '')), row);
   if (row.grams.slice) insert(menu, menuKey(name.replace(/ pizza,/i, ',')), row);
 }
 

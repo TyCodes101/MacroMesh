@@ -1,5 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import { parseCount } from '@/lib/nutrition/quantityText';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { sumNutrition } from '@/lib/nutrition';
 import type { MealIrItem } from '@/lib/nutrition/ir/mealIr';
@@ -205,7 +206,18 @@ const countWords: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, 
 /** Units where a bare count means servings, not this many units (28 g of bread, "make that 2" is 2 slices). Cups and spoons are counted as given. */
 const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|fl\.? ?oz|fluid ounces?|lbs?|pounds?|ml|milliliters?|l|liters?)$/i;
 
-export type CountCorrection = { count: number } | { factor: number };
+export type CountCorrection = { count: number } | { factor: number } | { add: number; target?: string };
+
+function relativeCount(text: string): CountCorrection | null {
+  const phrase = text.replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
+    .replace(/ (?:too|as well|please)$/, '');
+  const match = phrase.match(/^(another|a second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);
+  if (!match) return null;
+  const add = match[1].endsWith(' more') ? parseCount(match[1].split(' ')[0]) : 1;
+  if (!(add >= 1 && add <= 24)) return null;
+  const target = match[2];
+  return !target || /^(?:one|those|these|them|it)$/.test(target) ? { add } : { add, target };
+}
 
 /**
  * "make that 2", "i had 2 of those actually", "actually 3", "double it": a correction that only
@@ -213,6 +225,8 @@ export type CountCorrection = { count: number } | { factor: number };
  */
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
   const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  const relative = relativeCount(text);
+  if (relative) return relative;
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
@@ -248,7 +262,9 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
   // "3 12 oz beers" logged as 36 oz: the count lives in the person's words, not the unit.
   const spokenCount = measured && !userCountable ? spokenItemCount(item) : null;
   const currentCount = measured ? (userCountable ? item.userQuantity! : spokenCount ?? 1) : (item.quantity > 0 ? item.quantity : 1);
-  const factor = 'factor' in correction ? correction.factor : correction.count / currentCount;
+  if ('add' in correction && currentCount + correction.add > 100) return null;
+  const factor = 'factor' in correction ? correction.factor
+    : ('add' in correction ? currentCount + correction.add : correction.count) / currentCount;
   if (!Number.isFinite(factor) || factor <= 0) return null;
   if (factor === 1) return item;
   const nextCount = 'count' in correction ? correction.count : Math.round(currentCount * factor * 100) / 100;

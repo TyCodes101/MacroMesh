@@ -230,3 +230,10 @@ export function normalizeKnownFoodTypos(text: string) {
     .replace(/\bcheezi\s*t\b/g, 'cheez it')
     .replace(/\bnuggest\b/g, 'nuggets');
 }
+
+// Explicit dish types must survive matching, including the second word of a compound.
+export function dishWords(text: string) {
+  return normalizeKnownFoodTypos(text).toLowerCase()
+    .match(/\b(?:salads?|bowls?|wraps?|burritos?|sandwich(?:es)?|nuggets?|strips?|combos?|kids|single|double|triple|breakfast|tacos?|burgers?|wings?|tenders?)\b/g)
+    ?.map(word => word.replace(/ches$/, 'ch').replace(/s$/, '')) ?? [];
+}

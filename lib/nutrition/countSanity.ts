@@ -49,3 +49,22 @@ export function withPlausibleCount(item: MealAssistantItem): MealAssistantItem {
     },
   };
 }
+
+// Conservative review thresholds, not calorie estimates. A whole order
+// charged for each small piece can be wrong below the meal-wide ceiling.
+const pieces: [RegExp, number][] = [
+  [/\b(?:rounds?|tots?|chips?|crackers?)$/i, 100],
+  [/\b(?:nuggets?|mcnuggets?|pierog(?:i|ies)|dumplings?|meatballs?)$/i, 250],
+  [/\b(?:wings?|cookies?)$/i, 450],
+];
+
+export function pieceLimit(name: string) {
+  return pieces.find(([pattern]) => pattern.test(name.trim()))?.[1];
+}
+
+export function piecesPerServing(quantity: number | null | undefined, unit: string | null | undefined) {
+  const match = unit?.trim().match(/^(?:(\d+)\s+)?(pieces?|pcs?|rounds?|tots?|chips?|crackers?|nuggets?|wings?|cookies?|pierogi|dumplings?|meatballs?)\b/i);
+  if (!match) return null;
+  const n = Number(match[1] || quantity || 1);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}

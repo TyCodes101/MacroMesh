@@ -1,3 +1,4 @@
+import { dishWords } from './foodVocabulary';
 import catalogData from '@/data/nutrition-catalog.json';
 import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
@@ -40,6 +41,12 @@ const numberWords: Record<string, number> = {
 const countNouns = '(?:pieces?|pcs?|count|ct|nuggets?|mcnuggets?|wings?|strips?|tenders?|fingers?|bites?)';
 
 /** Catalog aliases by id and by name: "coke" names McDonald's Soft Drink, "bmt" names the Italian B.M.T. */
+const menuByName = new Map<string, string>();
+const official = new Set(catalogData.sources.filter(s => s.sourceType === 'OFFICIAL_RESTAURANT').map(s => s.id));
+for (const food of catalogData.foods) {
+  if (official.has(food.sourceId)) menuByName.set(normalizeBrandText(food.canonicalName), food.id);
+}
+
 const catalogAliases = new Map<string, string[]>();
 for (const food of (catalogData as { foods: Array<{ id: string; canonicalName: string; aliases?: string[] }> }).foods) {
   // A brand-less generic alias ("chicken sandwich", "fries", "drink") can't vouch for one chain's item.
@@ -118,8 +125,37 @@ function namedInSaid(word: string, saidCompact: string, saidWords: string[]) {
 /** Menu shorthand people type. */
 const shorthand: Array<[RegExp, string]> = [[/ qpcs? /g, ' quarter pounder with cheese '], [/ jbcs? /g, ' junior bacon cheeseburger '], [/ mcd?nuggs? /g, ' mcnuggets ']];
 
+export function partialDish(recordName: string, said: string, catalogId?: string | null) {
+  const record = normalizeBrandText(recordName);
+  const part = partsNaming(recordName, said, catalogId)[0];
+  const scope = part ?? (!separators.test(said) ? normalizeBrandText(said) : null);
+  if (!scope) return false;
+  // In a build-your-own meal the named component is not the enclosing dish.
+  const component = scope.split(/\b(?:bowl|burrito|salad|wrap) with\b/).at(-1)!;
+  const requested = stripBrands(component, restaurantPhrases)
+    .replace(/^\s*double (?=\w+\s*$)/, match => dishWords(record).length ? match : ' ')
+    .replace(/\b(?:for|at) breakfast\b/g, ' ').replace(/^\s*breakfast (?:was|is) /, ' ');
+  const stated = dishWords(requested);
+  if (!stated.length) return false;
+  const covered = new Set(dishWords(record));
+  // Product aliases may imply a generic noun, but cannot replace another dish.
+  const aliases = catalogAliases.get('id:' + catalogId) ?? catalogAliases.get('name:' + record.trim()) ?? [];
+  for (const alias of aliases) {
+    for (const word of dishWords(alias)) {
+      if (word === 'sandwich' || scope.includes(' ' + alias + ' ')) covered.add(word);
+    }
+  }
+  if (record.includes('mcnugget')) covered.add('nugget');
+  return stated.some(word => !covered.has(word) &&
+    !(word === 'burger' && /\b(?:hamburger|cheeseburger|whopper|big mac)\b/.test(record)));
+}
+
 export function restaurantItemMiss(recordName: string, said: string, catalogId?: string | null): boolean {
   const saidNormalized = shorthand.reduce((text, [pattern, full]) => text.replace(pattern, full), normalizeBrandText(said));
+  const expected = menuByName.get(saidNormalized);
+  const actual = catalogId ?? menuByName.get(normalizeBrandText(recordName));
+  if (expected && actual && expected !== actual) return true;
+  if ((catalogId || !actual || chainNamedIn(normalizeBrandText(recordName), saidNormalized)) && partialDish(recordName, said, catalogId)) return true;
   if (aliasNamed(recordName, catalogId, saidNormalized)) return false;
   // The chain's own name can't name the item: "taco bell bean burrito" does not say "taco".
   const saidWords = stripBrands(saidNormalized).trim().split(' ').filter(Boolean);

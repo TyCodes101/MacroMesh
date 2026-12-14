@@ -80,7 +80,12 @@ export async function POST(request: Request) {
       restaurant,
       matchedChain: chain,
       remaining,
-      dishes: ranked.map((dish) => ({ ...dish, reviewItem: applyHotfixToItem(finalizeFoodItem(dish.reviewItem), hotfixes) })),
+      dishes: ranked.map(dish => {
+        const reviewItem = applyHotfixToItem(finalizeFoodItem(dish.reviewItem, dish.name), hotfixes);
+        return reviewItem.confidence_label === 'Needs Review'
+          ? { ...dish, source: 'estimate', sourceLabel: 'Needs Review', confidenceLabel: 'Estimated', reviewItem }
+          : { ...dish, reviewItem };
+      }),
       notice: chain
         ? `Dishes marked Verified use ${chain}'s published nutrition. Everything else is an AI estimate from the menu, so check portions in review.`
         : 'These are AI estimates from the menu text. Restaurant portions vary, so check each one in review before saving.',

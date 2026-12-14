@@ -1,3 +1,4 @@
+import { pieceLimit, piecesPerServing } from '../countSanity';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { irItemFor } from '@/lib/nutrition/ir/matchItem';
@@ -69,6 +70,27 @@ function round(value: number, places = 0) {
  * returns it at the record's default serving (basis scale 1), or per one unit when there is no basis.
  */
 export function guardAbsurdAmount<T extends GuardItem>(item: T, said?: string | null): T {
+  const limit = pieceLimit(item.food_name ?? '');
+  const count = item.quantity ?? 0;
+  if (limit && count > 1 && piecesPerServing(1, item.unit) && item.calories / count > limit) {
+    const source = item.nutrition_basis;
+    const pieces = source && piecesPerServing(source.provider_quantity, source.provider_unit);
+    if (source && pieces && source.type === 'per_serving' &&
+        source.base_nutrition.calories / pieces <= limit && source.scale_factor === count) {
+      const factor = count / pieces;
+      const n = source.base_nutrition;
+      const grams = source.provider_weight_grams;
+      return { ...item, calories: round(n.calories * factor), protein: round(n.protein * factor, 1),
+        carbs: round(n.carbs * factor, 1), fat: round(n.fat * factor, 1), fiber: round(n.fiber * factor, 1),
+        sugar: round(n.sugar * factor, 1), sodium: round(n.sodium * factor),
+        normalizedGrams: grams ? grams * factor : null, normalizedOunces: grams ? grams * factor / 28.35 : null,
+        nutrition_basis: { ...source, scale_factor: factor }, is_trusted: false,
+        confidence_label: item.confidence_label === 'Needs Review' ? 'Needs Review' : 'Estimated',
+        notes: 'Scaled from ' + pieces + ' pieces per serving. Check the portion.' };
+    }
+    return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
+      notes: 'The calories look too high per piece. Check pieces per serving before saving.' };
+  }
   const kind = absurdityOf(item);
   if (!kind || statedAmountAllows(item, said)) return item;
   const notes = [item.notes, absurdReason].filter(Boolean).join(' ');

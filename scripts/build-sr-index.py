@@ -91,7 +91,7 @@ def menu(name, measures):
         unit = 'sub'
     elif float(measure['amount']) != 1 or unit not in (
             'item', 'sandwich', 'strip', 'slice', 'thigh', 'breast', 'wing', 'drumstick',
-            'serving', 'burrito', 'biscuit', 'wrap', 'breadstick', 'package', 'regular'):
+            'serving', 'burrito', 'biscuit', 'wrap', 'breadstick', 'package', 'regular', 'piece'):
         return
     return unit, float(measure['gram_weight'])
 
@@ -111,6 +111,8 @@ for food in rows('food'):
                                     aliases=[], grams={'serving': float(measure['gram_weight'])},
                                     per100g=n))
         continue
+    # Only count-sized portions can be used for discrete pieces. A package
+    # weight must never become the weight of one piece.
     menu_size = menu(description, portions[key])
     if not menu_size and int(food['food_category_id']) not in (1, 2, 9, 11, 12, 15, 16, 20):
         continue
