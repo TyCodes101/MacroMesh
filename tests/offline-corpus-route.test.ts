@@ -95,6 +95,32 @@ function globalConversations() {
   });
 }
 
+it.each([
+  ['a 6 inch Subway steak and cheese on white with american cheese lettuce and tomato', '170310', 368],
+  ['junior Frosty from Wendys', '170326', 149],
+  ['a sausage egg and cheese McGriddle from McDonalds', '172060', 563],
+  ['regular M&M McFlurry from McDonalds', '173303', 616],
+] as const)('keeps the full menu item and serving for %s', async (message, sourceId, calories) => {
+  vi.stubEnv('OPENAI_API_KEY', '');
+  vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
+  try {
+    const { POST } = await import('@/app/api/meal-assistant/route');
+    const response = await POST(new Request('http://localhost/api/meal-assistant', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message, state: buildQaState(), context: {}, conversationHistory: [] }),
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.meal.items).toEqual([expect.objectContaining({
+      sourceId, calories, quantity: 1, confidence_label: 'Estimated', source_type: 'GENERIC_REFERENCE',
+    })]);
+    expect(body.meal.totals.calories).toBe(calories);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
 const panels = process.env.MM_GENERAL === '1' ? ['general']
   : process.env.MM_FRESH === '1' ? ['fresh']
   : process.env.MM_GLOBAL === '1' ? ['global']

@@ -46,3 +46,18 @@ it('keeps the product, serving size and exclusions when matching shortened menu 
   expect(measuredItem("mini Oreo McFlurry at McDonalds")).toBeNull();
   expect(measuredItem("regular vanilla McFlurry at McDonalds")).toBeNull();
 });
+
+it('requires a supported Frosty size and scales the corresponding serving', () => {
+  expect(measuredItem("Wendy's Jr. Frosty")).toMatchObject({ normalizedGrams: 113 });
+  expect(measuredItem("two small Frostys from Wendy's")).toMatchObject({ normalizedGrams: 454 });
+  expect(measuredItem("Wendy's medium Frosty")).toMatchObject({ normalizedGrams: 298 });
+  expect(measuredItem("Wendy's Frosty")).toBeNull();
+  expect(measuredItem("Wendy's large Frosty")).toBeNull();
+});
+
+it('keeps candy and compound sandwich names distinct without discarding extra ingredients', () => {
+  expect(measuredItem("regular M and M McFlurry from McDonalds")).toMatchObject({ sourceId: '173303' });
+  expect(measuredItem("a McDonalds sausage egg & cheese McGriddle")).toMatchObject({ sourceId: '172060' });
+  expect(measuredItem("a McDonalds sausage egg & cheese McGriddle with extra bacon")).toBeNull();
+  expect(measuredItem("regular M&M and Oreo McFlurry at McDonalds")).toBeNull();
+});

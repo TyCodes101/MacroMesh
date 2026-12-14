@@ -99,14 +99,23 @@ def menu(name, measures):
 records = []
 for food in rows('food'):
     key, description = food['fdc_id'], food['description']
+    n = nutrition[key]
+    if not {'calories', 'protein', 'carbs', 'fat'} <= n.keys() or not 0 < n['calories'] <= 900:
+        continue
+    # Each Frosty size is a separate serving. Never infer one for an unsized order.
+    if description == "WENDY'S, Frosty Dairy Dessert":
+        for measure in portions[key]:
+            size = measure['modifier'].split()[0]
+            if size in ('junior', 'small', 'medium', 'large') and float(measure['amount']) == 1:
+                records.append(dict(fdcId=int(key), name=description.replace('Frosty', size + ' Frosty'),
+                                    aliases=[], grams={'serving': float(measure['gram_weight'])},
+                                    per100g=n))
+        continue
     menu_size = menu(description, portions[key])
     if not menu_size and int(food['food_category_id']) not in (1, 2, 9, 11, 12, 15, 16, 20):
         continue
     aliases = [] if menu_size else sorted(set(a for a in names(description) if re.fullmatch('[a-z ]+', a)))
-    n = nutrition[key]
-    if not (menu_size or aliases) or not {'calories', 'protein', 'carbs', 'fat'} <= n.keys():
-        continue
-    if not 0 < n['calories'] <= 900:
+    if not (menu_size or aliases):
         continue
     records.append(dict(fdcId=int(key), name=description, aliases=aliases,
                         grams=dict([menu_size]) if menu_size else {'g': 1}, per100g=n))
