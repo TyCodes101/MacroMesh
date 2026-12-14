@@ -98,7 +98,7 @@ export type PortionEdit = ParsedFoodItem[] | 'ask' | null;
 export function editPortions(items: ParsedFoodItem[], message: string): PortionEdit {
   if (!items.length) return null;
   const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '');
-  const delta = text.replace(/ off$/, '').match(subtract);
+  const delta = text.replace(/ off$/, '').replace(/(\d)(g|oz|ml|grams?|ounces?)\b/, '$1 $2').match(subtract);
   const set = text.match(absolute);
   if (delta || set) {
     const value = parseCount(delta?.[2] ?? set![1]);

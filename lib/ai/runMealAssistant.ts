@@ -1,6 +1,6 @@
 import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
+import { isSupplementalMenuItem, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -10270,7 +10270,7 @@ export async function runMealAssistant(
     // A complete reference for a customized restaurant order can carry the
     // exclusion itself. Never drop a negation to get a match.
     if (!state.pendingClarification && !state.editingMealId && !mixedIntent.followUpMessage &&
-        !state.currentMealItems.length && /\b(?:without|no|hold the|whopper with cheese|with skin|original recipe|with egg|on white|thin crust|double whopper|cheese biscuit|mcgriddle)\b/i.test(text)) {
+        !state.currentMealItems.length && /\b(?:without|no|hold the|whopper with cheese|with skin|original recipe|with egg|on white|thin (?:and crispy|crust)|hand tossed|double whopper|cheese biscuit|mcgriddle|skin on)\b/i.test(text)) {
       const order = measuredItem(text, true);
       if (order?.source_name?.startsWith('USDA FoodData Central SR Legacy')) {
         return finalizeResponse(buildDirectFoodEstimateResponse({
@@ -10312,6 +10312,7 @@ export async function runMealAssistant(
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
       const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffins?|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
       const explicitMenu = reference?.sourceId?.startsWith('menu-') ||
+        (reference && isSupplementalMenuItem(reference)) ||
         (reference?.source_name?.startsWith('USDA FoodData Central SR Legacy') &&
           /\b(?:kfc|popeyes|burger king|subway|twizzlers|pizza hut|domino'?s|bk|mcchicken sandwich|standard sauce)\b/i.test(main));
       const namedServing = /\b(?:brazil nuts?|filet-o-fish|sausage mcmuffin|whopper with cheese|croissan'?wich|burrito supreme|plain hamburger|strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
