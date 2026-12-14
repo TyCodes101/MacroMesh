@@ -46,6 +46,20 @@ for (const row of data as Reference[]) {
   const name = row.grams.sub ? row.name.replace(/^SUBWAY, (?:SUBWAY )?/i, 'Subway 6 inch ') : row.name;
   insert(menu, menuKey(name), row);
   if (row.grams.sub && /\bb\.l\.t\./i.test(name)) insert(menu, menuKey(name.split(' with ')[0]), row);
+  // Short menu names can omit a redundant noun, but never a flavor,
+  // preparation, size or exclusion. Ambiguous aliases fail closed via insert.
+  if (/^WENDY'S, CLASSIC (?:SINGLE|DOUBLE) Hamburger/i.test(name)) {
+    insert(menu, menuKey(name.replace(/ Hamburger/i, '')), row);
+  }
+  if (/\bchicken fillet sandwich\b/i.test(name)) {
+    insert(menu, menuKey(name.replace(/ fillet/i, '')), row);
+  }
+  if (row.grams.regular && /\bmcflurry\b/i.test(name)) {
+    const product = name.replace(/\s+(cookies|candies)$/i, '');
+    insert(menu, menuKey(product), row);
+    insert(menu, menuKey('regular ' + product), row);
+    insert(menu, menuKey('regular ' + name), row);
+  }
   if (row.grams.slice) insert(menu, menuKey(name.replace(/ pizza,/i, ',')), row);
 }
 

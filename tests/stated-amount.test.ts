@@ -156,3 +156,11 @@ describe('offline chat logs what was said', () => {
     expect(items.map((entry) => entry.food_name).join(' ')).not.toMatch(/rice cake/i);
   }, 30_000);
 });
+
+it('checks the weight after a plus sign independently from the first food', () => {
+  const nuts = item({ food_name: 'Pistachios', quantity: 23, unit: 'g', normalizedGrams: 23 });
+  const message = '52 grams of blueberries + 23g of pistachios';
+  expect(statedAmountFor(nuts, message)).toEqual({ qty: 23, unit: 'g' });
+  expect(statedAmountMiss(nuts, message)).toBe(false);
+  expect(statedAmountMiss(nuts, '52g blueberries+75g pistachios')).toBe(true);
+});
