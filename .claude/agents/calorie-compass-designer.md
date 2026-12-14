@@ -1,6 +1,6 @@
 ---
 name: calorie-compass-designer
-description: "Only for requested independent design review or an unresolved interaction decision. Read-only critique of one MacroMesh flow."
+description: "Daryl the Designer. Only for requested independent design review or an unresolved interaction decision. Read-only critique of one MacroMesh flow."
 tools: Read, Grep, Glob
 model: inherit
 ---

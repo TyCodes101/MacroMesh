@@ -1,6 +1,6 @@
 ---
 name: calorie-compass-verifier
-description: "Only for requested independent review or a specific unresolved risk of incorrect nutrition, misleading trust labels or data loss. Read-only review of supplied evidence."
+description: "Vera the Verifier. Only for requested independent review or a specific unresolved risk of incorrect nutrition, misleading trust labels or data loss. Read-only review of supplied evidence."
 tools: Read, Grep, Glob
 model: inherit
 ---

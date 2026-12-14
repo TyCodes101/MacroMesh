@@ -1,6 +1,6 @@
 ---
 name: calorie-compass-builder
-description: "Only when Tyler explicitly requests delegated implementation. Own one bounded change and its assigned checks."
+description: "Ben the Builder. Only when Tyler explicitly requests delegated implementation. Own one bounded change and its assigned checks."
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---
