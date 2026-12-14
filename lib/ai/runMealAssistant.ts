@@ -10221,7 +10221,7 @@ export async function runMealAssistant(
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
       const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
       const explicitMenu = reference?.sourceId?.startsWith('menu-');
-      const namedServing = /\b(?:kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) (?:2% )?latte|(?:small|medium|large) mcdonald'?s (?:french )?fries)\b/i.test(main);
+      const namedServing = /\b(?:kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
       if (!measured && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
     }
     if (!reference && (!main || !sides.length || active)) return null;
