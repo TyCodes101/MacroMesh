@@ -81,6 +81,8 @@
 
 ## One manager
 
+Use these names in assignments and handoffs. Morgan the Manager is the main session. Daryl the Designer (`calorie-compass-designer`), Ben the Builder (`calorie-compass-builder`) and Vera the Verifier (`calorie-compass-verifier`) are the three specialists. Use the existing IDs to invoke them. Naming a role alone does not start an agent.
+
 - The main agent is the sole manager. Implement, test and review directly by default. Use the `calorie-compass-logging` skill (`/calorie-compass-logging` in Claude Code, `$calorie-compass-logging` in Codex) for logging triage and QA. No task category automatically requires delegation.
 - Only call `calorie-compass-verifier` if the user requests independent review or a specific risk of incorrect nutrition, misleading trust labels or data loss still needs independent judgment after local checks. First state the unresolved risk and why direct checks are insufficient.
 - Send one bounded question, relevant paths and existing evidence in a fresh context. Reuse the reviewer only if independent judgment is still necessary. If unavailable, self-check and disclose the gap.
