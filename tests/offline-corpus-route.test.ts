@@ -95,9 +95,10 @@ function globalConversations() {
   });
 }
 
-const panels = process.env.MM_GLOBAL === '1' ? ['global']
+const panels = process.env.MM_FRESH === '1' ? ['fresh']
+  : process.env.MM_GLOBAL === '1' ? ['global']
   : process.env.MM_STRESS === '1' ? ['stress']
-  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global'];
+  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global', 'fresh'];
 
 it.each(panels)('route-level offline corpus meets its %s baseline', async panel => {
   vi.stubEnv('OPENAI_API_KEY', '');
@@ -107,7 +108,10 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
     const results = [];
     const stress = panel === 'stress';
     const globalPanel = panel === 'global';
-    const conversations = globalPanel ? globalConversations() : stress ? stressConversations(chatConversations) : chatConversations;
+    const fresh = panel === 'fresh';
+    const conversations = fresh
+      ? JSON.parse(readFileSync(new URL('./fixtures/fresh-meal-holdout.json', import.meta.url), 'utf8')) as typeof chatConversations
+      : globalPanel ? globalConversations() : stress ? stressConversations(chatConversations) : chatConversations;
     const elapsed: number[] = [];
     for (const convo of conversations) {
       let state = buildQaState();
@@ -134,11 +138,23 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
       results.push({ id: convo.id, category: convo.category, outcome: worstOutcome(grades.map(g => g.outcome)),
         issues: grades.flatMap(g => g.issues.map((issue: { code: string }) => issue.code)), turns });
     }
-    expect(results).toHaveLength(globalPanel ? 100 : stress ? 5000 : chatConversations.length);
+    expect(results).toHaveLength(globalPanel || fresh ? 100 : stress ? 5000 : chatConversations.length);
     const counts: Record<string, number> = {};
     for (const r of results) counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
     const wrong = results.filter(r => r.outcome === 'confidently_wrong').map(r => r.id).sort();
-    if (process.env.MM_CORPUS_OUT && (!globalPanel || panels.length === 1)) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+    if (process.env.MM_CORPUS_OUT && (panel === 'original' || panels.length === 1)) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+    if (fresh) {
+      // Frozen before testing 0d8f89e. USDA SR Legacy kcal/100 g, +/-20% rounded outward.
+      const key = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const known = new Set([...chatConversations, ...globalConversations(), ...stressConversations(chatConversations)]
+        .map(c => key(c.turns[0].text)));
+      const prompts = results.map(row => key(row.turns[0]!.said));
+      expect(new Set(prompts).size).toBe(100);
+      expect(prompts.filter(prompt => known.has(prompt))).toEqual([]);
+      expect(results.filter(row => !['right_trusted', 'right_estimated'].includes(row.outcome))
+        .map(row => [row.id, row.outcome, row.issues])).toEqual([]);
+      return;
+    }
     if (globalPanel) {
       console.log('GLOBAL', JSON.stringify({ counts, wrong, turns: elapsed.length }));
       expect(results.filter(row => !['right_trusted', 'right_estimated'].includes(row.outcome))).toEqual([]);

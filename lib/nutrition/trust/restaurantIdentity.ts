@@ -247,6 +247,24 @@ const notModifiers = new Set(['i', 'it', 'was', 'had', 'ate', 'my', 'from', 'at'
  * "pumpkin spice latte" is not the Caffe Latte, a "bean burrito" is not a Crunchy Taco.
  * Weak words (spicy, grilled, iced...) and sizes don't count.
  */
+// Check customization before the alias shortcut. A menu alias proves the base
+// item, not a removal or an add-on. Keep other dishes out of the comparison.
+export function customizationMiss(recordName: string, said: string, catalogId?: string | null) {
+  if (!/\b(?:without|no|hold|extra|with|add)\b/i.test(said)) return false;
+  const named = normalizeBrandText(recordName).replace(/\bmayonnaise\b/g, 'mayo');
+  for (const part of partsNaming(recordName, said.replace(/,\s*(?=(?:no|without|hold|extra|add)\b)/gi, ' '), catalogId)) {
+    const changes = part.replace(/\bmayonnaise\b/g, 'mayo').matchAll(
+      /\b(without|no|hold|extra|with|add) (?:the )?(?:(?:big mac|tartar|special) )?(mayo|cheese|sauce|bacon|onions?|pickles?|ketchup|mustard|egg|lettuce|tomato(?:es)?|butter)\b/g);
+    for (const [, action, ingredient] of changes) {
+      const omitted = new RegExp('\\b(?:no|without) (?:[a-z]+ ){0,2}' + ingredient + '\\b').test(named);
+      if (/^(?:without|no|hold)$/.test(action)) {
+        if (!omitted) return true;
+      } else if (omitted || !new RegExp('\\b' + (action === 'extra' ? 'extra ' : '') + ingredient + '\\b').test(named)) return true;
+    }
+  }
+  return false;
+}
+
 export function modifierMiss(recordName: string, said: string, catalogId?: string | null): boolean {
   const { all, lead } = itemWords(recordName);
   const head = lead.at(-1);

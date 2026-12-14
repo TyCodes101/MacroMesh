@@ -67,6 +67,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const covered = words(itemTexts.join(' ')).map(stem);
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
+    if (index && /^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?) each$/i.test(part)) return false;
     const content = words(part).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));
     if (!content.length) return false;
     // "nutter butters, 2 cookies" or "wings, 6 of them" restate the food before them, which had no amount;

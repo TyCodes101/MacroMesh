@@ -89,7 +89,9 @@ export function invalidAmountQuestion(message: string): string | null {
 
   // A dash after a number is a range ("2 - 3 eggs"), not a sign.
   const negative = text.match(/(?<!\d\s*)(?:^|[\s,(:;])-\s*(\d+(?:\.\d+)?)\s*([a-z][a-z\s]{0,30})/);
-  if (negative) {
+  // "barley - 157g" is a trailing weight. Keep "-157g barley" invalid.
+  const trailingWeight = /^[a-z][a-z' ]+ - \d+(?:\.\d+)?\s*(?:g|grams?|oz)$/.test(text.trim());
+  if (negative && !trailingWeight) {
     const amount = negative[1];
     const food = negative[2].trim().split(/\s+(?:and|with|plus|,)\s+/)[0].trim();
     return `I can't log a negative amount. Did you mean ${amount} ${food}?`;
