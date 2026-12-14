@@ -1,3 +1,4 @@
+import { assessRun, caseId, checkBaseline } from './agent-verification.mjs';
 import { chatMetrics, conversationMetrics } from './chat-metrics.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -8,6 +9,10 @@ const grader = createHash('sha256');
 for (const file of [...suites, 'tests/fixtures/simulated-users.mjs', 'tests/utils/assistantQaHarness.ts', 'vitest.setup.ts']) {
   grader.update(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'));
 }
+const fingerprint = grader.digest('hex');
+const base = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : null;
+if (process.argv[2]) checkBaseline(base, fingerprint);
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const folder = 'tmp/agent-evals';
 mkdirSync(folder, { recursive: true });
@@ -20,41 +25,39 @@ const result = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'r
   stdio: 'inherit', timeout: 90000,
   env: { ...process.env, MM_AGENT_METRICS: artifact, npm_lifecycle_event: 'qa:agents', OPENAI_API_KEY: '', USDA_FDC_API_KEY: '' },
 });
-if (result.error) throw result.error;
+const path = folder + '/' + id + '.json';
 let report;
+let rows;
 try {
+  if (result.error) throw result.error;
   report = JSON.parse(readFileSync(raw, 'utf8'));
+  if (!Array.isArray(report?.testResults)) throw new Error('Missing Vitest results');
+  rows = readFileSync(artifact, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+  if (rows.some(row => typeof row?.id !== 'string')) throw new Error('Invalid evidence');
+} catch {
+  const checkpoint = { action: 'inspect_harness', reason: result.error?.code ?? 'missing_or_invalid_report' };
+  writeFileSync(path, JSON.stringify({ time: new Date().toISOString(), mode: 'offline', checkpoint }) + '\n');
+  console.error(path, 'AGENT_CHECKPOINT', JSON.stringify(checkpoint));
+  throw new Error('Agent checks could not establish a result.');
 } finally {
   rmSync(raw, { force: true });
 }
 const cases = report.testResults.flatMap(suite => suite.assertionResults.map(test => ({
-  id: test.title.split(' ')[0], turns: Number(test.title.match(/\[(\d+) turns?\]/)?.[1]),
+  id: caseId(test.title.split(' ')[0]), turns: Number(test.title.match(/\[(\d+) turns?\]/)?.[1]),
   status: test.status,
 }))).sort((a, b) => a.id.localeCompare(b.id));
-const rows = readFileSync(artifact, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
-const metrics = chatMetrics(rows);
-writeFileSync(artifact, rows.map(row => JSON.stringify({ ...row, ...conversationMetrics(row.turns) })).join('\n') + '\n');
-console.log('CHAT1KSUMMARY ' + JSON.stringify(metrics));
+const checkpoint = assessRun({ cases, rows, runnerPassed: result.status === 0, base });
+const metrics = checkpoint.action === 'inspect_harness' ? null : chatMetrics(rows);
+if (metrics) writeFileSync(artifact, rows.map(row => JSON.stringify({ ...row, ...conversationMetrics(row.turns) })).join('\n') + '\n');
+if (metrics) console.log('CHAT1KSUMMARY ' + JSON.stringify(metrics));
 const run = {
   metrics,
   time: new Date().toISOString(), revision: git('rev-parse', 'HEAD'),
-  dirty: Boolean(git('status', '--porcelain')), grader: grader.digest('hex'),
+  dirty: Boolean(git('status', '--porcelain')), grader: fingerprint, checkpoint,
   mode: 'offline', providerTokens: 0, cases,
 };
-const path = folder + '/' + id + '.json';
 writeFileSync(path, JSON.stringify(run, null, 2) + '\n');
 const failed = cases.filter(c => c.status !== 'passed');
 console.log(path, cases.length - failed.length, '/ 20 passed, scripted turns', cases.reduce((n,c) => n + c.turns, 0));
-for (const c of failed) console.error('Failed case', c.id, '- rerun npm run qa:agents');
-if (process.argv[2]) {
-  const base = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-  if (base.grader !== run.grader || base.mode !== run.mode || base.cases.length !== cases.length ||
-      cases.some((c,i) => c.id !== base.cases[i].id || c.turns !== base.cases[i].turns)) {
-    throw new Error('Incompatible baseline. Run the same offline cases and grader on both revisions.');
-  }
-  for (const [i,c] of cases.entries()) {
-    if (c.status !== base.cases[i].status) console.log(c.id, base.cases[i].status, '->', c.status);
-  }
-}
-if (result.status !== 0 || failed.length || new Set(cases.map(c => c.id)).size !== 20 ||
-    cases.length !== 20 || cases.some(c => !c.turns)) process.exitCode = 1;
+console.log('AGENT_CHECKPOINT ' + JSON.stringify(checkpoint));
+if (checkpoint.action !== 'verified') process.exitCode = 1;
