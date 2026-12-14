@@ -1,3 +1,4 @@
+import { crunchwrapReference } from '@/lib/nutrition/restaurantPortions';
 import { restaurantItemMiss } from '@/lib/nutrition/trust/restaurantIdentity';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
@@ -476,7 +477,7 @@ function matchMcDonaldsSegment(segment: string, factor: number): ParsedFoodItem[
 
 function matchRestaurantAlias(segment: string, brand: Exclude<KnownRestaurantBrand, null>, factor: number) {
   if (brand === 'Taco Bell' && segment.includes('crunch') && segment.includes('wrap')) {
-    return [makeEstimatedItem('Taco Bell Crunchwrap Supreme', 1, 'item', { calories: 540, protein: 16, carbs: 71, fat: 21, fiber: 6, sugar: 6, sodium: 1210 }, 'Structured restaurant estimate for Taco Bell Crunchwrap Supreme.')].map((item) => ({ ...item, is_trusted: true, source_type: 'OFFICIAL_RESTAURANT', source_name: 'Taco Bell nutrition reference', confidence_label: 'Matched', provider_used: 'local-verified-catalog', used_ai_fallback: false, match_type: 'fuzzy_restaurant' }));
+    return [makeEstimatedItem(crunchwrapReference.food_name, 1, 'item', crunchwrapReference, 'Structured restaurant estimate for Taco Bell Crunchwrap Supreme.')].map((item) => ({ ...item, is_trusted: true, source_type: 'OFFICIAL_RESTAURANT', source_name: crunchwrapReference.source_name, confidence_label: 'Matched', provider_used: 'local-verified-catalog', used_ai_fallback: false, match_type: 'fuzzy_restaurant' }));
   }
 
   const food = findCatalogFoodByBestMatch(segment, brand);

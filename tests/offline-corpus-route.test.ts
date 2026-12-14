@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
 import { buildQaState, resolveQaNutrition } from './utils/assistantQaHarness';
 import { resolveCorpusNutrition } from './utils/corpusNutrition';
+import globalUsers from './fixtures/global-users.json';
 import { stressConversations } from './fixtures/stress-conversations.mjs';
 import { chatConversations, gradeTurn, worstOutcome } from './fixtures/chat-conversations-1000.mjs';
 
@@ -65,14 +66,42 @@ it.each([
   }
 });
 
-it('route-level offline corpus stays within the confidently-wrong baseline', async () => {
+// Synthetic locations describe the scenarios. They are never hints to the parser.
+// Keep the independent serving targets fixed across runs, including follow-up turns.
+function globalConversations() {
+  expect(new Set(globalUsers.map(user => user.place)).size).toBe(100);
+  expect(new Set(globalUsers.map(user => user.id)).size).toBe(100);
+  const target = (food: (string | number)[]) => {
+    const ref = Number(food[2]);
+    expect(ref).toBeGreaterThan(0);
+    return { re: String(food[1]), min: Math.floor(ref * .8), max: Math.ceil(ref * 1.2) };
+  };
+  return globalUsers.map(({ id, place, pattern, main, side }, index) => {
+    const first = target(main);
+    const second = target(side);
+    const full = { kind: 'log', items: [first, second], minItems: 2 };
+    const separator = [' and ', ' + ', ', plus ', ', '][index % 4];
+    const turns = index % 5 === 0
+      ? [{ text: String(main[0]), expect: { kind: 'log', items: [first] } },
+          { text: 'also add ' + side[0], expect: full }]
+      : [{ text: main[0] + separator + side[0], expect: full }];
+    return { id, category: place + ' / ' + pattern, turns };
+  });
+}
+
+const panels = process.env.MM_GLOBAL === '1' ? ['global']
+  : process.env.MM_STRESS === '1' ? ['stress']
+  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global'];
+
+it.each(panels)('route-level offline corpus meets its %s baseline', async panel => {
   vi.stubEnv('OPENAI_API_KEY', '');
   vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
   try {
     const { POST } = await import('@/app/api/meal-assistant/route');
     const results = [];
-    const stress = process.env.MM_STRESS === '1';
-    const conversations = stress ? stressConversations(chatConversations) : chatConversations;
+    const stress = panel === 'stress';
+    const globalPanel = panel === 'global';
+    const conversations = globalPanel ? globalConversations() : stress ? stressConversations(chatConversations) : chatConversations;
     const elapsed: number[] = [];
     for (const convo of conversations) {
       let state = buildQaState();
@@ -99,11 +128,16 @@ it('route-level offline corpus stays within the confidently-wrong baseline', asy
       results.push({ id: convo.id, category: convo.category, outcome: worstOutcome(grades.map(g => g.outcome)),
         issues: grades.flatMap(g => g.issues.map((issue: { code: string }) => issue.code)), turns });
     }
-    expect(results).toHaveLength(stress ? 5000 : chatConversations.length);
+    expect(results).toHaveLength(globalPanel ? 100 : stress ? 5000 : chatConversations.length);
     const counts: Record<string, number> = {};
     for (const r of results) counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
     const wrong = results.filter(r => r.outcome === 'confidently_wrong').map(r => r.id).sort();
-    if (process.env.MM_CORPUS_OUT) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+    if (process.env.MM_CORPUS_OUT && (!globalPanel || panels.length === 1)) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
+    if (globalPanel) {
+      console.log('GLOBAL', JSON.stringify({ counts, wrong, turns: elapsed.length }));
+      expect(results.filter(row => !['right_trusted', 'right_estimated'].includes(row.outcome))).toEqual([]);
+      return;
+    }
     if (stress) {
       elapsed.sort((a, b) => a - b);
       const report = { counts, turns: elapsed.length,

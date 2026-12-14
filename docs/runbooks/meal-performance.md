@@ -38,6 +38,25 @@ All previously in-range cases stayed in range. Three Chipotle orders (restaurant
 
 The 83 local references use [USDA SR Legacy, April 2018](https://fdc.nal.usda.gov/download-datasets/) per 100 g. Look up each fdcId at https://fdc.nal.usda.gov/food-details/<fdcId>/nutrients. Calories use kcal, sodium uses mg and other nutrients use grams. The first measure in each grams map is the default unit. Household weights, similar products and assumed preparations are estimates, including a 227 g cup of Greek yogurt. Restaurant formulations may change. The [Double-Double reference](https://www.in-n-out.com/menu/nutrition-info) assumes onion. Do not promote these approximations to verified matches.
 
+## Global portion regression panel
+
+Run `npm run qa:corpus` to include 100 additional fictional profiles from [global-users.json](../../tests/fixtures/global-users.json). Set MM_GLOBAL=1 to isolate these 120 turns and MM_CORPUS_OUT to a local JSONL path to inspect each turn. Each profile starts fresh. Twenty add a food to the review in a follow-up. Locations and eating patterns describe synthetic scenarios and are never provided to the model. The first 25 locations use US state abbreviations. The remaining 75 use country or territory codes. These English prompts test portion handling, not localization or population-level dietary patterns.
+
+Each main and side contains the message text, a food identity pattern and a fixed approximate kcal target. The existing route grader must find both foods separately within 20% of those targets, allowing whole-calorie rounding. Defaults include cooked grains, plain vegetables and edible portions. These are checks for identity and portion errors. They do not certify micronutrient precision, saving or real-world accuracy.
+
+On 8d8ff1e the global panel had 17 in range, 53 incomplete and 30 off. After adding references and adjusting parsing, all 100 are in range as estimates. This panel informed development. Keep it as regression coverage and use fresh meals for independent evaluation.
+
+| Existing offline stress panel | 8d8ff1e | Expanded portions |
+|---|---:|---:|
+| In range, estimated | 3,981 | 4,561 |
+| Incomplete | 529 | 202 |
+| Estimate off | 490 | 237 |
+| Confidently wrong | 0 | 0 |
+
+All 580 changed cases went from incomplete or off to in range. Remaining misses include 208 restaurant, 198 brand, 28 slang and 5 generic portion cases. The same fixtures and grader ran on both versions. No paid provider or production queries are required.
+
+The expanded portion file adds 55 SR Legacy records to the initial 83. Source ids refer to the USDA archive above. Some SR rows lack sugar or fiber data, which the numeric fallback represents as zero. Assumptions for packaged products use the [Maruchan chicken label](https://maruchan.com/products/ramen/chicken-flavor) and [Canadian White Claw Black Cherry label](https://ca.whiteclaw.com/products/black-cherry/). These are estimates when the product, region or serving is inferred.
+
 ## Runtime sample
 
 Pipe matching Vercel JSONL windows to the summarizer in a linked project. Never save raw production logs to a fixture. Use the same time bounds for both queries.
