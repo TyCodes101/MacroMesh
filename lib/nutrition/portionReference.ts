@@ -101,7 +101,26 @@ const catalogNames: Array<[RegExp, string]> = [
   [/^orange chicken from panda(?: express)?$/, 'pandaexpress_orange_chicken'],
 ];
 
-export function measuredItem(text: string): ParsedFoodItem | null {
+// Single-item lookups already resolve these through the normal catalog path.
+const mealAliases: Array<[RegExp, string]> = [
+  [/^fairlife core power 26g protein shake$/, 'corepower_protein_shake'],
+  [/^chobani fruit on the bottom strawberry$/, 'chobani_strawberry_greek_yogurt'],
+  [/^core power 26g chocolate$/, 'corepower_protein_shake'],
+  [/^core power elite 42g$/, 'corepower_elite_42g'],
+  [/^20 (?:fl )?oz gatorade$/, 'gatorade_bottle'],
+  [/^6[ -]inch turkey sub from subway$/, 'subway_turkey_6in'],
+  [/^(?:1 oz bag of nacho cheese doritos|small bag of doritos nacho cheese)$/, 'doritos_nacho_cheese'],
+  [/^bag of goldfish crackers$/, 'goldfish_crackers'],
+  [/^1 oz cheez-it pack$/, 'cheezit_original'],
+  [/^chobani strawberry greek yogurt cup$/, 'chobani_strawberry_greek_yogurt'],
+  [/^(?:popeyes (?:classic )?chicken sandwich|classic chicken sandwich from popeyes)$/, 'popeyes_chicken_sandwich'],
+  [/^(?:medium waffle (?:potato )?fries from chick[ -]?fil[ -]?a|chick[ -]?fil[ -]?a medium waffle (?:potato )?fries)$/, 'chickfila_waffle_fries'],
+  [/^(?:a )?big mac from mcdonald'?s$/, 'mcdonalds_big_mac'],
+  [/^panda express orange chicken$/, 'pandaexpress_orange_chicken'],
+  [/^(?:panda express chow mein|side of chow mein from panda express)$/, 'pandaexpress_chow_mein'],
+];
+
+export function measuredItem(text: string, standalone = false): ParsedFoodItem | null {
   const phrase = text.toLowerCase().trim().replace(/^(?:just )?(?:(?:i )?(?:had|ate|grabbed|drank)|(?:lunch|breakfast|dinner) was) /, '');
   // A leading volume belongs to the drink, not a count of cans.
   if (/^0+(?:\.0+)?\s/.test(phrase)) return null;
@@ -128,7 +147,8 @@ export function measuredItem(text: string): ParsedFoodItem | null {
     return potato && { ...potato, food_name: potato.food_name.replace(/potato/i, 'russet potato'),
       original_user_text: text, userTextSpan: text };
   }
-  const exact = portionReference(phrase.replace(/^(\d+|one|two|three|four|five|six|eight|ten)\s+(?:pc|piece|count)s?\s+(?=(?:chicken )?mcnuggets?$)/, '$1 ')
+  const exact = portionReference(phrase.replace(/\bstrips? (?:of )?bacon$/, 'slices bacon')
+    .replace(/^(\d+|one|two|three|four|five|six|eight|ten)\s+(?:pc|piece|count)s?\s+(?=(?:chicken )?mcnuggets?$)/, '$1 ')
     .replace(/^(\d+)\s+(?:pc|piece|count)s?\s+mcdonald'?s (?:chicken )?nuggets$/, '$1 mcdonalds mcnuggets'));
   if (exact) return exact;
   const count = phrase.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|an?) (.+)$/);
@@ -139,13 +159,15 @@ export function measuredItem(text: string): ParsedFoodItem | null {
   if (menu) return menu;
   // The number attached to a nugget box names its serving, not a count of boxes.
   const box = phrase.match(/^(8|eight|12|twelve)[ -](?:pc|piece|count) chick[ -]?fil[ -]?a (?:chicken )?nuggets$/);
+  const alias = !standalone && mealAliases.find(([pattern]) => pattern.test(phrase));
   const id = box ? (/^(8|eight)$/.test(box[1]) ? 'chickfila_nuggets_8' : 'chickfila_nuggets_12')
-    : catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
+    : (alias && alias[1]) || catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
   const label = id ? findCatalogFoodById(id) : snackLabel(text);
   if (label) {
     // A count of waffles or cookies is a piece count. A pack is a whole label serving.
     const pieces = id === 'oreo_cookies' || id === 'snack_eggo_homestyle';
-    const number = box ? label.servingQuantity
+    const fixedServing = box || alias || catalogNames.some(([pattern, key]) => key === id && pattern.test(phrase));
+    const number = fixedServing ? label.servingQuantity
       : pieces && count ? quantity : label.servingQuantity * quantity;
     const item = scaleCatalogFood(label, number, label.servingUnit);
     return { ...item, is_trusted: false, confidence_label: 'Estimated', original_user_text: text,
@@ -247,6 +269,11 @@ export function measuredItem(text: string): ParsedFoodItem | null {
     if (item) return { ...item, food_name: 'Cooked plain pasta', original_user_text: text, userTextSpan: text };
   }
   if (count) return null;
+  const fries = phrase.match(/^(large|small|medium) (?:french )?fries from mcdonald'?s$/);
+  if (fries) {
+    const order = portionReference("1 " + fries[1] + " mcdonald's fries");
+    return order && { ...order, original_user_text: text, userTextSpan: text };
+  }
   const implicit = portionReference('1 ' + phrase);
   return implicit && { ...implicit, original_user_text: text, userTextSpan: text };
 }
@@ -255,12 +282,14 @@ export function measuredItem(text: string): ParsedFoodItem | null {
 // toppings stay together, as do compound names like "cookies and cream".
 export function measuredSides(message: string) {
   const parts = message.trim()
+    .replace(/\bone and a half\b/gi, '1.5')
     .replace(/\b((?:small |medium |large )?)(russet )?potato(es)?,\s*baked\b/gi, '$1baked $2potato$3')
-    .replace(/[.!]$/, '').split(/(,\s*(?:plus\s+|and\s+)?|\s*\+\s*|\s+(?:and|plus)\s+|\n+)/i);
+    .replace(/[.!]$/, '').split(/(,\s*(?:plus\s+|and\s+)?|\s*\+\s*|\s+(?:and|plus)\s+|\s+with\s+(?=\d|one |two |three |four |half |an? |kit kat bar\b|(?:tall|grande|venti) |(?:shake shack |single )?shackburger\b|black cherry white claw\b)|\n+)/i);
   const sides: ParsedFoodItem[] = [];
   while (parts.length > 2 && sides.length < 10) {
     const item = measuredItem(parts.at(-1)!);
     if (!item) break;
+    if (parts.at(-2)?.trim().toLowerCase() === 'with' && !measuredItem(parts.at(-3)!)) break;
     sides.unshift(item);
     parts.splice(-2);
   }

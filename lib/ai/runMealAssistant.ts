@@ -1,3 +1,4 @@
+import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
@@ -9554,7 +9555,8 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodShorthand(expandFoodEmoji(rawInput.message)) };
+  const expandedEmoji = expandFoodEmoji(rawInput.message);
+  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodShorthand(expandedEmoji) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const context = input.context ?? emptyContext;
@@ -10213,17 +10215,24 @@ export async function runMealAssistant(
   // When parsing is unavailable, bind a measured side to its own serving instead
   // of passing its count to the restaurant lookup or guessing a whole meal.
   function measuredFallback() {
-    const text = rawInput.message.trim().replace(/\boj\b/gi, 'orange juice')
+    const emoji = expandedEmoji !== rawInput.message;
+    const message = emoji ? expandedEmoji.replace(/ for (?:breakfast|lunch|dinner)$/i, '')
+      .replace(/\b(cups?) of coffee\b/gi, '$1 black coffee') : expandedEmoji;
+    const text = message.trim().replace(/\boj\b/gi, 'orange juice')
       .replace(/\bcold brew (?:with )?no sweetener\b/gi, 'unsweetened cold brew')
       .replace(/\b(?:a )?bowl of (cap'? ?n crunch(?: cereal)?),?\s+(\d+(?:\.\d+)? cups?) (?:with )?no milk\b/gi, '$2 $1');
     if (state.pendingClarification || state.editingMealId || mixedIntent.followUpMessage ||
         /[?]|\b(?:instead|without|remove|replace|change|actually|save|delete|not|skip|minus|no|should|could|would|how|what|can i|did i|compare|versus|or)\b/i.test(text)) return null;
-    const append = /^(?:also\s+)?add\s+/i.test(text);
     const active = state.currentMealItems.length > 0;
+    const addition = /^(?:(?:also )?add|oh and|and|plus|also)\s+/i;
+    const append = active ? addition.test(text) : /^(?:also )?add\s+/i.test(text);
     if (active && (!append || state.saved)) return null;
-    const { main, sides } = measuredSides(text.replace(/^(?:(?:also )?add|i had|i ate|log)\s+/i, ''));
-    const reference = measuredItem(main);
-    if (!sides.length && !append) {
+    const mealPrefix = /^(?:(?:for (?:breakfast|lunch|dinner) )?(?:i )?(?:had|ate)|(?:breakfast|lunch|dinner)(?: was|:)|log)\s+/i;
+    const { main, sides } = measuredSides(text.replace(append ? addition : mealPrefix, ''));
+    const exact = measuredItem(main, !sides.length && !append);
+    const correction = !exact && !active && !sides.length ? correctedPortion(main) : null;
+    const reference = exact ?? correction;
+    if (!sides.length && !append && !correction && !(emoji && /\b(?:oranges?|beers?)\b/i.test(main))) {
       // Let the existing single-food paths handle plain staples and unqualified names.
       if (/\bcups? (?:of )?rice$/i.test(main)) return null;
       const measured = /(?:^|\s|\d)(?:g|grams?|oz|ounces?|cups?|c|tbsp|tsp|tablespoons?|teaspoons?|dozen|count|piece|pc|cans?|bottles?)\b/i.test(main);
