@@ -99,7 +99,7 @@ const panels = process.env.MM_GENERAL === '1' ? ['general']
   : process.env.MM_FRESH === '1' ? ['fresh']
   : process.env.MM_GLOBAL === '1' ? ['global']
   : process.env.MM_STRESS === '1' ? ['stress']
-  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global', 'fresh', 'general', 'confirmation', 'independent'];
+  : process.env.MM_CORPUS_RESOLVER === 'qa' ? ['original'] : ['original', 'global', 'fresh', 'general', 'confirmation', 'independent', 'variants'];
 
 it.each(panels)('route-level offline corpus meets its %s baseline', async panel => {
   vi.stubEnv('OPENAI_API_KEY', '');
@@ -109,8 +109,8 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
     const results = [];
     const stress = panel === 'stress';
     const globalPanel = panel === 'global';
-    const fixtures = ['fresh-meal-holdout', 'meal-generalization', 'meal-confirmation', 'meal-independent'];
-    const index = ['fresh', 'general', 'confirmation', 'independent'].indexOf(panel);
+    const fixtures = ['fresh-meal-holdout', 'meal-generalization', 'meal-confirmation', 'meal-independent', 'meal-variants'];
+    const index = ['fresh', 'general', 'confirmation', 'independent', 'variants'].indexOf(panel);
     const fresh = index >= 0;
     const loadPanel = (file: string) => JSON.parse(readFileSync(new URL('./fixtures/' + file + '.json', import.meta.url), 'utf8')) as typeof chatConversations;
     const conversations = fresh
@@ -148,13 +148,27 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
     const wrong = results.filter(r => r.outcome === 'confidently_wrong').map(r => r.id).sort();
     if (process.env.MM_CORPUS_OUT && (panel === 'original' || panels.length === 1)) writeFileSync(process.env.MM_CORPUS_OUT, results.map(r => JSON.stringify(r)).join('\n') + '\n');
     if (fresh) {
-      // Opening prompts must be unique across all four frozen panels. USDA SR Legacy kcal/100 g, +/-20% rounded outward.
+      // Opening prompts must be unique across all frozen panels. USDA SR Legacy kcal/100 g, +/-20% rounded outward.
       const key = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
       const known = new Set([...chatConversations, ...globalConversations(), ...stressConversations(chatConversations)]
         .map(c => key(c.turns[0].text)));
       for (const file of fixtures.slice(0, index)) {
         const previous = loadPanel(file);
         for (const c of previous) known.add(key(c.turns[0].text));
+      }
+      if (panel === 'variants') {
+        // The broad calorie grader accepts any pizza for E099. Check the
+        // actual product, count and preparation on the outgoing card too.
+        for (const [id, variant, qty] of [
+          ['E092', /pepperoni.*thin/i, 2],
+          ['E093', /double cheeseburger/i, 1],
+          ['E099', /cheese pizza.*hand.tossed/i, 2],
+        ] as const) {
+          const items = results.find(r => r.id === id)?.turns[0]?.items;
+          expect(items, id).toHaveLength(1);
+          expect(items?.[0]?.[0], id).toMatch(variant);
+          expect(items?.[0]?.[1], id).toBe(qty);
+        }
       }
       const prompts = results.map(row => key(row.turns[0]!.said));
       expect(new Set(prompts).size).toBe(100);

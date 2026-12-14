@@ -1,0 +1,62 @@
+import data from '@/data/sr-index.json';
+
+type Reference = {
+  aliases: string[];
+  fdcId: number; name: string; grams: Record<string, number | undefined>;
+  per100g: { calories: number; protein: number; fat: number; carbs: number;
+    fiber?: number; sugar?: number; sodium?: number };
+};
+
+const ingredients = new Map<string, Reference | null>();
+const menu = new Map<string, Reference | null>();
+const chain = /\b(?:mcdonalds|burger king|wendys|kfc|popeyes|subway|taco bell|pizza hut|dominos)\b/g;
+
+// Restaurant first or last, adjective order and plurals may vary. Compare all
+// remaining tokens, never a nearest name. Negations stay part of the key.
+function menuKey(text: string) {
+  const clean = text.toLowerCase().replace(/['’]/g, '').replace(/["”]/g, ' inch ')
+    .replace(/[.,()-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const brands = clean.match(chain);
+  if (brands?.length !== 1) return '';
+  const words = clean.replace(chain, '').replace(/\banalyzed \d+\b/, '')
+    .replace(/\bthin (?:and|n|&) crispy\b|\bcrunchy thin\b/g, 'thin')
+    .replace(/\bclassic hand tossed\b/g, 'hand tossed')
+    .replace(/\b(thin|pan|hand tossed|deep dish|stuffed) crust\b/g, '$1')
+    .replace(/\bmeat and skin with breading\b|\bskin on\b/g, 'with skin')
+    .replace(/\bmeat only skin and breading removed\b/g, 'without skin or breading')
+    .replace(/\bfried chicken\b(?=.*\b(?:breast|thigh|wing|drumstick)s?\b)/, '')
+    .replace(/\bsix inch\b/g, '6 inch').replace(/\bwhite bread\b/g, 'white')
+    .replace(/\bb l t\b/g, 'blt')
+    .replace(/\b(?:strips|biscuits|burgers|cheeseburgers|hamburgers|wings|drumsticks|thighs|breasts|burritos|sandwiches|slices|mcgriddles)\b/g,
+      w => w === 'sandwiches' ? 'sandwich' : w.slice(0, -1))
+    .replace(/\b(?:slice|order|serving|side of|from|at|of|a|the|with|sub)\b/g, ' ')
+    .trim().split(/\s+/).sort();
+  return brands[0] + ':' + words.join(' ');
+}
+
+function insert(index: typeof menu, key: string, row: Reference) {
+  if (key && index.get(key)?.fdcId !== row.fdcId) index.set(key, index.has(key) ? null : row);
+}
+
+for (const row of data as Reference[]) {
+  if (row.aliases.length) {
+    for (const alias of row.aliases) insert(ingredients, alias, row);
+    continue;
+  }
+  const name = row.grams.sub ? row.name.replace(/^SUBWAY, (?:SUBWAY )?/i, 'Subway 6 inch ') : row.name;
+  insert(menu, menuKey(name), row);
+  if (row.grams.sub && /\bb\.l\.t\./i.test(name)) insert(menu, menuKey(name.split(' with ')[0]), row);
+  if (row.grams.slice) insert(menu, menuKey(name.replace(/ pizza,/i, ',')), row);
+}
+
+export function weighedReference(food: string) {
+  return ingredients.get(food);
+}
+
+export function menuReference(food: string, unit?: string) {
+  const row = menu.get(menuKey(food));
+  if (!row) return;
+  // A pizza diameter does not imply a single slice.
+  if (row.grams.slice && !/^(?:slices?|g|grams?|oz|ounces?)$/.test(unit ?? '') && !/\bslices?\b/.test(food)) return;
+  return row;
+}

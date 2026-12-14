@@ -1,3 +1,4 @@
+import { menuReference, weighedReference } from './srReference';
 import { computeAmount } from './ir/amountMath';
 import { emptyIrItem, field } from './ir/mealIr';
 import { menuPortion } from './menuPortion';
@@ -11,6 +12,14 @@ import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './
 // USDA SR Legacy, April 2018. Measures refer to the named preparation only.
 // Whole-phrase matching prevents "milk" from swallowing a brand or "oats" from swallowing a bar.
 const portions = references.map(row => ({ ...row, pattern: new RegExp('^(?:' + row.match + ')$') }));
+// Preserve existing catalog routing for established portion references.
+const existingIds = new Set(references.map(row => String(row.fdcId)));
+export function isSupplementalMenuItem(item: ParsedFoodItem) {
+  return item.source_type === 'GENERIC_REFERENCE' && !!item.sourceId &&
+    !existingIds.has(item.sourceId) && item.source_name?.startsWith('USDA FoodData Central SR Legacy') &&
+    !['g', 'oz'].includes(item.unit);
+}
+
 const quantityPattern = /^(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|an?)(?:\s+of)?(?:\s+an?)?(?:\s+|(?=\d*(?:g|oz)\b))(.+)$/;
 const measurePattern = /^(cups?|c|g|grams?|oz|ounces?|fl oz|fluid ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|cans?|glasses|glass|containers?|dozen)\s+(?:of\s+)?(.+)$/;
 const weight: Record<string, number> = { g: 1, oz: 28.35 };
@@ -40,7 +49,9 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
     // Only preparation-neutral cuts of raw produce may use the raw weight row.
     (measure && /^(?:g|grams?|oz|ounces?)$/.test(measure[1]) ? portions.find(entry =>
       /^(?:Raw |Yellow peach|Honeydew melon|Mandarin orange|Pink grapefruit|Red bell pepper|White mushrooms|Zucchini|Romaine lettuce)/i.test(entry.name) &&
-      entry.pattern.test(simple.replace(/^baby spinach$/, 'spinach'))) : undefined);
+      entry.pattern.test(simple.replace(/^baby spinach$/, 'spinach'))) : undefined) ??
+    (measure && /^(?:g|grams?|oz|ounces?)$/.test(measure[1]) ? weighedReference(food) : undefined) ??
+    menuReference(food, measure?.[1]);
   if (!row) return null;
   // The existing egg parser has a count-based serving. Use SR for weighed portions.
   if (!measure && /boiled eggs?$/.test(food)) {
@@ -74,7 +85,9 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
     kcal: n.calories, proteinG: n.protein, carbsG: n.carbs, fatG: n.fat,
     fiberG: n.fiber, sugarG: n.sugar, sodiumMg: n.sodium,
   } });
-  const label = footlong ? row.name.replace('6 inch', '12 inch') : food === 'cooked oats' ? 'Cooked oats in water'
+  const label = 'aliases' in row && row.aliases.length
+    ? food.charAt(0).toUpperCase() + food.slice(1)
+    : footlong ? row.name.replace('6 inch', '12 inch') : food === 'cooked oats' ? 'Cooked oats in water'
     : sized ? sized + ' ' + row.name.toLowerCase() : row.name;
   return {
     food_name: label, quantity, unit, calories: nutrition.kcal,
@@ -84,7 +97,7 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
     source_type: 'GENERIC_REFERENCE', source_name: 'USDA FoodData Central SR Legacy ' + row.fdcId,
     sourceId: String(row.fdcId), provider_used: 'database-match', matched_query: text,
     match_type: 'generic_estimate', used_ai_fallback: false, confidence_label: 'Estimated', is_trusted: false,
-    notes: 'Estimated as ' + label.toLowerCase() + ' using about ' + Math.round(amount * 10) / 10 + ' g.',
+    notes: 'Estimated as ' + ('aliases' in row ? row.name : label).toLowerCase() + ' using about ' + Math.round(amount * 10) / 10 + ' g.',
   };
 }
 
@@ -201,6 +214,7 @@ function normalizeServing(phrase: string) {
 // Normalize a trailing restaurant name only for a full match against its own menu.
 function menuServing(phrase: string) {
   phrase = phrase.replace(/\bbk /, 'burger king ')
+    .replace(/^(\d+|one|two|three|four|five|six|seven|eight|an?) (thin (?:and|&) crispy|thin crust|pan|hand tossed|deep dish) (slices?) (?:of |from )?(?:a )?/, '$1 $3 $2 ')
     .replace(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?) (?:of )?/, '$1 $2 ')
     .replace(/^(\d+(?:\.\d+)? (?:g|grams?|oz|ounces?) )(small|medium|large) (burger king|mcdonald'?s) /, '$1$3 $2 ')
     // Compare by mass only. Without a diameter we cannot infer the size of a slice.
@@ -239,6 +253,7 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
   // Do not discard a named ingredient or change a whole egg into an egg white.
   if (/\bno yolks$/.test(clean) && !/\begg whites?\b/.test(clean)) return null;
   const menuText = menuServing(serving)
+    .replace(/^(?=(?:6|six) inch (?:subway|.+ from subway)\b)/, '1 ')
     .replace(/^(?:(an?|one|\d+) )?(mcdonald'?s )?(?:regular )?big mac with standard sauce$/, '$1 $2big mac').trim().replace(/  +/g, ' ')
     .replace(/\bmcchicken sandwich$/, 'mcchicken')
     .replace(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:piece )?(?:mcdonald'?s )?(?:chicken )?mcnuggets,? no sauce$/, '$1 mcdonalds mcnuggets')

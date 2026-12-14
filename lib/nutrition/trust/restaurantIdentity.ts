@@ -265,6 +265,31 @@ export function customizationMiss(recordName: string, said: string, catalogId?: 
   return false;
 }
 
+// A catalog alias can name the base product while omitting its variant.
+// Scope checks to the matching dish, never a different item in the same meal.
+export function variantMiss(recordName: string, said: string, catalogId?: string | null) {
+  const record = normalizeBrandText(recordName);
+  const part = partsNaming(recordName, said.replace(/\bthin (?:and|&) crispy\b/gi, 'thin crispy'), catalogId)[0];
+  if (!part) return false;
+  if (/\b(?:cheeseburger|hamburger|burger|whopper|quarter pounder)s?\b/.test(record)) {
+    const size = part.match(/\b(single|double|triple|quadruple)\s+(?:(?:bacon|classic|cheese) )?(?:cheeseburger|hamburger|burger|whopper|quarter pounder)s?\b/);
+    if (size && !record.includes(' ' + size[1] + ' ')) return true;
+  }
+  if (/\b(?:sundae|mcflurry|shake|ice cream)\b/.test(record)) {
+    for (const flavor of part.match(/\b(?:oreo|strawberry|chocolate|vanilla|caramel|fudge|mint|banana)\b/g) ?? []) {
+      if (!record.includes(' ' + flavor + ' ')) return true;
+    }
+  }
+  if (/\bpizza\b/.test(record) && /\b(?:pizza|slices?)\b/.test(part)) {
+    const toppings = /\b(?:pepperoni|sausage|veggie|supreme|hawaiian|meat lovers)\b/g;
+    if (/\b(?:plain|cheese)\s+pizza\b/.test(part) && !part.match(toppings) && record.match(toppings)) return true;
+    for (const modifier of part.match(/\b(?:pepperoni|sausage|veggie|supreme|hawaiian|thin|pan|stuffed|deep dish|hand tossed|\d+ inch)\b/g) ?? []) {
+      if (!record.includes(' ' + modifier + ' ')) return true;
+    }
+  }
+  return false;
+}
+
 export function modifierMiss(recordName: string, said: string, catalogId?: string | null): boolean {
   const { all, lead } = itemWords(recordName);
   const head = lead.at(-1);
