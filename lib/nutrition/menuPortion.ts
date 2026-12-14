@@ -4,6 +4,7 @@ import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem } from './ca
 
 // Anchored names keep different flavors, menu sizes and preparation requests out.
 const dishes: [RegExp, keyof typeof menu][] = [
+  [/^(?:full size )?butterfinger(?: bars?)?$/, 'butterfinger'],
   [/^(?:shake shack )?(?:single )?shack ?burgers?$/, 'shack'],
   [/^(?:taco bell )?cheesy gordita crunch(?:es)?$/, 'gordita'],
   [/^costco (?:food court )?hot ?dogs?$/, 'costco'],
@@ -19,6 +20,9 @@ const dishes: [RegExp, keyof typeof menu][] = [
 // A comparable label supplies the numbers, not the identity. Do not attach its
 // catalog ID or invent its flavor when a user only named the product family.
 const comparable: [RegExp, string, string, string, string, number][] = [
+  [/^peppermint patt(?:y|ie)$/, 'snack_york_peppermint_pattie', 'Peppermint patty', 'patty', 'one 34 g patty', 1],
+  [/^nutter butter cookies?$/, 'snack_nutter_butter', 'Nutter Butter cookies', 'cookie', 'two cookies per 25 g pack', 0.5],
+  [/^quest bars?$/, 'quest_protein_bar', 'Quest protein bar', 'bar', 'one standard protein bar', 1],
   [/^clif bars?$/, 'clif_bar_chocolate_chip', 'Clif Bar', 'bar', 'one standard 68 g bar', 1],
   [/^rx ?bars?$/, 'rxbar_chocolate_sea_salt', 'RXBAR', 'bar', 'one standard 52 g bar', 1],
   [/^kind bars?$/, 'snack_kind_dark_chocolate_nuts_and_sea_salt', 'KIND bar', 'bar', 'one 40 g nut bar', 1],

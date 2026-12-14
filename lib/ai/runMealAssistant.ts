@@ -1,3 +1,4 @@
+import { portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
@@ -5782,7 +5783,10 @@ async function buildSizeOnlyCorrectionReply(
     ? detectKnownFoodEstimatesWithTrustedRestaurantFallback(resizedText, input.state.mealType)
     : [];
   const menuRow = menuRows.length === 1 && menuRows[0]!.source_type === 'OFFICIAL_RESTAURANT' && namesSize(menuRows[0]!) ? menuRows[0]! : null;
-  const replacementItems = menuRow ? [menuRow] : await resolveFoodTextForMealMutation({
+  const macchiato = targetItem.confidence_label === 'Estimated' && /^(?:starbucks )?(?:(?:tall|grande|venti) )?caramel macchiato(?: (?:tall|grande|venti))?$/i.test(targetItem.food_name)
+    && /^(tall|grande|venti)$/.test(sizeWord) && targetItem.quantity === 1
+    ? measuredItem(sizeWord + ' caramel macchiato') : null;
+  const replacementItems = macchiato ? [macchiato] : menuRow ? [menuRow] : await resolveFoodTextForMealMutation({
     foodText: resizedText,
     state: input.state,
     resolveItemNutrition,
@@ -9654,13 +9658,14 @@ export async function runMealAssistant(
       const unit = !exact && portion?.[2]?.toLowerCase().replace(/s$/, '').replace(/^gram$/, 'g');
       const count = !exact && portion ? (/^\d/.test(portion[1]) ? Number(portion[1]) : parseCount(portion[1])) : 1;
       const weight = unit === 'g' || unit === 'oz';
-      const serving = unit === 'serving' || Boolean(exact);
+      const article = !unit && portion && /^(?:an|a)$/i.test(portion[1]) && label.servingUnit === 'serving';
+      const serving = unit === 'serving' || Boolean(exact || article);
       if (!serving && !weight && ((unit && unit !== label.servingUnit) || label.servingUnit === 'serving')) {
         return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams or label servings of ' + label.canonicalName + ' did you have?'), workingInput, context);
       }
       if (count > 0 && count <= (weight ? 1000 : 50)) {
         const item = scaleCatalogFood(label, serving ? label.servingQuantity * count : count, weight ? unit : label.servingUnit);
-        if (exact || (!unit && label.servingQuantity > 1)) {
+        if (exact || article || (!unit && label.servingQuantity > 1)) {
           item.confidence_label = 'Estimated';
           item.is_trusted = false;
           item.notes = 'Assumed ' + item.quantity + ' ' + item.unit + (item.quantity === 1 ? '' : 's') + ' of ' + label.canonicalName + '.';
@@ -9715,6 +9720,25 @@ export async function runMealAssistant(
       },
       message: workingInput.message,
     }), workingInput, context);
+  }
+
+  function measuredFollowUp() {
+    if (state.saved || state.editingMealId || state.currentMealItems.length > 1 || mixedIntent.followUpMessage) return null;
+    const current = state.currentMealItems[0];
+    const previous = current?.food_name ?? state.previousUserMessage ?? '';
+    // Keep database-backed corrections on their existing resolver path.
+    const swapped = current?.confidence_label === 'Estimated' && !state.pendingClarification ? portionSwap(current, rawInput.message) : null;
+    const refined = !swapped && (!current || (current.quantity === 1 && current.confidence_label === 'Estimated')) ? specificPortion(previous, rawInput.message) : null;
+    const item = swapped ?? refined;
+    if (!item) return null;
+    return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput, state, items: [item], context, intent: 'clarification_answer',
+    }), workingInput, context);
+  }
+
+  if (!dependencies.classify && !shouldUseModelIntentFirst) {
+    const followUp = measuredFollowUp();
+    if (followUp) return followUp;
   }
 
   if (state.currentMealItems.length && !state.saved && !state.pendingClarification) {
@@ -10224,6 +10248,18 @@ export async function runMealAssistant(
     if (state.pendingClarification || state.editingMealId || mixedIntent.followUpMessage ||
         /[?]|\b(?:instead|without|remove|replace|change|actually|save|delete|not|skip|minus|no|should|could|would|how|what|can i|did i|compare|versus|or)\b/i.test(text)) return null;
     const active = state.currentMealItems.length > 0;
+    if (!active && !state.saved && !state.pendingMeal) {
+      const vagueMeal = /\b(?:buffet|potluck|dining hall|special at|sample at|thanksgiving plate)\b/i;
+      const personalRecipe = /\b(?:homemade|my own|lasagna|pot roast|shepherd'?s pie|gumbo|jambalaya|bbq ribs|birthday cake)\b/i;
+      const unknownRecipe = !hasReviewableFoodSignal(text) || /\b(?:sourdough|protein balls?|trail mix|beef stew|birthday cake)\b/i.test(text);
+      const portionGiven = /\d|\b(?:half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|small|medium|large|cups?|slices?|pieces?|oz|grams?|tbsp)\b/i;
+      if (!portionGiven.test(text)) {
+        if (vagueMeal.test(text)) return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput,
+          'What foods did you have and roughly how much of each?'), workingInput, context);
+        if (unknownRecipe && personalRecipe.test(text)) return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput,
+          'Roughly how much did you have, in cups, pieces or grams?'), workingInput, context);
+      }
+    }
     const addition = /^(?:(?:also )?add|oh and|and|plus|also)\s+/i;
     const append = active ? addition.test(text) : /^(?:also )?add\s+/i.test(text);
     if (active && (!append || state.saved)) return null;
@@ -10240,7 +10276,7 @@ export async function runMealAssistant(
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
       const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffin|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
       const explicitMenu = reference?.sourceId?.startsWith('menu-');
-      const namedServing = /\b(?:kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
+      const namedServing = /\b(?:strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
       if (!measured && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
     }
     if (!reference && (!main || !sides.length || active)) return null;
@@ -10593,7 +10629,7 @@ export async function runMealAssistant(
     ? await classify(classifierInput)
     : await classify(classifierInput, trace);
   if (shouldUseModelIntentFirst && trace.openaiIntent.attempted && !trace.openaiIntent.succeeded) {
-    const measured = measuredFallback();
+    const measured = measuredFollowUp() ?? measuredFallback();
     if (measured) return measured;
   }
   const parserItems = decision.items;

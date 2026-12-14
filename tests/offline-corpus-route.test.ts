@@ -43,6 +43,9 @@ it.each([
   ['dinner: 2 navel oranges with 20 oz gatorade', /gatorade/i, 140],
   ['one cup of mango chunks and 2 oz roasted cashews', /mango/i, 99],
   ['had \u{1F34A}\u{1F34A} for breakfast', /orange/i, 123],
+  ['pigs in a blanket, 5', /blanket/i, 415],
+  ['2 pork egg rolls', /egg roll/i, 386],
+  ['Swedish Fish', /swedish fish/i, 150],
   ['grabbed chickfila sandwich, plus a piece of whole wheat toast', /sandwich/i, 420],
   ['3 tablespoons peanut butter + half a cup of plain nonfat greek yogurt', /peanut butter/i, 287],
   ['chipotle burrito bowl with carnitas, white rice and lettuce + 200g of skinless chicken breast', /chipotle/i, 425],
@@ -158,6 +161,8 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
     const baseline: string[] = JSON.parse(readFileSync(new URL('./fixtures/corpus-route-baseline.json', import.meta.url), 'utf8')).confidentlyWrong;
     expect(wrong.filter(id => !baseline.includes(id)), 'newly confidently wrong').toEqual([]);
     expect(wrong.length).toBeLessThanOrEqual(baseline.length);
+    expect(results.filter(row => ['incomplete', 'estimate_off'].includes(row.outcome))
+      .map(row => [row.id, row.outcome, row.issues]), 'Missing foods or out-of-range estimates').toEqual([]);
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

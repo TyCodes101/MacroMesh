@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredItem, measuredSides, portionReference } from '@/lib/nutrition/portionReference';
 
@@ -101,4 +102,33 @@ it('keeps the pack volume separate from a count and preserves mixed numbers', ()
   expect(sides.map(item => item.quantity)).toEqual([1.5, 1]);
   expect(sides[1]).toMatchObject({ calories: 140, confidence_label: 'Estimated' });
   expect(measuredSides('unknown sandwich with 2 eggs').sides).toEqual([]);
+});
+
+it('keeps the compatible portion without copying the old nutrition or dropping a rejected target', () => {
+  const rice = measuredItem('0.75 cup cooked white rice')!;
+  expect(portionSwap(rice, 'actually, brown rice not white rice')).toMatchObject({
+    food_name: 'Cooked brown rice', quantity: 0.75, unit: 'cup', normalizedGrams: 151.5,
+  });
+  for (const message of ['sorry, brown rice not milk', 'sorry, milk', 'sorry, brown rice and eggs',
+    'sorry, 2 cups brown rice', 'plus brown rice']) {
+    expect(portionSwap(rice, message)).toBeNull();
+  }
+});
+
+it('narrows a generic food only when the answer is a compatible product', () => {
+  expect(specificPortion('a burger', 'the big mac')?.food_name).toMatch(/Big Mac/);
+  expect(specificPortion('burger', 'also a big mac')).toBeNull();
+  expect(specificPortion('burger', '3 Oreos')).toBeNull();
+  expect(specificPortion('turkey burger', 'the big mac')).toBeNull();
+});
+
+it.each([
+  ['4 buffalo chicken wings', 4, 120],
+  ['3 pigs in a blanket', 3, 66],
+  ['2 boxes of unknown candy', null, null],
+] as const)('does not claim a verified label from a comparison for %s', (text, quantity, normalizedGrams) => {
+  const item = measuredItem(text);
+  if (quantity === null) return expect(item).toBeNull();
+  expect(item).toMatchObject({ quantity, normalizedGrams, is_trusted: false,
+    confidence_label: 'Estimated', notes: expect.stringContaining('comparison') });
 });
