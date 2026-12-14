@@ -17,7 +17,7 @@ The coordinating agent follows the steps below. If you were assigned the builder
 
 ## Compare behavior
 
-Before changing prompts, routing or repair logic, run `npm run qa:agents` and keep the printed JSON path. Run `npm run qa:agents -- <path>` after the change. Inspect changed cases individually. Correct a failed invariant at its first wrong stage, then rerun the same case. Stop after two repair attempts and report unresolved cases. Use `npm run qa:replay` for the broader save and edit paths. See [agent checks](../../../docs/runbooks/agent-checks.md).
+Before changing prompts, routing or repair logic, run `npm run qa:agents` and keep the printed JSON path. Run `npm run qa:agents -- <path>` after the change. Read the [checkpoint action](../../../docs/runbooks/agent-checks.md#checkpoint-decisions) before another attempt. Pass the latest comparable JSON when checking the next repair. Inspect changed cases individually. Correct a failed invariant at its first wrong stage, then rerun the same case. Stop after two repair attempts and report unresolved cases. Use `npm run qa:replay` for the broader save and edit paths. See [agent checks](../../../docs/runbooks/agent-checks.md).
 
 ## Select checks for the change
 
