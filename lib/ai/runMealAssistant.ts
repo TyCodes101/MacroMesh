@@ -1,4 +1,4 @@
-import { revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
+import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
@@ -9101,7 +9101,11 @@ async function resolveAssistantItemsWithClarification(
         resolved.push(...second);
         continue;
       }
-      const fallback = buildGuardrailFallbackEstimate(item);
+      // Use a complete local weight match when the provider has no record.
+      // Never strip a brand, modifier or package size to make a generic fit.
+      const weighted = !item.brand && !item.modifiers.length && /^(?:g|grams?|oz|ounces?|kg|lbs?)$/i.test(item.unit ?? '')
+        ? measuredItem(buildItemLookupText(item), true) : null;
+      const fallback = weighted?.normalizedGrams ? weighted : buildGuardrailFallbackEstimate(item);
       if (fallback) {
         resolved.push(fallback);
       }
@@ -9741,6 +9745,19 @@ export async function runMealAssistant(
     }), workingInput, context);
   }
 
+  if (!state.saved && !state.editingMealId && !state.pendingClarification && !mixedIntent.followUpMessage && state.currentMealItems.length) {
+    const edit = customizeOrder(state.currentMealItems, rawInput.message) ?? editPortions(state.currentMealItems, rawInput.message);
+    if (edit === 'ask') {
+      const question = 'Which food should I change, and what should the new serving be?';
+      const reply = buildDirectResponse({ intent: 'meal_review', assistantReply: question, nextState: state,
+        message: rawInput.message, activeQuestion: question });
+      return { ...reply, should_ask_clarification: true, clarification_question: question };
+    }
+    if (edit) return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput, state, items: edit, context, intent: 'clarification_answer',
+    }), workingInput, context);
+  }
+
   if (!dependencies.classify && !shouldUseModelIntentFirst) {
     const followUp = measuredFollowUp();
     if (followUp) return followUp;
@@ -10253,7 +10270,7 @@ export async function runMealAssistant(
     // A complete reference for a customized restaurant order can carry the
     // exclusion itself. Never drop a negation to get a match.
     if (!state.pendingClarification && !state.editingMealId && !mixedIntent.followUpMessage &&
-        !state.currentMealItems.length && /\b(?:without|no|hold the)\b/i.test(text)) {
+        !state.currentMealItems.length && /\b(?:without|no|hold the|whopper with cheese|with skin|original recipe|with egg|on white|thin crust|double whopper|cheese biscuit|mcgriddle)\b/i.test(text)) {
       const order = measuredItem(text, true);
       if (order?.source_name?.startsWith('USDA FoodData Central SR Legacy')) {
         return finalizeResponse(buildDirectFoodEstimateResponse({
@@ -10279,8 +10296,10 @@ export async function runMealAssistant(
     const addition = /^(?:also had|(?:also )?add|oh and|and|plus|also)\s+/i;
     const append = active ? addition.test(text) : /^(?:also )?add\s+/i.test(text);
     if (active && (!append || state.saved)) return null;
-    const mealPrefix = /^(?:(?:for (?:breakfast|lunch|dinner) )?(?:i )?(?:had|ate)|(?:breakfast|lunch|dinner)(?: was|:)|for (?:lunch|dinner|breakfast)|my snack was|log)\s+/i;
-    const mealText = text.replace(append ? addition : mealPrefix, '');
+    const mealPrefix = /^(?:(?:for (?:breakfast|lunch|dinner) )?(?:i )?(?:had|ate|ordered|got|grabbed|bought)|(?:breakfast|lunch|dinner)(?: was|:)|for (?:lunch|dinner|breakfast)|my snack was|log)\s+/i;
+    const mealText = text.replace(append ? addition : mealPrefix, '')
+      .replace(/^(?:log )?(?:a |one )?single slice /i, 'one slice ')
+      .replace(/^log /i, '');
     const { main, sides } = measuredSides(mealText);
     const exact = measuredItem(main, !sides.length && !append);
     const correction = !exact && !active && !sides.length ? correctedPortion(main) : null;
@@ -10292,9 +10311,11 @@ export async function runMealAssistant(
       const counted = /^(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\s/i.test(main)
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
       const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffins?|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
-      const explicitMenu = reference?.sourceId?.startsWith('menu-');
+      const explicitMenu = reference?.sourceId?.startsWith('menu-') ||
+        (reference?.source_name?.startsWith('USDA FoodData Central SR Legacy') &&
+          /\b(?:kfc|popeyes|burger king|subway|twizzlers|pizza hut|domino'?s|bk|mcchicken sandwich|standard sauce)\b/i.test(main));
       const namedServing = /\b(?:brazil nuts?|filet-o-fish|sausage mcmuffin|whopper with cheese|croissan'?wich|burrito supreme|plain hamburger|strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
-      if (!measured && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
+      if (!measured && !/\b(?:kg|kilograms?|lbs?|pounds?)\b/i.test(main) && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
     }
     if (!reference && (!main || !sides.length || active)) return null;
     const primary = reference ? [reference] : detectKnownFoodEstimatesWithTrustedRestaurantFallback(main, state.mealType);

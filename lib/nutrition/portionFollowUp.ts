@@ -55,11 +55,18 @@ export function specificPortion(previous: string, message: string) {
 // The amount is absolute, not a multiplier. Only replace like units and
 // only when the food name (or a single existing row) determines the target.
 export function revisePortion(items: ParsedFoodItem[], message: string) {
-  const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '');
+  // Count-based slice edits already have a dedicated correction reply.
+  if (/^make (?:that|it) .*slices?\b/i.test(message)) return null;
+  const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '')
+    .replace(/^just (?=\d)/, 'actually ')
+    .replace(/^(?:make (?:it|that)|change it to) /, 'actually ')
+    .replace(/^make (?:the )?([a-z ]+?) (\d)/, 'change $1 to $2')
+    .replace(/ (?:instead|in total|and (?:leave|keep) .{1,40} (?:alone|unchanged))$/, '')
+    .replace(/\bhalf an? /, 'half ');
   const match = text.match(/^(?:actually[ ,]+(?:just )?|only |change (?:just )?(?:the )?([a-z ]+) to )(\d+(?:\.\d+)?|one|two|three|four|half)(?: a)?\s*(grams?|g|oz|ounces?|cups?|slices?)(?: total| actually|, sorry)?$/);
   if (!match) return null;
   const [, food, count, rawUnit] = match;
-  const targets = items.filter(item => !food || (' ' + item.food_name.toLowerCase() + ' ').includes(' ' + food + ' '));
+  const targets = items.filter(item => !food || mentions(item, food));
   const target = targets[0];
   const quantity = parseCount(count);
   const unit = normalizeQuantityUnit(rawUnit) ?? rawUnit.replace(/s$/, '');
@@ -73,4 +80,101 @@ export function revisePortion(items: ParsedFoodItem[], message: string) {
     notes: [target.notes?.replace(/^Estimated as .+ using about [\d.]+ g\.$/, ''),
       'Updated to ' + quantity + ' ' + unit + ' using the previous serving basis.'].filter(Boolean).join(' '),
   });
+}
+
+function mentions(item: ParsedFoodItem, name: string) {
+  const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(w => w.replace(/s$/, ''));
+  const target = words(name);
+  return target.length > 0 && target.every(w => words(item.food_name).includes(w));
+}
+
+const number = '(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|half|a|an)';
+const subtract = new RegExp('^(take|remove|subtract) ' + number + '(?: (.+))?$');
+const absolute = new RegExp('^(?:actually |sorry,? |make (?:it|that) |i only ate |only )+(?:just )?' + number + '(?: (.+?))?(?: please)?$');
+
+export type PortionEdit = ParsedFoodItem[] | 'ask' | null;
+
+// Apply a delta once, never interpret "remove one" as "set the total to one".
+export function editPortions(items: ParsedFoodItem[], message: string): PortionEdit {
+  if (!items.length) return null;
+  const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '');
+  const delta = text.replace(/ off$/, '').match(subtract);
+  const set = text.match(absolute);
+  if (delta || set) {
+    const value = parseCount(delta?.[2] ?? set![1]);
+    const noun = (delta?.[3] ?? set?.[2] ?? '').replace(/^(?:of )?(?:them|those|these|it)$/, '');
+    // Only touch an unqualified count when it is a genuine subtraction or a
+    // new phrasing. Keep the existing count focus and ordinal logic otherwise.
+    if (!delta && !/\b(?:just|please|i only ate)\b/.test(text)) return null;
+    const unit = normalizeQuantityUnit(noun);
+    const targets = items.filter(item => !noun || mentions(item, noun) ||
+      noun.replace(/(?:es|s)$/, '') === item.unit.replace(/(?:es|s)$/, '') || (unit && item.unit === unit));
+    if (targets.length !== 1) return delta ? 'ask' : null;
+    const item = targets[0]!;
+    if (/^(?:g|oz|cup|tbsp|tsp|fl oz|ml)$/.test(item.unit) && unit !== item.unit) return delta ? 'ask' : null;
+    const qty = delta ? item.quantity - value : value;
+    if (qty === 0 && delta && items.length > 1) return items.filter(i => i !== item);
+    if (!(value > 0 && qty > 0 && qty <= (unit === 'g' ? 2000 : 24))) return 'ask';
+    const updated = applyCountCorrection(item, { factor: qty / item.quantity });
+    if (!updated) return 'ask';
+    const label = qty + ' ' + (unit ? item.unit + ' ' : '') + item.food_name;
+    return items.map(i => i === item ? { ...updated, userQuantity: qty, userUnit: item.unit,
+      original_user_text: label, userTextSpan: label } : i);
+  }
+
+  const remove = text.match(/^(?:actually,? no|remove just|leave out|drop) (?:the )?([a-z ]+)$/);
+  if (remove && items.length > 1 && !items.some(i => /\bbowl\b/i.test(i.food_name))) {
+    const targets = items.filter(item => mentions(item, remove[1]));
+    if (targets.length === 1) return items.filter(i => i !== targets[0]);
+  }
+  const swap = text.match(/^(?:swap|switch|change|replace) (?:the )?(.+?) (?:to|for|with) (.+?)(?:,? same (?:amount|quantity))?$/);
+  if (swap) {
+    const targets = swap[1] === 'it' && items.length === 1 ? items : items.filter(item => mentions(item, swap[1]));
+    if (targets.length === 1 && targets[0].confidence_label === 'Estimated') {
+      const item = targets[0];
+      const food = /^(brown|white)$/.test(swap[2]) && mentions(item, 'rice') ? swap[2] + ' rice' : swap[2];
+      const candidate = /^\d/.test(food) ? measuredItem(food) : portionSwap(item, 'sorry, ' + food);
+      if (candidate) return items.map(i => i === item ? candidate : i);
+    }
+  }
+  if (items.length !== 1) return null;
+  const item = items[0]!;
+  const replacement = text.match(/^(?:that was|it was|i meant|actually) (\d+(?:\.\d+)?\s*(?:g|grams?|oz|cups?) .+) instead$/);
+  if (replacement) {
+    const candidate = measuredItem(replacement[1]);
+    if (candidate) return [candidate];
+  }
+  const resize = text.match(/^(?:actually,? )?they were (?:both |all )?(small|medium|large)$/);
+  if (resize && /^(small|medium|large) /i.test(item.food_name)) {
+    const sized = measuredItem(item.quantity + ' ' + item.food_name.replace(/^\w+ /, resize[1] + ' ').replace(/ with skin$/i, ''));
+    if (sized) return [sized];
+  }
+  return null;
+}
+
+// Resolve a modifier against the existing order, including when the user
+// does not repeat the brand. Never reuse a standard row as a custom order.
+export function customizeOrder(items: ParsedFoodItem[], message: string): PortionEdit {
+  const text = message.toLowerCase().trim().replace(/[.!]$/, '')
+    .replace(/^(?:actually,? |forgot to say |both |i meant |it was |i )+/, '');
+  const change = text.match(/^(no|without|hold|remove|with|added|extra) (?:the )?((?:big mac |special |tartar )?sauce|mayo(?:nnaise)?|cheese|pickles?|bacon|mustard|lettuce|onions?|ketchup|egg|tomatoes?)$/);
+  if (!change) return null;
+  const menus = items.filter(i => i.source_type === 'OFFICIAL_RESTAURANT' ||
+    /\b(?:mcdonald'?s|burger king|whopper|big mac|mcchicken|filet.o.fish|kfc|taco bell|wendy'?s|subway|popeyes)\b/i.test(i.food_name));
+  if (menus.some(i => /\bbowl\b/i.test(i.food_name))) return null;
+  if (!menus.length || items.some(i => mentions(i, change[2]) && !menus.includes(i))) return null;
+  if (menus.length !== 1) return 'ask';
+  const target = menus[0];
+  if (/\bboth\b/i.test(message) && target.quantity !== 2) return 'ask';
+  const ingredient = change[2].replace('mayonnaise', 'mayo');
+  const action = /^(no|without|hold|remove)$/.test(change[1]) ? 'without' : change[1] === 'extra' ? 'with extra' : 'with';
+  const name = target.food_name.toLowerCase().replace('mayonnaise', 'mayo');
+  const prior = name.match(/ (?:with|without) (cheese|egg|big mac sauce|tartar sauce|mayo)$/);
+  if (prior && prior[1] !== ingredient) return 'ask';
+  const base = prior ? name.slice(0, prior.index) : name;
+  const requested = base + ' ' + action + ' ' + ingredient;
+  const replacement = measuredItem(target.quantity + ' ' + requested);
+  if (!replacement || !replacement.source_name?.startsWith('USDA FoodData Central SR Legacy') ||
+      replacement.quantity !== target.quantity || /^(?:g|oz|slice|cup|serving)$/.test(target.unit)) return 'ask';
+  return items.map(i => i === target ? replacement : i);
 }

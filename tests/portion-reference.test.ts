@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
+import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredItem, measuredSides, portionReference } from '@/lib/nutrition/portionReference';
 
@@ -150,4 +150,23 @@ it('keeps a correction scoped to the one compatible portion', () => {
   expect(revisePortion([rice, brown], 'change the rice to 125 grams')).toBeNull();
   expect(revisePortion([rice, beans], 'actually 140 grams')).toBeNull();
   expect(revisePortion([rice], 'actually 2 cups')).toBeNull();
+});
+
+it('distinguishes total weight from per-piece weight and keeps a footlong as one sub', () => {
+  expect(measuredItem('0.125 kg raw asparagus')).toMatchObject({ normalizedGrams: 125 });
+  expect(measuredItem('2 apples (180 g total)')).toMatchObject({ normalizedGrams: 180 });
+  expect(measuredItem('2 apples, 180 g each')).toMatchObject({ normalizedGrams: 360, quantity: 2 });
+  expect(measuredItem('a footlong subway meatball marinara on white')).toMatchObject({ quantity: 1, normalizedGrams: 418 });
+  expect(measuredItem('125 g asparagus with garlic butter')).toBeNull();
+});
+
+it('keeps unrelated edits and refuses ambiguous or unsupported changes', () => {
+  const apples = measuredItem('4 apples')!;
+  const bananas = measuredItem('2 bananas')!;
+  expect(editPortions([apples, bananas], 'take one apple off')).toMatchObject([{ quantity: 3 }, bananas]);
+  expect(editPortions([apples], 'take two off')).toMatchObject([{ quantity: 2 }]);
+  expect(editPortions([apples, bananas], 'remove one')).toBe('ask');
+  const burger = measuredItem('whopper with cheese')!;
+  expect(customizeOrder([burger], 'no mayo')).toBe('ask');
+  expect(customizeOrder([burger, apples], 'no cheese')).toMatchObject([{ calories: 678 }, apples]);
 });
