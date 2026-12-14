@@ -78,6 +78,9 @@ const catalogNames: Array<[RegExp, string]> = [
   [/^(?:(?:mickey ds|mcd's|mcdonald'?s) )?big macs?$/, 'mcdonalds_big_mac'],
   [/^(?:(?:mickey ds|mcd's|mcdonald'?s) )?mcchickens?$/, 'mcdonalds_mcchicken'],
   [/^(?:starbucks )?grande caramel macchiato$/, 'starbucks_caramel_macchiato_grande'],
+  [/^bag of swedish fish$/, 'snack_swedish_fish'],
+  [/^almond joy(?: bars?)?$/, 'snack_almond_joy'],
+  [/^baby ruth bars?$/, 'snack_baby_ruth'],
   [/^eggo (?:homestyle )?waffles?$/, 'snack_eggo_homestyle'],
   [/^(?:mini )?babybels?(?: original)?(?: cheese rounds?)?$/, 'snack_babybel_original'],
   [/^(?:grape uncrustables?|(?:smucker'?s )?uncrustables? pb&j grape)$/, 'snack_uncrustables_grape'],
@@ -120,6 +123,35 @@ const mealAliases: Array<[RegExp, string]> = [
   [/^(?:panda express chow mein|side of chow mein from panda express)$/, 'pandaexpress_chow_mein'],
 ];
 
+// Each assumption names both the requested food and the reference actually scaled.
+// Keep the comparison out of the product catalog and never imply a verified brand.
+const comparisons: [RegExp, string, string, string][] = [
+  [/^(?:box of )?mike (?:and|n|&) ikes?(?: candy)?$/, 'Mike and Ike candy', 'box', '51 g jelly beans'],
+  [/^(?:handful of )?peach rings(?: candy)?$/, 'Peach rings', 'handful', '40 g jelly beans'],
+  [/^(?:box of cracker jacks?|cracker jacks? snack box)$/, 'Cracker Jack', 'box', '1 oz caramel popcorn with peanuts'],
+  [/^marie callender'?s chicken pot pie$/, "Marie Callender's chicken pot pie", 'pie', '1 chicken pot pie'],
+  [/^(?:small order of sweet potato fries|sweet potato fries side)$/, 'Sweet potato fries', 'order', '140 g frozen sweet potato fries'],
+  [/^buffalo (?:chicken )?wings?$/, 'Buffalo chicken wings', 'wing', '30 g fried chicken wing meat and skin'],
+  [/^pigs? in a blanket$/, 'Pigs in a blanket', 'piece', '22 g sausage biscuit'],
+  [/^(?:mug of )?hot (?:chocolate|cocoa)(?: made with milk)?$/, 'Hot cocoa with milk', 'mug', '1 cup hot cocoa made with milk'],
+  [/^root beer can$/, 'Root beer', 'can', '12 fl oz root beer'],
+];
+
+function comparisonPortion(text: string, name: string, quantity: number): ParsedFoodItem | null {
+  const match = comparisons.find(([pattern]) => pattern.test(name));
+  if (!match) return null;
+  const [, food_name, unit, basis] = match;
+  const base = portionReference(basis);
+  if (!base) return null;
+  return {
+    ...scaleParsedFoodItem({ ...base, quantity: 1, unit }, quantity),
+    food_name, original_user_text: text, userTextSpan: text, matched_query: text,
+    sourceId: 'menu-comparison-sr-' + base.sourceId,
+    normalizedGrams: base.normalizedGrams ? base.normalizedGrams * quantity : undefined,
+    notes: 'Estimated each ' + unit + ' using ' + basis + ' as a comparison.',
+  };
+}
+
 export function measuredItem(text: string, standalone = false): ParsedFoodItem | null {
   const phrase = text.toLowerCase().trim().replace(/^(?:just )?(?:(?:i )?(?:had|ate|grabbed|drank)|(?:lunch|breakfast|dinner) was) /, '');
   // A leading volume belongs to the drink, not a count of cans.
@@ -147,6 +179,13 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
     return potato && { ...potato, food_name: potato.food_name.replace(/potato/i, 'russet potato'),
       original_user_text: text, userTextSpan: text };
   }
+  const reordered = phrase.replace(/^nutter butters?,\s*(\d+) cookies?$/, '$1 nutter butter cookies')
+    .replace(/^(pigs in a blanket),\s*(\d+)$/, '$2 $1')
+    .replace(/^(coconut water|root beer) (\d+) ?(?:fl )?oz$/, '$2 fl oz $1');
+  if (reordered !== phrase) {
+    const item = measuredItem(reordered);
+    return item && { ...item, original_user_text: text, userTextSpan: text };
+  }
   const exact = portionReference(phrase.replace(/\bstrips? (?:of )?bacon$/, 'slices bacon')
     .replace(/^(\d+|one|two|three|four|five|six|eight|ten)\s+(?:pc|piece|count)s?\s+(?=(?:chicken )?mcnuggets?$)/, '$1 ')
     .replace(/^(\d+)\s+(?:pc|piece|count)s?\s+mcdonald'?s (?:chicken )?nuggets$/, '$1 mcdonalds mcnuggets'));
@@ -155,6 +194,8 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
   const name = count?.[2] ?? phrase;
   const quantity = count ? parseCount(count[1]) : 1;
   if (quantity > 20 || quantity <= 0) return null;
+  const comparison = comparisonPortion(text, name, quantity);
+  if (comparison) return comparison;
   const menu = menuPortion(text, name, quantity);
   if (menu) return menu;
   // The number attached to a nugget box names its serving, not a count of boxes.

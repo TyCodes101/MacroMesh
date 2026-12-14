@@ -1,4 +1,18 @@
 {
+  "butterfinger": {
+    "name": "Butterfinger",
+    "unit": "bar",
+    "basis": "one standard 54 g bar",
+    "calories": 250,
+    "protein": 5,
+    "carbs": 36,
+    "fat": 10,
+    "fiber": 1,
+    "sugar": 21,
+    "sodium": 160,
+    "url": "https://www.target.com/p/-/A-89990978",
+    "retrieved": "2026-12-13"
+  },
   "shack": {
     "name": "Shake Shack ShackBurger",
     "unit": "burger",
