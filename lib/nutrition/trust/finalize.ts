@@ -5,7 +5,7 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
-import { countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
+import { customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
@@ -56,7 +56,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   const trusted = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
   if (trusted && said && item.food_name) {
     const isRestaurant = item.source_type === 'OFFICIAL_RESTAURANT' || item.match_type === 'exact_restaurant' || item.match_type === 'fuzzy_restaurant';
-    const reason = isRestaurant && (restaurantItemMiss(item.food_name, said, item.catalog_food_id) || modifierMiss(item.food_name, said, item.catalog_food_id)) ? restaurantMissReason
+    const reason = isRestaurant && (customizationMiss(item.food_name, message || said, item.catalog_food_id) || restaurantItemMiss(item.food_name, said, item.catalog_food_id) || modifierMiss(item.food_name, said, item.catalog_food_id)) ? restaurantMissReason
       : isRestaurant && sizeMiss(item.food_name, item.unit, said, item.catalog_food_id, message) ? sizeMissReason
         : countMiss(item.food_name, said) ? countMissReason
           : isRestaurant && statedCountMiss(item.food_name, item.quantity, item.unit, message, item.catalog_food_id) ? statedCountMissReason : null;

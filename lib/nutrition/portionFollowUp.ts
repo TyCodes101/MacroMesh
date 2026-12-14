@@ -1,4 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { applyCountCorrection } from '@/lib/ai/mealContract';
+import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
 import { measuredItem } from './portionReference';
 
 // A correction can reuse the portion only when the target and unit are compatible.
@@ -7,13 +9,16 @@ const substitutions: [RegExp, RegExp, RegExp][] = [
   [/^(?:whole|skim|2%) milk$/, /^(?:whole|skim|2%) milk$/, /^(?:cup|fl oz|g)$/],
   [/^(?:baked )?(?:sweet )?potato$/, /^baked (?:sweet )?potato$/, /^(?:potato|g|oz)$/],
   [/^(?:raw )?(?:almonds|cashews)$/, /^(?:raw )?(?:almonds|cashews)$/, /^(?:oz|g)$/],
-  [/^(?:fresh )?(?:strawberries|blueberries)$/, /^(?:strawberries|blueberries)$/, /^(?:cup|g|oz)$/],
+  [/^(?:(?:fresh|raw) )?(?:strawberries|blueberries|raspberries|blackberries)$/, /^(?:strawberries|blueberries|raspberries|blackberries)$/, /^(?:cup|g|oz)$/],
   [/^(?:regular |light )?beer$/, /^(?:light|regular) beer$/, /^(?:can|fl oz)$/],
   [/^(?:cooked )?(?:80\/20 ground beef|93 percent lean ground turkey)$/, /^(?:93\/7 ground turkey|80\/20 ground beef)$/, /^(?:oz|g)$/],
 ];
 
 export function portionSwap(item: ParsedFoodItem, message: string) {
-  const match = message.toLowerCase().trim().match(/^(?:sorry|(?:oops )?i meant|no wait|actually)[, ]+(?:it was )?(.+?)(?: not (.+?))?[.!]?$/);
+  const text = message.toLowerCase().trim()
+    .replace(/^swap (.+) for (.+)$/, 'actually $2 not $1')
+    .replace(/^make it (.+) instead$/, 'actually $1');
+  const match = text.match(/^(?:sorry|(?:oops )?i meant|no wait|actually)[, ]+(?:it was )?(.+?)(?: not (.+?))?[.!]?$/);
   if (!match) return null;
   const [, food, rejected] = match;
   const current = item.food_name.toLowerCase();
@@ -45,4 +50,27 @@ export function specificPortion(previous: string, message: string) {
     .replace(/^(?:the|a|an) /, '').replace(/[.!]$/, '');
   const pair = refinements.find(([from, to]) => from.test(family) && to.test(answer));
   return pair ? measuredItem(pair[2] ?? answer) : null;
+}
+
+// The amount is absolute, not a multiplier. Only replace like units and
+// only when the food name (or a single existing row) determines the target.
+export function revisePortion(items: ParsedFoodItem[], message: string) {
+  const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '');
+  const match = text.match(/^(?:actually[ ,]+(?:just )?|only |change (?:just )?(?:the )?([a-z ]+) to )(\d+(?:\.\d+)?|one|two|three|four|half)(?: a)?\s*(grams?|g|oz|ounces?|cups?|slices?)(?: total| actually|, sorry)?$/);
+  if (!match) return null;
+  const [, food, count, rawUnit] = match;
+  const targets = items.filter(item => !food || (' ' + item.food_name.toLowerCase() + ' ').includes(' ' + food + ' '));
+  const target = targets[0];
+  const quantity = parseCount(count);
+  const unit = normalizeQuantityUnit(rawUnit) ?? rawUnit.replace(/s$/, '');
+  if (targets.length !== 1 || !target || target.unit !== unit || target.quantity <= 0 ||
+      !(quantity > 0 && quantity <= (unit === 'g' ? 2000 : 24))) return null;
+  const updated = applyCountCorrection(target, { factor: quantity / target.quantity });
+  if (!updated || updated.calories > 5000) return null;
+  const label = quantity + ' ' + unit + ' ' + target.food_name;
+  return items.map(item => item !== target ? item : {
+    ...updated, quantity, userQuantity: quantity, userUnit: unit, userTextSpan: label, original_user_text: label,
+    notes: [target.notes?.replace(/^Estimated as .+ using about [\d.]+ g\.$/, ''),
+      'Updated to ' + quantity + ' ' + unit + ' using the previous serving basis.'].filter(Boolean).join(' '),
+  });
 }

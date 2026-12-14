@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
+import { revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { measuredItem, measuredSides, portionReference } from '@/lib/nutrition/portionReference';
 
@@ -131,4 +131,23 @@ it.each([
   if (quantity === null) return expect(item).toBeNull();
   expect(item).toMatchObject({ quantity, normalizedGrams, is_trusted: false,
     confidence_label: 'Estimated', notes: expect.stringContaining('comparison') });
+});
+
+it('distinguishes a total weight from a weight per piece', () => {
+  expect(measuredItem('two pears (246g total)')).toMatchObject({ normalizedGrams: 246 });
+  expect(measuredItem('two pears, 108g each')).toMatchObject({ quantity: 2, normalizedGrams: 216 });
+  expect(measuredItem('raw blackberries - 87g')).toMatchObject({ normalizedGrams: 87 });
+  expect(measuredItem('2 smoked pears, 99g each')).toBeNull();
+});
+
+it('keeps a correction scoped to the one compatible portion', () => {
+  const rice = measuredItem('110 g cooked white rice')!;
+  const beans = measuredItem('90 g black beans')!;
+  const brown = measuredItem('130 g cooked brown rice')!;
+  expect(revisePortion([rice, beans], 'change the rice to 125 grams')).toMatchObject([
+    { quantity: 125, normalizedGrams: 125, unit: 'g' }, beans,
+  ]);
+  expect(revisePortion([rice, brown], 'change the rice to 125 grams')).toBeNull();
+  expect(revisePortion([rice, beans], 'actually 140 grams')).toBeNull();
+  expect(revisePortion([rice], 'actually 2 cups')).toBeNull();
 });
