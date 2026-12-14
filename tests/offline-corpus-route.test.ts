@@ -145,6 +145,8 @@ it.each(panels)('route-level offline corpus meets its %s baseline', async panel 
       if (process.env.MM_CORPUS_OUT) writeFileSync(process.env.MM_CORPUS_OUT + '.summary.json', JSON.stringify(report));
       console.log('STRESS', JSON.stringify(report));
       expect(wrong, 'Confident errors in the extended panel').toEqual([]);
+      expect(results.filter(row => !['right_trusted', 'right_estimated'].includes(row.outcome))
+        .map(row => [row.id, row.outcome, row.issues]), 'Missing or out-of-range stress meals').toEqual([]);
       return;
     }
     console.log(`CORPUS ${process.env.MM_CORPUS_RESOLVER === 'qa' ? 'qa' : 'corpus'} ${JSON.stringify(counts)} wrong=${wrong.join(',')}`);

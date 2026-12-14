@@ -1,3 +1,4 @@
+import { menuPortion } from './menuPortion';
 import { crunchwrapReference } from './restaurantPortions';
 import { extractCommonServings } from './knownFoodFallback';
 import references from '@/data/portion-references.json';
@@ -102,6 +103,31 @@ const catalogNames: Array<[RegExp, string]> = [
 
 export function measuredItem(text: string): ParsedFoodItem | null {
   const phrase = text.toLowerCase().trim().replace(/^(?:just )?(?:(?:i )?(?:had|ate|grabbed|drank)|(?:lunch|breakfast|dinner) was) /, '');
+  // A leading volume belongs to the drink, not a count of cans.
+  if (/^0+(?:\.0+)?\s/.test(phrase)) return null;
+  const drink = phrase.match(/^(\d+(?:\.\d+)?)\s*(?:fl\s*)?oz (?:of )?(coca[ -]cola|(?:mtn|mountain) dew|monster (?:zero )?ultra white)$/);
+  if (drink) {
+    const ounces = Number(drink[1]);
+    if (ounces <= 0 || ounces > 64) return null;
+    const base = drink[2].startsWith('coca') ? portionReference('12 fl oz cola') : menuPortion(text, drink[2], 1);
+    if (!base) return null;
+    const size = drink[2].startsWith('monster') ? 16 : 12;
+    return {
+      ...scaleParsedFoodItem(base, ounces / size), quantity: ounces, unit: 'fl oz', userQuantity: ounces, userUnit: 'fl oz',
+      normalizedGrams: base.normalizedGrams ? base.normalizedGrams * ounces / size : undefined,
+      food_name: drink[2].startsWith('coca') ? 'Coca-Cola' : base.food_name,
+      original_user_text: text, userTextSpan: text, notes: 'Assumed ' + ounces + ' fluid ounces using ' + base.food_name + '.',
+    };
+  }
+  if (/\bjasmine rice$/.test(phrase)) {
+    const rice = portionReference(phrase.replace(/jasmine rice$/, 'white rice'));
+    if (rice) return { ...rice, food_name: 'Jasmine rice', original_user_text: text, userTextSpan: text };
+  }
+  if (/\bbaked russet potato(?:es)?$/.test(phrase)) {
+    const potato = portionReference(phrase.replace('russet ', ''));
+    return potato && { ...potato, food_name: potato.food_name.replace(/potato/i, 'russet potato'),
+      original_user_text: text, userTextSpan: text };
+  }
   const exact = portionReference(phrase.replace(/^(\d+|one|two|three|four|five|six|eight|ten)\s+(?:pc|piece|count)s?\s+(?=(?:chicken )?mcnuggets?$)/, '$1 ')
     .replace(/^(\d+)\s+(?:pc|piece|count)s?\s+mcdonald'?s (?:chicken )?nuggets$/, '$1 mcdonalds mcnuggets'));
   if (exact) return exact;
@@ -109,6 +135,8 @@ export function measuredItem(text: string): ParsedFoodItem | null {
   const name = count?.[2] ?? phrase;
   const quantity = count ? parseCount(count[1]) : 1;
   if (quantity > 20 || quantity <= 0) return null;
+  const menu = menuPortion(text, name, quantity);
+  if (menu) return menu;
   // The number attached to a nugget box names its serving, not a count of boxes.
   const box = phrase.match(/^(8|eight|12|twelve)[ -](?:pc|piece|count) chick[ -]?fil[ -]?a (?:chicken )?nuggets$/);
   const id = box ? (/^(8|eight)$/.test(box[1]) ? 'chickfila_nuggets_8' : 'chickfila_nuggets_12')
@@ -198,7 +226,6 @@ export function measuredItem(text: string): ParsedFoodItem | null {
   }
   const aliases: Array<[RegExp, string, string?]> = [
     [/^nanners?$/, 'banana'],
-    [/^krispy kreme (?:original glazed|glazed doughnuts?|glazed donuts?)$/, 'glazed donut', 'Krispy Kreme glazed donut'],
     [/^pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Pop-Tart'],
     [/^strawberry pop[ -]?tarts?$/, 'frosted fruit toaster pastry', 'Strawberry Pop-Tart'],
     [/^cup o(?:f)? joe black$/, 'cup black coffee'],
@@ -215,11 +242,6 @@ export function measuredItem(text: string): ParsedFoodItem | null {
   }
   if (/^12 ?oz (?:light )?beers?$/.test(name)) return portionReference(quantity + ' ' + name.replace(/^12 ?oz /, ''));
   if (/^za slice, pepperoni$/.test(name)) return portionReference(quantity + ' slices pepperoni pizza');
-  const rice = phrase.match(/^(.+) jasmine rice$/);
-  if (rice) {
-    const item = portionReference(rice[1] + ' white rice');
-    if (item) return { ...item, food_name: 'Jasmine rice', original_user_text: text, userTextSpan: text };
-  }
   if (/^(?:a |one |1 )?cup (?:of )?plain pasta$/.test(phrase)) {
     const item = portionReference('1 cup cooked spaghetti');
     if (item) return { ...item, food_name: 'Cooked plain pasta', original_user_text: text, userTextSpan: text };
@@ -232,7 +254,9 @@ export function measuredItem(text: string): ParsedFoodItem | null {
 // Peel only unambiguous measured sides from the right. A restaurant build and its
 // toppings stay together, as do compound names like "cookies and cream".
 export function measuredSides(message: string) {
-  const parts = message.trim().replace(/[.!]$/, '').split(/(,\s*(?:plus\s+|and\s+)?|\s*\+\s*|\s+(?:and|plus)\s+|\n+)/i);
+  const parts = message.trim()
+    .replace(/\b((?:small |medium |large )?)(russet )?potato(es)?,\s*baked\b/gi, '$1baked $2potato$3')
+    .replace(/[.!]$/, '').split(/(,\s*(?:plus\s+|and\s+)?|\s*\+\s*|\s+(?:and|plus)\s+|\n+)/i);
   const sides: ParsedFoodItem[] = [];
   while (parts.length > 2 && sides.length < 10) {
     const item = measuredItem(parts.at(-1)!);
