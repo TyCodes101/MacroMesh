@@ -56,8 +56,16 @@ export function expandFoodEmoji(message: string) {
   const keys = Object.keys(foodEmoji).map((key) => key.replace(variationSelector, ''));
   const run = new RegExp(`(?:(\\d+|${Object.keys(numberWords).join('|')})\\s*x?\\s*)?((?:${keys.join('|')})(?:\\s*(?:${keys.join('|')}))*)(?:\\s*x\\s*(\\d+))?`, 'giu');
 
-  const expanded = text.replace(run, (match, leadingCount: string | undefined, emojiRun: string, trailingCount: string | undefined) => {
+  const expanded = text.replace(run, (match, leadingCount: string | undefined, emojiRun: string, trailingCount: string | undefined, offset: number) => {
     const symbols = Array.from(emojiRun.replace(/\s+/g, ''));
+    // One decorative repeat of a named food isn't a second serving.
+    // Keep explicit counts, separate additions and runs of symbols.
+    if (symbols.length === 1 && !leadingCount && !trailingCount) {
+      const name = foodEmoji[symbols[0]]?.one.split(' ').at(-1);
+      const before = text.slice(0, offset).trim().toLowerCase();
+      if (name && !/(?:[,;+]|\b(?:and|plus|with|add))$/.test(before) &&
+          before.split(/[,;+]|\b(?:and|plus|with)\b/).at(-1)?.trim().split(/\s+/).includes(name)) return ' ';
+    }
     const groups: Array<{ symbol: string; count: number }> = [];
     for (const symbol of symbols) {
       const last = groups.at(-1);
