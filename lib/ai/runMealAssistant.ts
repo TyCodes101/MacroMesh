@@ -94,7 +94,7 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { fatAddingPrep, parseBrandReveal, parsePrepCorrection, withPrep } from '@/lib/ai/followUpCorrections';
-import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
+import { applyCountCorrection, applyStatedProteinLine, parsePortionCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -5625,8 +5625,8 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const { state, message } = input;
   const question = 'Which food should I change?';
   const answering = state.activeQuestion === question && state.previousIntent === 'meal_review';
-  const direct = parseCountOnlyCorrection(message);
-  const correction = direct ?? (answering ? parseCountOnlyCorrection(state.previousUserMessage ?? '') : null);
+  const direct = parsePortionCorrection(message);
+  const correction = direct ?? (answering ? parsePortionCorrection(state.previousUserMessage ?? '') : null);
   if (!correction) return null;
 
   const named = direct && 'add' in direct ? direct.target : null;
@@ -5639,7 +5639,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const sameRevision = direct && state.previousIntent === 'quantity_change' && remembered
     && state.pendingMeal?.id === remembered.mealId && state.pendingMeal.version === remembered.version
     && currentItems[remembered.index]?.food_name === remembered.name;
-  const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
+  const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parsePortionCorrection(previous) ? previous : null;
   const target = (direct ? named ?? focus ?? lastSelection : message)?.trim().replace(/^the\s+/i, '');
   const words = normalizeText(target ?? '').split(' ').filter(word => word.length >= 3);
   const matches = currentItems.flatMap((item, index) => {
@@ -9717,7 +9717,7 @@ export async function runMealAssistant(
 
   // Resolve relative servings before reading half as an absolute quantity.
   const relativeEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification
-    ? parseCountOnlyCorrection(rawInput.message) : null;
+    ? parsePortionCorrection(rawInput.message) : null;
   if (relativeEdit && 'factor' in relativeEdit) {
     const relative = buildCountOnlyCorrectionReply({ ...statefulWorkingInput, message: rawInput.message }, state.currentMealItems);
     if (relative) return relative;
