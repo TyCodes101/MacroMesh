@@ -234,8 +234,10 @@ const fractionWords: [RegExp, number][] = [
  */
 function fractionOnly(text: string): number | null {
   const filler = '(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant|correction|ok|okay)\\s+)*';
-  const amount = '(a half|one half|half|a third|one third|two thirds|a quarter|one quarter|quarter|three quarters|third|in half|50 50)';
-  const tail = '(?:\\s+(?:of\\s+)?(?:it|that|this|those|them|these|the (?:whole )?(?:thing|meal|portion|order|plate|serving)))?(?:\\s+actually)?';
+  // A bare "third" or "quarter" can answer "Which food?" (the third item) or name a Quarter Pounder, so those
+  // need "a" or "one". "Half the meal" or "the plate" is meal-wide, not one item: left to the full assistant.
+  const amount = '(a half|one half|half|a third|one third|two thirds|a quarter|one quarter|three quarters|in half|50 50)';
+  const tail = '(?:\\s+(?:of\\s+)?(?:it|that|this|those|them|these|the (?:portion|serving)))?(?:\\s+actually)?';
   const ate = new RegExp(`^${filler}(?:i\\s+|we\\s+)?(?:only\\s+)?(?:had|ate|eaten|drank|finished|got through|make (?:it|that)|it was|that was|just|only)?\\s*(?:only\\s+)?(?:about\\s+|like\\s+|maybe\\s+)?${amount}${tail}$`);
   const halve = new RegExp(`^${filler}(halve)\\s+(?:it|that|this|those)(?:\\s+actually)?$`);
   const split = new RegExp(`^${filler}(?:i\\s+|we\\s+)?(?:split|shared|share|cut)\\s+(?:it|that|this|those|them)(?:\\s+(?:evenly|equally|with (?:a|one|my) [a-z]+))?(?:\\s+(?:so|and)\\s+(?:i\\s+(?:only\\s+)?(?:had|ate)\\s+|just\\s+|only\\s+)?(?:a\\s+)?)?\\s*${amount}(?:\\s+(?:each|of it|for me))?$`);
@@ -267,6 +269,13 @@ export function parseCountOnlyCorrection(message: string): CountCorrection | nul
 function spokenItemCount(item: ParsedFoodItem) {
   const text = item.userTextSpan ?? item.original_user_text ?? '';
   if (!text.trim()) return null;
+  // "0.5 12 oz beer" after "i only ate half": keep the fraction so "actually 1" restores a whole beer.
+  // Only a leading 0.x is a count; "8.4 oz red bull" is a size.
+  const fractional = text.match(/^\s*(0?\.\d+)\s+\S/)?.[1];
+  if (fractional) {
+    const value = Number(fractional);
+    return value > 0 && value < 1 ? value : null;
+  }
   const parsed = deterministicParse(text);
   const count = parsed.length === 1 ? parsed[0]!.count?.value ?? null : null;
   return count && count >= 1 && count <= 24 ? count : null;

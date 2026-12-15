@@ -49,6 +49,26 @@ it('discards food focus after the pending meal revision changes', async () => {
   expect(next.finalState.currentMealItems.map(item => item.quantity)).toEqual([2, 1]);
 });
 
+it('a bare "third" answers "Which food?" as the third item, not one third', async () => {
+  vi.stubEnv('OPENAI_API_KEY', '');
+  const currentMealItems = ['Eggs', 'Toast', 'Bacon'].map(food_name => createQaItem({ food_name, calories: 90, unit: 'piece' }));
+  const { finalState } = await runQaScenario({ name: 'ordinal third', initialState: { currentMealItems }, messages: ['make that 2', 'third'] });
+  expect(finalState.currentMealItems.map(i => i.quantity)).toEqual([1, 1, 2]);
+});
+
+it('asks which food "i only ate half" means when several are logged, then halves only that one', async () => {
+  const { turns, finalState } = await replay('i only ate half', 'toast');
+  expect(turns[0].assistantReply).toMatch(/which/i);
+  expect(turns[0].response.meal.items.map(i => i.calories)).toEqual([72, 90]);
+  expect(finalState.currentMealItems.map(i => i.calories)).toEqual([72, 45]);
+});
+
+it('does not halve only the last addition for a whole-meal "half"', async () => {
+  const { finalState } = await replay('add a coke', 'i ate half the meal');
+  expect(finalState.currentMealItems.find(i => /eggs/i.test(i.food_name))?.calories).toBe(72);
+  expect(finalState.currentMealItems.find(i => /coke/i.test(i.food_name))?.quantity ?? 1).not.toBe(0.5);
+});
+
 function readBadge(notes: string) {
   return mapMealForNative({
     id: 'fixture', mealType: 'LUNCH', rawText: null, createdAt: new Date(), date: new Date(),

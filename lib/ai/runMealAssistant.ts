@@ -355,6 +355,8 @@ function parseCorrectedServing(message: string) {
   const namedUnit = match[2] && hasStrongFoodSignal(match[2]) ? match[2] : '';
   const targetText = cleanMealMutationFoodText(normalized.slice(match[0].length).trim().replace(/^of\s+/, ''))
     .replace(new RegExp(`(?:^|\\s+)(?:i meant|instead|(?:in )?total|this time|not\\s+(?:${quantityPattern}))$`), '');
+  // "half the meal", "half of everything": meal-wide, so it must not land on whichever item was logged last.
+  if (/^(?:the\s+)?(?:whole\s+|entire\s+)?(?:meal|plate|order|everything|all of it|thing|lot)\b/.test(targetText)) return null;
   return {
     quantity: parseCount(rawQuantity),
     unit,
@@ -5622,6 +5624,8 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   if (!correction) return null;
 
   const named = direct && 'add' in direct ? direct.target : null;
+  // "i only ate half" with several foods: ask which one rather than guess from the last addition.
+  const unscopedFraction = Boolean(direct && 'factor' in direct && direct.factor < 1 && currentItems.length > 1);
   const previous = state.previousUserMessage ?? '';
   const added = previous.match(/^(?:(?:wait|actually|also|please)[, ]+)*add\s+(?:(?:a|an|one|two|three|four|five|six|\d+)\s+)?([^,;+]+)$/i)?.[1];
   const focus = added && !/\b(?:and|with|plus)\b/i.test(added) ? added : null;
@@ -5643,7 +5647,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const ordinal = target?.match(/^(first|second|third|last)(?: one)?[.!]?$/i)?.[1].toLowerCase();
   const position = ordinal === 'last' ? currentItems.length - 1 : ['first', 'second', 'third'].indexOf(ordinal ?? '');
   const uniqueMatch = matches.length === 1 ? matches[0] : -1;
-  const index = named ? uniqueMatch : sameRevision && remembered ? remembered.index
+  const index = unscopedFraction ? -1 : named ? uniqueMatch : sameRevision && remembered ? remembered.index
     : direct && currentItems.length === 1 ? 0 : position >= 0 ? position : uniqueMatch;
   const loggedItem = currentItems[index];
   if (!loggedItem) {
