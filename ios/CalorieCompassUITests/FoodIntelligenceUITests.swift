@@ -133,7 +133,7 @@ final class FoodIntelligenceUITests: XCTestCase {
 final class OnboardingUITests: XCTestCase {
     @MainActor
     func testSetupThenFirstMealUpdatesToday() async throws {
-        let fixture = freshApp()
+        let fixture = freshApp(shareUsageStats: true)
         let app = fixture.app
         finishSetup(app)
         XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
@@ -207,10 +207,11 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    private func freshApp(large: Bool = false) -> (app: XCUIApplication, baseURL: String) {
+    private func freshApp(large: Bool = false, shareUsageStats: Bool = false) -> (app: XCUIApplication, baseURL: String) {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--macromesh-onboarding-testing", "-AppleLocale", "en_US"]
+        if shareUsageStats { app.launchArguments.append("--test-usage-opt-in") }
         if large {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }

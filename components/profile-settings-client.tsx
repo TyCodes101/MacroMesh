@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, CheckCircle2, ChevronRight, LoaderCircle } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
 import type { AccountFoundationSnapshot } from '@/lib/auth-session';
 import type { ProfileSettingsSnapshot } from '@/lib/profile-settings';
+import { readAiConsent, subscribeAiConsent, writeAiConsent } from '@/lib/ai-consent-client';
 
 // Only the start screen is stored. Unit and notification controls were removed because nothing read them.
 type PreferencesState = {
@@ -72,6 +73,37 @@ const activityOptions = [
     description: 'Hard training or physically demanding days most of the week.',
   },
 ] as const;
+
+/** Web twin of iOS Profile -> AI meal logging. Off means typed meals never reach OpenAI. */
+function AiConsentControl() {
+  const consent = useSyncExternalStore(subscribeAiConsent, () => readAiConsent(), () => 'undecided' as const);
+  const on = consent === 'granted';
+  return (
+    <div className="rounded-[24px] border border-slate-200 bg-white p-4 text-sm text-slate-600">
+      <label className="flex items-start justify-between gap-4">
+        <span>
+          <span className="block font-semibold text-slate-900">AI meal logging</span>
+          <span className="mt-1 block leading-6">
+            {on ? 'On. What you type in the logger is sent to OpenAI to identify foods and portions.'
+              : consent === 'denied' ? 'Off. Typed meals are not sent to OpenAI. Barcode and nutrition label logging still work.'
+                : 'Not set. MacroMesh will ask the first time you describe a meal.'}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={on}
+          checked={on}
+          onChange={(event) => {
+            const next = event.target.checked ? 'granted' : 'denied';
+            writeAiConsent(next);
+          }}
+          className="mt-1 h-5 w-5 shrink-0 accent-teal-600"
+        />
+      </label>
+    </div>
+  );
+}
 
 function SaveState({ saving, savedLabel, error }: { saving: boolean; savedLabel: string; error: string | null }) {
   if (saving) {
@@ -510,6 +542,8 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
               {saving ? 'Saving...' : 'Save account changes'}
             </button>
           </div>
+
+          <AiConsentControl />
 
           <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
             <p className="font-semibold text-slate-900">Privacy and data note</p>

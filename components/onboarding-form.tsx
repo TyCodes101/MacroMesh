@@ -1,8 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft } from 'lucide-react';
+
+import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
+
+const termsAcceptanceKey = 'macromesh.termsAccepted';
 
 type OnboardingInitial = {
   name?: string;
@@ -38,6 +43,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
     proteinGoal: initial?.proteinGoal ?? 180,
     nutritionPreferences: initial?.nutritionPreferences ?? '',
   });
+  const [agreed, setAgreed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +58,12 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
   }
 
   async function finish() {
+    if (!agreed) return;
+    try {
+      window.localStorage.setItem(termsAcceptanceKey, JSON.stringify({ terms: TERMS_PATH, at: new Date().toISOString() }));
+    } catch {
+      // Storage unavailable: the checkbox on this screen is still the agreement.
+    }
     setSaving(true);
     setError(null);
 
@@ -262,6 +274,18 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
               <p className="mt-1"><span className="font-medium text-slate-900">Preferences:</span> {form.nutritionPreferences.trim()}</p>
             ) : null}
           </div>
+          <label className="flex items-start gap-3 rounded-[16px] border border-slate-200 p-4 text-sm leading-6 text-slate-700">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(event) => setAgreed(event.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-teal-600"
+            />
+            <span>
+              I’m 13 or older and agree to the <Link className="underline" href={TERMS_PATH}>Terms of Service</Link> and{' '}
+              <Link className="underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>. Estimates are not medical advice.
+            </span>
+          </label>
           <div className="flex flex-col gap-2.5" aria-label="Example conversation">
             <div className="ml-auto max-w-[85%] rounded-[18px] px-4 py-3 text-sm" style={{ background: 'var(--mm-accent)', color: 'var(--mm-on-accent)' }}>
               half a Chipotle bowl and a Fairlife shake
@@ -292,7 +316,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             <ArrowRight className="h-4 w-4" />
           </button>
         ) : (
-          <button type="button" onClick={finish} disabled={saving} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto">
+          <button type="button" onClick={finish} disabled={saving || !agreed} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto">
             {saving ? 'Saving...' : 'Start logging'}
             <ArrowRight className="h-4 w-4" />
           </button>

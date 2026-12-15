@@ -156,7 +156,7 @@ final class Telemetry {
     }
 
     private var enabled: Bool {
-        !deletedThisSession && (defaults.object(forKey: Self.preferenceKey) as? Bool ?? true) &&
+        !deletedThisSession && (defaults.object(forKey: Self.preferenceKey) as? Bool ?? false) &&
             !ProcessInfo.processInfo.arguments.contains("--macromesh-ui-testing") &&
             (!ProcessInfo.processInfo.arguments.contains("--macromesh-onboarding-testing") || OnboardingSimulation.defaults != nil)
     }

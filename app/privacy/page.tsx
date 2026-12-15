@@ -95,7 +95,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <div className="space-y-3">
         <p>
-          On iPhone, usage statistics are on by default. MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
+          On iPhone, usage statistics are off unless you turn on Share usage stats in Profile → Privacy &amp; About. (Earlier test builds had them on by default.) When they are on, MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
           corrections, reminder use, sign-in and deletion, and rating prompts. Events include a random install ID,
           app version, build, event time, and coarse categories such as input method or a count range. App opens
           and meal saves also include your calendar date to measure return visits.
@@ -104,7 +104,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           Usage records are independent of your account. They contain no meal text, food names, nutrition values,
           name, email, account ID, IP address, or advertising ID. The install ID links events from the same installation.
           We use them to find problems and improve the app. Our cleanup process targets records older than 400 days
-          when new events arrive. Turn off Share usage stats in Profile → Privacy &amp; About to stop sharing
+          when new events arrive. Turn off Share usage stats to stop sharing
           and clear queued events. Previously received events expire separately from account records.
         </p>
       </div>
@@ -120,8 +120,9 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           when you submit a message. If you use Restaurant mode,
           the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
           On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
-          logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, the meal box
-          says so before you send. OpenAI does not use this data to train its models and keeps it for up to 30 days
+          logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, MacroMesh asks
+          the first time you send a meal to the AI and remembers your choice in that browser. You can change it under
+          Profile → AI meal logging. OpenAI does not use this data to train its models and keeps it for up to 30 days
           to detect abuse, unless the law requires longer. MacroMesh does not add your name, email, weight or Apple
           Health data to what it sends OpenAI, but anything you type yourself is sent as written.
         </li>
