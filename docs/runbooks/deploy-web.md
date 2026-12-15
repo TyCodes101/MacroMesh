@@ -20,3 +20,10 @@ Merging to `main` deploys production on Vercel (project `calorie-compass`, regio
 ## Rollback
 
 Promote the previous READY production deployment in Vercel (instant rollback). A migration is not rolled back by this; if one shipped, decide on a forward fix. Database restore steps: [BACKUP_RESTORE.md](../backend/BACKUP_RESTORE.md).
+
+## Turn AI off or cap its spend
+
+- **Kill switch.** Set `AI_DISABLED=1` in Vercel Production and redeploy. No request reaches OpenAI. Meal logging falls back to the database-first parser, food search skips its AI step, and menu scan says it is unavailable. Barcode, label, search and Quick Add keep working. Remove the variable and redeploy to turn AI back on.
+- **Hard daily cap.** `OPENAI_DAILY_SPEND_CAP_USD` (default 60, at most 2,000) is the estimated spend per UTC day. Once it is crossed, AI chat and menu scan return the usual "busy" 429 until midnight UTC, and one `openai.daily_spend_cap_reached` error is logged. Calls already in flight still finish, so the real total can run slightly over.
+- **Alert.** `OPENAI_DAILY_SPEND_ALERT_USD` (default 20) only logs an alert. `AI_DAILY_REQUEST_BUDGET` (default 10,000) caps request units per day.
+- Spend is estimated from token counts and the price table in `lib/observability/openai-usage.ts`. Keep a monthly budget limit in the OpenAI dashboard as the last line of defence.

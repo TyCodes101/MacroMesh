@@ -13,8 +13,17 @@ function parseBoolean(value: string | undefined) {
   return /^(?:1|true|yes|on)$/i.test(value?.trim() ?? '');
 }
 
+/**
+ * The kill switch: with AI_DISABLED=1 every AI call site sees no key, so meal logging falls back to the
+ * database-first path, menu scan reports itself unavailable, and no request reaches OpenAI. No deploy needed
+ * beyond setting the variable and redeploying.
+ */
+export function isAiDisabled(env: RuntimeEnv = process.env) {
+  return parseBoolean(env.AI_DISABLED);
+}
+
 export function getServerOpenAIApiKey(env: RuntimeEnv = process.env) {
-  return readNonEmpty(env, 'OPENAI_API_KEY');
+  return isAiDisabled(env) ? null : readNonEmpty(env, 'OPENAI_API_KEY');
 }
 
 export function getOpenAIMealModel(env: RuntimeEnv = process.env) {

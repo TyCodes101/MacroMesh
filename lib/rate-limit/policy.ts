@@ -2,6 +2,7 @@ import { checkLimit, day, fixedWindow, hour, memoryStore, minute, type CounterSt
 import { globalAiLimit, limits } from './config';
 import { clientIp, rateIdentity } from './identity';
 import { isReplayActive } from '@/lib/testing/replay-env';
+import { isDailySpendCapped } from '@/lib/observability/openai-usage';
 
 export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
 export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events' | 'menu';
@@ -50,6 +51,14 @@ export async function limitRequest(
   const store = options.store ?? (process.env.VERCEL_ENV === 'preview' ? previews
     : process.env.NODE_ENV === 'test' || (!process.env.DATABASE_URL && process.env.VERCEL_ENV !== 'production') ? development
     : (await import('./store')).sharedCounterStore());
+  if (policy === 'ai' || policy === 'menu') {
+    // The hard spend cap. Fail open on a store error: the request budget below still fails closed.
+    const capped = await Promise.resolve(isDailySpendCapped(store, now)).catch(() => false);
+    if (capped) {
+      console.warn(JSON.stringify({ event: 'rate_limit.spend_capped', policy }));
+      return limitedResponse(Math.max(1, Math.ceil((Math.floor(now / day) * day + day - now) / 1000)), policy === 'ai' ? AI_BUSY : MENU_SCAN_LIMITED);
+    }
+  }
   const burstWindow = fixedWindow('burst:' + policy + ':' + ip, minute, policy === 'guest' ? limits.guestHour : 2 * limits.lookupIpMinute, now);
   if (!options.store && !(await burst.consume(burstWindow))) {
     return limitedResponse(Math.ceil((burstWindow.start + minute - now) / 1000), policy === 'ai' ? AI_BUSY : policy === 'menu' ? MENU_SCAN_LIMITED : undefined);

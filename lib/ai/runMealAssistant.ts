@@ -7914,11 +7914,11 @@ async function classifyWithModel(input: MealAssistantRunInput, trace?: FoodPipel
 }
 
 async function generateAssistantReplyWithModel(args: Parameters<AssistantReplyGenerator>[0]) {
-  if (!process.env.OPENAI_API_KEY || typeof window !== 'undefined') {
+  if (!getServerOpenAIApiKey() || typeof window !== 'undefined') {
     return null;
   }
 
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: getOpenAIReplyTimeoutMs(), maxRetries: 0 });
+  const client = new OpenAI({ apiKey: getServerOpenAIApiKey() as string, timeout: getOpenAIReplyTimeoutMs(), maxRetries: 0 });
   const totals = sumTotals(args.mealItems);
 
   try {

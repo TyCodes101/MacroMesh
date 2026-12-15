@@ -20,7 +20,7 @@ import { brandConflict, foodIdentityViolations, identityReviewReason, type Ident
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
-import { getFoodSearchModel } from '@/lib/ai/runtimeConfig';
+import { getFoodSearchModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -926,7 +926,7 @@ function foodSearchAiTimeoutMs() {
 }
 
 export async function defaultResolveQuery(input: { rawQuery: string }) {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = getServerOpenAIApiKey();
   if (!apiKey) return null;
 
   const model = getFoodSearchModel();
@@ -956,7 +956,7 @@ export async function defaultResolveQuery(input: { rawQuery: string }) {
 }
 
 export async function defaultRankCandidates(input: FoodSearchRankingInput) {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = getServerOpenAIApiKey();
   if (!apiKey) return null;
 
   const model = process.env.OPENAI_FOOD_SEARCH_MODEL ?? process.env.OPENAI_MEAL_MODEL ?? 'gpt-4.1-mini';
