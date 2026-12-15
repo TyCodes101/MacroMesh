@@ -122,8 +122,8 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
           logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, the meal box
           says so before you send. OpenAI does not use this data to train its models and keeps it for up to 30 days
-          to detect abuse, unless the law requires longer. We do not send your name, email, weight or Apple Health data
-          to OpenAI.
+          to detect abuse, unless the law requires longer. MacroMesh does not add your name, email, weight or Apple
+          Health data to what it sends OpenAI, but anything you type yourself is sent as written.
         </li>
         <li>
           <strong>Nutrition databases</strong> (USDA FoodData Central, FatSecret, Open Food Facts, UPC Database, and

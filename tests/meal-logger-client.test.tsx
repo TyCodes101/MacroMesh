@@ -399,6 +399,8 @@ describe('meal logger client', () => {
       proteinGoal: null,
       dailyCalorieGoal: null,
     });
+    // The canned greeting can carry the first name, so it stays out of what the AI provider sees.
+    expect(JSON.stringify(firstBody.conversationHistory)).not.toMatch(/Tyler/);
     expect(firstBody.context.recentMeals[0]).toMatchObject({
       title: 'Chipotle chicken bowl',
       mealType: 'dinner',
