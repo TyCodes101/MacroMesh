@@ -1,3 +1,4 @@
+import { pieceLimit, piecesPerServing } from '../countSanity';
 import type { MealIrItem } from '@/lib/nutrition/ir/mealIr';
 
 /**
@@ -155,6 +156,16 @@ export function computeAmount(ir: MealIrItem, record: AmountRecord): AmountResul
 
   // 2. Package / per-unit label: count × serving.
   if (record.perServing) {
+    const label = record.perServing;
+    const each = piecesPerServing(label.servingQty, label.servingUnit);
+    const counted = count ?? (amount && piecesPerServing(1, amount.unit) ? amount.qty : null);
+    const explicitPack = /\b(?:packs?|servings?|orders?|bags?|boxes?)\b/i.test(ir.text);
+    if (counted && !explicitPack && pieceLimit(ir.food?.value ?? ir.text)) {
+      if (each) return labelCount(record, counted * fraction / each);
+      if (label.servingUnit && /\b(?:serving|order|bag|pack)s?\b/i.test(label.servingUnit)) {
+        return { ...labelCount(record, 1), estimated: true, reason: 'Assumed one serving. Check how many pieces it contains.' };
+      }
+    }
     const factor = (count && count > 0 ? count : 1) * fraction;
     return { ...labelCount(record, factor), method: count ? 'label_count' : 'default_serving' };
   }

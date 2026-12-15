@@ -5,7 +5,7 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
-import { variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
+import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
@@ -60,6 +60,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       variantMiss(item.food_name, message || said, item.catalog_food_id) ||
       customizationMiss(item.food_name, message || said, item.catalog_food_id) ||
       restaurantItemMiss(item.food_name, said, item.catalog_food_id) ||
+      (!item.catalog_food_id && partialDish(item.food_name, said)) ||
       modifierMiss(item.food_name, said, item.catalog_food_id)
     );
     const reason = wrongDish ? restaurantMissReason
@@ -193,9 +194,13 @@ export function guardAssistantAmounts<T extends {
   };
 }
 
-export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchResult[] {
+export function finalizeSearchResults(results: FoodSearchResult[], query?: string): FoodSearchResult[] {
   return results.map((result) => {
     const original = result.items ?? [];
+    if (query && (result.restaurant || result.sourceType === 'OFFICIAL_RESTAURANT') && partialDish(result.name, query)) {
+      return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: restaurantMissReason,
+        items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };
+    }
     const items = original.map((item) => finalizeFoodItem(item));
     const demoted = items.some((item, index) => item !== original[index]);
     const sourceLabel = result.estimated && result.sourceLabel !== 'Estimated' ? 'Estimated' as const : result.sourceLabel;

@@ -15,6 +15,7 @@ const question = z.object({
 });
 export const draftPayload = z.object({
   items: z.array(item).max(100), mealType: mealAssistantStateSchema.shape.mealType,
+  countRequest: z.string().length(64).optional(),
   question: question.nullable(), focus: z.number().int().nonnegative().optional(),
   trails: z.array(z.array(z.object({ code: z.string().max(24), value: z.string().max(120) })).max(8)),
 });

@@ -163,3 +163,37 @@ it('round trips source, portion, preparation and review metadata and invalidates
   expect(reconcileDraft(buildQaState({ currentMealItems: [{ ...food, quantity: 3 }] }), draft).payload.question).toBeNull();
   expect(reconcileDraft(buildQaState({ draftItemsEdited: true }), draft).payload.items).toEqual([]);
 });
+it('applies a relative count once across a stale draft retry', async () => {
+  db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
+  await send('2 eggs', { supportsDrafts: true });
+  const { payload } = db.create.mock.calls[0][0].data;
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
+  db.updateMany.mockResolvedValue({ count: 1 });
+  const message = 'I had a second one too';
+  const result = await send(message, thin);
+  expect(result.next_state.draftVersion).toBe(2);
+  expect(result.meal.items[0].quantity).toBe(3);
+  db.findFirst.mockResolvedValueOnce({ ...thin, version: 2, payload: db.updateMany.mock.calls[0][0].data.payload });
+  const retry = await send(message, thin);
+  expect(retry.meal.items[0].quantity).toBe(3);
+  expect(retry.next_state.draftVersion).toBe(2);
+  expect(db.updateMany).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['another one','coffee',3],['one more','fries',3],['two more of those','Oreo cookies',4],
+  ['make it three','homemade pancakes',3],['actually 3 total','eggs',3],['I had another taco','taco',3],
+  ['a second one','tea',3],['add one more','bagel',3],['I drank another one','soda',3],
+  ['3 more','dumpling',5],['another one please','pizza',3],['I ate two more','wings',4],
+])('handles %s in a saved edit', async (message, name, expected) => {
+  const result = await send(message, { editingMealId:'saved', currentMealItems:[createQaItem({ food_name:name, quantity:2, unit:'piece', calories:200 })] });
+  expect(result.meal.items.map((x: {quantity:number}) => x.quantity)).toEqual([expected]);
+  expect(result.next_state.editingMealId).toBe('saved');
+});
+
+it('asks before changing an ambiguous meal', async () => {
+  const currentMealItems = ['burger','fries'].map(food_name => createQaItem({ food_name, quantity:1, calories:300 }));
+  const result = await send('another one', { currentMealItems });
+  expect(result.assistant_reply).toMatch(/burger.*fries/i);
+  expect(result.next_state.currentMealItems).toHaveLength(2);
+});

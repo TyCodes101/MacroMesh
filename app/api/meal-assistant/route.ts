@@ -13,6 +13,7 @@ import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendi
 import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoods';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { createHash } from 'node:crypto';
 import { applyMealContract, parseCountOnlyCorrection } from '@/lib/ai/mealContract';
 import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
@@ -105,6 +106,22 @@ async function handleTurn(request: Request) {
     if (limited) return limited;
     const owner = user?.id && process.env.DATABASE_URL && (echo.supportsDrafts || echo.draftId) ? user.id : null;
     const stored = owner ? await readDraft(owner, echo).catch(() => null) : null;
+    // Bind relative increments to the owner's original draft revision, including thin retries.
+    const countEdit = parseCountOnlyCorrection(message);
+    const countRequest = stored && echo.draftVersion && countEdit && 'add' in countEdit
+      ? createHash('sha256').update(JSON.stringify([echo.draftVersion, message, echo.currentMealItems])).digest('hex') : undefined;
+    if (stored && countRequest && stored.payload.countRequest === countRequest) {
+      const restored = restoreDraft(echo, stored);
+      return makeResponse({
+        intent: 'quantity_change', assistant_reply: 'Already updated. Review the amounts before saving.',
+        should_lookup_nutrition: false, should_save_meal: false, should_ask_clarification: false,
+        clarification_question: null, confidence: 'low', next_state: restored,
+        meal: { items: restored.currentMealItems, totals: sumNutrition(restored.currentMealItems), confidence_score: restored.confidenceScore },
+      });
+    }
+    if (countRequest && stored && stored.version !== echo.draftVersion) {
+      return makeResponse({ error: 'The meal changed. Check the latest amounts before adding more.' }, 409);
+    }
     const draft = stored ? reconcileDraft(echo, stored) : null;
     if (draft) state = restoreDraft(echo, draft);
     const toMemoryMeal = (meal: FavoriteMealSummary) => ({
@@ -222,7 +239,7 @@ async function handleTurn(request: Request) {
         ? parseCountOnlyCorrection(next.previousUserMessage ?? message) : null;
       const question = amount ? {
         kind: 'count' as const, options: [], index: null,
-        phrase: 'count' in amount ? 'make that ' + amount.count : amount.factor === 2 ? 'double it' : 'triple it',
+        phrase: 'add' in amount ? amount.add + ' more' : 'count' in amount ? 'make that ' + amount.count : amount.factor === 2 ? 'double it' : 'triple it',
       } : choice ? {
         kind: 'choice' as const, phrase: choice.askedFor, options: choice.options, index: index < 0 ? null : index,
       } : next.pendingClarification ? {
@@ -244,8 +261,9 @@ async function handleTurn(request: Request) {
       delete next.draftVersion;
       if (!next.saved && screenedResponse.intent !== 'start_new_meal' && next.pendingMeal?.status !== 'discarded') {
         const saved = await writeDraft(owner, draft, {
-          items, mealType: next.mealType, question, trails, focus: next.countFocus?.index,
+          items, mealType: next.mealType, question, trails, countRequest, focus: next.countFocus?.index,
         }).catch(() => null);
+        if (!saved && countRequest) return makeResponse({ error: 'Could not update this draft. Check the amounts and retry.' }, 409);
         if (saved) Object.assign(next, { draftId: saved.draftId, draftVersion: saved.version });
       } else if (draft) {
         await prisma.mealDraft.deleteMany({ where: { ownerId: owner, draftId: draft.draftId, version: draft.version } });
