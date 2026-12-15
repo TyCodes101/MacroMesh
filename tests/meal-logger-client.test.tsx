@@ -362,6 +362,20 @@ describe('meal logger client', () => {
     expect(screen.queryByText(/photo logging is on deck|voice logging is next up/i)).not.toBeInTheDocument();
   });
 
+  it('resumes once after consent when storage writes are blocked', async () => {
+    window.localStorage.removeItem(aiConsentStorageKey);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => buildAssistantResponse() });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate/), { target: { value: '2 eggs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: /agree and continue/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0][1].headers['x-macromesh-ai-consent']).toBe('granted');
+  });
+
   it('asks before the first meal goes to OpenAI and sends nothing until the person agrees', async () => {
     window.localStorage.removeItem(aiConsentStorageKey);
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => buildAssistantResponse() });
