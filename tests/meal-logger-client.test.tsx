@@ -8,6 +8,7 @@ import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { RecentMealQuickLog } from '@/lib/history';
 import { quickListsStorageKey } from '@/lib/logger-quicklists';
+import { aiConsentStorageKey, writeAiConsent } from '@/lib/ai-consent-client';
 
 function buildItem(overrides?: Partial<ParsedFoodItem>): ParsedFoodItem {
   return {
@@ -115,6 +116,8 @@ describe('meal logger client', () => {
     refreshMock.mockReset();
     vi.restoreAllMocks();
     window.localStorage.clear();
+    // Existing flows assume AI logging was already allowed; the consent tests clear this.
+    writeAiConsent('granted');
     Object.defineProperty(window.HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
@@ -357,6 +360,39 @@ describe('meal logger client', () => {
     });
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}')).message).toBe(message);
     expect(screen.queryByText(/photo logging is on deck|voice logging is next up/i)).not.toBeInTheDocument();
+  });
+
+  it('asks before the first meal goes to OpenAI and sends nothing until the person agrees', async () => {
+    window.localStorage.removeItem(aiConsentStorageKey);
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => buildAssistantResponse() });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate/), { target: { value: '2 eggs and toast' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+
+    expect(await screen.findByRole('heading', { name: /use ai to log meals/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /agree and continue/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/meal-assistant', expect.anything()));
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ 'x-macromesh-ai-consent': 'granted' });
+  });
+
+  it('keeps meal text off the network after "Not now" and says how to log without AI', async () => {
+    window.localStorage.removeItem(aiConsentStorageKey);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate/), { target: { value: '2 eggs and toast' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    fireEvent.click(await screen.findByRole('button', { name: /not now/i }));
+
+    expect(await screen.findByText(/AI meal logging is off/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('uses the meal-assistant route for conversational logging and still saves the reviewed meal', async () => {

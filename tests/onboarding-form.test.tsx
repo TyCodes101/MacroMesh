@@ -62,6 +62,8 @@ describe('onboarding form', () => {
 
     expect(screen.getByText(/partial serving and branded shake separate/i)).toBeInTheDocument();
 
+    expect(screen.getByRole('button', { name: /start logging/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /agree to the terms of service/i }));
     fireEvent.click(screen.getByRole('button', { name: /start logging/i }));
 
     await waitFor(() => {
