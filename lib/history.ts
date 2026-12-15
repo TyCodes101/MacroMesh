@@ -17,6 +17,7 @@ export type MealHistoryEntry = {
   totalFat: number;
   trustedCount: number;
   estimatedCount: number;
+  reportFoods?: string[];
 };
 
 export type MealHistoryGroup = {
@@ -76,6 +77,7 @@ export async function getMealHistory(): Promise<MealHistoryGroup[]> {
       totalFat: Math.round(meal.totalFat),
       trustedCount: summary.trustedCount,
       estimatedCount: summary.estimatedCount,
+      reportFoods: meal.items.map(item => item.foodName),
     });
   }
 

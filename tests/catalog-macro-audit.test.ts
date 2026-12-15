@@ -31,3 +31,17 @@ it('requires unique exact snack aliases, a serving weight and an attributable la
     }
   }
 });
+
+it('keeps unsupported recipe values outside verified catalog matches', () => {
+  const { estimateOnly } = JSON.parse(readFileSync('data/nutrition-catalog.json','utf8'));
+  const rows = [...estimateOnly.servings,...estimateOnly.recommendations,...Object.values(estimateOnly.recipes)];
+  expect(rows.length).toBeGreaterThanOrEqual(44);
+  for (const row of rows) {
+    expect(row.labelStatus).toBe('Estimated');
+    expect(row.reason.length).toBeGreaterThan(0);
+    expect(row.sourceId).toBeUndefined();
+    if (row.pattern) expect(new RegExp(row.pattern).test('')).toBe(false);
+    const n = row.perUnit ?? row;
+    for (const value of [n.calories,n.protein,n.carbs,n.fat]) expect(value).toBeGreaterThanOrEqual(0);
+  }
+});

@@ -3052,5 +3052,57 @@
         "ensure original vanilla"
       ]
     }
-  ]
+  ],
+  "estimateOnly": {
+    "servings": [
+      {"label": "Chicken noodle soup", "unit": "cup", "defaultCount": 1, "grams": 245, "calories": 120, "protein": 7, "carbs": 14, "fat": 4, "pattern": "\\bchicken noodle soup\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Side salad", "unit": "serving", "defaultCount": 1, "grams": 100, "calories": 35, "protein": 2, "carbs": 6, "fat": 0.5, "pattern": "\\b(?:side|garden|green) salad\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Oat milk latte", "unit": "latte", "defaultCount": 1, "grams": 355, "calories": 145, "protein": 3, "carbs": 20, "fat": 6, "pattern": "\\b(?:oat milk lattes?|lattes? with oat milk)\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Strawberries", "unit": "cup", "defaultCount": 1, "grams": 152, "calories": 49, "protein": 1, "carbs": 12, "fat": 0.5, "pattern": "\\b(?:sliced |fresh |frozen )?strawberries\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt.", "pieceUnit": "strawberry", "pieceGrams": 12},
+      {"label": "Dry quinoa", "unit": "cup", "defaultCount": 1, "grams": 170, "calories": 626, "protein": 24, "carbs": 109, "fat": 10, "pattern": "\\b(?:dry|uncooked) quinoa\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Cooked quinoa", "unit": "cup", "defaultCount": 1, "grams": 185, "calories": 222, "protein": 8.1, "carbs": 39, "fat": 3.6, "pattern": "\\b(?:cooked )?quinoa\\b(?! salad)", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Almonds", "unit": "almond", "defaultCount": 23, "grams": 1.22, "calories": 7.1, "protein": 0.26, "carbs": 0.26, "fat": 0.61, "pattern": "\\b(?:roasted |raw )?almonds\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt.", "cupGrams": 143},
+      {"label": "Tofu", "unit": "oz", "defaultCount": 4, "grams": 28.35, "calories": 41, "protein": 4.4, "carbs": 0.8, "fat": 2.5, "pattern": "\\b(?:firm )?tofu\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Mixed vegetables", "unit": "cup", "defaultCount": 1, "grams": 150, "calories": 75, "protein": 4, "carbs": 15, "fat": 0.5, "pattern": "\\bmixed (?:vegetables|veggies)\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Deli turkey", "unit": "slice", "defaultCount": 1, "grams": 28, "calories": 30, "protein": 5, "carbs": 1, "fat": 0.7, "pattern": "\\b(?:deli )?turkey\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt.", "requires": "\\bslices? (?:of )?(?:deli )?turkey\\b"},
+      {"label": "Rye bread", "unit": "slice", "defaultCount": 2, "grams": 32, "calories": 83, "protein": 2.7, "carbs": 15.5, "fat": 1.1, "pattern": "\\brye bread\\b|(?<=\\bon )rye\\b", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Mustard", "unit": "tsp", "defaultCount": 1, "grams": 5, "calories": 3, "protein": 0.2, "carbs": 0.3, "fat": 0.2, "pattern": "(?<!honey )\\bmustard\\b(?! greens)", "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."}
+    ],
+    "recommendations": [
+      {"label": "Greek yogurt with berries", "mealType": "snack", "calories": 180, "protein": 17, "carbs": 18, "fat": 0, "tags": ["sweet", "healthy", "quick", "light", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Fairlife shake and fruit", "mealType": "snack", "calories": 230, "protein": 30, "carbs": 20, "fat": 3, "tags": ["sweet", "healthy", "quick", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Cottage cheese with pineapple", "mealType": "snack", "calories": 190, "protein": 18, "carbs": 16, "fat": 4, "tags": ["sweet", "healthy", "light", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Protein pudding", "mealType": "snack", "calories": 180, "protein": 20, "carbs": 14, "fat": 4, "tags": ["sweet", "healthy", "quick", "light", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Eggs, toast, and fruit", "mealType": "breakfast", "calories": 410, "protein": 26, "carbs": 30, "fat": 18, "tags": ["healthy", "high_protein", "balanced"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Fairlife shake with oatmeal", "mealType": "breakfast", "calories": 360, "protein": 34, "carbs": 34, "fat": 7, "tags": ["quick", "high_protein", "balanced"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Greek yogurt bowl with berries and granola", "mealType": "breakfast", "calories": 320, "protein": 24, "carbs": 34, "fat": 8, "tags": ["sweet", "healthy", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Protein oatmeal with berries", "mealType": "breakfast", "calories": 340, "protein": 28, "carbs": 38, "fat": 7, "tags": ["sweet", "healthy", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Chicken rice bowl", "mealType": "dinner", "calories": 560, "protein": 42, "carbs": 48, "fat": 16, "tags": ["balanced", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Chipotle bowl with extra chicken", "mealType": "dinner", "calories": 670, "protein": 48, "carbs": 52, "fat": 22, "tags": ["restaurant", "high_protein", "balanced"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Turkey burger with potatoes", "mealType": "dinner", "calories": 590, "protein": 39, "carbs": 44, "fat": 24, "tags": ["balanced", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Salmon with potatoes", "mealType": "dinner", "calories": 610, "protein": 40, "carbs": 36, "fat": 28, "tags": ["balanced", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Turkey sandwich and fruit", "mealType": "lunch", "calories": 460, "protein": 32, "carbs": 41, "fat": 14, "tags": ["quick", "balanced", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      {"label": "Chicken wrap with fruit", "mealType": "lunch", "calories": 500, "protein": 35, "carbs": 42, "fat": 16, "tags": ["quick", "balanced", "high_protein"], "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."}
+    ],
+    "recipes": {
+      "pizza": {"perUnit": {"calories": 285, "protein": 12, "carbs": 36, "fat": 10, "fiber": 2, "sugar": 4, "sodium": 640}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "whole pizza": {"perUnit": {"calories": 2280, "protein": 96, "carbs": 288, "fat": 80, "fiber": 16, "sugar": 32, "sodium": 5120}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "greek yogurt": {"pattern": "\\bgreek yogurt\\b", "perUnit": {"calories": 100, "protein": 17, "carbs": 6, "fat": 0.5, "sugar": 6, "sodium": 65}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "eggs": {"pattern": "\\beggs?\\b", "perUnit": {"calories": 70, "protein": 6, "carbs": 0.5, "fat": 5, "sodium": 70}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "turkey sausage": {"pattern": "\\bturkey sausage\\b", "perUnit": {"calories": 70, "protein": 6, "carbs": 1, "fat": 4.5, "sodium": 260}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "bacon": {"pattern": "\\bbacon\\b", "perUnit": {"calories": 45, "protein": 3, "carbs": 0, "fat": 3.5, "sodium": 180}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "orange juice": {"pattern": "\\borange juice\\b", "perUnit": {"calories": 110, "protein": 2, "carbs": 26, "fat": 0, "sugar": 21, "sodium": 10}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "hash browns": {"pattern": "\\bhash browns?\\b", "perUnit": {"calories": 180, "protein": 2, "carbs": 24, "fat": 8, "fiber": 2, "sugar": 0, "sodium": 320}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "chips with guacamole": {"perUnit": {"calories": 770, "protein": 8, "carbs": 81, "fat": 47, "fiber": 12, "sugar": 3, "sodium": 1130}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "guacamole": {"perUnit": {"calories": 230, "protein": 2, "carbs": 8, "fat": 22, "fiber": 6, "sugar": 1, "sodium": 370}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "pickles": {"pattern": "\\bpickles?\\b", "perUnit": {"calories": 5, "protein": 0, "carbs": 1, "fat": 0, "fiber": 0, "sugar": 0, "sodium": 280}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "banana": {"pattern": "\\bbananas?\\b", "perUnit": {"calories": 105, "protein": 1.3, "carbs": 27, "fat": 0.4, "fiber": 3, "sugar": 14, "sodium": 1}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "apple": {"pattern": "\\bapples?\\b", "perUnit": {"calories": 95, "protein": 0.5, "carbs": 25, "fat": 0.3, "fiber": 4, "sugar": 19, "sodium": 2}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "whey protein powder": {"pattern": "\\b(?:whey|protein powder)\\b", "perUnit": {"calories": 120, "protein": 24, "carbs": 3, "fat": 2, "fiber": 1, "sugar": 1, "sodium": 160}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "protein bar": {"perUnit": {"calories": 200, "protein": 20, "carbs": 22, "fat": 7, "fiber": 5, "sugar": 4, "sodium": 180}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "chipotle burrito": {"perUnit": {"calories": 975, "protein": 56, "carbs": 115, "fat": 30, "fiber": 11, "sugar": 1, "sodium": 1990}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "chipotle bowl": {"perUnit": {"calories": 670, "protein": 43, "carbs": 65, "fat": 24, "fiber": 9, "sugar": 4, "sodium": 1290}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."},
+      "chipotle chips with guacamole": {"perUnit": {"calories": 770, "protein": 8, "carbs": 81, "fat": 47, "fiber": 12, "sugar": 3, "sodium": 1130}, "labelStatus": "Estimated", "reason": "Legacy recipe without a verified serving receipt."}
+    }
+  }
 }

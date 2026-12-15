@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { DATA_USE_PATH } from '@/lib/legal';
 import {
   useEffect,
   useMemo,
@@ -252,7 +253,7 @@ export function MealLoggerClient({
         ? 'Label entry open.'
         : assistantState.activeMode === 'recommendation_mode'
           ? 'Ask for ideas naturally.'
-          : 'Talk naturally.';
+          : null;
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -397,7 +398,11 @@ export function MealLoggerClient({
 
   function buildAssistantConversationHistory(nextUserMessage: string) {
     return [
-      ...chatHistory.slice(-11).map((message) => ({
+      // The opening greeting is canned and can include the person's first name, so it never goes to the AI provider.
+      ...chatHistory
+        .filter((message, index) => !(index === 0 && message.role === 'assistant'))
+        .slice(-11)
+        .map((message) => ({
         role: message.role,
         text: message.text,
       })),
@@ -1689,7 +1694,14 @@ export function MealLoggerClient({
                   ))}
                 </select>
               </label>
-              <p className="chat-composer-hint">{compactComposerHint}</p>
+              <p className="chat-composer-hint">
+                {compactComposerHint ?? (
+                  <>
+                    What you type is sent to OpenAI to estimate nutrition.{' '}
+                    <Link className="underline" href={DATA_USE_PATH}>Privacy</Link>
+                  </>
+                )}
+              </p>
             </div>
 
             <div className="chat-composer-row">

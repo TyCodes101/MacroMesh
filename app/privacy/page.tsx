@@ -75,7 +75,9 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         No advertising identifiers, no cross-app tracking, no location, no contacts, and no third-party analytics or ad
-        SDKs. We do not sell or share your data for advertising.
+        SDKs. We do not sell or share your data for advertising. Because we do not track you across other sites or apps,
+        browser Do Not Track and Global Privacy Control signals do not change how MacroMesh works; we treat them as a
+        request not to sell or share your data, which we already do not do.
       </p>
     ),
   },
@@ -118,7 +120,10 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           when you submit a message. If you use Restaurant mode,
           the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
           On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
-          logging and continue to use food search, barcodes, nutrition labels, and Quick Add.
+          logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, the meal box
+          says so before you send. OpenAI does not use this data to train its models and keeps it for up to 30 days
+          to detect abuse, unless the law requires longer. MacroMesh does not add your name, email, weight or Apple
+          Health data to what it sends OpenAI, but anything you type yourself is sent as written.
         </li>
         <li>
           <strong>Nutrition databases</strong> (USDA FoodData Central, FatSecret, Open Food Facts, UPC Database, and
@@ -149,6 +154,74 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     ),
   },
   {
+    heading: 'Your privacy rights',
+    body: (
+      <div className="space-y-3">
+        <p>
+          Wherever you live, you can ask us to confirm what personal data we hold about you, give you a copy, correct it,
+          delete it, or stop processing it for a feature you no longer want. Most of this you can do yourself in Profile;
+          otherwise email us. We may need to confirm the request comes from the account holder. We answer within 45 days,
+          or tell you if we need more time where the law allows it. We will not treat you differently for using these rights.
+        </p>
+        <p>
+          We do not sell personal data, share it for cross-context behavioral advertising, or use it for profiling that
+          produces legal or similarly significant effects. If we decline a request, you can appeal by replying to our
+          answer with the word “appeal”. If you are still unhappy, you can contact your state attorney general or data
+          protection authority.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: 'consumer-health-data',
+    heading: 'Consumer health data',
+    body: (
+      <div className="space-y-3">
+        <p>
+          Some laws, including Washington’s My Health My Data Act and Nevada’s similar law, treat information about
+          your diet, body and wellness as consumer health data. This section explains how MacroMesh handles it.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>What we collect:</strong> meals, foods, calories and macros you log; calorie and protein goals; age,
+            height, weight, activity level and goal weight if you enter them; weight and body fat imported from Apple
+            Health if you connect it; and figures we calculate from these, such as estimated maintenance calories and
+            target changes. The sex you select on iPhone stays on your device.
+          </li>
+          <li>
+            <strong>Where it comes from:</strong> you, Apple Health when you connect it, and our own calculations.
+          </li>
+          <li>
+            <strong>Why:</strong> only to provide the features you ask for: estimating nutrition, saving your log,
+            showing progress and adjusting targets. We do not use it for advertising and do not sell it.
+          </li>
+          <li>
+            <strong>Who receives it:</strong> only the service providers listed above that run MacroMesh on our behalf
+            (OpenAI for AI meal logging if you use it, Vercel, Neon, and Sentry for error reports without message text).
+            We do not share it with other third parties or affiliates.
+          </li>
+          <li>
+            <strong>Your choices:</strong> Apple Health and iPhone AI meal logging stay off until you turn them on. You
+            can withdraw consent, export or delete your data, and ask which providers received it, as described above.
+            Email us to use these rights.
+          </li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    heading: 'Security',
+    body: (
+      <p>
+        We protect data in transit with HTTPS, store sign-in tokens only as one-way hashes, check every request against
+        the account that owns the record, and limit request rates. No system is perfectly secure. If your health or
+        personal data is accessed or shared without your permission, we will tell you without unreasonable delay and
+        within 60 days, explain what happened and what you can do, and notify the Federal Trade Commission and other
+        authorities as the law requires.
+      </p>
+    ),
+  },
+  {
     heading: 'Retention',
     body: (
       <p>
@@ -164,8 +237,23 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     ),
   },
   {
-    heading: 'Children',
-    body: <p>MacroMesh is not directed to children under 13, and we do not knowingly collect their data.</p>,
+    heading: 'Children and teens',
+    body: (
+      <p>
+        MacroMesh is for ages 13 and up. Setup refuses a younger age, and we do not knowingly collect data from children
+        under 13. If you believe a child under 13 has used MacroMesh, email us and we will delete the data. For ages
+        13 to 17, the iPhone app offers maintenance targets only.
+      </p>
+    ),
+  },
+  {
+    heading: 'Where data is processed',
+    body: (
+      <p>
+        MacroMesh and its providers process data in the United States. If you use MacroMesh from another country, your
+        data is transferred to and handled in the United States under this policy.
+      </p>
+    ),
   },
   {
     heading: 'Not medical advice',
