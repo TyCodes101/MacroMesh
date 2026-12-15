@@ -1,3 +1,4 @@
+import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
 import { isSupplementalMenuItem, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
@@ -16,7 +17,7 @@ import {
   dedupeParsedItems,
   makeWholeMilkItem,
   estimateBroccoli,
-  detectKnownFoodEstimates,
+  detectKnownFoodEstimates, recipeEstimate,
   detectChipotleBowlEstimate,
   restaurantIdentityCues,
   detectRestaurantCue,
@@ -181,22 +182,11 @@ const emptyContext: MealAssistantContext = {
   todayMealCount: null,
 };
 
-const fallbackRecommendationOptions: FallbackRecommendationOption[] = [
-  { label: 'Greek yogurt with berries', mealType: 'snack', calories: 180, protein: 17, carbs: 18, fat: 0, tags: ['sweet', 'healthy', 'quick', 'light', 'high_protein'] },
-  { label: 'Fairlife shake and fruit', mealType: 'snack', calories: 230, protein: 30, carbs: 20, fat: 3, tags: ['sweet', 'healthy', 'quick', 'high_protein'] },
-  { label: 'Cottage cheese with pineapple', mealType: 'snack', calories: 190, protein: 18, carbs: 16, fat: 4, tags: ['sweet', 'healthy', 'light', 'high_protein'] },
-  { label: 'Protein pudding', mealType: 'snack', calories: 180, protein: 20, carbs: 14, fat: 4, tags: ['sweet', 'healthy', 'quick', 'light', 'high_protein'] },
-  { label: 'Eggs, toast, and fruit', mealType: 'breakfast', calories: 410, protein: 26, carbs: 30, fat: 18, tags: ['healthy', 'high_protein', 'balanced'] },
-  { label: 'Fairlife shake with oatmeal', mealType: 'breakfast', calories: 360, protein: 34, carbs: 34, fat: 7, tags: ['quick', 'high_protein', 'balanced'] },
-  { label: 'Greek yogurt bowl with berries and granola', mealType: 'breakfast', calories: 320, protein: 24, carbs: 34, fat: 8, tags: ['sweet', 'healthy', 'high_protein'] },
-  { label: 'Protein oatmeal with berries', mealType: 'breakfast', calories: 340, protein: 28, carbs: 38, fat: 7, tags: ['sweet', 'healthy', 'high_protein'] },
-  { label: 'Chicken rice bowl', mealType: 'dinner', calories: 560, protein: 42, carbs: 48, fat: 16, tags: ['balanced', 'high_protein'] },
-  { label: 'Chipotle bowl with extra chicken', mealType: 'dinner', calories: 670, protein: 48, carbs: 52, fat: 22, tags: ['restaurant', 'high_protein', 'balanced'] },
-  { label: 'Turkey burger with potatoes', mealType: 'dinner', calories: 590, protein: 39, carbs: 44, fat: 24, tags: ['balanced', 'high_protein'] },
-  { label: 'Salmon with potatoes', mealType: 'dinner', calories: 610, protein: 40, carbs: 36, fat: 28, tags: ['balanced', 'high_protein'] },
-  { label: 'Turkey sandwich and fruit', mealType: 'lunch', calories: 460, protein: 32, carbs: 41, fat: 14, tags: ['quick', 'balanced', 'high_protein'] },
-  { label: 'Chicken wrap with fruit', mealType: 'lunch', calories: 500, protein: 35, carbs: 42, fat: 16, tags: ['quick', 'balanced', 'high_protein'] },
-];
+const fallbackRecommendationOptions: FallbackRecommendationOption[] = catalogData.estimateOnly.recommendations.map(option => {
+  const { label, mealType, calories, protein, carbs, fat, tags } = option;
+  if (mealType !== 'lunch' && mealType !== 'breakfast' && mealType !== 'snack' && mealType !== 'dinner') throw Error('Unknown recommendation meal type');
+  return { label, mealType, calories, protein, carbs, fat, tags };
+});
 
 type MealAssistantRunInput = {
   message: string;
@@ -2221,13 +2211,7 @@ function resolvePizzaClarificationEstimate(message: string, state: MealAssistant
           label: isLittleCaesars ? 'Little Caesars pizza' : 'Pizza',
           quantity: 1,
           unit: 'pizza',
-          calories: 2280,
-          protein: 96,
-          carbs: 288,
-          fat: 80,
-          fiber: 16,
-          sugar: 32,
-          sodium: 5120,
+          ...recipeEstimate('whole pizza', 1),
           sourceName: isLittleCaesars ? 'Little Caesars-style fallback estimate' : 'Generic whole pizza fallback estimate',
         },
         `${isLittleCaesars ? 'whole Little Caesars pizza' : 'whole pizza'}`,
@@ -2249,13 +2233,7 @@ function resolvePizzaClarificationEstimate(message: string, state: MealAssistant
         label: isLittleCaesars ? 'Little Caesars pizza' : 'Pizza',
         quantity,
         unit: quantity === 1 ? 'slice' : 'slices',
-        calories: quantity * 285,
-        protein: quantity * 12,
-        carbs: quantity * 36,
-        fat: quantity * 10,
-        fiber: quantity * 2,
-        sugar: quantity * 4,
-        sodium: quantity * 640,
+        ...recipeEstimate('pizza', quantity),
         sourceName: isLittleCaesars ? 'Little Caesars-style fallback estimate' : 'Generic pizza slice fallback estimate',
       },
       `${quantity} ${quantity === 1 ? 'slice' : 'slices'} of ${isLittleCaesars ? 'Little Caesars ' : ''}pizza`,
@@ -5176,13 +5154,7 @@ function buildChipotleChipsGuacItem(message: string) {
       label: 'Chipotle chips with guacamole',
       quantity: 1,
       unit: 'order',
-      calories: 770,
-      protein: 8,
-      carbs: 81,
-      fat: 47,
-      fiber: 12,
-      sugar: 3,
-      sodium: 1130,
+      ...recipeEstimate('chipotle chips with guacamole', 1),
       sourceName: 'Chipotle chips and guacamole estimate',
     },
     message,

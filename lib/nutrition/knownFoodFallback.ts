@@ -1,3 +1,4 @@
+import catalogData from '@/data/nutrition-catalog.json';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
@@ -74,6 +75,30 @@ type GenericEstimateSpec = {
   matchType?: ParsedFoodItem['match_type'];
   notes?: string;
 };
+
+// Only exact one-serving equivalents. Do not substitute other sizes or partial names.
+function menuMacros(id: string) {
+  const row = findCatalogFoodById(id);
+  if (!row || row.servingQuantity !== 1) throw new Error('Missing menu serving: ' + id);
+  const { calories, protein, carbs, fat, fiber, sugar, sodium } = row;
+  return { calories, protein, carbs, fat, fiber, sugar, sodium };
+}
+
+const recipes = catalogData.estimateOnly.recipes;
+const recipePatterns = new Map(Object.entries(recipes).flatMap(([key, row]) =>
+  'pattern' in row ? [[key, new RegExp(row.pattern)] as const] : []));
+function recipeMatches(key: keyof typeof recipes, text: string) {
+  return recipePatterns.get(key)?.test(text) ?? false;
+}
+
+export function recipeEstimate(key: keyof typeof recipes, factor: number) {
+  const n = recipes[key].perUnit;
+  return {
+    calories:n.calories * factor, protein:n.protein * factor, carbs:n.carbs * factor, fat:n.fat * factor,
+    fiber:('fiber' in n ? n.fiber : 0) * factor, sugar:('sugar' in n ? n.sugar : 0) * factor,
+    sodium:('sodium' in n ? n.sodium : 0) * factor,
+  };
+}
 
 export function makeGenericEstimate(spec: GenericEstimateSpec, originalText: string): ParsedFoodItem {
   // Fixed-serving references ("1 cup of milk") follow the amount the person said ("1.5 cups milk").
@@ -170,26 +195,30 @@ export function makeWholeMilkItem(message: string, quantity = 1) {
 
 // Consume specific phrases before broad detectors can turn "chicken noodle soup"
 // into chicken, or "oat milk latte" into oatmeal and milk.
+const commonServings = catalogData.estimateOnly.servings.map(row => ({
+  ...row, pattern: new RegExp(row.pattern), requires: row.requires ? new RegExp(row.requires) : null,
+}));
+
 export function extractCommonServings(text: string, message: string) {
   const items: ParsedFoodItem[] = [];
-  const serving = (pattern: RegExp, label: string, unit: string, defaultCount: number, grams: number,
-    calories: number, protein: number, carbs: number, fat: number) => {
+  const serving = (row: typeof commonServings[number]) => {
+    const { pattern, label, unit, defaultCount, grams, calories, protein, carbs, fat } = row;
     const match = pattern.exec(text);
     if (!match) return;
     const prefix = text.slice(0, match.index);
     if (/\b(?:no|without|skip|hold|minus)\s+(?:the\s+)?$/.test(prefix)) return;
     const amount = prefix.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|three quarters?|an?)\s*(?:of\s+)?(?:an?\s+)?(cups?|slices?|oz|ounces?|grams?|g|tbsp|tablespoons?|tsp|teaspoons?|ml|fl oz|bowls?|handfuls?)?\s*(?:of\s+)?$/);
-    const countedFruit = label === 'Strawberries' && amount && !amount[2];
-    const stated = countedFruit ? 'strawberry' : normalizeQuantityUnit(amount?.[2]);
+    const countedFruit = row.pieceGrams && amount && !amount[2];
+    const stated = countedFruit ? row.pieceUnit! : normalizeQuantityUnit(amount?.[2]);
     const quantity = amount && (stated || !/^an?$/.test(amount[1])) ? parseCount(amount[1]) : defaultCount;
     const volume: Record<string, number> = { cup: 48, tbsp: 3, tsp: 1 };
     let unsupported = false;
     let factor = quantity;
-    if (countedFruit) factor *= 12 / grams;
+    if (countedFruit) factor *= row.pieceGrams! / grams;
     else if (stated === 'g') factor /= grams;
     else if (stated === 'oz') factor *= 28.35 / grams;
     else if (stated && volume[stated] && volume[unit]) factor *= volume[stated] / volume[unit];
-    else if (stated && volume[stated] && unit === 'almond') factor *= volume[stated] / 48 * 143 / grams;
+    else if (stated && volume[stated] && row.cupGrams) factor *= volume[stated] / 48 * row.cupGrams / grams;
     else if (stated && stated !== unit) {
       unsupported = true;
       factor = defaultCount;
@@ -204,20 +233,9 @@ export function extractCommonServings(text: string, message: string) {
     items.push({ ...estimate, normalizedGrams: factor * grams, confidence_label: unsupported ? 'Needs Review' : 'Estimated' });
     text = prefix + ' | ' + text.slice(match.index + match[0].length);
   };
-  serving(/\bchicken noodle soup\b/, 'Chicken noodle soup', 'cup', 1, 245, 120, 7, 14, 4);
-  serving(/\b(?:side|garden|green) salad\b/, 'Side salad', 'serving', 1, 100, 35, 2, 6, 0.5);
-  serving(/\b(?:oat milk lattes?|lattes? with oat milk)\b/, 'Oat milk latte', 'latte', 1, 355, 145, 3, 20, 6);
-  serving(/\b(?:sliced |fresh |frozen )?strawberries\b/, 'Strawberries', 'cup', 1, 152, 49, 1, 12, 0.5);
-  serving(/\b(?:dry|uncooked) quinoa\b/, 'Dry quinoa', 'cup', 1, 170, 626, 24, 109, 10);
-  serving(/\b(?:cooked )?quinoa\b(?! salad)/, 'Cooked quinoa', 'cup', 1, 185, 222, 8.1, 39, 3.6);
-  serving(/\b(?:roasted |raw )?almonds\b/, 'Almonds', 'almond', 23, 1.22, 7.1, 0.26, 0.26, 0.61);
-  serving(/\b(?:firm )?tofu\b/, 'Tofu', 'oz', 4, 28.35, 41, 4.4, 0.8, 2.5);
-  serving(/\bmixed (?:vegetables|veggies)\b/, 'Mixed vegetables', 'cup', 1, 150, 75, 4, 15, 0.5);
-  if (/\bslices? (?:of )?(?:deli )?turkey\b/.test(text)) {
-    serving(/\b(?:deli )?turkey\b/, 'Deli turkey', 'slice', 1, 28, 30, 5, 1, 0.7);
+  for (const row of commonServings) {
+    if (!row.requires || row.requires.test(text)) serving(row);
   }
-  serving(/\brye bread\b|(?<=\bon )rye\b/, 'Rye bread', 'slice', 2, 32, 83, 2.7, 15.5, 1.1);
-  serving(/(?<!honey )\bmustard\b(?! greens)/, 'Mustard', 'tsp', 1, 5, 3, 0.2, 0.3, 0.2);
   return { items, text };
 }
 
@@ -302,13 +320,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isLittleCaesars ? 'Little Caesars pizza' : 'slices of pizza',
           quantity: pizzaQuantity,
           unit: pizzaQuantity === 1 ? 'slice' : 'slices',
-          calories: pizzaQuantity * 285,
-          protein: pizzaQuantity * 12,
-          carbs: pizzaQuantity * 36,
-          fat: pizzaQuantity * 10,
-          fiber: pizzaQuantity * 2,
-          sugar: pizzaQuantity * 4,
-          sodium: pizzaQuantity * 640,
+          ...recipeEstimate('pizza', pizzaQuantity),
           sourceName: isLittleCaesars ? 'Little Caesars-style fallback estimate' : 'Generic pizza slice fallback estimate',
         },
         message,
@@ -325,13 +337,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isLittleCaesars ? 'Little Caesars pizza' : 'Pizza',
           quantity: 1,
           unit: 'pizza',
-          calories: 2280,
-          protein: 96,
-          carbs: 288,
-          fat: 80,
-          fiber: 16,
-          sugar: 32,
-          sodium: 5120,
+          ...recipeEstimate('whole pizza', 1),
           sourceName: isLittleCaesars ? 'Little Caesars-style fallback estimate' : 'Generic whole pizza fallback estimate',
         },
         message,
@@ -347,13 +353,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: 'slices of pizza',
           quantity: 1,
           unit: 'slice',
-          calories: 285,
-          protein: 12,
-          carbs: 36,
-          fat: 10,
-          fiber: 2,
-          sugar: 4,
-          sodium: 640,
+          ...recipeEstimate('pizza', 1),
           sourceName: 'Generic pizza slice fallback estimate',
         },
         message,
@@ -445,7 +445,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bgreek yogurt\b/.test(normalized)) {
+  if (recipeMatches('greek yogurt', normalized)) {
     const isPlain = /\bplain\b/.test(normalized);
     const serving = parseLeadingServingFood(message);
     const quantity = serving?.unit === 'serving' ? serving.quantity : 1;
@@ -456,12 +456,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isPlain ? 'Plain Greek yogurt' : 'Greek yogurt',
           quantity,
           unit: quantity === 1 ? 'serving' : 'servings',
-          calories: 100 * quantity,
-          protein: 17 * quantity,
-          carbs: 6 * quantity,
-          fat: 0.5 * quantity,
-          sugar: 6 * quantity,
-          sodium: 65 * quantity,
+          ...recipeEstimate('greek yogurt', quantity),
         },
         message,
       ),
@@ -508,7 +503,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   const withoutWhites = normalized.replace(/\b(?:\d+(?:\.\d+)?\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:large\s+)?egg whites?\b/g, ' ');
-  if (/\beggs?\b/.test(withoutWhites)) {
+  if (recipeMatches('eggs', withoutWhites)) {
     const eggCount = withoutWhites.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|${countWordPattern})\\s*x?\\s*(?:(?:scrambled|fried|(?:hard )?boiled|large|small|medium)\\s+)?eggs?\\b`));
     const quantity = eggCount ? parseCount(eggCount[1] ?? '1') : 1;
     const isScrambled = /\bscrambled eggs?\b/.test(normalized);
@@ -519,11 +514,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isScrambled ? 'Scrambled eggs' : /\bboiled eggs?\b/.test(normalized) ? 'Boiled eggs' : 'Eggs',
           quantity,
           unit: quantity === 1 ? 'egg' : 'eggs',
-          calories: quantity * 70,
-          protein: quantity * 6,
-          carbs: quantity * 0.5,
-          fat: quantity * 5,
-          sodium: quantity * 70,
+          ...recipeEstimate('eggs', quantity),
           sourceName: 'Egg common serving estimate',
         },
         message,
@@ -556,7 +547,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bturkey sausage\b/.test(normalized)) {
+  if (recipeMatches('turkey sausage', normalized)) {
     const quantity = readCountBefore('(?:turkey\\s+)?sausage(?:\\s+links?|\\s+patties?)?', 2);
     items.push(
       makeGenericEstimate(
@@ -565,11 +556,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: 'Turkey sausage',
           quantity,
           unit: quantity === 1 ? 'link' : 'links',
-          calories: quantity * 70,
-          protein: quantity * 6,
-          carbs: quantity * 1,
-          fat: quantity * 4.5,
-          sodium: quantity * 260,
+          ...recipeEstimate('turkey sausage', quantity),
           sourceName: 'Turkey sausage common serving estimate',
         },
         message,
@@ -675,13 +662,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: "McDonald's Big Mac",
           quantity: 1,
           unit: 'burger',
-          calories: 590,
-          protein: 25,
-          carbs: 46,
-          fat: 34,
-          fiber: 3,
-          sugar: 9,
-          sodium: 1050,
+          ...menuMacros('mcdonalds_big_mac'),
           sourceName: "McDonald's official nutrition",
           sourceType: 'OFFICIAL_RESTAURANT',
         },
@@ -747,7 +728,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bbacon\b/.test(normalized)) {
+  if (recipeMatches('bacon', normalized)) {
     const serving = parseLeadingServingFood(message);
     const quantity = serving?.unit && /^(?:slice|piece)$/.test(serving.unit)
       ? serving.quantity
@@ -762,11 +743,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: 'Bacon',
           quantity,
           unit,
-          calories: quantity * 45,
-          protein: quantity * 3,
-          carbs: 0,
-          fat: quantity * 3.5,
-          sodium: quantity * 180,
+          ...recipeEstimate('bacon', quantity),
           sourceName: 'Bacon common serving estimate',
         },
         message,
@@ -991,7 +968,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\borange juice\b/.test(normalized)) {
+  if (recipeMatches('orange juice', normalized)) {
     items.push(
       makeGenericEstimate(
         {
@@ -999,12 +976,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: 'Orange juice',
           quantity: 1,
           unit: 'glass',
-          calories: 110,
-          protein: 2,
-          carbs: 26,
-          fat: 0,
-          sugar: 21,
-          sodium: 10,
+          ...recipeEstimate('orange juice', 1),
           sourceName: 'Orange juice common serving estimate',
         },
         message,
@@ -1095,7 +1067,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     items.push(estimateBroccoli(quantity, message));
   }
 
-  if (/\bhash browns?\b/.test(normalized)) {
+  if (recipeMatches('hash browns', normalized)) {
     items.push(
       makeGenericEstimate(
         {
@@ -1103,13 +1075,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: 'Hash browns',
           quantity: 1,
           unit: 'serving',
-          calories: 180,
-          protein: 2,
-          carbs: 24,
-          fat: 8,
-          fiber: 2,
-          sugar: 0,
-          sodium: 320,
+          ...recipeEstimate('hash browns', 1),
           sourceName: 'Hash browns common serving estimate',
         },
         message,
@@ -1125,13 +1091,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: "Wendy's Spicy Chicken Sandwich",
           quantity: 1,
           unit: 'sandwich',
-          calories: 490,
-          protein: 28,
-          carbs: 49,
-          fat: 21,
-          fiber: 2,
-          sugar: 6,
-          sodium: 1080,
+          ...menuMacros('wendys_spicy_chicken_sandwich'),
           sourceName: "Wendy's official nutrition",
           sourceType: 'OFFICIAL_RESTAURANT',
         },
@@ -1230,13 +1190,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isChipotle ? 'Chipotle chips with guacamole' : 'Chips with guacamole',
           quantity: 1,
           unit: 'order',
-          calories: 770,
-          protein: 8,
-          carbs: 81,
-          fat: 47,
-          fiber: 12,
-          sugar: 3,
-          sodium: 1130,
+          ...recipeEstimate('chips with guacamole', 1),
           sourceName: isChipotle ? 'Chipotle chips and guacamole estimate' : 'Chips and guacamole common estimate',
         },
         message,
@@ -1253,13 +1207,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isChipotle ? 'Chipotle guacamole' : 'Guacamole',
           quantity: 1,
           unit: 'serving',
-          calories: 230,
-          protein: 2,
-          carbs: 8,
-          fat: 22,
-          fiber: 6,
-          sugar: 1,
-          sodium: 370,
+          ...recipeEstimate('guacamole', 1),
           sourceName: isChipotle ? 'Chipotle guacamole estimate' : 'Guacamole common serving estimate',
         },
         message,
@@ -1302,7 +1250,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bpickles?\b/.test(normalized)) {
+  if (recipeMatches('pickles', normalized)) {
     const countMatch = normalized.match(/\b(\d+(?:\.\d+)?)\s+pickles?\b/) ?? normalized.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+pickles?\b/);
     const quantity = countMatch ? parseCount(countMatch[1] ?? '1') : 1;
 
@@ -1313,13 +1261,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: 'Pickles',
           quantity,
           unit: quantity === 1 ? 'pickle' : 'pickles',
-          calories: quantity * 5,
-          protein: 0,
-          carbs: quantity * 1,
-          fat: 0,
-          fiber: 0,
-          sugar: 0,
-          sodium: quantity * 280,
+          ...recipeEstimate('pickles', quantity),
           sourceName: 'Pickle common serving estimate',
         },
         message,
@@ -1327,7 +1269,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bbananas?\b/.test(normalized)) {
+  if (recipeMatches('banana', normalized)) {
     const quantity = readPortionQuantity('bananas?', 1);
     items.push(
       makeGenericEstimate(
@@ -1336,13 +1278,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: quantity === 1 ? 'Banana' : 'Bananas',
           quantity,
           unit: quantity === 1 ? 'banana' : 'bananas',
-          calories: quantity * 105,
-          protein: quantity * 1.3,
-          carbs: quantity * 27,
-          fat: quantity * 0.4,
-          fiber: quantity * 3,
-          sugar: quantity * 14,
-          sodium: quantity * 1,
+          ...recipeEstimate('banana', quantity),
           sourceName: 'Banana common serving estimate',
         },
         message,
@@ -1350,7 +1286,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bapples?\b/.test(normalized)) {
+  if (recipeMatches('apple', normalized)) {
     const quantity = readCountBefore('apples?', 1);
     items.push(
       makeGenericEstimate(
@@ -1359,13 +1295,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: quantity === 1 ? 'Apple' : 'Apples',
           quantity,
           unit: quantity === 1 ? 'apple' : 'apples',
-          calories: quantity * 95,
-          protein: quantity * 0.5,
-          carbs: quantity * 25,
-          fat: quantity * 0.3,
-          fiber: quantity * 4,
-          sugar: quantity * 19,
-          sodium: quantity * 2,
+          ...recipeEstimate('apple', quantity),
           sourceName: 'Apple common serving estimate',
         },
         message,
@@ -1405,7 +1335,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\b(?:whey|protein powder)\b/.test(normalized)) {
+  if (recipeMatches('whey protein powder', normalized)) {
     const serving = parseLeadingServingFood(message);
     const scoopMatch = normalized.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+scoops?\s+(?:of\s+)?(?:whey|protein powder)\b/);
     const quantity = serving?.unit === 'scoop'
@@ -1420,13 +1350,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: isWhey ? 'Whey protein powder' : 'Protein powder',
           quantity,
           unit: quantity === 1 ? 'scoop' : 'scoops',
-          calories: quantity * 120,
-          protein: quantity * 24,
-          carbs: quantity * 3,
-          fat: quantity * 2,
-          fiber: quantity * 1,
-          sugar: quantity * 1,
-          sodium: quantity * 160,
+          ...recipeEstimate('whey protein powder', quantity),
           sourceName: isWhey ? 'Whey protein common serving estimate' : 'Protein powder common serving estimate',
         },
         message,
@@ -1529,13 +1453,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           label: quantity === 1 ? 'Protein bar' : 'Protein bars',
           quantity,
           unit: quantity === 1 ? 'bar' : 'bars',
-          calories: quantity * 200,
-          protein: quantity * 20,
-          carbs: quantity * 22,
-          fat: quantity * 7,
-          fiber: quantity * 5,
-          sugar: quantity * 4,
-          sodium: quantity * 180,
+          ...recipeEstimate('protein bar', quantity),
           sourceName: 'Protein bar common serving estimate',
         },
         message,
@@ -1942,13 +1860,7 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
         label: 'Chipotle burrito',
         quantity: 1,
         unit: 'burrito',
-        calories: 975,
-        protein: 56,
-        carbs: 115,
-        fat: 30,
-        fiber: 11,
-        sugar: 1,
-        sodium: 1990,
+        ...recipeEstimate('chipotle burrito', 1),
         sourceName: 'Chipotle burrito fallback estimate',
         notes: 'Estimate for a typical Chipotle burrito (rice, beans, chicken, salsa, cheese) because the fillings were not listed.',
       },
@@ -1964,13 +1876,7 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
           label: 'Chipotle bowl',
           quantity: 1,
           unit: 'bowl',
-          calories: 670,
-          protein: 43,
-          carbs: 65,
-          fat: 24,
-          fiber: 9,
-          sugar: 4,
-          sodium: 1290,
+          ...recipeEstimate('chipotle bowl', 1),
           sourceName: 'Chipotle bowl fallback estimate',
           notes: 'Fallback estimate for a typical Chipotle bowl when the exact ingredients were not specified.',
         },
