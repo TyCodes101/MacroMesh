@@ -10264,7 +10264,11 @@ export async function runMealAssistant(
     const text = message.trim().replace(/\boj\b/gi, 'orange juice')
       .replace(/\bcold brew (?:with )?no sweetener\b/gi, 'unsweetened cold brew')
       .replace(/\b(?:a )?bowl of (cap'? ?n crunch(?: cereal)?),?\s+(\d+(?:\.\d+)? cups?) (?:with )?no milk\b/gi, '$2 $1');
-    const fragments = mealFragments(text);
+    // Meal names can also be menu words. Preserve them when trimming
+    // conversational context would truncate an order like "Big Breakfast".
+    const keepMenuName = /\b(?:breakfast|lunch|dinner)$/i.test(message.trim()) &&
+      !/\bfor (?:breakfast|lunch|dinner)$/i.test(message.trim()) && messageHasRestaurantCue(message);
+    const fragments = mealFragments(keepMenuName ? message : text);
     if (!state.currentMealItems.length && !state.pendingClarification && !state.saved && !state.editingMealId) {
       const weighed = !mixedIntent.followUpMessage && weighedCompoundFoods(fragments);
       if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({

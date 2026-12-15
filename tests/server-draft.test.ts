@@ -165,6 +165,7 @@ it('round trips source, portion, preparation and review metadata and invalidates
 });
 it.each([
   ['I had a second one too', 3],
+  ['I had a second serving same size', 4],
   ['split that evenly so half', 1],
   ['halve it', 1],
   ['i only ate half', 1],
@@ -218,10 +219,11 @@ it.each([['a quarter', 1], ['three quarters', 3], ['half', 2]])(
 );
 
 it.each([
+  ["can you log one mcdonald's big breakfast", /big breakfast/i, 767],
   ['my snack was 60 g of Quest cookies and cream protein bar', /cookies and cream/i, 180],
   ['add 30g of Quest cookies and cream protein bar', /cookies and cream/i, 90],
   ['lunch was 14 grams of Lay\'s sour cream and onion', /sour cream and onion/i, 80],
-] as const)('retains one weighed product for %s', async (text, flavor, calories) => {
+] as const)('retains the complete product name for %s', async (text, flavor, calories) => {
   const response = await send(text, {});
   expect(response.meal.items).toHaveLength(1);
   expect(response.meal.items[0].food_name).toMatch(flavor);

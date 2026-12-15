@@ -209,7 +209,6 @@ const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|fl\.? ?oz|fluid ounce
 export type CountCorrection = { count: number } | { factor: number } | { add: number; target?: string };
 
 function relativeCount(text: string): CountCorrection | null {
-  if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { factor: 2 };
   if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
       || /^(?:(?:no |actually )?(?:make it |ate )?)half(?: portion actually| only| that many)$/.test(text)) return { factor: 0.5 };
   const phrase = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
@@ -258,6 +257,9 @@ function fractionOnly(text: string): number | null {
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
   const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
   const relative = relativeCount(text);
+  // A repeated portion scales the whole prior serving even if shorthand
+  // normalization would otherwise reduce "a second serving" to "another".
+  if (/^(?:i had )?(?:a second|another) serving same size[.!]?$/i.test(message.trim())) return { factor: 2 };
   if (relative) return relative;
   if (/^(?:same (?:thing )?again|(?:plus )?another serving)$/.test(text)) return { add: 1 };
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
