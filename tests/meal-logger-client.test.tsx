@@ -364,7 +364,7 @@ describe('meal logger client', () => {
 
   it('resumes once after consent when storage writes are blocked', async () => {
     window.localStorage.removeItem(aiConsentStorageKey);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
+    const blocked = vi.spyOn(Object.getPrototypeOf(window.localStorage), 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => buildAssistantResponse() });
     vi.stubGlobal('fetch', fetchMock);
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
@@ -373,6 +373,7 @@ describe('meal logger client', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: /agree and continue/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(blocked).toHaveBeenCalledWith(aiConsentStorageKey, expect.any(String));
     expect(fetchMock.mock.calls[0][1].headers['x-macromesh-ai-consent']).toBe('granted');
   });
 

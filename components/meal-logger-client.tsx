@@ -165,16 +165,25 @@ export function MealLoggerClient({
       userName,
     }),
   );
-  const [assistantMemory, setAssistantMemory] = useState<AssistantMemorySnapshot>(() => {
-    const localMemory = typeof window === 'undefined'
-      ? createEmptyAssistantMemory()
-      : parseAssistantMemory(window.localStorage.getItem(assistantMemoryStorageKey));
-
-    return mergeAssistantMemorySnapshots(localMemory, seedAssistantMemory);
+  // Private browsing may block the storage getter, reads or writes independently.
+  // Disable persistence for this page if we couldn't read the existing preferences.
+  const [preferences] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const storage = window.localStorage;
+      return {
+        storage,
+        memory: parseAssistantMemory(storage.getItem(assistantMemoryStorageKey)),
+        lists: loadQuickListsFromStorage(storage),
+      };
+    } catch {
+      return null;
+    }
   });
-  const [quickLists, setQuickLists] = useState(() =>
-    typeof window === 'undefined' ? defaultQuickListsState() : loadQuickListsFromStorage(window.localStorage),
+  const [assistantMemory, setAssistantMemory] = useState<AssistantMemorySnapshot>(() =>
+    mergeAssistantMemorySnapshots(preferences?.memory ?? createEmptyAssistantMemory(), seedAssistantMemory),
   );
+  const [quickLists, setQuickLists] = useState(() => preferences?.lists ?? defaultQuickListsState());
   const [templateDraftOpen, setTemplateDraftOpen] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const pendingAiRef = useRef<(() => void) | null>(null);
@@ -282,20 +291,21 @@ export function MealLoggerClient({
           : null;
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
+    try {
+      preferences?.storage.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
+    } catch {
+      // Keep the current conversation in memory when browser storage is full.
     }
-
-    window.localStorage.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
-  }, [assistantMemory]);
+  }, [assistantMemory, preferences]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
+    if (!preferences) return;
+    try {
+      saveQuickListsToStorage(preferences.storage, quickLists);
+    } catch {
+      // The lists remain usable in this session.
     }
-
-    saveQuickListsToStorage(window.localStorage, quickLists);
-  }, [quickLists]);
+  }, [quickLists, preferences]);
 
   useEffect(() => {
     if (!composerRef.current || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) {
