@@ -14,7 +14,7 @@ const chain = /\b(?:mcdonalds|burger king|wendys|kfc|popeyes|subway|taco bell|pi
 // Restaurant first or last, adjective order and plurals may vary. Compare all
 // remaining tokens, never a nearest name. Negations stay part of the key.
 function menuKey(text: string) {
-  const clean = text.toLowerCase().replace(/['’]/g, '').replace(/["”]/g, ' inch ')
+  const clean = text.toLowerCase().replace(/\b(?:1\/4|0\.25)\s*lb\b/g, 'quarter pound').replace(/['’]/g, '').replace(/["”]/g, ' inch ')
     // Keep a candy name atomic before treating an ampersand as a conjunction.
     .replace(/\bm\s*(?:&|and)\s*ms?\b/g, 'mms').replace(/&/g, ' and ')
     .replace(/[.,()-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -61,6 +61,7 @@ for (const row of data as Reference[]) {
   if (/\bchicken fillet sandwich\b/i.test(name)) {
     insert(menu, menuKey(name.replace(/ fillet/i, '')), row);
   }
+  if (/\bhot caramel sundae\b/i.test(name)) insert(menu, menuKey(name.replace(/hot caramel/i, 'caramel')), row);
   if (row.grams.regular && /\bmcflurry\b/i.test(name)) {
     const product = name.replace(/\s+(cookies|candies)$/i, '');
     insert(menu, menuKey(product), row);

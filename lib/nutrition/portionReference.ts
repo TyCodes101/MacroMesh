@@ -7,7 +7,7 @@ import { menuPortion } from './menuPortion';
 import { crunchwrapReference } from './restaurantPortions';
 import { detectKnownFoodEstimates, messageHasPackagedBrandCue, messageHasRestaurantCue, extractCommonServings } from './knownFoodFallback';
 import references from '@/data/portion-references.json';
-import { getCatalogFoods, findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from './catalog';
+import { getCatalogFoods, findCatalogFoodByAlias, findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from './catalog';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
 
@@ -215,7 +215,12 @@ function normalizeServing(phrase: string) {
 
 // Normalize a trailing restaurant name only for a full match against its own menu.
 function menuServing(phrase: string) {
-  phrase = phrase.replace(/\bbk /, 'burger king ')
+  phrase = phrase.replace(/\bbk\b/, 'burger king')
+    .replace(/^(?:i )?got (?:a |an )?/, '')
+    .replace(/^(?:ate|had) (?=one )/, '')
+    .replace(/ (?:from|at) the bell$/, ' from taco bell')
+    .replace(/^(.+) (mcdonald'?s|taco bell|burger king|kfc|popeyes)$/, (_, dish, brand) =>
+      /\b(?:from|at)$/.test(dish) ? dish + ' ' + brand : dish + ' from ' + brand)
     .replace(/^(\d+|one|two|three|four|five|six|seven|eight|an?) (thin (?:and|&) crispy|thin crust|pan|hand tossed|deep dish) (slices?) (?:of |from )?(?:a )?/, '$1 $3 $2 ')
     .replace(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?) (?:of )?/, '$1 $2 ')
     .replace(/^(\d+(?:\.\d+)? (?:g|grams?|oz|ounces?) )(small|medium|large) (burger king|mcdonald'?s) /, '$1$3 $2 ')
@@ -239,16 +244,32 @@ function menuServing(phrase: string) {
 
 // Compare all variant words. Never infer a pack count from a piece count.
 const snackRows = getCatalogFoods().filter(row => row.id.startsWith('snack_'));
-const productKey = (s: string) => s.toLowerCase().replace(/\bm (?:and|&) ms?\b/g, 'm&m').replace(/\bbday\b/g, 'birthday').replace(/['’]/g, '').split(/[\s-]+/).map(w => w.replace(/s$/, '')).sort().join(' ');
+const productKey = (s: string) => s.toLowerCase().replace(/\bsun chips\b/g, 'sunchips').replace(/\bm (?:and|&) ms?\b/g, 'm&m').replace(/\bbday\b/g, 'birthday').replace(/['’]/g, '').split(/[\s-]+/).map(w => w.replace(/s$/, '')).sort().join(' ');
 const products = new Map<string, typeof snackRows[number] | null>();
 for (const row of snackRows) {
-  for (const alias of row.aliases) {
+  // Only the estimate path uses a shortened flavor. A collision still fails closed.
+  const aliases = new Set(row.aliases);
+  for (const name of row.aliases) {
+    if (row.servingUnit === 'bar' && /chocolate chip cookie dough/i.test(name)) {
+      aliases.add(name.replace(/chocolate chip cookie dough/i, 'cookie dough'));
+    }
+  }
+  for (const alias of aliases) {
     const key = productKey(alias);
     products.set(key, products.has(key) && products.get(key) !== row ? null : row);
   }
 }
 
 function countedSnack(text: string) {
+  // Keep number words that belong to a brand. Only consume an explicit
+  // count if the remaining product has a unique full alias.
+  text = text.replace(/^one (.+) brand one$/, '1 one $1')
+    .replace(/ (?:toasted|little ones)$/, '')
+    .replace(/ wheels?$/, '')
+    .replace(/^one pack (.+) one serving$/, '$1 one serving')
+    .replace(/^(.+) had both (cakes|cookies|bars)$/, '2 $1 $2')
+    .replace(/ (?:a |one |1 )?label serving$/, ' one serving');
+  text = text.replace(/^a (.+ bar)$/, '1 $1');
   const number = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/g;
   const serving = text.match(/^(.+?) (?:a|one|1) (?:label )?serving$/);
   if (serving) {
@@ -256,14 +277,30 @@ function countedSnack(text: string) {
     return row ? { row, count:row.servingQuantity } : null;
   }
   const matches = [...text.matchAll(number)];
+  if (matches.length > 1 && /^\d+ one /.test(text)) {
+    const row = products.get(productKey(text.replace(/^\d+ /, '')));
+    const count = Number(matches[0][0]);
+    return row && row.servingUnit !== 'serving' && count > 0 && count <= 100 ? { row, count } : null;
+  }
+  if (!matches.length) {
+    const row = products.get(productKey(text));
+    if (row?.servingQuantity === 1 && row.servingUnit === 'bar') return { row, count: 1 };
+  }
   if (matches.length !== 1 || /[./]|\b(?:pack|bag|box|serving)s?\b/.test(text)) return null;
   const count = parseCount(matches[0][0]);
   if (count < 1 || count > 100) return null;
   const name = text.replace(number,' ').trim().replace(/\s+/g,' ').replace(/^of those /, '').replace(/ protein bars?$/, ' bar');
   const unit = name.match(/ (cookie|waffle|cracker|piece|bar|cake|donut|candy|candie)s?$/)?.[1];
-  const row = products.get(productKey(name)) ?? (unit ? products.get(productKey(name.slice(0,name.lastIndexOf(' ')))) : null);
+  const direct = products.get(productKey(name));
+  const row = direct ?? (unit ? products.get(productKey(name.slice(0,name.lastIndexOf(' ')))) : null);
+  if (!row && unit === 'cake') {
+    const product = name.replace(/ cakes?$/, '');
+    const byName = snackRows.filter(r => r.servingUnit === 'cake' &&
+      productKey(r.canonicalName.toLowerCase().replace(r.brand?.toLowerCase() ?? '', '').trim()) === productKey(product));
+    if (byName.length === 1) return { row:byName[0], count };
+  }
   if (!row || row.servingUnit === 'serving' || (unit && unit !== row.servingUnit &&
-      !(row.servingUnit === 'piece' && unit.startsWith('cand')))) return null;
+      !(row.servingUnit === 'piece' && (unit.startsWith('cand') || unit === 'cracker' && /crackers?|goldfish/i.test(row.canonicalName))))) return null;
   return { row, count };
 }
 
@@ -295,6 +332,13 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
     .replace(/^(?:the|my) /, '')
     .replace(/\bchiken\b/g, 'chicken')
     .replace(/\b(?:add|plus) (cheese|bacon|egg)\b/g, 'with $1')
+    .replace(/\b(?:mc)?flurry\b/g, 'mcflurry')
+    .replace(/\b(?:regular|small|medium|large) size\b/g, size => size.split(' ')[0])
+    .replace(/\bslaw\b/g, 'coleslaw')
+    .replace(/ (?:just )?one (?:side|order)$/, '')
+    .replace(/ no sides$/, '')
+    .replace(/^(.*\bbiscuit) dry$/, '$1')
+    .replace(/^(hamburger|cheeseburger) (bk|burger king|mcdonald'?s) plain just one$/, 'one $2 $1')
     .replace(/\b(?:skip|hold|without) (?:the )?/g, 'without ')
     .replace(/\bdrive[ -]thr(?:u|ough)\b\s*/g, '')
     .replace(/\bw (?!o\b)/g, 'with ')
@@ -310,7 +354,7 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
   if (/^(?:mcdonald'?s|burger king|wendy'?s|kfc|popeyes|subway|taco bell)\b/.test(menuText)) {
     const item = portionReference('1 ' + menuText);
     // Leave unqualified orders to the primary catalog before trying supplemental SR data.
-    if (item && (!isSupplementalMenuItem(item) || /\b(?:without|no)\b/.test(menuText))) {
+    if (item && (!isSupplementalMenuItem(item) || (menuText !== text && !findCatalogFoodByAlias(menuText)) || /\b(?:without|no)\b/.test(menuText))) {
       return { ...item, original_user_text: text, userTextSpan: text };
     }
   }
@@ -493,6 +537,7 @@ function measuredCore(text: string, standalone: boolean): ParsedFoodItem | null 
 // before a weight or erase preparation words inside a dish.
 export function mealFragments(message: string) {
   const text = message.trim()
+    .replace(/^(?:(?:chopped|garden|side) )?salad[: ,]+(?=\d+ ?(?:g|grams?)\b)/i, '')
     .replace(/ in (?:my|the) (?:bag|box|bowl) i ate them$/i, '')
     .replace(/ (?:on the way home|this time|ate it all|lol)$/i, '')
     .replace(/^(?:(?:can|could|would) (?:u|you) (?:please )?)?(?:log|track|record)(?: this)?[: ,]+/i, '')
@@ -506,6 +551,14 @@ export function mealFragments(message: string) {
 
 export function uncertainOrder(text: string) {
   if (/\b\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?)\b/i.test(text)) return null;
+  // A label serving can mean half a bar or a whole pack. Never infer
+  // a piece weight from it. An explicit serving or gram amount is usable.
+  if (/\b(?:pbj|pb&j)\b/i.test(text) && /\buncrustables?\b/i.test(text) && !/\b(?:grape|strawberry)\b/i.test(normalizeKnownFoodTypos(text)) && !/\bpb&?j [a-z]+$/i.test(text.trim())) {
+    return 'Which Uncrustables flavor did you have, grape or strawberry?';
+  }
+  if (/\breese['’]?s?\b/i.test(text) && /\b(?:cups?|single bar)\b/i.test(text) && !/\b(?:packages?|packs?|servings?)\b/i.test(text)) {
+    return 'How many grams or label servings did you eat? The package can contain several pieces.';
+  }
   if (/\b(?:a bunch of|a handful of|some .+ out of a bowl)\b/i.test(text) &&
       /\b(?:chocolates?|cand(?:y|ies)|fries|mms|cookies?|wings?|nuggets?)\b/i.test(text)) {
     return 'About how many pieces or grams did you have?';
@@ -519,6 +572,28 @@ export function uncertainOrder(text: string) {
     return 'Which menu item or product did you have?';
   }
   return null;
+}
+
+// A conjunction inside a reference name ("hazelnuts or filberts") is not
+// a choice. Only bypass ordinary splitting if every weighed span is exact.
+export function weighedCompoundFoods(message: string) {
+  if (!/\b(?:and|or|without)\b/i.test(message)) return null;
+  const text = message.toLowerCase().replace(/^(?:i (?:weighed out|ate|had)|(?:breakfast|lunch|dinner) was|log) /, '');
+  const parts = text.split(/(?:,\s*| (?:and|with|plus|alongside) )(?=\d+(?:\.\d+)?\s*(?:grams?|g|oz)\b)/);
+  if (parts.length > 10) return null;
+  const items: ParsedFoodItem[] = [];
+  let compound = false;
+  for (const part of parts) {
+    const match = part.match(/^(\d+(?:\.\d+)?)\s*(grams?|g|oz) (?:of )?(.+)$/);
+    if (!match) return null;
+    const row = weighedReference(match[3]);
+    if (!row) return null;
+    const item = portionReference(part);
+    if (!item || item.sourceId !== String(row.fdcId)) return null;
+    compound ||= /\b(?:and|or|without)\b/.test(match[3]);
+    items.push(item);
+  }
+  return compound ? items : null;
 }
 
 // Peel only unambiguous measured sides from the right. Keep compound names together.

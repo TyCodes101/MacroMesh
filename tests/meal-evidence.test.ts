@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { makeGenericEstimate, detectKnownFoodEstimates } from '@/lib/nutrition/knownFoodFallback';
-import { measuredItem } from '@/lib/nutrition/portionReference';
+import { measuredItem, uncertainOrder, weighedCompoundFoods } from '@/lib/nutrition/portionReference';
 
 it.each(['GENERIC_REFERENCE', 'OFFICIAL_RESTAURANT'] as const)(
   'does not treat a %s label as evidence', sourceType => {
@@ -26,6 +26,8 @@ it.each([
   ['4 oreo thins', 140],
   ['2 hostess ding dongs', 310],
   ['burger king fries medium', 328],
+  ["wendy's fries large", 554],
+  ['wendys fries small', 340],
   ['6 inch subway steak and cheese on white bread with american lettuce and tomato', 368],
 ] as const)('uses the documented portion for %s', (text, calories) => {
   expect(measuredItem(text, true)?.calories).toBeCloseTo(calories, 0);
@@ -36,6 +38,24 @@ it('keeps an unrecorded topping from inheriting the base serving badge', () => {
   expect(items[0]?.is_trusted).toBe(false);
 });
 
+it('treats a fractional weight in a menu name as part of the sandwich', () => {
+  const item = measuredItem("a Wendy's Dave's Hot 'n Juicy 1/4 lb single", true);
+  expect(item).toMatchObject({ quantity: 1, normalizedGrams: 215, unit: 'sandwich' });
+});
+
 it('does not silently treat a pack as a piece', () => {
   expect(measuredItem('2 packs of oreo thins', true)?.is_trusted).not.toBe(true);
+});
+
+it.each(['one reeses big cup', "a Reese's Fast Break single bar"])(
+  'asks for the actual portion when the receipt describes a different unit for %s', text => {
+    expect(uncertainOrder(text)).toMatch(/grams or label servings/);
+    expect(uncertainOrder('50 g ' + text)).toBeNull();
+  },
+);
+
+it('keeps conjunctions in complete weighed names but leaves real alternatives unresolved', () => {
+  const items = weighedCompoundFoods('42g hazelnuts or filberts with 25g sunflower seed butter without salt');
+  expect(items?.map(item => item.normalizedGrams)).toEqual([42, 25]);
+  expect(weighedCompoundFoods('42g hazelnuts or chocolate')).toBeNull();
 });

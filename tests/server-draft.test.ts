@@ -201,3 +201,29 @@ it('asks before changing an ambiguous meal', async () => {
   expect(result.assistant_reply).toMatch(/burger.*fries/i);
   expect(result.next_state.currentMealItems).toHaveLength(2);
 });
+
+it.each([['a quarter', 1], ['three quarters', 3], ['half', 2]])(
+  'preserves %s while asking which draft item to change', async (fraction, expected) => {
+    db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
+    await send('4 eggs and toast', { supportsDrafts: true });
+    const { payload } = db.create.mock.calls[0][0].data;
+    db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
+    db.updateMany.mockResolvedValue({ count: 1 });
+    const ask = await send('I only ate ' + fraction, thin);
+    expect(ask.next_state.activeQuestion).toBe('Which food should I change?');
+    db.findFirst.mockResolvedValueOnce({ ...thin, version: 2, payload: db.updateMany.mock.calls[0][0].data.payload });
+    const answer = await send('eggs', { ...thin, draftVersion: 2 });
+    expect(answer.meal.items.map((item: { quantity: number }) => item.quantity)).toEqual([expected, 1]);
+  },
+);
+
+it.each([
+  ['my snack was 60 g of Quest cookies and cream protein bar', /cookies and cream/i, 180],
+  ['add 30g of Quest cookies and cream protein bar', /cookies and cream/i, 90],
+  ['lunch was 14 grams of Lay\'s sour cream and onion', /sour cream and onion/i, 80],
+] as const)('retains one weighed product for %s', async (text, flavor, calories) => {
+  const response = await send(text, {});
+  expect(response.meal.items).toHaveLength(1);
+  expect(response.meal.items[0].food_name).toMatch(flavor);
+  expect(response.meal.items[0].calories).toBe(calories);
+});

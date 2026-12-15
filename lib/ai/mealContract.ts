@@ -212,9 +212,7 @@ function relativeCount(text: string): CountCorrection | null {
   if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { factor: 2 };
   if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
       || /^(?:(?:no |actually )?(?:make it |ate )?)half(?: portion actually| only| that many)$/.test(text)) return { factor: 0.5 };
-  const simple = text.replace(/ (?:lol|pls|btw|please|sorry)$/, '');
-  if (simple !== text) return parseCountOnlyCorrection(simple);
-  const phrase = text.replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
+  const phrase = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
     .replace(/ (?:too|as well|please|same thing)$/, '');
   if (/^second(?: one)?$/.test(text)) return null; // ordinal answer, not another serving
   const match = phrase.match(/^(another|(?:a )?second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);
@@ -259,15 +257,16 @@ function fractionOnly(text: string): number | null {
  */
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
   const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
-  if (/^(?:(?:i )?(?:ate |had |kept )?(?:only )?)?1\/2(?: of (?:it|that))?[.!]?$/i.test(message.trim())) return { factor: 0.5 };
   const relative = relativeCount(text);
   if (relative) return relative;
+  if (/^(?:same (?:thing )?again|(?:plus )?another serving)$/.test(text)) return { add: 1 };
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
+  if (/^(?:(?:i )?(?:ate |had |kept )?(?:only )?)?1\/2(?: of (?:it|that))?[.!]?$/i.test(message.trim())) return { factor: 0.5 };
   const fraction = fractionOnly(text);
   if (fraction) return { factor: fraction };
-  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
+  const match = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
   if (!match) return null;
   const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
   return value && value >= 1 && value <= 24 ? { count: value } : null;
