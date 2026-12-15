@@ -1,3 +1,4 @@
+import { parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
@@ -94,7 +95,7 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { fatAddingPrep, parseBrandReveal, parsePrepCorrection, withPrep } from '@/lib/ai/followUpCorrections';
-import { applyCountCorrection, applyStatedProteinLine, parsePortionCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
+import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -5639,7 +5640,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const sameRevision = direct && state.previousIntent === 'quantity_change' && remembered
     && state.pendingMeal?.id === remembered.mealId && state.pendingMeal.version === remembered.version
     && currentItems[remembered.index]?.food_name === remembered.name;
-  const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parsePortionCorrection(previous) ? previous : null;
+  const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
   const target = (direct ? named ?? focus ?? lastSelection : message)?.trim().replace(/^the\s+/i, '');
   const words = normalizeText(target ?? '').split(' ').filter(word => word.length >= 3);
   const matches = currentItems.flatMap((item, index) => {
