@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:changed": "npm run lint && npm run typecheck && vitest run --changed origin/main --passWithNoTests",
     "check:food-pipeline": "node scripts/check-food-pipeline.mjs",
     "preqa:agents": "npm run scan:secrets",
     "qa:agents": "node scripts/agent-evals.mjs",

@@ -3,9 +3,13 @@ name: Food Intelligence CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/first-week, codex/redesign]
+    branches: [main]
   pull_request:
-    branches: [main, codex/release-candidate]
+    branches: [main]
+
+concurrency:
+  group: food-intelligence-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   release-food-gates:
