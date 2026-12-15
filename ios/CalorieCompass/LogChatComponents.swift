@@ -325,7 +325,7 @@ struct FoodReportSheet: View {
         isSending = true
         sendFailed = false
         Task {
-            let sent = await BackendService.sendFoodReport(item: item, reason: reason, note: note)
+            let sent = await BackendService.sendFoodReport(mealID: mealID, item: item, reason: reason, note: note)
             await MainActor.run {
                 isSending = false
                 if sent { onDone() } else { sendFailed = true }

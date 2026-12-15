@@ -1,5 +1,6 @@
 'use client';
 
+import { ReportFood } from './report-food';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -303,6 +304,7 @@ export function HistoryClient({
                         Delete
                       </button>
                     </div>
+                    {meal.reportFoods?.length ? <ReportFood mealId={meal.id} foods={meal.reportFoods} /> : null}
                   </li>
                 ))}
               </ul>
