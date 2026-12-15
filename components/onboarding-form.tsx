@@ -215,7 +215,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-2 text-sm font-medium text-slate-700">
               <span>Age</span>
-              <input type="number" value={form.age} onChange={(event) => setForm((current) => ({ ...current, age: Number(event.target.value) }))} className="app-input px-4 py-3" />
+              <input type="number" min={13} max={120} value={form.age} onChange={(event) => setForm((current) => ({ ...current, age: Number(event.target.value) }))} className="app-input px-4 py-3" />
             </label>
             <label className="block space-y-2 text-sm font-medium text-slate-700">
               <span>Height (cm)</span>
