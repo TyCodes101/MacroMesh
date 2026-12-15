@@ -71,7 +71,7 @@ function readNumber(token: string) {
 export function splitMealText(text: string): string[] {
   const pieces = text.split(/\s*[,;]\s*|\s+then\s+/).filter(Boolean);
   const out: string[] = [];
-  const joiner = new RegExp(`\\s+(?:and|plus|with|also|n)\\s+(?=(?:${quantityPattern}|half|some)\\s+[a-z0-9])`, 'g');
+  const joiner = new RegExp(`\\s+(?:and|plus|with|also|alongside|n)\\s+(?=(?:${quantityPattern}|half|some)\\s+[a-z0-9])`, 'g');
   for (const piece of pieces) {
     for (const part of piece.split(joiner).map((value) => value.trim()).filter(Boolean)) out.push(part.replace(/^(?:and|plus|also)\s+/, ''));
   }

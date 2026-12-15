@@ -70,7 +70,8 @@ describe('Chipotle bowls and burritos built from official components', () => {
     const crispy = await log('2 crispy chicken tacos from chipotle with cheese and lettuce');
     expect(crispy).toHaveLength(1);
     expect(crispy[0]?.calories).toBe(2 * 70 + 180 + 110 + 5);
-    expect(crispy[0]?.confidence_label).toBe('Verified');
+    // The shell is a fallback constant without a catalog record.
+    expect(crispy[0]?.confidence_label).toBe('Estimated');
 
     const unknownShell = await log('chipotle tacos with steak');
     expect(unknownShell).toHaveLength(1);
