@@ -1821,13 +1821,15 @@ describe('meal assistant conversational coverage', () => {
     }
   });
 
-  it('treats a McDonalds large fry as a restaurant item with sane calories', async () => {
+  it('keeps a McDonalds large fry estimated when only a medium label exists', async () => {
     const [response] = await runConversation(["large fry from McDonald's"]);
 
     expect(response.intent).toBe('new_food_item');
     expect(response.should_ask_clarification).toBe(false);
     expect(response.meal.items[0]?.food_name).toMatch(/large fry|fries/i);
-    expect(response.meal.items[0]?.source_type).toBe('OFFICIAL_RESTAURANT');
+    expect(response.meal.items[0]).toMatchObject({
+      source_type: 'AI_ESTIMATE', confidence_label: 'Estimated', is_trusted: false, unit: 'large order',
+    });
     expect(response.meal.items[0]?.calories).toBeGreaterThanOrEqual(430);
     expect(response.meal.items[0]?.calories).toBeLessThanOrEqual(560);
     expect(response.assistant_reply).not.toMatch(/hash brown|usda/i);

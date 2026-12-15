@@ -210,8 +210,9 @@ export type CountCorrection = { count: number } | { factor: number } | { add: nu
 
 function relativeCount(text: string): CountCorrection | null {
   const phrase = text.replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
-    .replace(/ (?:too|as well|please)$/, '');
-  const match = phrase.match(/^(another|a second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);
+    .replace(/ (?:too|as well|please|same thing)$/, '');
+  if (/^second(?: one)?$/.test(text)) return null; // ordinal answer, not another serving
+  const match = phrase.match(/^(another|(?:a )?second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);
   if (!match) return null;
   const add = match[1].endsWith(' more') ? parseCount(match[1].split(' ')[0]) : 1;
   if (!(add >= 1 && add <= 24)) return null;
@@ -224,13 +225,18 @@ function relativeCount(text: string): CountCorrection | null {
  * changes how many of the item already logged. Null when the message names a food.
  */
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
-  const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  const text = message.toLowerCase().replace(/(?<!\d )\b1\/2\b/g, 'half').replace(/\s+(?:lol|pls|btw|please|sorry)[.!]?$/, '').replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  // Fractions in follow-ups refer to the reviewed portion, not one unit.
+  if (/^(?:(?:actually )?(?:i )?(?:only )?(?:ate |had |kept |finished )?(?:only )?half(?: of)?(?: it| that| what i logged)?|(?:split|cut) (?:that|it)(?: evenly)? (?:in half|in two|between two|so half)|halve (?:it|that))$/.test(text)) return { factor: 0.5 };
+  if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
+      || /^(?:(?:no |actually )?(?:make it |ate )?)half(?: portion actually| only| that many)$/.test(text)) return { factor: 0.5 };
+  if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { factor: 2 };
   const relative = relativeCount(text);
   if (relative) return relative;
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
-  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
+  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
   if (!match) return null;
   const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
   return value && value >= 1 && value <= 24 ? { count: value } : null;

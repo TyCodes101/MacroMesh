@@ -1,6 +1,6 @@
 import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { isSupplementalMenuItem, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
+import { isSupplementalMenuItem, mealFragments, uncertainOrder, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -2579,6 +2579,12 @@ function detectKnownOrTrustedFoods(message: string, mealType: MealAssistantState
     return knownItems;
   }
 
+  // A menu estimate can carry a size or side missing from the default catalog row.
+  if (restaurantCue && knownItems.some(item => item.provider_used === 'menu-estimate' &&
+      restaurantCue.item.test(normalizeFoodText(item.food_name + ' ' + item.matched_query))) &&
+      (knownItems.length > trustedItems.length || knownItems.some(item => /\b(small|medium|large|tall|grande|venti)\b/i.test(item.unit)))) {
+    return knownItems;
+  }
   if (hasRestaurantCue && knownItems.some((item) => item.source_type === 'OFFICIAL_RESTAURANT')) {
     if (!restaurantCue || officialItemsMatchRestaurantCue(knownItems, restaurantCue)) {
       return knownItems;
@@ -5779,10 +5785,10 @@ async function buildSizeOnlyCorrectionReply(
   const namesSize = (item: ParsedFoodItem) => new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${item.food_name} ${item.unit}`);
   // A chain item resized through the same local menu rows the first message used ("McDonald's
   // medium fries" -> small fries), before any search that could name a generic record after the size.
-  const menuRows = targetItem.source_type === 'OFFICIAL_RESTAURANT'
+  const menuRows = targetItem.source_type === 'OFFICIAL_RESTAURANT' || targetItem.provider_used === 'menu-estimate'
     ? detectKnownFoodEstimatesWithTrustedRestaurantFallback(resizedText, input.state.mealType)
     : [];
-  const menuRow = menuRows.length === 1 && menuRows[0]!.source_type === 'OFFICIAL_RESTAURANT' && namesSize(menuRows[0]!) ? menuRows[0]! : null;
+  const menuRow = menuRows.length === 1 && (menuRows[0]!.source_type === 'OFFICIAL_RESTAURANT' || menuRows[0]!.provider_used === 'menu-estimate') && namesSize(menuRows[0]!) ? menuRows[0]! : null;
   const macchiato = targetItem.confidence_label === 'Estimated' && /^(?:starbucks )?(?:(?:tall|grande|venti) )?caramel macchiato(?: (?:tall|grande|venti))?$/i.test(targetItem.food_name)
     && /^(tall|grande|venti)$/.test(sizeWord) && targetItem.quantity === 1
     ? measuredItem(sizeWord + ' caramel macchiato') : null;
@@ -8316,17 +8322,19 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     return null;
   }
 
-  const primaryItem = items[0];
+  // A length describes one sandwich or pizza, never six or twelve servings.
+  const dimension = /^(?:\d+|six|twelve)[ -]*(?:inch(?:es)?\b|["”])/i.test(message.trim());
+  const primaryItem = dimension ? undefined : items[0];
   const rawLabel = cleanOriginalFoodName(message)
     .replace(/^(?:log|add|track)\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();
   const itemLabel = primaryItem ? buildHumanFoodNameFromAssistantItem(primaryItem) : rawLabel;
   // "6 piece chicken nuggets" shows as 6 x "Chicken Nuggets", not "6 6 Piece Chicken Nuggets".
-  const displayName = titleCaseFoodLabel(rawLabel.replace(/^\d+(?:\.\d+)?\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '') || itemLabel || 'Food estimate');
+  const displayName = titleCaseFoodLabel(dimension ? rawLabel : rawLabel.replace(/^\d+(?:\.\d+)?\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '') || itemLabel || 'Food estimate');
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
-  const unit = primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
+  const unit = dimension ? 'serving' : primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
   // Nuggets are estimated per piece, so "20 nuggets" is 20 of them (the general factor caps at 8).
   const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized);
   // A weight ("200 g chicken nuggets") is converted to pieces at about 16 g a nugget, never read as a count.
@@ -9726,6 +9734,14 @@ export async function runMealAssistant(
     }), workingInput, context);
   }
 
+  // Resolve relative servings before reading half as an absolute quantity.
+  const relativeEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification
+    ? parseCountOnlyCorrection(rawInput.message) : null;
+  if (relativeEdit && 'factor' in relativeEdit) {
+    const relative = buildCountOnlyCorrectionReply({ ...statefulWorkingInput, message: rawInput.message }, state.currentMealItems);
+    if (relative) return relative;
+  }
+
   function measuredFollowUp() {
     if (state.saved || state.editingMealId || mixedIntent.followUpMessage) return null;
     const revised = !state.pendingClarification && revisePortion(state.currentMealItems, rawInput.message);
@@ -10264,9 +10280,14 @@ export async function runMealAssistant(
     const emoji = expandedEmoji !== rawInput.message;
     const message = emoji ? expandedEmoji.replace(/ for (?:breakfast|lunch|dinner)$/i, '')
       .replace(/\b(cups?) of coffee\b/gi, '$1 black coffee') : expandedEmoji;
-    const text = message.trim().replace(/\boj\b/gi, 'orange juice')
+    const text = mealFragments(message)
+      .replace(/\boj\b/gi, 'orange juice')
       .replace(/\bcold brew (?:with )?no sweetener\b/gi, 'unsweetened cold brew')
       .replace(/\b(?:a )?bowl of (cap'? ?n crunch(?: cereal)?),?\s+(\d+(?:\.\d+)? cups?) (?:with )?no milk\b/gi, '$2 $1');
+    if (!state.currentMealItems.length && !state.pendingClarification && !state.saved && !state.editingMealId && !mixedIntent.followUpMessage) {
+      const question = uncertainOrder(text);
+      if (question) return buildInitialClarificationResponse(statefulWorkingInput, question);
+    }
     // A complete reference for a customized restaurant order can carry the
     // exclusion itself. Never drop a negation to get a match.
     if (!state.pendingClarification && !state.editingMealId && !mixedIntent.followUpMessage &&
@@ -10311,10 +10332,10 @@ export async function runMealAssistant(
       const counted = /^(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\s/i.test(main)
         && !/\b(?:eggs?|bacon|quarter pounder|avocado)\b/i.test(main);
       const specialty = /\b(?:cfa|sbux|qpc|nanner|dunkies|whoppers?|mcmuffins?|rxbar|hash brown|bean burrito|dave'?s single|mickey ds|mcd's|in.n.out|krispy kreme|dunkin|mcnuggets?|za slice|cup o joe|kitkat|eggo|babybels?|uncrustables?|nature valley|reese'?s|kind dark chocolate|coca.cola|dr\.? pepper|crunchwraps?|maruchan|white claws?|pop[ -]?tarts?|clif bar|red bull|pb\s*&\s*j|peanut butter and jelly|cold brew|nalgene|flour tortilla)\b/i.test(main);
-      const explicitMenu = reference?.sourceId?.startsWith('menu-') ||
-        (reference && isSupplementalMenuItem(reference)) ||
+      const explicitMenu = (reference && isSupplementalMenuItem(reference)) || reference?.catalog_food_id?.startsWith('snack_') || reference?.sourceId?.startsWith('menu-') ||
+        (reference && /^(?:WENDY'S|McDONALD'S|BURGER KING|POPEYES|KFC|SUBWAY|TACO BELL|PIZZA HUT),/i.test(reference.food_name)) ||
         (reference?.source_name?.startsWith('USDA FoodData Central SR Legacy') &&
-          /\b(?:kfc|popeyes|burger king|subway|twizzlers|pizza hut|domino'?s|bk|mcchicken sandwich|standard sauce)\b/i.test(main));
+          /\b(?:kfc|popeyes|burger king|subway|twizzlers|pizza hut|domino'?s|bk|mcchicken sandwich|standard sauce|filet[ -]o[ -]fish)\b/i.test(main));
       const namedServing = /\b(?:brazil nuts?|filet-o-fish|sausage mcmuffin|whopper with cheese|croissan'?wich|burrito supreme|plain hamburger|strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
       if (!measured && !/\b(?:kg|kilograms?|lbs?|pounds?)\b/i.test(main) && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
     }

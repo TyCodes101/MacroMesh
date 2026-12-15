@@ -1,11 +1,13 @@
+import { detectBrands } from './trust/brandLexicon';
+import { normalizeKnownFoodTypos } from './trust/foodVocabulary';
 import { menuReference, weighedReference } from './srReference';
 import { computeAmount } from './ir/amountMath';
 import { emptyIrItem, field } from './ir/mealIr';
 import { menuPortion } from './menuPortion';
 import { crunchwrapReference } from './restaurantPortions';
-import { detectKnownFoodEstimates, extractCommonServings } from './knownFoodFallback';
+import { detectKnownFoodEstimates, messageHasPackagedBrandCue, messageHasRestaurantCue, extractCommonServings } from './knownFoodFallback';
 import references from '@/data/portion-references.json';
-import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from './catalog';
+import { getCatalogFoods, findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from './catalog';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
 
@@ -64,11 +66,11 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
   const [piece] = Object.keys(grams);
   const sized = size && grams[size[1]] ? size[1] : null;
   const byCount = !measure || measure[1] === 'dozen';
-  if (byCount && ['g', 'oz', 'cup', 'tbsp', 'tsp', 'slice', 'container', 'floz'].includes(piece)) return null;
+  if (byCount && !sized && ['g', 'oz', 'cup', 'tbsp', 'tsp', 'slice', 'container', 'floz'].includes(piece)) return null;
   if (measure?.[1] === 'dozen' && piece !== 'egg') return null;
   const rawUnit = measure?.[1] ?? '';
   const aliases: Record<string, string> = { c: 'cup', glasses: 'glass', containers: 'container', cans: 'can' };
-  const unit = byCount ? piece : /^(fl oz|fluid ounce)/.test(rawUnit) || (rawUnit === 'oz' && grams.floz) ? 'fl oz'
+  const unit = byCount ? (sized && piece === 'g' ? 'serving' : piece) : /^(fl oz|fluid ounce)/.test(rawUnit) || (rawUnit === 'oz' && grams.floz) ? 'fl oz'
     : /^pieces?$/.test(rawUnit) && piece === 'slice' ? 'slice'
     : aliases[rawUnit] ?? normalizeQuantityUnit(rawUnit) ?? rawUnit;
   const perUnit = byCount && sized ? grams[sized] : unit === 'fl oz' ? grams.floz
@@ -235,6 +237,36 @@ function menuServing(phrase: string) {
   return (count ?? '') + (weight ? weight[1] + ' ' : '') + chain + ' ' + (weight?.[2] ?? food) + rest;
 }
 
+// Compare all variant words. Never infer a pack count from a piece count.
+const snackRows = getCatalogFoods().filter(row => row.id.startsWith('snack_'));
+const productKey = (s: string) => s.toLowerCase().replace(/\bm (?:and|&) ms?\b/g, 'm&m').replace(/\bbday\b/g, 'birthday').replace(/['’]/g, '').split(/[\s-]+/).map(w => w.replace(/s$/, '')).sort().join(' ');
+const products = new Map<string, typeof snackRows[number] | null>();
+for (const row of snackRows) {
+  for (const alias of row.aliases) {
+    const key = productKey(alias);
+    products.set(key, products.has(key) && products.get(key) !== row ? null : row);
+  }
+}
+
+function countedSnack(text: string) {
+  const number = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/g;
+  const serving = text.match(/^(.+?) (?:a|one|1) (?:label )?serving$/);
+  if (serving) {
+    const row = products.get(productKey(serving[1]));
+    return row ? { row, count:row.servingQuantity } : null;
+  }
+  const matches = [...text.matchAll(number)];
+  if (matches.length !== 1 || /[./]|\b(?:pack|bag|box|serving)s?\b/.test(text)) return null;
+  const count = parseCount(matches[0][0]);
+  if (count < 1 || count > 100) return null;
+  const name = text.replace(number,' ').trim().replace(/\s+/g,' ').replace(/^of those /, '').replace(/ protein bars?$/, ' bar');
+  const unit = name.match(/ (cookie|waffle|cracker|piece|bar|cake|donut|candy|candie)s?$/)?.[1];
+  const row = products.get(productKey(name)) ?? (unit ? products.get(productKey(name.slice(0,name.lastIndexOf(' ')))) : null);
+  if (!row || row.servingUnit === 'serving' || (unit && unit !== row.servingUnit &&
+      !(row.servingUnit === 'piece' && unit.startsWith('cand')))) return null;
+  return { row, count };
+}
+
 export function measuredItem(text: string, standalone = false): ParsedFoodItem | null {
   const clean = text.toLowerCase().trim()
     .replace(/^(?:i (?:weighed(?: out)?|snacked on|just ate)|weighed(?: out)?|snack was|about) /, '')
@@ -252,12 +284,36 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
   const serving = normalizeServing(clean);
   // Do not discard a named ingredient or change a whole egg into an egg white.
   if (/\bno yolks$/.test(clean) && !/\begg whites?\b/.test(clean)) return null;
-  const menuText = menuServing(serving)
+  const sized = serving.match(/^(.+?) (?:just the )?(small|medium|large)(?: size| order)?$/);
+  if (sized && detectBrands(sized[1]).some(brand => brand.kind === 'restaurant')) {
+    const item = portionReference('1 ' + sized[2] + ' ' + sized[1].replace(/\bbk\b/, 'burger king'));
+    if (item) return { ...item, original_user_text:text, userTextSpan:text };
+  }
+  const normalized = detectBrands(serving).length ? normalizeKnownFoodTypos(serving) : serving;
+  const menuText = menuServing(normalized
+    .replace(/\b(?:mcds?|mickey ds|mcdonals|macdonalds)\b/g, 'mcdonalds')
+    .replace(/^(?:the|my) /, '')
+    .replace(/\bchiken\b/g, 'chicken')
+    .replace(/\b(?:add|plus) (cheese|bacon|egg)\b/g, 'with $1')
+    .replace(/\b(?:skip|hold|without) (?:the )?/g, 'without ')
+    .replace(/\bdrive[ -]thr(?:u|ough)\b\s*/g, '')
+    .replace(/\bw (?!o\b)/g, 'with ')
+    .replace(/^(.+?) x\s*(\d{1,2})$/, '$2 $1')
+    .replace(/^(.+?) (one|two|three|four|five|six) of (?:them|em)$/, '$2 $1'))
     .replace(/^(?=(?:6|six) inch (?:subway|.+ from subway)\b)/, '1 ')
     .replace(/^(?:(an?|one|\d+) )?(mcdonald'?s )?(?:regular )?big mac with standard sauce$/, '$1 $2big mac').trim().replace(/  +/g, ' ')
     .replace(/\bmcchicken sandwich$/, 'mcchicken')
     .replace(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:piece )?(?:mcdonald'?s )?(?:chicken )?mcnuggets,? no sauce$/, '$1 mcdonalds mcnuggets')
     .replace(/^(?:(?:an?|one) )?(\d+) (?:gram|g) /, '$1 g ');
+  // With no explicit count, try one documented chain serving. Keep all size,
+  // preparation and exclusion words in the lookup.
+  if (/^(?:mcdonald'?s|burger king|wendy'?s|kfc|popeyes|subway|taco bell)\b/.test(menuText)) {
+    const item = portionReference('1 ' + menuText);
+    // Leave unqualified orders to the primary catalog before trying supplemental SR data.
+    if (item && (!isSupplementalMenuItem(item) || /\b(?:without|no)\b/.test(menuText))) {
+      return { ...item, original_user_text: text, userTextSpan: text };
+    }
+  }
   if (menuText !== text) {
     const result = measuredCore(menuText, standalone);
     if (result) return { ...result, original_user_text: text, userTextSpan: text };
@@ -306,7 +362,8 @@ function measuredCore(text: string, standalone: boolean): ParsedFoodItem | null 
   const count = phrase.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|an?) (.+)$/);
   const name = count?.[2] ?? phrase;
   const quantity = count ? parseCount(count[1]) : 1;
-  if (quantity > 20 || quantity <= 0) return null;
+  const snack = countedSnack(phrase);
+  if (!snack && (quantity > 20 || quantity <= 0)) return null;
   const comparison = comparisonPortion(text, name, quantity);
   if (comparison) return comparison;
   const menu = menuPortion(text, name, quantity);
@@ -316,12 +373,12 @@ function measuredCore(text: string, standalone: boolean): ParsedFoodItem | null 
   const alias = !standalone && mealAliases.find(([pattern]) => pattern.test(phrase));
   const id = box ? (/^(8|eight)$/.test(box[1]) ? 'chickfila_nuggets_8' : 'chickfila_nuggets_12')
     : (alias && alias[1]) || catalogNames.find(([pattern]) => pattern.test(name) || pattern.test(phrase))?.[1];
-  const label = id ? findCatalogFoodById(id) : snackLabel(text);
+  const label = id ? findCatalogFoodById(id) : snack?.row ?? snackLabel(text);
   if (label) {
     // A count of waffles or cookies is a piece count. A pack is a whole label serving.
     const pieces = id === 'oreo_cookies' || id === 'snack_eggo_homestyle';
     const fixedServing = box || alias || catalogNames.some(([pattern, key]) => key === id && pattern.test(phrase));
-    const number = fixedServing ? label.servingQuantity
+    const number = !id && snack ? snack.count : fixedServing ? label.servingQuantity
       : pieces && count ? quantity : label.servingQuantity * quantity;
     const item = scaleCatalogFood(label, number, label.servingUnit);
     return { ...item, is_trusted: false, confidence_label: 'Estimated', original_user_text: text,
@@ -432,8 +489,39 @@ function measuredCore(text: string, standalone: boolean): ParsedFoodItem | null 
   return implicit && { ...implicit, original_user_text: text, userTextSpan: text };
 }
 
-// Peel only unambiguous measured sides from the right. A restaurant build and its
-// toppings stay together, as do compound names like "cookies and cream".
+// Remove conversational framing only at the edges. Never strip an unknown food
+// before a weight or erase preparation words inside a dish.
+export function mealFragments(message: string) {
+  const text = message.trim()
+    .replace(/ in (?:my|the) (?:bag|box|bowl) i ate them$/i, '')
+    .replace(/ (?:on the way home|this time|ate it all|lol)$/i, '')
+    .replace(/^(?:(?:can|could|would) (?:u|you) (?:please )?)?(?:log|track|record)(?: this)?[: ,]+/i, '')
+    .replace(/^(?:got myself|stopped for|just ate|i packed) /i, '')
+    .replace(/ (?:for my snack|on break|earlier today|just now|(?:before|after) (?:work|class|school)|this (?:morning|afternoon|evening)|at home|btw|pls|please|for brunch|real quick|at noon)[.!]?$/i, '')
+    .replace(/^(?:oh )?i (?:forgot(?: to (?:log|add))?|also had) /i, 'add ')
+    .replace(/\s+\p{Extended_Pictographic}\uFE0F?$/u, '');
+  const framing = /^(?:(?:i )?(?:packed(?: lunch)?|prepped|made (?:a |a lil |a little )?snack|finished the leftovers|just put together|snacking rn|ate on the (?:bus|train)|had this at home)|(?:my |home )?(?:breakfast|lunch|dinner|meal prep)(?: was| situation)?|(?:from )?my lunchbox|post gym|at the counter i ate|homemade bowl)[: ,]+(?=\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?)\b)/i;
+  return text.replace(framing, '');
+}
+
+export function uncertainOrder(text: string) {
+  if (/\b\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?)\b/i.test(text)) return null;
+  if (/\b(?:a bunch of|a handful of|some .+ out of a bowl)\b/i.test(text) &&
+      /\b(?:chocolates?|cand(?:y|ies)|fries|mms|cookies?|wings?|nuggets?)\b/i.test(text)) {
+    return 'About how many pieces or grams did you have?';
+  }
+  if (/\b(?:don'?t know|not sure|idk|no idea|can'?t remember|don'?t remember) (?:the size|how (?:big|long|much|many)|mini or)\b/i.test(text)) {
+    return 'Roughly how much did you have, in pieces, cups or grams?';
+  }
+  if (/\b(?:i forgot the sides|maybe (?:minis?|regular|full size)|or [a-z]+ idk)\b/i.test(text) ||
+      (/\b(?:idk which|i think from|one of the|thing (?:at|from))\b/i.test(text) &&
+       (detectBrands(text).length || messageHasRestaurantCue(text) || messageHasPackagedBrandCue(text)))) {
+    return 'Which menu item or product did you have?';
+  }
+  return null;
+}
+
+// Peel only unambiguous measured sides from the right. Keep compound names together.
 export function measuredSides(message: string) {
   // Let the mixed-number parser own compound portions. Never peel a
   // fractional suffix off the preceding number as a separate side.
@@ -441,6 +529,7 @@ export function measuredSides(message: string) {
     return { main: message, sides: [] as ParsedFoodItem[] };
   }
   const parts = message.trim()
+    .replace(/\band also\b/gi, 'and')
     .replace(/,\s+(?=\d+ ?(?:g|grams?|oz) each\b)/gi, ' ')
     .replace(/,\s+(?=peeled$|lean only$|no toppings$)/i, ' ')
     .replace(/\b((?:one|a) (?:cooked |grilled |roasted )?chicken breast), (\d+ ?g) skinless\b/gi, '$2 skinless chicken breast')

@@ -108,7 +108,7 @@ async function handleTurn(request: Request) {
     const stored = owner ? await readDraft(owner, echo).catch(() => null) : null;
     // Bind relative increments to the owner's original draft revision, including thin retries.
     const countEdit = parseCountOnlyCorrection(message);
-    const countRequest = stored && echo.draftVersion && countEdit && 'add' in countEdit
+    const countRequest = stored && echo.draftVersion && countEdit && ('add' in countEdit || 'factor' in countEdit)
       ? createHash('sha256').update(JSON.stringify([echo.draftVersion, message, echo.currentMealItems])).digest('hex') : undefined;
     if (stored && countRequest && stored.payload.countRequest === countRequest) {
       const restored = restoreDraft(echo, stored);
@@ -239,7 +239,7 @@ async function handleTurn(request: Request) {
         ? parseCountOnlyCorrection(next.previousUserMessage ?? message) : null;
       const question = amount ? {
         kind: 'count' as const, options: [], index: null,
-        phrase: 'add' in amount ? amount.add + ' more' : 'count' in amount ? 'make that ' + amount.count : amount.factor === 2 ? 'double it' : 'triple it',
+        phrase: 'add' in amount ? amount.add + ' more' : 'count' in amount ? 'make that ' + amount.count : amount.factor === 0.5 ? 'halve it' : amount.factor === 2 ? 'double it' : 'triple it',
       } : choice ? {
         kind: 'choice' as const, phrase: choice.askedFor, options: choice.options, index: index < 0 ? null : index,
       } : next.pendingClarification ? {

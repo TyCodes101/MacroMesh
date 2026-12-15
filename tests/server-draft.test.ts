@@ -163,19 +163,23 @@ it('round trips source, portion, preparation and review metadata and invalidates
   expect(reconcileDraft(buildQaState({ currentMealItems: [{ ...food, quantity: 3 }] }), draft).payload.question).toBeNull();
   expect(reconcileDraft(buildQaState({ draftItemsEdited: true }), draft).payload.items).toEqual([]);
 });
-it('applies a relative count once across a stale draft retry', async () => {
+it.each([
+  ['I had a second one too', 3],
+  ['split that evenly so half', 1],
+  ['halve it', 1],
+  ['i only ate half', 1],
+])('applies a relative count once across a stale draft retry for %s', async (message, expected) => {
   db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
   await send('2 eggs', { supportsDrafts: true });
   const { payload } = db.create.mock.calls[0][0].data;
   db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
   db.updateMany.mockResolvedValue({ count: 1 });
-  const message = 'I had a second one too';
   const result = await send(message, thin);
   expect(result.next_state.draftVersion).toBe(2);
-  expect(result.meal.items[0].quantity).toBe(3);
+  expect(result.meal.items[0].quantity).toBe(expected);
   db.findFirst.mockResolvedValueOnce({ ...thin, version: 2, payload: db.updateMany.mock.calls[0][0].data.payload });
   const retry = await send(message, thin);
-  expect(retry.meal.items[0].quantity).toBe(3);
+  expect(retry.meal.items[0].quantity).toBe(expected);
   expect(retry.next_state.draftVersion).toBe(2);
   expect(db.updateMany).toHaveBeenCalledTimes(1);
 });

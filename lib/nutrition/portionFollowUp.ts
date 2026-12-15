@@ -58,6 +58,7 @@ export function revisePortion(items: ParsedFoodItem[], message: string) {
   // Count-based slice edits already have a dedicated correction reply.
   if (/^make (?:that|it) .*slices?\b/i.test(message)) return null;
   const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '')
+    .replace(/ (?:please|pls|instead)$/, '')
     .replace(/^just (?=\d)/, 'actually ')
     .replace(/^(?:make (?:it|that)|change it to) /, 'actually ')
     .replace(/^make (?:the )?([a-z ]+?) (\d)/, 'change $1 to $2')
@@ -97,7 +98,8 @@ export type PortionEdit = ParsedFoodItem[] | 'ask' | null;
 // Apply a delta once, never interpret "remove one" as "set the total to one".
 export function editPortions(items: ParsedFoodItem[], message: string): PortionEdit {
   if (!items.length) return null;
-  const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '');
+  const text = normalizeQuantityNotation(message.toLowerCase().trim()).replace(/[.!]$/, '')
+    .replace(/ (?:pls|my bad|btw)$/, '').replace(/^actually,? (?=swap|switch|replace|scratch)/, '');
   const delta = text.replace(/ off$/, '').replace(/(\d)(g|oz|ml|grams?|ounces?)\b/, '$1 $2').match(subtract);
   const set = text.match(absolute);
   if (delta || set) {
@@ -122,14 +124,14 @@ export function editPortions(items: ParsedFoodItem[], message: string): PortionE
       original_user_text: label, userTextSpan: label } : i);
   }
 
-  const remove = text.match(/^(?:actually,? no|remove just|leave out|drop) (?:the )?([a-z ]+)$/);
+  const remove = text.match(/^(?:actually,? no|remove just|leave out|scratch|drop) (?:the )?([a-z ]+)$/);
   if (remove && items.length > 1 && !items.some(i => /\bbowl\b/i.test(i.food_name))) {
     const targets = items.filter(item => mentions(item, remove[1]));
     if (targets.length === 1) return items.filter(i => i !== targets[0]);
   }
   const swap = text.match(/^(?:swap|switch|change|replace) (?:the )?(.+?) (?:to|for|with) (.+?)(?:,? same (?:amount|quantity))?$/);
   if (swap) {
-    const targets = swap[1] === 'it' && items.length === 1 ? items : items.filter(item => mentions(item, swap[1]));
+    const targets = /^(?:it|that)$/.test(swap[1]) && items.length === 1 ? items : items.filter(item => mentions(item, swap[1]));
     if (targets.length === 1 && targets[0].confidence_label === 'Estimated') {
       const item = targets[0];
       const food = /^(brown|white)$/.test(swap[2]) && mentions(item, 'rice') ? swap[2] + ' rice' : swap[2];

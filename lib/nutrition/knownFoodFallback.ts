@@ -4,7 +4,10 @@ import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { scaleToStatedAmount } from '@/lib/nutrition/trust/statedAmount';
-import { findCatalogFoodById } from './catalog';
+import references from '@/data/portion-references.json';
+import { computeAmount } from './ir/amountMath';
+import { emptyIrItem, field } from './ir/mealIr';
+import { findCatalogFoodById, scaleCatalogFood } from './catalog';
 
 export function normalizeText(text: string) {
   // Fractions and decimals survive ("1/2 cup" -> "0.5 cup", "1.5 cups" stays 1.5), and a "c" after
@@ -69,11 +72,44 @@ type GenericEstimateSpec = {
   fiber?: number;
   sugar?: number;
   sodium?: number;
+  catalogId?: string;
   sourceName?: string;
   sourceType?: ParsedFoodItem['source_type'];
   matchType?: ParsedFoodItem['match_type'];
   notes?: string;
 };
+
+// A household reference has a documented preparation, cup weight and FDC id.
+// Scale one rounded serving, including fractional cups, just like a label.
+function cupReference(id: number, quantity: number, label: string, message: string): ParsedFoodItem {
+  const row = references.find(r => r.fdcId === id);
+  const grams = row?.grams.cup;
+  if (!row || !grams) throw Error('Missing cup reference ' + id);
+  const ir = emptyIrItem('reference', message);
+  ir.amount = field({ qty: grams, unit:'g' }, 'deterministic');
+  const n = row.per100g;
+  const {nutrition} = computeAmount(ir, {kind:'generic', per100g:{
+    kcal:n.calories, proteinG:n.protein, carbsG:n.carbs, fatG:n.fat, fiberG:n.fiber, sugarG:n.sugar, sodiumMg:n.sodium,
+  }});
+  // A weight is not a cup. Let the measured path resolve it, never
+  // certify a household default when another unit was supplied.
+  const conflictingUnit = /\b\d+(?:\.\d+)?\s*(?:kg|grams?|g|oz|ounces?|lb|pounds?)\b/i.test(message) &&
+    !/\bcups?\b/i.test(message);
+  const scaled = (value = 0) => Math.round(value * quantity * 10) / 10;
+  if (conflictingUnit) return makeGenericEstimate({
+    label, key:label, quantity, unit:'cup', calories:scaled(nutrition.kcal),
+    protein:scaled(nutrition.proteinG), carbs:scaled(nutrition.carbsG), fat:scaled(nutrition.fatG),
+    notes:'Check the weight. This estimate assumes a household cup.',
+  }, message);
+  return {
+    food_name:label, quantity, unit:'cup', normalizedGrams:grams * quantity,
+    calories:scaled(nutrition.kcal), protein:scaled(nutrition.proteinG), carbs:scaled(nutrition.carbsG),
+    fat:scaled(nutrition.fatG), fiber:scaled(nutrition.fiberG), sugar:scaled(nutrition.sugarG), sodium:scaled(nutrition.sodiumMg),
+    sourceId:String(id), source_name:'USDA FoodData Central SR Legacy ' + id, source_type:'GENERIC_REFERENCE',
+    provider_used:'database-match', original_user_text:message, matched_query:label, confidence_label:'Matched',
+    is_trusted:true, used_ai_fallback:false, notes:'Assumed ' + row.name.toLowerCase() + ' at ' + grams + ' g per cup.',
+  };
+}
 
 export function makeGenericEstimate(spec: GenericEstimateSpec, originalText: string): ParsedFoodItem {
   // Fixed-serving references ("1 cup of milk") follow the amount the person said ("1.5 cups milk").
@@ -81,8 +117,14 @@ export function makeGenericEstimate(spec: GenericEstimateSpec, originalText: str
 }
 
 function buildGenericEstimate(spec: GenericEstimateSpec, originalText: string): ParsedFoodItem {
-  const sourceType = spec.sourceType ?? 'AI_ESTIMATE';
-  const isTrusted = sourceType !== 'AI_ESTIMATE';
+  // A source name on a legacy recipe isn't a database record.
+  const row = spec.catalogId ? findCatalogFoodById(spec.catalogId) : null;
+  const keys = ['calories', 'protein', 'fat', 'carbs', 'sugar', 'fiber', 'sodium'] as const;
+  const isTrusted = Boolean(row && row.active && spec.sourceType === 'OFFICIAL_RESTAURANT' &&
+    spec.unit.replace(/s$/, '') === row.servingUnit.replace(/s$/, '') &&
+    keys.every(key => Math.abs((spec[key] ?? 0) - (row[key] ?? 0) * spec.quantity / row.servingQuantity) < 0.01));
+  const unsupported = !isTrusted && spec.sourceType && spec.sourceType !== 'AI_ESTIMATE';
+  const sourceType = isTrusted ? 'OFFICIAL_RESTAURANT' : 'AI_ESTIMATE';
 
   return {
     food_name: spec.label,
@@ -95,17 +137,17 @@ function buildGenericEstimate(spec: GenericEstimateSpec, originalText: string): 
     fiber: Number((spec.fiber ?? 0).toFixed(1)),
     sugar: Number((spec.sugar ?? 0).toFixed(1)),
     sodium: Number((spec.sodium ?? 0).toFixed(1)),
-    notes: spec.notes ?? (isTrusted ? `Matched from ${spec.sourceName ?? 'trusted nutrition reference'}.` : 'Fallback estimate from common nutrition references. Confirm details if needed.'),
+    notes: unsupported ? [spec.notes, 'Estimated from a typical serving without a verified record.'].filter(Boolean).join(' ') : spec.notes ?? (isTrusted ? `Matched from ${spec.sourceName ?? 'trusted nutrition reference'}.` : 'Fallback estimate from common nutrition references. Confirm details if needed.'),
     is_trusted: isTrusted,
     source_type: sourceType,
-    source_name: spec.sourceName ?? 'MacroMesh common-food fallback',
-    confidence_label: sourceType === 'OFFICIAL_RESTAURANT' ? 'Verified' : sourceType === 'GENERIC_REFERENCE' ? 'Matched' : 'Estimated',
-    match_type: spec.matchType ?? (sourceType === 'OFFICIAL_RESTAURANT' ? 'exact_restaurant' : sourceType === 'GENERIC_REFERENCE' ? 'generic_estimate' : 'ai_estimate'),
+    source_name: unsupported ? 'MacroMesh common-food fallback' : spec.sourceName ?? 'MacroMesh common-food fallback',
+    confidence_label: isTrusted ? 'Verified' : 'Estimated',
+    match_type: isTrusted ? 'exact_restaurant' : 'ai_estimate',
     matched_query: spec.key,
     original_user_text: originalText,
-    provider_used: sourceType === 'OFFICIAL_RESTAURANT' ? 'local-verified-catalog' : sourceType === 'GENERIC_REFERENCE' ? 'database-match' : null,
+    provider_used: isTrusted ? 'local-verified-catalog' : spec.sourceType === 'OFFICIAL_RESTAURANT' ? 'menu-estimate' : null,
     used_ai_fallback: !isTrusted,
-    catalog_food_id: null,
+    catalog_food_id: isTrusted ? spec.catalogId : null,
   };
 }
 
@@ -399,7 +441,8 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     const quantity = cupMatch ? parseCount(cupMatch[1] ?? '1') : packetMatch ? parseCount(packetMatch[1] ?? '1') : 1;
     const unit = cupMatch ? 'cup' : packetMatch ? 'packet' : 'serving';
 
-    items.push(
+    if (!packetMatch && !/\b(?:dry|raw|uncooked|flavored|instant)\b/.test(normalized)) items.push(cupReference(173905, quantity, 'Oatmeal', message));
+    else items.push(
       makeGenericEstimate(
         {
           key: 'oatmeal',
@@ -423,7 +466,8 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\bblueberr(?:y|ies)\b/.test(normalized)) {
     const quantity = /\b(?:some|handful)\b/.test(normalized) ? 0.5 : 1;
-    items.push(
+    if (!/\b(?:dried|sweetened|frozen)\b/.test(normalized)) items.push(cupReference(171711, quantity, 'Blueberries', message));
+    else items.push(
       makeGenericEstimate(
         {
           key: 'blueberries',
@@ -578,25 +622,10 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/\bdiet coke\b|\bdiet cooe\b/.test(normalized)) {
-    items.push(
-      makeGenericEstimate(
-        {
-          key: 'diet coke',
-          label: 'Diet Coke',
-          quantity: 1,
-          unit: 'can',
-          calories: 0,
-          protein: 0,
-          carbs: 0,
-          fat: 0,
-          sugar: 0,
-          sodium: 40,
-          sourceName: 'Coca-Cola nutrition reference',
-          sourceType: 'GENERIC_REFERENCE',
-        },
-        message,
-      ),
-    );
+    const row = findCatalogFoodById('diet_coke_can');
+    if (row?.active) items.push({
+      ...scaleCatalogFood(row, 1, row.servingUnit), original_user_text: message,
+    });
   }
 
   if (/\bcoke zero\b|\bzero sugar coke\b/.test(normalized)) {
@@ -645,26 +674,11 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\bmcdoubles?\b|\bmc doubles?\b/.test(normalized)) {
     const quantity = readCountBefore('(?:mc\\s*double|mcdouble)s?', 1);
-    items.push(
-      makeGenericEstimate(
-        {
-          key: 'mcdonalds mcdouble',
-          label: quantity === 1 ? 'McDouble' : 'McDoubles',
-          quantity,
-          unit: quantity === 1 ? 'burger' : 'burgers',
-          calories: quantity * 390,
-          protein: quantity * 22,
-          carbs: quantity * 33,
-          fat: quantity * 19,
-          fiber: quantity * 2,
-          sugar: quantity * 7,
-          sodium: quantity * 920,
-          sourceName: "McDonald's official nutrition",
-          sourceType: 'OFFICIAL_RESTAURANT',
-        },
-        message,
-      ),
-    );
+    const row = findCatalogFoodById('mcdonalds_mcdouble');
+    if (row?.active) items.push({
+      ...scaleCatalogFood(row, quantity, row.servingUnit),
+      food_name: quantity === 1 ? 'McDouble' : 'McDoubles', original_user_text: message,
+    });
   }
 
   if (/\bbig mac\b|\bbigmac\b/.test(normalized)) {
@@ -683,7 +697,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           sugar: 9,
           sodium: 1050,
           sourceName: "McDonald's official nutrition",
-          sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId: 'mcdonalds_big_mac', sourceType: 'OFFICIAL_RESTAURANT',
         },
         message,
       ),
@@ -876,7 +890,8 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     const unit = cupMatch ? (quantity === 1 ? 'cup' : 'cups') : ounceMatch ? 'oz' : gramMatch ? 'g' : 'serving';
     const multiplier = cupMatch ? quantity : ounceMatch ? quantity / 4 : gramMatch ? quantity / 112 : quantity;
 
-    items.push(
+    if (cupMatch) items.push(cupReference(171477, quantity, 'Grilled chicken breast', message));
+    else items.push(
       makeGenericEstimate(
         {
           key: 'grilled chicken',
@@ -1033,7 +1048,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           sugar: carbs,
           sodium,
           sourceName: 'Starbucks official nutrition',
-          sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId: 'starbucks_latte_' + size, sourceType: 'OFFICIAL_RESTAURANT',
           matchType: 'exact_restaurant',
         },
         message,
@@ -1133,7 +1148,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           sugar: 6,
           sodium: 1080,
           sourceName: "Wendy's official nutrition",
-          sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId: 'wendys_spicy_chicken_sandwich', sourceType: 'OFFICIAL_RESTAURANT',
         },
         message,
       ),
@@ -1183,7 +1198,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           sugar: 0,
           sodium: isLarge ? 560 : isMedium ? 420 : isSmall ? 290 : 390,
           sourceName: "McDonald's official nutrition",
-          sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId: 'mcdonalds_fries', sourceType: 'OFFICIAL_RESTAURANT',
         },
         message,
       ),
@@ -1469,7 +1484,8 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     const label = /\bcooked\b/.test(normalized)
       ? /\bwhite\b/.test(normalized) ? 'Cooked white rice' : 'Cooked rice'
       : /\bwhite\b/.test(normalized) ? 'White rice' : 'Rice';
-    items.push(
+    if (!/\b(?:uncooked|dry|wild|fried|cauliflower|jasmine|basmati|pilaf|spanish|pudding|flour|milk|noodles?|crackers?|crisps?|cereal|soup|vinegar|risotto)\b/.test(normalized)) items.push(cupReference(/\bbrown rice\b/.test(normalized) ? 169704 : 168878, quantity, label, message));
+    else items.push(
       makeGenericEstimate(
         {
           key: label.toLowerCase(),
@@ -1583,7 +1599,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           fat: (11 / 8) * count,
           sodium: (1210 / 8) * count,
           sourceName: 'Chick-fil-A official nutrition',
-          sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId: 'chickfila_nuggets_8', sourceType: 'OFFICIAL_RESTAURANT',
         },
         message,
       ),
@@ -1826,7 +1842,7 @@ type ChipotleNutrition = { calories: number; protein: number; carbs: number; fat
 
 function chipotleServing(ingredient: string): ChipotleNutrition {
   const food = findCatalogFoodById('chipotle_' + ingredient);
-  if (!food || food.servingQuantity !== 1) throw new Error('Missing Chipotle serving for ' + ingredient);
+  if (!food?.active || food.sourceId !== 'chipotle_official' || food.servingQuantity !== 1) throw new Error('Missing Chipotle serving for ' + ingredient);
   return food;
 }
 
@@ -1878,6 +1894,7 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
   const hasProteinComponent = proteins.length > 0;
 
   const components: string[] = [];
+  const records: string[] = [];
   let calories = 0;
   let protein = 0;
   let carbs = 0;
@@ -1888,6 +1905,7 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
 
   const add = (label: string, values: ChipotleNutrition, scale = 1) => {
     components.push(label);
+    if ('id' in values && typeof values.id === 'string') records.push(values.id);
     calories += values.calories * scale;
     protein += values.protein * scale;
     carbs += values.carbs * scale;
@@ -1913,7 +1931,7 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
   }
 
   // A bowl comes with rice and beans; a salad and a burrito only have what was said.
-  if (/\bbowl\b/.test(normalized) && hasProteinComponent && !hasBaseComponent && !isBurrito && !isTacos) {
+  if (/\bbowl\b/.test(normalized) && hasProteinComponent && !hasBaseComponent && !/\b(?:only|just|no|without|skip|hold|minus)\b/.test(order.toLowerCase()) && !isBurrito && !isTacos) {
     add('white rice', chipotleWhiteRice);
     add('black beans', chipotleBlackBeans);
   }
@@ -1981,7 +1999,13 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
     return null;
   }
 
-  return makeGenericEstimate(
+  // A supported subset cannot vouch for an unrecognized topping or a changed portion.
+  const remainder = normalized
+    .replace(/\b(?:i|had|ate|a|an|the|my|from|at|chipotle|bowl|with|and|only|just|of)\b/g, '')
+    .replace(/\b(?:double |extra )?(?:chicken|steak)\b|\b(?:white rice|cheese|corn salsa|lettuce|green salsa)\b/g, '')
+    .replace(/[\s,.]+/g, '');
+  const verified = !remainder && records.length === components.length && !splitProteins;
+  const bowl = makeGenericEstimate(
     {
       key: 'chipotle bowl',
       label: isTacos
@@ -2002,11 +2026,19 @@ export function detectChipotleBowlEstimate(message: string): ParsedFoodItem | nu
       // Tacos with no shell named could be crispy or soft, so the total is an estimate until they say.
       ...(isTacos && !crispyShell && !softShell ? {} : { sourceType: 'OFFICIAL_RESTAURANT' as const }),
       notes: isTacos && !crispyShell && !softShell
-        ? 'Built from Chipotle official component nutrition, assuming soft flour tortillas. Tell me if they were crispy corn.'
-        : 'Built from Chipotle official component nutrition. Adjust if portions or toppings differ.',
+        ? 'Estimated from typical portions, assuming soft flour tortillas. Tell me if they were crispy corn.'
+        : 'Estimated from typical component portions. Adjust if portions or toppings differ.',
     },
     message,
   );
+  if (!verified) return bowl;
+  // Every summand above came directly from an active, single-serving menu row.
+  return {
+    ...bowl, source_type: 'OFFICIAL_RESTAURANT', source_name: 'Chipotle official nutrition',
+    provider_used: 'local-verified-catalog', match_type: 'exact_restaurant',
+    is_trusted: true, confidence_label: 'Verified', used_ai_fallback: false,
+    notes: 'Calculated from Chipotle menu servings for ' + components.join(', ') + '.',
+  };
 }
 
 export const restaurantIdentityCues = [
