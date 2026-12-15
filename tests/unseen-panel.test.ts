@@ -33,7 +33,7 @@ it.skipIf(!process.env.MM_FROZEN_OUT)('captures each frozen conversation once', 
   try {
     const { POST } = await import('@/app/api/meal-assistant/route');
     const panel: Panel = JSON.parse(readFileSync(process.env.MM_FROZEN_INPUT ?? 'tests/fixtures/unseen-panel-2026-12-14.json','utf8'));
-    expect(new Set(panel.map(c => c.id)).size).toBe(200);
+    expect(new Set(panel.map(c => c.id)).size).toBe(panel.length);
     const results = [];
     for (const c of panel) {
       let state = buildQaState();

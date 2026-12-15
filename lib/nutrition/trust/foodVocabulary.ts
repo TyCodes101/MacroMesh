@@ -29,6 +29,10 @@ scrambled shrimp smoothie soda sorbet soup sourdough spaghetti spinach squash st
 strawberry sushi syrup taco tacos tamale tangerine tea teriyaki tilapia toast tofu tomato tomatoes
 tortilla tortillas tuna turkey vanilla vegetables waffle waffles walnuts watermelon wings wrap yogurt
 zucchini sandwich sandwiches burrito bowl breakfast
+frappuccino frappe macchiato mocha cappuccino americano frosty mcflurry sundae shake parfait
+ricotta mozzarella feta brie gouda provolone kefir skyr figs fig matzo matzah tempeh bulgur farro polenta jackfruit
+breadfruit tamarind yucca cassava taro okra kimchi sauerkraut wrap wraps sub subs hoagie biscuit croissant danish scone
+biscotti uncrustable uncrustables poptart churro empanada samosa pierogi gyoza wonton bao
 `;
 
 /** Slang and shorthand that no edit distance finds. */
@@ -158,6 +162,18 @@ function getFoodWords() {
   }
   foodWordSet = all;
   return all;
+}
+
+let foodNounSet: Set<string> | null = null;
+
+/** True when a word names a kind of food on its own ("frappuccino", "salad"), not a description, amount or brand. */
+export function isFoodNoun(word: string) {
+  if (!foodNounSet) {
+    const notNouns = new Set([...words(descriptors), ...words(units)]);
+    foodNounSet = new Set([...getFoodWords()].filter((entry) => !notNouns.has(entry)));
+  }
+  const root = word.length > 3 ? word.replace(/(?:es|s)$/, '') : word;
+  return [word, root, word.replace(/s$/, '')].some((form) => foodNounSet!.has(form));
 }
 
 /** True when a word names a kind of food, a description or an amount, not a brand. */

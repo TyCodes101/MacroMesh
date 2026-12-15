@@ -19,6 +19,9 @@ const identityTails = new Set([
   'cereal', 'crisp', 'crisps', 'puffs', 'pops', 'waffle', 'waffles', 'pancake', 'pancakes', 'bread', 'bagel', 'cheesecake',
   'chocolate', 'mcnugget', 'mcnuggets',
 ]);
+/** Foods whose fat level is said as a milk ("whole milk greek yogurt"). */
+const dairyFoods = new Set(['ricotta', 'mozzarella', 'yogurt', 'yoghurt', 'cottage', 'kefir', 'skyr', 'cheese', 'feta', 'paneer']);
+
 /** A word before the food word that makes it a different food ("almond milk", "sweet potato", "fried rice"). */
 const identityHeads = new Set([
   'almond', 'oat', 'oats', 'soy', 'coconut', 'cashew', 'rice', 'chocolate', 'cocoa', 'sweet', 'nutter', 'peanut', 'apple', 'fried',
@@ -43,6 +46,8 @@ export function fallbackNamesOtherFood(item: Pick<ParsedFoodItem, 'food_name' | 
   const next = said[at + 1];
   const previous = said[at - 1];
   if (next && identityTails.has(next) && !own.has(singular(next))) return true;
+  // "whole milk ricotta", "skim milk mozzarella": the milk is the cheese's or yogurt's fat level.
+  if (singular(head) === 'milk' && said.slice(at + 1, at + 4).some((word) => dairyFoods.has(singular(word)))) return true;
   // "chicken cup noodles": a container word between the food and what it really is.
   if ((next === 'cup' || next === 'pot') && said[at + 2] && identityTails.has(said[at + 2]!)) return true;
   // A named product ("Premier Protein Shake") keeps its flavor words; only a plain food can be renamed by one.
