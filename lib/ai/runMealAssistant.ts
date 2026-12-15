@@ -94,6 +94,9 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { fatAddingPrep, parseBrandReveal, parsePrepCorrection, withPrep } from '@/lib/ai/followUpCorrections';
+import { canonicalFollowUp } from '@/lib/ai/followUpPhrasing';
+import { uncertaintyQuestion } from '@/lib/ai/uncertainFood';
+import { tidyMealChatter } from '@/lib/ai/mealChatter';
 import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
@@ -7989,6 +7992,27 @@ function applyRemovedItems(currentItems: ParsedFoodItem[], itemsToRemove: MealAs
   return { nextItems, removedTargets };
 }
 
+/** Words around a food that say when, where or how the person ate it ("had", "after work", "pls"). */
+const labelChatter = new Set(['i', 'had', 'ate', 'just', 'got', 'grabbed', 'myself', 'a', 'an', 'the', 'my', 'some', 'can', 'u', 'you', 'log', 'pls', 'please',
+  'lol', 'lmao', 'btw', 'rn', 'today', 'earlier', 'yesterday', 'tonight', 'now', 'real', 'quick', 'at', 'from', 'for', 'after', 'before', 'on', 'the', 'way',
+  'home', 'work', 'school', 'class', 'gym', 'post', 'pre', 'lunch', 'dinner', 'breakfast', 'brunch', 'noon', 'morning', 'night', 'situation', 'snacking',
+  'made', 'lil', 'little', 'snack', 'meal', 'prep', 'leftovers', 'this', 'that', 'it', 'in', 'of', 'weighed', 'out', 'drive', 'thru', 'stopped', 'ate', 'all',
+  'straight', 'tossed', 'bag', 'freezer', 'mall', 'checkout', 'store', 'lunchbox', 'wok', 'bowl', 'plate', 'packed', 'too', 'also', 'and', 'oh', 'ok']);
+
+/** "had four bk chicken strips after work" -> "four bk chicken strips": chatter trimmed from both ends, never from the middle. */
+function tidyFallbackLabel(label: string) {
+  const words = label.split(/\s+/).filter(Boolean);
+  const isChatter = (word: string) => labelChatter.has(word.toLowerCase().replace(/[^a-z]/g, '')) || /^\d+(?:\.\d+)?(?:g|grams?|oz)?$/i.test(word) || /^(?:g|grams?|oz)$/i.test(word);
+  let start = 0;
+  let end = words.length;
+  // "it was the ..." and "that ..." answer a question about a logged food: those stay whole for the answer handlers.
+  if (/^(?:it|that|this|the|was)$/i.test(words[0] ?? '')) start = words.length;
+  while (start < end && isChatter(words[start]!)) start += 1;
+  if (start >= end) start = 0;
+  while (end > start && isChatter(words[end - 1]!)) end -= 1;
+  return words.slice(start, end).join(' ');
+}
+
 function titleCaseFoodLabel(value: string) {
   return value
     .split(/\s+/)
@@ -8097,8 +8121,11 @@ function inferFallbackNutrition(normalized: string) {
   if (/\bbowl\b/.test(normalized)) {
     return { calories: 620, protein: 32, carbs: 64, fat: 22, fiber: 8, sugar: 6, sodium: 980 };
   }
-  return { calories: 300, protein: 15, carbs: 35, fat: 12, fiber: 4, sugar: 6, sodium: 500 };
+  return { ...unmatchedFallbackNutrition };
 }
+
+/** No food category matched: a placeholder, never an estimate of the named food. */
+const unmatchedFallbackNutrition = { calories: 300, protein: 15, carbs: 35, fat: 12, fiber: 4, sugar: 6, sodium: 500, unmatched: true as const };
 
 function clarificationQuestionFingerprint(question: string) {
   return normalizeFoodText(question).replace(/\d+(?:\.\d+)?/g, '#');
@@ -8276,6 +8303,7 @@ function quantityFactorForFallback(item: MealAssistantItem | undefined) {
 
 function scaleFallbackNutrition(nutrition: ReturnType<typeof inferFallbackNutrition>, factor: number) {
   return {
+    unmatched: 'unmatched' in nutrition,
     calories: Math.round(nutrition.calories * factor),
     protein: Math.round(nutrition.protein * factor * 10) / 10,
     carbs: Math.round(nutrition.carbs * factor * 10) / 10,
@@ -8299,7 +8327,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     .trim();
   const itemLabel = primaryItem ? buildHumanFoodNameFromAssistantItem(primaryItem) : rawLabel;
   // "6 piece chicken nuggets" shows as 6 x "Chicken Nuggets", not "6 6 Piece Chicken Nuggets".
-  const displayName = titleCaseFoodLabel(rawLabel.replace(/^\d+(?:\.\d+)?\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '') || itemLabel || 'Food estimate');
+  const displayName = titleCaseFoodLabel(tidyFallbackLabel(rawLabel.replace(/^\d+(?:\.\d+)?\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '')) || itemLabel || 'Food estimate');
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
   const unit = primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
@@ -8314,17 +8342,21 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     : perPiece && isCountUnit
       ? Math.min(Math.max(quantity, 1), 50)
       : quantityFactorForFallback(primaryItem);
-  const nutrition = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
+  const { unmatched, ...nutrition } = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
 
   return {
     food_name: displayName,
     quantity,
     unit,
     ...nutrition,
-    notes: 'Reviewable fallback estimate because no source-backed nutrition match was available. Confirm restaurant, serving, and modifiers before saving.',
+    // An unknown food gets a placeholder so the meal can be reviewed. The note says it is not an estimate of that food.
+    notes: unmatched
+      ? `I don't have nutrition for ${displayName.toLowerCase()} yet, so these numbers are a placeholder. Tell me what it's most like or enter the calories before saving.`
+      : 'Reviewable fallback estimate because no source-backed nutrition match was available. Confirm restaurant, serving, and modifiers before saving.',
     is_trusted: false,
     source_type: 'AI_ESTIMATE',
     source_name: 'AI estimate',
+    // Needs Review is kept for source records; an unmatched placeholder stays Estimated with a note that says so.
     confidence_label: 'Estimated',
     match_type: 'ai_estimate',
     matched_query: itemLabel || rawLabel || message,
@@ -9540,7 +9572,7 @@ export async function runMealAssistant(
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
   const expandedEmoji = expandFoodEmoji(rawInput.message);
-  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodShorthand(expandedEmoji) };
+  const input: MealAssistantRunInput = { ...rawInput, message: canonicalFollowUp(expandFoodShorthand(expandedEmoji), rawInput.state) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const context = input.context ?? emptyContext;
@@ -9607,6 +9639,10 @@ export async function runMealAssistant(
 
   if (!state.pendingMeal && !state.pendingClarification && !state.editingMealId && !state.currentMealItems.length) {
     const text = rawInput.message;
+    const unsureQuestion = uncertaintyQuestion(text);
+    if (unsureQuestion) {
+      return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, unsureQuestion), workingInput, context);
+    }
     if (needsBagSize(text)) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams or pieces were in the bag of Warheads?'), workingInput, context);
     }
@@ -10240,7 +10276,7 @@ export async function runMealAssistant(
     const emoji = expandedEmoji !== rawInput.message;
     const message = emoji ? expandedEmoji.replace(/ for (?:breakfast|lunch|dinner)$/i, '')
       .replace(/\b(cups?) of coffee\b/gi, '$1 black coffee') : expandedEmoji;
-    const text = message.trim().replace(/\boj\b/gi, 'orange juice')
+    const text = tidyMealChatter(message).replace(/\boj\b/gi, 'orange juice')
       .replace(/\bcold brew (?:with )?no sweetener\b/gi, 'unsweetened cold brew')
       .replace(/\b(?:a )?bowl of (cap'? ?n crunch(?: cereal)?),?\s+(\d+(?:\.\d+)? cups?) (?:with )?no milk\b/gi, '$2 $1');
     // A complete reference for a customized restaurant order can carry the

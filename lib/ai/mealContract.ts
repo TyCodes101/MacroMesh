@@ -247,12 +247,34 @@ function fractionOnly(text: string): number | null {
   return fractionWords.find(([pattern]) => pattern.test(word === 'in half' ? 'in half' : word))?.[1] ?? null;
 }
 
+/** Sign-offs that carry no amount ("just two sorry", "second one too lol"). */
+const countChatter = / (?:lol|lmao|haha|sorry|my bad|pls|please|btw|oops|thx|thanks)$/;
+
+/**
+ * The same correction said the way people text it, rewritten to the forms below: "one more same
+ * thing", "same again", "plus another serving" and "i had a second serving same size" add one;
+ * "actually i got ten" and "just two" are totals; "half that many" and "shared equally with my
+ * brother" are halves. Anything that names a food is left alone.
+ */
+function tidyCountChatter(text: string) {
+  let out = text;
+  while (countChatter.test(out)) out = out.replace(countChatter, '');
+  out = out.replace(/^(?:ok|okay|oh|wait|and)\s+/, '');
+  if (/^(?:(?:i had |i ate |plus |and )?(?:one more|another|a second)(?: one| serving| order| of (?:the )?same| (?:of )?(?:the )?same(?: thing| size)?)*(?: same (?:thing|size))?(?: too| as well| again)?|second (?:one|serving|order)(?: same (?:thing|size))? (?:too|as well|again)|same (?:thing )?again|(?:the )?same thing again|one more of those)$/.test(out)) return 'another';
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*(?:i\s+)?got\s+(?=(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$)/, '$1i had ');
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*just\s+(?=(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$)/, '$1only ');
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*(?:i\s+)?(?:only\s+)?(?:ate|had)\s+half\s+only$/, '$1i only ate half');
+  out = out.replace(/\bhalf (?:that many|as many|that much|as much)$/, 'half');
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*(?:i\s+|we\s+)?(?:split|shared)(?:\s+(?:it|that))?\s+(?:equally|evenly|50 50)\s+with (?:my|a|one) [a-z]+$/, '$1split it in half');
+  return out;
+}
+
 /**
  * "make that 2", "i had 2 of those actually", "actually 3", "double it": a correction that only
  * changes how many of the item already logged. Null when the message names a food.
  */
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
-  const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  const text = tidyCountChatter(message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, ''));
   const relative = relativeCount(text);
   if (relative) return relative;
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
