@@ -17,7 +17,9 @@ describe('public policy pages', () => {
     render(<PrivacyPage />);
     expect(screen.getByRole('heading', { level: 1, name: /privacy policy/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: SUPPORT_EMAIL })[0]).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
-    expect(screen.getByText(/OpenAI/)).toBeInTheDocument();
+    expect(screen.getAllByText(/OpenAI/).length).toBeGreaterThan(0);
+    expect(document.getElementById('consumer-health-data')).toHaveTextContent(/My Health My Data/);
+    expect(screen.getByRole('heading', { name: /your privacy rights/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /export and deletion/i })).toBeInTheDocument();
     expect(document.getElementById(DATA_USE_PATH.split('#')[1])).toHaveTextContent(/before you save/i);
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
@@ -28,6 +30,9 @@ describe('public policy pages', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'MacroMesh Terms of Service' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: SUPPORT_EMAIL })).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
+    for (const heading of [/not medical advice/i, /no warranty/i, /limits on liability/i, /^apple$/i]) {
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    }
   });
 
   it('renders the support page with contact, export, and deletion help', () => {

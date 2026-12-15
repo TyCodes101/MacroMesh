@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
+import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 import clsx from 'clsx';
 
 import { MobileNav } from '@/components/mobile-nav';
@@ -29,6 +29,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         <footer className="app-screen-wide flex flex-wrap justify-center gap-5 py-4 text-sm text-slate-600">
           <Link className="underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>
           <Link className="underline" href={TERMS_PATH}>Terms of Service</Link>
+          <Link className="underline" href={CONSUMER_HEALTH_DATA_PATH}>Consumer Health Data</Link>
         </footer>
       )}
       {!immersiveLogger ? <MobileNav /> : null}

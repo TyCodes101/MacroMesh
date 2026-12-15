@@ -219,6 +219,34 @@ function relativeCount(text: string): CountCorrection | null {
   return !target || /^(?:one|those|these|them|it)$/.test(target) ? { add } : { add, target };
 }
 
+const fractionWords: [RegExp, number][] = [
+  [/^(?:a |one )?half$|^halve$|^in half$|^50 50$/, 1 / 2],
+  [/^(?:a |one )?third$/, 1 / 3],
+  [/^two thirds$/, 2 / 3],
+  [/^(?:a |one )?quarter$/, 1 / 4],
+  [/^three quarters$/, 3 / 4],
+];
+
+/**
+ * "i only ate half", "half of it", "halve it", "split that evenly so half", "we shared it in half":
+ * the person ate a fraction of the item already logged. Null when the message names a food
+ * ("half a cup of rice") or the share is unclear ("split it with friends").
+ */
+function fractionOnly(text: string): number | null {
+  const filler = '(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant|correction|ok|okay)\\s+)*';
+  // A bare "third" or "quarter" can answer "Which food?" (the third item) or name a Quarter Pounder, so those
+  // need "a" or "one". "Half the meal" or "the plate" is meal-wide, not one item: left to the full assistant.
+  const amount = '(a half|one half|half|a third|one third|two thirds|a quarter|one quarter|three quarters|in half|50 50)';
+  const tail = '(?:\\s+(?:of\\s+)?(?:it|that|this|those|them|these|the (?:portion|serving)))?(?:\\s+actually)?';
+  const ate = new RegExp(`^${filler}(?:i\\s+|we\\s+)?(?:only\\s+)?(?:had|ate|eaten|drank|finished|got through|make (?:it|that)|it was|that was|just|only)?\\s*(?:only\\s+)?(?:about\\s+|like\\s+|maybe\\s+)?${amount}${tail}$`);
+  const halve = new RegExp(`^${filler}(halve)\\s+(?:it|that|this|those)(?:\\s+actually)?$`);
+  const split = new RegExp(`^${filler}(?:i\\s+|we\\s+)?(?:split|shared|share|cut)\\s+(?:it|that|this|those|them)(?:\\s+(?:evenly|equally|with (?:a|one|my) [a-z]+))?(?:\\s+(?:so|and)\\s+(?:i\\s+(?:only\\s+)?(?:had|ate)\\s+|just\\s+|only\\s+)?(?:a\\s+)?)?\\s*${amount}(?:\\s+(?:each|of it|for me))?$`);
+  const match = text.match(ate) ?? text.match(halve) ?? text.match(split);
+  if (!match) return null;
+  const word = match[1]!.replace(/^(?:a|one) /, '').replace(/^in /, 'in ');
+  return fractionWords.find(([pattern]) => pattern.test(word === 'in half' ? 'in half' : word))?.[1] ?? null;
+}
+
 /**
  * "make that 2", "i had 2 of those actually", "actually 3", "double it": a correction that only
  * changes how many of the item already logged. Null when the message names a food.
@@ -230,6 +258,8 @@ export function parseCountOnlyCorrection(message: string): CountCorrection | nul
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
+  const fraction = fractionOnly(text);
+  if (fraction) return { factor: fraction };
   const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
   if (!match) return null;
   const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
@@ -239,6 +269,13 @@ export function parseCountOnlyCorrection(message: string): CountCorrection | nul
 function spokenItemCount(item: ParsedFoodItem) {
   const text = item.userTextSpan ?? item.original_user_text ?? '';
   if (!text.trim()) return null;
+  // "0.5 12 oz beer" after "i only ate half": keep the fraction so "actually 1" restores a whole beer.
+  // Only a leading 0.x is a count; "8.4 oz red bull" is a size.
+  const fractional = text.match(/^\s*(0?\.\d+)\s+\S/)?.[1];
+  if (fractional) {
+    const value = Number(fractional);
+    return value > 0 && value < 1 ? value : null;
+  }
   const parsed = deterministicParse(text);
   const count = parsed.length === 1 ? parsed[0]!.count?.value ?? null : null;
   return count && count >= 1 && count <= 24 ? count : null;
