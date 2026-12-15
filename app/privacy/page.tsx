@@ -75,7 +75,9 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         No advertising identifiers, no cross-app tracking, no location, no contacts, and no third-party analytics or ad
-        SDKs. We do not sell or share your data for advertising.
+        SDKs. We do not sell or share your data for advertising. Because we do not track you across other sites or apps,
+        browser Do Not Track and Global Privacy Control signals do not change how MacroMesh works; we treat them as a
+        request not to sell or share your data, which we already do not do.
       </p>
     ),
   },
@@ -118,7 +120,10 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           when you submit a message. If you use Restaurant mode,
           the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
           On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
-          logging and continue to use food search, barcodes, nutrition labels, and Quick Add.
+          logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, the meal box
+          says so before you send. OpenAI does not use this data to train its models and keeps it for up to 30 days
+          to detect abuse, unless the law requires longer. We do not send your name, email, weight or Apple Health data
+          to OpenAI.
         </li>
         <li>
           <strong>Nutrition databases</strong> (USDA FoodData Central, FatSecret, Open Food Facts, UPC Database, and
@@ -209,8 +214,10 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         We protect data in transit with HTTPS, store sign-in tokens only as one-way hashes, check every request against
-        the account that owns the record, and limit request rates. No system is perfectly secure. If a breach affects
-        your personal data, we will notify you and the authorities as the law requires.
+        the account that owns the record, and limit request rates. No system is perfectly secure. If your health or
+        personal data is accessed or shared without your permission, we will tell you without unreasonable delay and
+        within 60 days, explain what happened and what you can do, and notify the Federal Trade Commission and other
+        authorities as the law requires.
       </p>
     ),
   },
@@ -230,8 +237,23 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     ),
   },
   {
-    heading: 'Children',
-    body: <p>MacroMesh is not directed to children under 13, and we do not knowingly collect their data.</p>,
+    heading: 'Children and teens',
+    body: (
+      <p>
+        MacroMesh is for ages 13 and up. Setup refuses a younger age, and we do not knowingly collect data from children
+        under 13. If you believe a child under 13 has used MacroMesh, email us and we will delete the data. For ages
+        13 to 17, the iPhone app offers maintenance targets only.
+      </p>
+    ),
+  },
+  {
+    heading: 'Where data is processed',
+    body: (
+      <p>
+        MacroMesh and its providers process data in the United States. If you use MacroMesh from another country, your
+        data is transferred to and handled in the United States under this policy.
+      </p>
+    ),
   },
   {
     heading: 'Not medical advice',

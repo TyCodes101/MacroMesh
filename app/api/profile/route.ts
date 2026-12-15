@@ -11,11 +11,13 @@ import { buildProfileSettingsSnapshot, defaultProfileSettings } from '@/lib/prof
 import { saveProfile } from '@/lib/profile';
 import { getGuestPlaceholderName } from '@/lib/auth-session';
 
-// Bounds are wider than the apps' own forms (iOS: age 13-100, 45-260 cm, up to 1,000 lb) so no real person is
-// refused, but they stop values that break the targets math or overflow the database (a 2^31 calorie goal was a 500).
+// Bounds are wider than the apps' own forms (45-260 cm, up to 1,000 lb) so no real person is refused, but they stop
+// values that break the targets math or overflow the database (a 2^31 calorie goal was a 500). Age matches the
+// iOS gate: MacroMesh is for 13 and up, and storing a younger age would be actual knowledge of a child (COPPA).
+const minimumAge = 13;
 const requestSchema = z.object({
   name: z.string().trim().min(1).max(100),
-  age: z.number().int().min(1).max(120).optional(),
+  age: z.number().int().min(minimumAge).max(120).optional(),
   heightCm: z.number().int().min(30).max(300).optional(),
   weightLbs: z.number().positive().max(1000).optional(),
   goal: z.nativeEnum(GoalType),
@@ -24,6 +26,10 @@ const requestSchema = z.object({
   proteinGoal: z.number().int().positive().max(1_000),
   nutritionPreferences: z.string().max(500).nullable().optional(),
 });
+
+function isUnderMinimumAge(error: z.ZodError) {
+  return error.issues.some((issue) => issue.path[0] === 'age' && issue.code === 'too_small');
+}
 
 const patchSchema = requestSchema
   .partial()
@@ -69,6 +75,7 @@ export async function POST(request: Request) {
     logWriteFailure('profile.route', error);
 
     if (error instanceof z.ZodError) {
+      if (isUnderMinimumAge(error)) return NextResponse.json({ error: 'MacroMesh is for ages 13 and up.', code: 'UNDER_MINIMUM_AGE' }, { status: 400 });
       return NextResponse.json({ error: getPersistenceErrorMessage('profile') }, { status: 400 });
     }
 
@@ -106,6 +113,7 @@ export async function PATCH(request: Request) {
     logWriteFailure('profile.route.patch', error);
 
     if (error instanceof z.ZodError) {
+      if (isUnderMinimumAge(error)) return NextResponse.json({ error: 'MacroMesh is for ages 13 and up.', code: 'UNDER_MINIMUM_AGE' }, { status: 400 });
       return NextResponse.json({ error: getPersistenceErrorMessage('profile') }, { status: 400 });
     }
 

@@ -111,6 +111,28 @@ describe('profile route', () => {
     });
   });
 
+  it('refuses an age under 13 with a clear reason and saves nothing', async () => {
+    const response = await PATCH(new Request('http://localhost/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ age: 12 }),
+    }));
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: 'UNDER_MINIMUM_AGE', error: 'MacroMesh is for ages 13 and up.' });
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it('accepts age 13', async () => {
+    const response = await PATCH(new Request('http://localhost/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ age: 13 }),
+    }));
+
+    expect(response.status).toBe(200);
+  });
+
   it('accepts nutrition preference updates in partial patches', async () => {
     const request = new Request('http://localhost/api/profile', {
       method: 'PATCH',

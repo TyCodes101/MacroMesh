@@ -134,7 +134,8 @@ describe('meal logger client', () => {
     expect(screen.getAllByText(/chipotle chicken bowl/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/protein left\?/i)).toBeInTheDocument();
     expect(screen.getByText(/tonight idea/i)).toBeInTheDocument();
-    expect(screen.getByText(/talk naturally/i)).toBeInTheDocument();
+    expect(screen.getByText(/sent to OpenAI to estimate nutrition/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy#data-collection');
     expect(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/)).toBeInTheDocument();
     expect(screen.queryByText(/^log meal$/i)).not.toBeInTheDocument();
     expect(screen.getByText(/assistant/i)).toBeInTheDocument();
