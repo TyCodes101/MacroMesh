@@ -149,6 +149,72 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     ),
   },
   {
+    heading: 'Your privacy rights',
+    body: (
+      <div className="space-y-3">
+        <p>
+          Wherever you live, you can ask us to confirm what personal data we hold about you, give you a copy, correct it,
+          delete it, or stop processing it for a feature you no longer want. Most of this you can do yourself in Profile;
+          otherwise email us. We may need to confirm the request comes from the account holder. We answer within 45 days,
+          or tell you if we need more time where the law allows it. We will not treat you differently for using these rights.
+        </p>
+        <p>
+          We do not sell personal data, share it for cross-context behavioral advertising, or use it for profiling that
+          produces legal or similarly significant effects. If we decline a request, you can appeal by replying to our
+          answer with the word “appeal”. If you are still unhappy, you can contact your state attorney general or data
+          protection authority.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: 'consumer-health-data',
+    heading: 'Consumer health data',
+    body: (
+      <div className="space-y-3">
+        <p>
+          Some laws, including Washington’s My Health My Data Act and Nevada’s similar law, treat information about
+          your diet, body and wellness as consumer health data. This section explains how MacroMesh handles it.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>What we collect:</strong> meals, foods, calories and macros you log; calorie and protein goals; age,
+            height, weight, activity level and goal weight if you enter them; weight and body fat imported from Apple
+            Health if you connect it; and figures we calculate from these, such as estimated maintenance calories and
+            target changes. The sex you select on iPhone stays on your device.
+          </li>
+          <li>
+            <strong>Where it comes from:</strong> you, Apple Health when you connect it, and our own calculations.
+          </li>
+          <li>
+            <strong>Why:</strong> only to provide the features you ask for: estimating nutrition, saving your log,
+            showing progress and adjusting targets. We do not use it for advertising and do not sell it.
+          </li>
+          <li>
+            <strong>Who receives it:</strong> only the service providers listed above that run MacroMesh on our behalf
+            (OpenAI for AI meal logging if you use it, Vercel, Neon, and Sentry for error reports without message text).
+            We do not share it with other third parties or affiliates.
+          </li>
+          <li>
+            <strong>Your choices:</strong> Apple Health and iPhone AI meal logging stay off until you turn them on. You
+            can withdraw consent, export or delete your data, and ask which providers received it, as described above.
+            Email us to use these rights.
+          </li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    heading: 'Security',
+    body: (
+      <p>
+        We protect data in transit with HTTPS, store sign-in tokens only as one-way hashes, check every request against
+        the account that owns the record, and limit request rates. No system is perfectly secure. If a breach affects
+        your personal data, we will notify you and the authorities as the law requires.
+      </p>
+    ),
+  },
+  {
     heading: 'Retention',
     body: (
       <p>

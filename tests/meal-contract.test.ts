@@ -144,6 +144,33 @@ describe('count-only corrections', () => {
     ['make it two', { count: 2 }],
   ])('%s', (text, expected) => expect(parseCountOnlyCorrection(text)).toEqual(expected));
 
+  it.each([
+    ['split that evenly so half', 1 / 2],
+    ['i only ate half', 1 / 2],
+    ['half of it', 1 / 2],
+    ['halve it', 1 / 2],
+    ['actually half', 1 / 2],
+    ['we split it in half', 1 / 2],
+    ['shared it with my wife so half', 1 / 2],
+    ['split it 50 50', 1 / 2],
+    ['i finished half the plate', 1 / 2],
+    ['i ate a third', 1 / 3],
+    ['a quarter of it', 1 / 4],
+    ['three quarters', 3 / 4],
+  ])('%s eats a fraction of the logged item', (text, factor) => expect(parseCountOnlyCorrection(text)).toEqual({ factor }));
+
+  it.each(['half a cup of rice', 'half a big mac', 'split it with friends', 'split it evenly', 'add half an avocado', 'half and half', 'i had half a sandwich and a coke'])('%s is not a fraction-only edit', (text) => {
+    expect(parseCountOnlyCorrection(text)).toBeNull();
+  });
+
+  it('a Verified Big Mac, "split that evenly so half" -> half the calories, same source', () => {
+    const bigMac = item("McDonald's Big Mac", { quantity: 1, unit: 'burger', calories: 590, protein: 25, carbs: 46, fat: 34, confidence_label: 'Verified' });
+    const out = applyCountCorrection(bigMac, parseCountOnlyCorrection('split that evenly so half')!)!;
+    expect(out.calories).toBe(295);
+    expect(out.quantity).toBe(0.5);
+    expect(out.protein).toBe(12.5);
+  });
+
   it.each(['make it 2 eggs', 'actually 3 tacos and a coke', 'it was a small', '2 slices of toast', 'make that 50 g'])('%s is not count-only', (text) => {
     expect(parseCountOnlyCorrection(text)).toBeNull();
   });
