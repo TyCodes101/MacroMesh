@@ -473,7 +473,8 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
     return `${formatQuantity(quantity)} oz ${name}`;
   }
 
-  const pluralUnit = quantity === 1 || lowerUnit.endsWith('s') ? unit : `${unit}s`;
+  // Abbreviations don't take an s: "300 ml", "6.8 fl oz", "2 tbsp".
+  const pluralUnit = quantity === 1 || lowerUnit.endsWith('s') || /^(?:ml|l|fl oz|tbsp|tsp|kg|lb|mg)$/.test(lowerUnit) ? unit : `${unit}s`;
   const lowerName = name.toLowerCase();
   if (lowerName === pluralUnit.toLowerCase() || lowerName.includes(` ${pluralUnit.toLowerCase()}`) || lowerName.startsWith(`${pluralUnit.toLowerCase()} `)) {
     return `${formatQuantity(quantity)} ${name}`;

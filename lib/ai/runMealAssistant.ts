@@ -419,7 +419,7 @@ function hasStrongFoodSignal(text: string) {
   return strongFoodSignalRegex.test(normalizeKnownFoodTypos(text.toLowerCase()));
 }
 
-const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burrito|wrap|sub|wings?|breadsticks?|yogurt|smoothie|salad|breakfast sandwich|bagel|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna)\b/i;
+const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burrito|wrap|sub|wings?|breadsticks?|yogurt|smoothie|salad|breakfast sandwich|bagel|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
 
 function hasReviewableFoodSignal(text: string) {
   const normalized = normalizeKnownFoodTypos(text.toLowerCase());
@@ -6041,14 +6041,17 @@ async function buildAdaptiveMealMutationReply(
   }
 
   const heuristicOperations = extractHeuristicMutationOperations(input.message, input.state);
-  if (heuristicOperations.length) {
-    const applied = await applyDecisionOperations({
+  const applied = heuristicOperations.length
+    ? await applyDecisionOperations({
       operations: heuristicOperations,
       state: input.state,
       message: input.message,
       resolveItemNutrition,
-    });
-
+    })
+    : null;
+  // "add tomato soup" with no source match changes nothing here; the regular path can still estimate it,
+  // which beats replying "Updated." over an unchanged meal.
+  if (applied && (applied.mutated || applied.shouldSaveMeal || heuristicOperations.some((operation) => operation.action !== 'add_food'))) {
     let nextState: MealAssistantState = {
       ...input.state,
       currentMealItems: applied.nextItems,
@@ -7506,10 +7509,11 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     { pattern: /\bsour cream\b/, name: 'sour cream', unit: 'tbsp' },
     { pattern: /\bchives\b/, name: 'chives', unit: 'serving' },
     {
-      pattern: /\bscrambled eggs?\b|\beggs?\b/,
+      pattern: /\bscrambled eggs?\b|\beggs?\b(?!\s+(?:rolls?|noodles?|whites?|salad|drop|nog|plant|bites?|mcmuffin|sandwich))/,
       name: (text) => /\bscrambled\b/.test(text) ? 'scrambled eggs' : /\bboiled eggs?\b/.test(text) ? 'boiled eggs' : 'eggs',
       unit: 'egg',
-      quantity: (text) => readCountBeforeFromText(text, '(?:(?:scrambled|(?:hard )?boiled)\\s+)?eggs?', 2),
+      // "a fried egg" is one egg: any preparation or size word may sit between the count and "egg".
+      quantity: (text) => readCountBeforeFromText(text, '(?:(?:scrambled|fried|poached|(?:hard |soft )?boiled|over easy|sunny side up|large|medium|small|jumbo|whole)\\s+){0,2}eggs?', 2),
     },
     { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp' },
     { pattern: /\bsourdough toast\b/, name: 'sourdough toast', unit: 'slice' },
@@ -7541,9 +7545,11 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     },
     {
       pattern: /\brice\b(?!\s*cakes?\b)/,
-      name: (text) => text.match(/\b(?:cooked )?(?:(?:brown|white|wild) )?rice\b/)?.[0] ?? 'rice',
+      // "kimchi fried rice" is fried rice, not plain white rice: keep the dish words in front of "rice".
+      name: (text) => text.match(/\b(?:(?!cups?\b|of\b|and\b|with\b)[a-z]+ )?fried rice\b|\b(?:spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky) rice\b/)?.[0]
+        ?? text.match(/\b(?:cooked )?(?:(?:brown|white|wild) )?rice\b/)?.[0] ?? 'rice',
       unit: 'cup',
-      quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), 'cups?\\s+(?:of\\s+)?(?:cooked\\s+)?(?:(?:white|brown|wild)\\s+)?rice', 1),
+      quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), 'cups?\\s+(?:of\\s+)?(?:cooked\\s+)?(?:(?:white|brown|wild|[a-z]+ fried|fried|spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky)\\s+)?rice', 1),
       modifiers: (text) => /\bcooked\b/.test(text) ? ['preparation: cooked'] : [],
     },
     { pattern: /\bbroccoli\b|\bbrocolli\b/, name: 'Broccoli', unit: 'cup',
@@ -8152,15 +8158,15 @@ const labelChatter = new Set(['i', 'had', 'ate', 'just', 'got', 'grabbed', 'myse
 function tidyFallbackLabel(label: string) {
   const words = label.split(/\s+/).filter(Boolean);
   // Amounts and measures are not part of the food's name: "2 cups popcorn" is Popcorn, "1/2 cup refried beans" is Refried Beans.
-  const isChatter = (word: string) => labelChatter.has(word.toLowerCase().replace(/[^a-z]/g, '')) || /^(?:\d+(?:[./]\d+)?|\/\d+|\d+\/\d+)(?:g|grams?|oz|ml)?$/i.test(word)
-    || /^(?:g|grams?|oz|ounces?|ml|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|bowls?|glass(?:es)?|mugs?|handfuls?|dollops?|scoops?|of)$/i.test(word);
+  const isChatter = (word: string, index: number) => !(/^quarter$/i.test(word) && /^pounders?$/i.test(words[index + 1] ?? '')) && (labelChatter.has(word.toLowerCase().replace(/[^a-z]/g, '')) || /^(?:\d+(?:[./]\d+)?|\/\d+|\d+\/\d+)(?:g|grams?|oz|ml)?$/i.test(word)
+    || /^(?:g|grams?|oz|ounces?|ml|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|bowls?|glass(?:es)?|mugs?|handfuls?|dollops?|scoops?|of|half|quarter|third|an?)$/i.test(word));
   let start = 0;
   let end = words.length;
   // "it was the ..." and "that ..." answer a question about a logged food: those stay whole for the answer handlers.
   if (/^(?:it|that|this|the|was)$/i.test(words[0] ?? '')) start = words.length;
-  while (start < end && isChatter(words[start]!)) start += 1;
+  while (start < end && isChatter(words[start]!, start)) start += 1;
   if (start >= end) start = 0;
-  while (end > start && isChatter(words[end - 1]!)) end -= 1;
+  while (end > start && isChatter(words[end - 1]!, end - 1)) end -= 1;
   return words.slice(start, end).join(' ');
 }
 
@@ -8195,7 +8201,7 @@ function inferFallbackNutrition(normalized: string) {
   if (/\bbacon\b/.test(normalized)) {
     return { calories: 90, protein: 6, carbs: 0, fat: 7, fiber: 0, sugar: 0, sodium: 340 };
   }
-  if (/\beggs?\b/.test(normalized)) {
+  if (/\beggs?\b(?!\s+(?:rolls?|noodles?|nog|plant|drop))/.test(normalized)) {
     return { calories: 70, protein: 6, carbs: 0.5, fat: 5, fiber: 0, sugar: 0, sodium: 70 };
   }
   if (/\btoast\b/.test(normalized)) {
@@ -8228,6 +8234,29 @@ function inferFallbackNutrition(normalized: string) {
   if (/(?<!peanut\s)\bbutter\b|\bcooked in butter\b|\bwith butter\b/.test(normalized)) {
     return { calories: 100, protein: 0, carbs: 0, fat: 11, fiber: 0, sugar: 0, sodium: 90 };
   }
+  // One cup of ready-to-eat soup (USDA FDC canned tomato soup about 90 kcal, chicken noodle about 80).
+  if (/\btomato soup\b|\btomato bisque\b/.test(normalized)) {
+    return { calories: 90, protein: 2, carbs: 18, fat: 1, fiber: 1.5, sugar: 10, sodium: 650 };
+  }
+  if (/\bchicken noodle soup\b/.test(normalized)) {
+    return { calories: 80, protein: 5, carbs: 9, fat: 2.5, fiber: 1, sugar: 1, sodium: 700 };
+  }
+  // A grilled cheese sandwich: 2 slices bread, 2 slices cheese, butter (USDA FNDDS about 400 kcal).
+  if (/\bgrilled cheese\b/.test(normalized)) {
+    return { calories: 400, protein: 15, carbs: 33, fat: 23, fiber: 2, sugar: 4, sodium: 900 };
+  }
+  // 2 tbsp (USDA FDC: hummus 30 g, about 70 kcal).
+  if (/\bhummus\b/.test(normalized)) {
+    return { calories: 70, protein: 2, carbs: 5, fat: 5, fiber: 2, sugar: 0, sodium: 115 };
+  }
+  // 2 tbsp (USDA FDC: cream cheese 29 g, about 100 kcal).
+  if (/\bcream cheese\b/.test(normalized) && !/\bbagels?\b/.test(normalized)) {
+    return { calories: 100, protein: 2, carbs: 2, fat: 10, fiber: 0, sugar: 1, sodium: 90 };
+  }
+  // One medium plain bagel, about 105 g (USDA FDC: 277 kcal).
+  if (/\bbagels?\b(?!\s+bites?)/.test(normalized) && !/\b(?:sandwich|cream cheese|lox|egg|bacon)\b/.test(normalized)) {
+    return { calories: 277, protein: 11, carbs: 55, fat: 1.5, fiber: 2.4, sugar: 6, sodium: 450 };
+  }
   if (/\bjam\b/.test(normalized)) {
     return { calories: 50, protein: 0, carbs: 13, fat: 0, fiber: 0, sugar: 10, sodium: 0 };
   }
@@ -8244,6 +8273,10 @@ function inferFallbackNutrition(normalized: string) {
   }
   if (/\bbreadsticks?\b/.test(normalized)) {
     return { calories: 300, protein: 8, carbs: 48, fat: 8, fiber: 2, sugar: 4, sodium: 680 };
+  }
+  // Sauce alone is per cup of sauce (USDA marinara about 66 kcal a half cup), not a plate of pasta.
+  if (/\b(?:marinara|pasta sauce|spaghetti sauce|tomato sauce|pizza sauce)\b/.test(normalized) && !/\b(?:spaghetti|pasta|penne|noodles?)\b(?!\s+sauce)/.test(normalized)) {
+    return { calories: 140, protein: 4, carbs: 21, fat: 4, fiber: 4, sugar: 12, sodium: 900 };
   }
   if (/\bspaghetti\b|\bpasta\b|\bmarinara\b/.test(normalized)) {
     return { calories: 460, protein: 14, carbs: 78, fat: 10, fiber: 5, sugar: 10, sodium: 720 };
@@ -8449,7 +8482,8 @@ function quantityFactorForFallback(item: MealAssistantItem | undefined) {
   if (/^(?:cup|cups|serving|servings|count|counts|sandwich|burger|sub|wrap|bowl|order|slice|slices)$/.test(unit)) {
     return Math.min(quantity, 8);
   }
-  return quantity > 1 && quantity <= 8 ? quantity : 1;
+  // "half a bagel" is half of one; a whole count up to 8 multiplies.
+  return quantity >= 0.25 && quantity <= 8 ? quantity : 1;
 }
 
 function scaleFallbackNutrition(nutrition: ReturnType<typeof inferFallbackNutrition>, factor: number) {
@@ -8684,8 +8718,10 @@ function buildReviewableFallbackFoodResponse(
     return null;
   }
 
-  const fallbackItems = extractFallbackItems(input.message, input.state);
-  const fallbackEstimate = buildReviewableFallbackEstimate(input.message, fallbackItems);
+  // "add 2 cups marinara": the amount follows the add word, so read the food phrase without it.
+  const foodText = input.message.replace(/^\s*(?:(?:and|also|plus|add|i also had|and i had|throw in)\s+)+/i, '');
+  const fallbackItems = extractFallbackItems(foodText, input.state);
+  const fallbackEstimate = buildReviewableFallbackEstimate(foodText, fallbackItems);
   if (!fallbackEstimate) {
     return null;
   }
@@ -9852,15 +9888,17 @@ function repairCollapsedMealDecision(
 /**
  * Without a model, "2 rice cakes with 30g hummus" or "grilled cheese & tomato soup" could come back as one
  * made-up row or with a food missing. When that happens, log each part as its own food, in order, the same
- * way a person would send them one by one. The split is kept only if every part became a real row.
+ * way a person would send them one by one. The split is kept only if every part became its own row, and a
+ * placeholder row only when the original reply had lost a food or merged two into one.
  */
 export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
   const response = await runMealAssistantTurn(rawInput, dependencies);
-  const parts = unresolvedFoodParts(rawInput, response);
-  if (!parts) return response;
+  const unresolved = unresolvedFoodParts(rawInput, response);
+  if (!unresolved) return response;
+  const { parts, dropped } = unresolved;
   let split = await runMealAssistantTurn({ ...rawInput, message: parts[0]! }, dependencies);
   for (const part of parts.slice(1)) {
     if (!split.next_state.currentMealItems.length) return response;
@@ -9869,8 +9907,11 @@ export async function runMealAssistant(
   const items = split.next_state.currentMealItems;
   const before = rawInput.state.saved ? 0 : rawInput.state.currentMealItems.length;
   const added = items.slice(before);
-  if (added.length < parts.length || added.some(item => joinedName(item) || placeholderNamed(item))) return response;
-  return split;
+  // A placeholder row for a named food beats a food that silently went missing or shared one made-up row.
+  if (added.length < parts.length || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
+  // The person sent one message, so the reply reads as one: "Reviewing A and B", not "Added B".
+  const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=Reviewing\b)/, '');
+  return reply === split.assistant_reply ? split : { ...split, assistant_reply: reply };
 }
 
 const pairJoiner = /\s*(?:,|\s(?:and|&|\+|w\/|with|plus|then)\s)\s*/i;
@@ -9897,7 +9938,12 @@ function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssista
   const names = items.map(item => normalizeText(item.food_name)).join(' ');
   const partMissing = parts.some(part => !normalizeText(part).split(' ')
     .filter(word => word.length >= 3 && isCommonFoodWord(word)).some(word => names.includes(word.replace(/(?:es|s)$/, ''))));
-  return items.some(placeholderNamed) || (items.length < parts.length && partMissing) ? parts : null;
+  // A fallback row named after the whole sentence ("Fried Rice And Egg Rolls") is two foods under one estimate.
+  // "and", "&", "+" or a comma inside one estimated row's name always joins two foods; "with" only does on a fallback estimate.
+  const blob = items.length === 1 && joinedName(items[0]!) && (
+    /\s(?:and|&|\+|plus)\s|,/i.test(items[0]!.food_name) || /\b(?:placeholder|Reviewable fallback estimate)\b/i.test(items[0]!.notes ?? ''));
+  const dropped = blob || (items.length < parts.length && partMissing);
+  return dropped || items.some(placeholderNamed) ? { parts, dropped } : null;
 }
 
 async function runMealAssistantTurn(

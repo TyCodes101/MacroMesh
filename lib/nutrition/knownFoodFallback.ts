@@ -437,25 +437,28 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\b(?:oatmeal|oats?)\b/.test(normalized)) {
     const cupMatch = normalized.match(/\b(\d+(?:\.\d+)?|\.\d+|half|a half|one|two|three)\s+cups?\s+(?:of\s+)?(?:oatmeal|oats?)\b/);
-    const packetMatch = normalized.match(/\b(\d+(?:\.\d+)?|one|two|three)\s+(?:packets?|servings?)\s+(?:of\s+)?(?:oatmeal|oats?)\b/);
+    const packetMatch = normalized.match(/\b(\d+(?:\.\d+)?|a|an|one|two|three)\s+(?:packets?|servings?)\s+(?:of\s+)?(?:(?:instant|flavored|maple|brown sugar|apple cinnamon|plain|quaker)\s+){0,3}(?:oatmeal|oats?)\b/);
     const quantity = cupMatch ? parseCount(cupMatch[1] ?? '1') : packetMatch ? parseCount(packetMatch[1] ?? '1') : 1;
     const unit = cupMatch ? 'cup' : packetMatch ? 'packet' : 'serving';
 
-    if (!packetMatch && !/\b(?:dry|raw|uncooked|flavored|instant)\b/.test(normalized)) items.push(cupReference(173905, quantity, 'Oatmeal', message));
+    // "1/2 cup oats" or "overnight oats" measures dry rolled oats (about 300 kcal a cup). "oatmeal" is cooked (166 a cup).
+    const dryOats = (/\boats\b/.test(normalized) && !/\b(?:oatmeal|cooked)\b/.test(normalized)) || /\b(?:dry|raw|uncooked)\b/.test(normalized);
+    const perUnit = dryOats && unit === 'cup' ? 2 : 1;
+    if (!packetMatch && !dryOats && !/\b(?:flavored|instant)\b/.test(normalized)) items.push(cupReference(173905, quantity, 'Oatmeal', message));
     else items.push(
       makeGenericEstimate(
         {
           key: 'oatmeal',
-          label: 'Oatmeal',
+          label: dryOats ? 'Rolled oats (dry)' : 'Oatmeal',
           quantity,
           unit,
-          calories: quantity * 150,
-          protein: quantity * 5,
-          carbs: quantity * 27,
-          fat: quantity * 3,
-          fiber: quantity * 4,
-          sugar: quantity * 1,
-          sodium: quantity * 115,
+          calories: quantity * 150 * perUnit,
+          protein: quantity * 5 * perUnit,
+          carbs: quantity * 27 * perUnit,
+          fat: quantity * 3 * perUnit,
+          fiber: quantity * 4 * perUnit,
+          sugar: quantity * 1 * perUnit,
+          sodium: dryOats ? 0 : quantity * 115,
           sourceName: 'Oatmeal common serving estimate',
           sourceType: 'GENERIC_REFERENCE',
         },
@@ -993,6 +996,23 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
           unit: 'glass',
           ...recipeEstimate('orange juice', 1),
           sourceName: 'Orange juice common serving estimate',
+        },
+        message,
+      ),
+    );
+  }
+
+  // 8 fl oz of 100% apple juice (USDA FDC 173933: 46 kcal per 100 g, 248 g per cup).
+  if (/\bapple juice\b/.test(normalized)) {
+    items.push(
+      makeGenericEstimate(
+        {
+          key: 'apple juice',
+          label: 'Apple juice',
+          quantity: 1,
+          unit: 'glass',
+          calories: 114, protein: 0.2, carbs: 28, fat: 0.3, fiber: 0.5, sugar: 24, sodium: 10,
+          sourceName: 'Apple juice common serving estimate',
         },
         message,
       ),
