@@ -552,7 +552,7 @@ it.each(["i picked up 2 mcdonald's cheeseburger this afternoon", "two cheeseburg
 
 it('uses a fully named weighed side when a model lookup misses, without changing the main food', async () => {
   const yogurt = createQaItem({ food_name:'Plain nonfat Greek yogurt', quantity:85, unit:'g', calories:52, protein:8.8, carbs:3, fat:0.3 });
-  const result = await logWith('At brunch I finished 85 grams of plain nonfat Greek yogurt plus 70 grams of fresh blueberries.', [
+  const result = await logWith('While travelling I finished 85 grams of plain nonfat Greek yogurt plus 70 grams of fresh blueberries.', [
     item('Plain nonfat Greek yogurt', 85, 'g', { grams:85, calories:52, protein:8.8, carbs:3, fat:0.3 }),
     item('Blueberries, Raw', 70, 'g', { grams:70, calories:40, protein:0.5, carbs:10.7, fat:0.2 }),
   ], { 'Plain nonfat Greek yogurt':yogurt });
@@ -584,4 +584,15 @@ it('does not reuse the plain reference for a different preparation', async () =>
   const fruit = { ...item('Blueberries, Fresh', 70, 'g', { grams:70, calories:40, protein:0.5, carbs:10, fat:0.2 }), modifiers:['must include: dried'] };
   const [row] = await logWith('I finished 70g fresh blueberries', [fruit], {});
   expect(row.sourceId).not.toBe('171711');
+});
+
+it.each(['At brunch I finished 85 grams of plain nonfat Greek yogurt plus 70 grams of fresh blueberries.',
+  '85g plain nonfat Greek yogurt plus 70g fresh blueberries'])('needs no model or provider for %s', async message => {
+  const classify = vi.fn(async () => decisionFor([]));
+  const resolveItemNutrition = vi.fn(async () => null);
+  const result = await runMealAssistant({ message, state:buildQaState(), context:buildQaContext() },
+    { classify, resolveItemNutrition, generateAssistantReply:async () => null });
+  expect(classify).not.toHaveBeenCalled();
+  expect(resolveItemNutrition).not.toHaveBeenCalled();
+  expect(result.meal.items.map(row => row.sourceId)).toEqual(['170894','171711']);
 });

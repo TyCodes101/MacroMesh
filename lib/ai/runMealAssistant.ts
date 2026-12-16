@@ -1764,8 +1764,7 @@ function statedWeightReference(message: string, item: MealAssistantItem) {
   const requested = readWeight(item.quantity + ' ' + item.unit);
   if (!requested) return null;
   const key = (s: string) => s.toLowerCase().trim().replace(/,?\s+(fresh|raw)$/, '').replace(/^(fresh|raw) /, '');
-  const parts = message.replace(/^(?:at (?:breakfast|brunch|lunch|dinner) )?i finished\s+/i, '')
-    .split(/\s+(?:plus|alongside|and|with)\s+|[+;\n]/i);
+  const parts = message.split(/\s+(?:plus|alongside|and|with)\s+|[+;\n]/i);
   const matches = parts.filter(span => {
     const part = weighedFood(span);
     return part && key(part.name) === key(item.name) && Math.abs(part.grams - requested.grams) < 0.01;
@@ -9729,9 +9728,9 @@ export async function runMealAssistant(
         input: statefulWorkingInput, state, items: [countedOrder], context, intent: 'new_food_item',
       }), workingInput, context);
     }
-    const labels = !mixedIntent.followUpMessage && weighedFoods(text, true);
-    if (labels) return finalizeResponse(buildDirectFoodEstimateResponse({
-      input: statefulWorkingInput, state, items: labels, context, intent: 'new_food_item',
+    const weighed = !mixedIntent.followUpMessage && weighedFoods(text, 'direct');
+    if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput, state, items: weighed, context, intent: 'new_food_item',
     }), workingInput, context);
     // Keep a weighed product intact before the mixed-food parser splits flavor words like "cookies and cream".
     const labelText = text.includes('?') ? '' : text.trim()

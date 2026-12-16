@@ -22,7 +22,7 @@ export function readWeight(text: string) {
 // the record, including preparation, size, negations and product variants.
 export function mealDescription(text: string) {
   return text.toLowerCase().trim().replace(/[.!]+$/, '')
-    .replace(/^(?:(?:for (?:(?:my|a) )?(?:breakfast|lunch|dinner|snack)|on my break|today|after work|this morning|this afternoon)[, ]+)?(?:(?:can|could) you |please )?(?:(?:i |we )?(?:just )?(?:had|ate|got|ordered|grabbed|picked up|weighed(?: out)?|logged|packed)|(?:my )?(?:breakfast|lunch|dinner|snack|portion) (?:was|is)|log|add|record|track)[: ,]+/, '')
+    .replace(/^(?:(?:(?:for|at) (?:(?:my|a) )?(?:breakfast|brunch|lunch|dinner|snack)|on my break|today|after work|this morning|this afternoon)[, ]+)?(?:(?:can|could) you |please )?(?:(?:i |we )?(?:just )?(?:had|ate|finished|got|ordered|grabbed|picked up|weighed(?: out)?|logged|packed)|(?:my )?(?:breakfast|lunch|dinner|snack|portion) (?:was|is)|log|add|record|track)[: ,]+/, '')
     .replace(/^(?:i did |just )?(?:an? )?order of /, '')
     .replace(/^just (?:a|an) /, 'one ')
     .replace(/^(?:around|about|roughly|approximately) (?=\d)/, '')
