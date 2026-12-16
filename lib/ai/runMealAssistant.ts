@@ -7912,10 +7912,30 @@ function classifyFallback({ message, state }: MealAssistantRunInput): MealAssist
     };
   }
 
+  // Without a model, an edit we couldn't apply ("swap the toast for a bagel", "light ranch actually",
+  // "the toast was sourdough") must never become a new meal named after the sentence. Keep the meal and ask.
+  const liveMeal = hasActiveMeal && !state.saved;
+  if (liveMeal && fallbackEditLike(normalized)) {
+    const names = state.currentMealItems.map(item => item.food_name).join(', ');
+    const question = `I couldn't make that change, so I kept ${names}. Tell me which food and what it should be, like "swap the toast for a bagel".`;
+    return {
+      intent: 'unknown',
+      assistant_reply: question,
+      items: [],
+      corrections: [],
+      should_lookup_nutrition: false,
+      should_save_meal: false,
+      should_ask_clarification: false,
+      clarification_question: null,
+      confidence: 'low',
+    };
+  }
+
   const items = extractFallbackItems(message, state);
 
   return {
-    intent: hasActiveMeal && continuationRegex.test(normalized) ? 'add_to_current_meal' : 'new_food_item',
+    // Another food during an unsaved meal adds to it. Dropping the meal under review loses what the person entered.
+    intent: hasActiveMeal && (continuationRegex.test(normalized) || (liveMeal && !startsAnotherMeal(normalized))) ? 'add_to_current_meal' : 'new_food_item',
     assistant_reply: 'Got it.',
     items,
     corrections: [],
@@ -7925,6 +7945,38 @@ function classifyFallback({ message, state }: MealAssistantRunInput): MealAssist
     clarification_question: null,
     confidence: 'medium',
   };
+}
+
+function fallbackEditLike(normalized: string) {
+  // "replace with a McDouble" names no target: that replaces the whole meal, which the caller already handles.
+  if (/^(?:replace|swap)\s+(?:it\s+|that\s+|everything\s+|it all\s+|all\s+)?(?:with|for)\b/.test(normalized)) return false;
+  return /^(?:swap|replace|switch|change|use|sub|substitute)\b/.test(normalized)
+    || /\binstead\b/.test(normalized)
+    || /\bactually[.!]*$/.test(normalized)
+    || /^(?:make it |it was |make that )?(?:a |an |the )?(?:small|medium|large|regular|xl|extra large|kids?|junior|jumbo|light|lite|diet|decaf)[.!]*$/.test(normalized)
+    || /^(?:the|my|that|it|those|they|this)\b(?:\s+[a-z]+){0,3}\s+(?:was|were|is|are)\b/.test(normalized);
+}
+
+function startsAnotherMeal(normalized: string) {
+  return /\b(?:new meal|next meal|another meal|for (?:breakfast|lunch|dinner|a snack)|at (?:breakfast|lunch|dinner)|later|yesterday|tonight|this (?:morning|afternoon|evening))\b/.test(normalized);
+}
+
+/**
+ * "a banana" or "1 banana" while eggs and toast are under review is another food for that meal. Without
+ * this, the no-model path read it as a new meal (losing the eggs) or as a count for the toast.
+ */
+function asAdditionToLiveMeal(message: string, state: MealAssistantState) {
+  if (!state.currentMealItems.length || state.saved || state.pendingClarification || state.editingMealId) return message;
+  const normalized = stripEmotionalPreface(message).toLowerCase().trim();
+  if (!/^(?:a|an|one|two|three|four|five|six|some|\d+(?:\.\d+)?|half(?: an?)?)\s+\S/.test(normalized)) return message;
+  if (continuationRegex.test(normalized) || fallbackEditLike(normalized) || startsAnotherMeal(normalized)
+    || isQuestionLikeText(normalized) || hasAffirmativeSaveCommand(normalized) || removeRegex.test(normalized)
+    || /\b(?:i meant|meant|oops|sorry|wrong|my bad|not)\b/.test(normalized)
+    || isNonFoodDialogueMessage(message) || parseCountOnlyCorrection(message) || !hasStrongFoodSignal(normalized)) return message;
+  const words = new Set(normalizeText(normalized).split(' ').map(word => word.replace(/(?:es|s)$/, '')).filter(word => word.length >= 3));
+  const namesLoggedFood = state.currentMealItems.some(item => normalizeText(item.food_name).split(' ')
+    .some(token => token.length >= 3 && words.has(token.replace(/(?:es|s)$/, ''))));
+  return namesLoggedFood ? message : `add ${message.trim()}`;
 }
 
 const LONG_LIST_MIN_PARTS = 6;
@@ -8099,7 +8151,9 @@ const labelChatter = new Set(['i', 'had', 'ate', 'just', 'got', 'grabbed', 'myse
 /** "had four bk chicken strips after work" -> "four bk chicken strips": chatter trimmed from both ends, never from the middle. */
 function tidyFallbackLabel(label: string) {
   const words = label.split(/\s+/).filter(Boolean);
-  const isChatter = (word: string) => labelChatter.has(word.toLowerCase().replace(/[^a-z]/g, '')) || /^\d+(?:\.\d+)?(?:g|grams?|oz)?$/i.test(word) || /^(?:g|grams?|oz)$/i.test(word);
+  // Amounts and measures are not part of the food's name: "2 cups popcorn" is Popcorn, "1/2 cup refried beans" is Refried Beans.
+  const isChatter = (word: string) => labelChatter.has(word.toLowerCase().replace(/[^a-z]/g, '')) || /^(?:\d+(?:[./]\d+)?|\/\d+|\d+\/\d+)(?:g|grams?|oz|ml)?$/i.test(word)
+    || /^(?:g|grams?|oz|ounces?|ml|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|bowls?|glass(?:es)?|mugs?|handfuls?|dollops?|scoops?|of)$/i.test(word);
   let start = 0;
   let end = words.length;
   // "it was the ..." and "that ..." answer a question about a logged food: those stay whole for the answer handlers.
@@ -9795,12 +9849,63 @@ function repairCollapsedMealDecision(
   };
 }
 
+/**
+ * Without a model, "2 rice cakes with 30g hummus" or "grilled cheese & tomato soup" could come back as one
+ * made-up row or with a food missing. When that happens, log each part as its own food, in order, the same
+ * way a person would send them one by one. The split is kept only if every part became a real row.
+ */
 export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
+  const response = await runMealAssistantTurn(rawInput, dependencies);
+  const parts = unresolvedFoodParts(rawInput, response);
+  if (!parts) return response;
+  let split = await runMealAssistantTurn({ ...rawInput, message: parts[0]! }, dependencies);
+  for (const part of parts.slice(1)) {
+    if (!split.next_state.currentMealItems.length) return response;
+    split = await runMealAssistantTurn({ ...rawInput, message: `add ${part}`, state: split.next_state }, dependencies);
+  }
+  const items = split.next_state.currentMealItems;
+  const before = rawInput.state.saved ? 0 : rawInput.state.currentMealItems.length;
+  const added = items.slice(before);
+  if (added.length < parts.length || added.some(item => joinedName(item) || placeholderNamed(item))) return response;
+  return split;
+}
+
+const pairJoiner = /\s*(?:,|\s(?:and|&|\+|w\/|with|plus|then)\s)\s*/i;
+
+function joinedName(item: ParsedFoodItem) {
+  return pairJoiner.test(` ${item.food_name.toLowerCase()} `.replace(/\s+/g, ' ')) && item.source_type === 'AI_ESTIMATE';
+}
+
+function placeholderNamed(item: ParsedFoodItem) {
+  return /\bplaceholder\b/i.test(item.notes ?? '');
+}
+
+function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  const state = input.state;
+  if (state.pendingClarification || (state.currentMealItems.length && !state.saved)) return null;
+  if (response.should_ask_clarification || response.should_save_meal) return null;
+  const text = stripEmotionalPreface(input.message).toLowerCase().replace(/\s+/g, ' ').trim();
+  // A restaurant build ("chipotle bowl, chicken, rice and guac") is one order with its own builder.
+  if (messageHasRestaurantCue(text)) return null;
+  const parts = text.split(pairJoiner).map(part => part.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 4 || parts.some(part => part.length < 3 || !(hasReviewableFoodSignal(part) || part.split(' ').some(word => word.length >= 3 && isCommonFoodWord(word))))) return null;
+  const items = response.next_state.currentMealItems;
+  if (!items.length) return null;
+  const names = items.map(item => normalizeText(item.food_name)).join(' ');
+  const partMissing = parts.some(part => !normalizeText(part).split(' ')
+    .filter(word => word.length >= 3 && isCommonFoodWord(word)).some(word => names.includes(word.replace(/(?:es|s)$/, ''))));
+  return items.some(placeholderNamed) || (items.length < parts.length && partMissing) ? parts : null;
+}
+
+async function runMealAssistantTurn(
+  rawInput: MealAssistantRunInput,
+  dependencies: MealAssistantDependencies = {},
+): Promise<MealAssistantResponse> {
   const expandedEmoji = expandFoodEmoji(rawInput.message);
-  const input: MealAssistantRunInput = { ...rawInput, message: canonicalFollowUp(expandFoodShorthand(expandedEmoji), rawInput.state) };
+  const input: MealAssistantRunInput = { ...rawInput, message: asAdditionToLiveMeal(canonicalFollowUp(expandFoodShorthand(expandedEmoji), rawInput.state), rawInput.state) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const context = input.context ?? emptyContext;
