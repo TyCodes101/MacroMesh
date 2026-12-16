@@ -7,7 +7,7 @@ import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
 import { slimUsdaFoods } from '@/lib/nutrition/providers/usdaSlim';
-import { isPlausibleUsdaRecord } from '@/lib/nutrition/providers/usdaPlausibility';
+import { energyKcal, isPlausibleUsdaRecord, nutrientValue, usdaMacros } from '@/lib/nutrition/providers/usdaPlausibility';
 
 type UsdaFood = {
   fdcId?: number;
@@ -24,7 +24,7 @@ type UsdaFood = {
     measureUnitName?: string;
     modifier?: string;
   }>;
-  foodNutrients?: Array<{ nutrientName?: string; nutrientNumber?: string; unitName?: string; value?: number }>;
+  foodNutrients?: Array<{ nutrientId?: number; nutrientName?: string; nutrientNumber?: string; unitName?: string; value?: number }>;
 };
 
 type UsdaSearchResponse = {
@@ -266,18 +266,6 @@ function getServingWeightGrams(food: UsdaFood, preferredUnits: PreferredUnits = 
   return pickNaturalServing(food, preferredUnits)?.weightGrams ?? getDirectServingWeightGrams(food) ?? null;
 }
 
-function findUsdaNutrient(food: UsdaFood, names: string[], nutrientNumbers: string[] = []) {
-  const nutrient = food.foodNutrients?.find((entry) => {
-    const nameMatches = names.includes(entry.nutrientName ?? '');
-    const numberMatches = nutrientNumbers.length > 0 && nutrientNumbers.includes(entry.nutrientNumber ?? '');
-    const isKcalEnergy = entry.nutrientName === 'Energy'
-      ? !entry.unitName || normalizeText(entry.unitName) === 'kcal' || entry.nutrientNumber === '1008'
-      : true;
-    return (nameMatches || numberMatches) && isKcalEnergy;
-  });
-  return nutrient?.value ?? 0;
-}
-
 function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
   const naturalServing = pickNaturalServing(food, preferredUnits);
   if (naturalServing) return naturalServing.unit;
@@ -334,7 +322,7 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   ].join(' '));
   const servingText = normalizeText(`${food.servingSizeUnit ?? ''} ${food.householdServingFullText ?? ''}`);
   const isBranded = Boolean(food.brandOwner) || /branded/i.test(food.dataType ?? '');
-  const calories = findUsdaNutrient(food, ['Energy']);
+  const calories = energyKcal(food) ?? 0;
 
   const headTokens = tokenize((food.description ?? '').split(',').slice(0, 3).join(' '));
   let score = 0;
@@ -500,22 +488,23 @@ function buildUsdaResponse(
     ? `A whole ${unresolvedServing.dishUnit} cannot be verified from this USDA record; it only supplies a ${pickServingQuantity(bestMatch, preferredUnits)} ${unresolvedServing.selectedUnit} measure. Review or adjust the portion before saving.`
     : null;
   const nutrientScale = nutrientScaleForServing(bestMatch, preferredUnits);
-  const nutrient = (names: string[], numbers: string[] = []) => (
-    findUsdaNutrient(bestMatch, names, numbers) * nutrientScale
-  );
+  const macros = usdaMacros(bestMatch);
+  // All lookup paths have passed isPlausibleUsdaRecord.
+  const energy = energyKcal(bestMatch);
+  if (energy === null) throw new Error('USDA record missing energy after validation');
   const baseItem = {
     food_name: bestMatch.brandOwner
       ? `${bestMatch.brandOwner} ${bestMatch.description ?? ''}`.trim()
       : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
     quantity: pickServingQuantity(bestMatch, preferredUnits),
     unit: pickServingText(bestMatch, preferredUnits),
-    calories: nutrient(['Energy'], ['1008']),
-    protein: nutrient(['Protein'], ['1003']),
-    carbs: nutrient(['Carbohydrate, by difference'], ['1005']),
-    fat: nutrient(['Total lipid (fat)'], ['1004']),
-    fiber: nutrient(['Fiber, total dietary'], ['1079']),
-    sugar: nutrient(['Sugars, total including NLEA', 'Sugars, total'], ['2000', '1063']),
-    sodium: nutrient(['Sodium, Na'], ['1093']),
+    calories: energy * nutrientScale,
+    protein: macros.protein * nutrientScale,
+    carbs: macros.carbs * nutrientScale,
+    fat: macros.fat * nutrientScale,
+    fiber: macros.fiber * nutrientScale,
+    sugar: (nutrientValue(bestMatch, ['Sugars, total including NLEA', 'Sugars, total', 'Total Sugars'], ['2000', '1063'], ['269']) ?? 0) * nutrientScale,
+    sodium: (nutrientValue(bestMatch, ['Sodium, Na'], ['1093'], ['307']) ?? 0) * nutrientScale,
     notes: [
       `Matched using USDA FoodData Central${bestMatch.fdcId ? ` FDC ${bestMatch.fdcId}` : ''}. Query: ${normalizedQuery.matchedQuery}.`,
       servingReviewReason,
