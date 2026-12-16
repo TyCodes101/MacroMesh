@@ -23,7 +23,7 @@ vi.mock('@/lib/observability/log', async (orig) => {
 });
 vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), aiLogIdentity: () => 'anon' }));
 
-type Item = { food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_type?: string; source_name?: string; review_status?: string };
+type Item = { normalizedGrams?:number; sourceId?:string; catalog_food_id?:string; protein:number; carbs:number; fat:number; food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_type?: string; source_name?: string; review_status?: string };
 type Target = { re:string; min:number; max:number; basis:string; source:string };
 type Turn = { text:string; items:Target[]; accept:string[] };
 type Panel = { id:string; turns:Turn[] }[];
@@ -46,9 +46,13 @@ it.skipIf(!process.env.MM_FROZEN_OUT)('captures each frozen conversation once', 
         }));
         expect(res.status).toBe(200);
         const b = await res.json();
-        turns.push({ ...t, asked:Boolean(b.should_ask_clarification || b.clarification_question),
+        turns.push({ ...t, save:b.should_save_meal, stateItems:b.next_state.currentMealItems.map((i: Item) =>
+          [i.food_name,i.quantity,i.unit,i.calories,i.protein,i.carbs,i.fat]),
+          asked:Boolean(b.should_ask_clarification || b.clarification_question),
           reply:b.assistant_reply, actual: ((b.meal?.items ?? []) as Item[]).map(i => ({
             name:i.food_name, qty:i.quantity, unit:i.unit, kcal:i.calories, label:i.confidence_label, source:i.source_type,
+            grams:i.normalizedGrams, record:i.catalog_food_id ?? i.sourceId,
+            protein:i.protein, carbs:i.carbs, fat:i.fat, review:i.review_status,
           })) });
         state = b.next_state ?? state;
         conversationHistory.push({ role:'user',text:t.text }, { role:'assistant',text:b.assistant_reply ?? '' });
