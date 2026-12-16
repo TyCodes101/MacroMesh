@@ -1,4 +1,5 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { weighedFood } from '../weighedFood';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 
 /**
@@ -66,11 +67,17 @@ export function statedAmountFor(item: AmountItem, message: string | null | undef
   if (!message || secondServing.test(message.toLowerCase())) return null;
   const head = headWordOf(item);
   if (!head) return null;
+  // A trailing weight can follow a comma or a compound product name.
+  // Bind it only to the full identity, never to a neighboring ingredient.
+  const explicit = weighedFood(message);
+  if (explicit && words(explicit.name).join(' ') === words(item.food_name).join(' ')) {
+    return { qty: explicit.quantity, unit: explicit.unit };
+  }
   const pieces = deterministicParse(message).filter((piece) => words(piece.food?.value ?? piece.text).includes(head));
   if (pieces.length !== 1) return null;
   // "2 cups rice with broccoli": one amount, two foods. Only judge a piece that names this one food.
   const pieceFood = pieces[0]!.food?.value ?? pieces[0]!.text;
-  if (/\b(?:with|and|plus|on|in|over|topped)\b|[&+,]/i.test(pieceFood) || headWordOf({ food_name: pieceFood }) !== head) return null;
+  if (/\b(?:with|and|plus|alongside|on|in|over|topped)\b|[&+,]/i.test(pieceFood) || headWordOf({ food_name: pieceFood }) !== head) return null;
   const amount = pieces[0]!.amount?.value;
   const unit = canonicalUnit(amount?.unit);
   if (!amount || !unit || !(amount.qty > 0)) return null;
@@ -114,6 +121,10 @@ export function statedAmountMiss(item: AmountItem, message: string | null | unde
   if (!stated) return false;
   const ratio = statedAmountRatio(item, stated);
   if (ratio === null) return false;
+  if (stated.unit in gramsPer) {
+    const grams = stated.qty * gramsPer[stated.unit];
+    return Math.abs(1 - ratio) * grams > Math.max(0.51, grams * 0.01);
+  }
   return ratio < 0.85 || ratio > 1.18;
 }
 

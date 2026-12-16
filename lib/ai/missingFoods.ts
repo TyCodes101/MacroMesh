@@ -1,3 +1,4 @@
+import { mealDescription, readWeight } from '@/lib/nutrition/weighedFood';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { buildPendingReviewReply, syncPendingMealWithCurrentItems } from '@/lib/ai/mealPendingState';
@@ -67,6 +68,9 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const covered = words(itemTexts.join(' ')).map(stem);
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
+    // A comma often separates a product from its scale reading. Keep
+    // named sides ("40 g nuts after work") in the missing-food check.
+    if (index && readWeight(mealDescription(part))) return false;
     if (index && /^same (?:amount|quantity|portion)$/i.test(part)) return false;
     if (index && /^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?) each$/i.test(part)) return false;
     const content = words(part).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));

@@ -1,5 +1,7 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import { weighedFood } from '@/lib/nutrition/weighedFood';
+import { snackLabel } from '@/lib/nutrition/catalog';
 import { parseCount } from '@/lib/nutrition/quantityText';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { sumNutrition } from '@/lib/nutrition';
@@ -28,7 +30,11 @@ export function applyFieldContractToItem<T extends ParsedFoodItem>(item: T, irIt
   const ir = irItemFor(item, irItems);
   if (!ir) return item;
   // The unit carries the size on restaurant rows ("McDonald's Fries", "medium order").
-  const result = checkFields(ir, { name: `${item.food_name} ${item.unit ?? ''}`.trim() }, { withIdentity: false });
+  // A fully named, weighed snack is different from "the 42 gram shake".
+  // Only disambiguate when the exact label and the weight both agree.
+  const portion = ir.nutrientLine && item.catalog_food_id && item.unit === 'g' ? weighedFood(ir.text) : null;
+  const weighedLabel = portion && portion.grams === item.quantity && snackLabel(portion.name)?.id === item.catalog_food_id;
+  const result = checkFields(weighedLabel ? { ...ir, nutrientLine: null } : ir, { name: `${item.food_name} ${item.unit ?? ''}`.trim() }, { withIdentity: false });
   const values = Object.values(result.verdicts);
   const note = (reason: string | null) => [item.notes, reason].filter(Boolean).join(' ');
   if (values.includes('conflict')) {
@@ -69,7 +75,7 @@ export function applyPackCount<T extends ParsedFoodItem>(item: T, irItems: MealI
     fiber: r1(item.fiber ?? 0),
     sugar: r1(item.sugar ?? 0),
     sodium: Math.round((item.sodium ?? 0) * factor),
-    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
+    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor * 100) / 100 : item.normalizedGrams,
     nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
     notes: [item.notes, `That record is a ${size}-piece pack, so ${count} pieces is ${Math.round((count / size) * 100) / 100} packs.`].filter(Boolean).join(' '),
   };
@@ -294,6 +300,7 @@ export function parseCountOnlyCorrection(message: string): CountCorrection | nul
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
   if (/^(?:(?:i )?(?:ate |had |kept )?(?:only )?)?1\/2(?: of (?:it|that))?[.!]?$/i.test(message.trim())) return { factor: 0.5 };
+  if (/^(?:i )?(?:ate|had|drank) (?:twice|double) (?:that|the) (?:amount|portion|much)$/.test(text)) return { factor: 2 };
   const fraction = fractionOnly(text);
   if (fraction) return { factor: fraction };
   const match = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
@@ -355,7 +362,8 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
     normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
     normalizedOunces: typeof item.normalizedOunces === 'number' ? Math.round(item.normalizedOunces * factor * 100) / 100 : item.normalizedOunces,
     nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
-    userQuantity: measured ? (userCountable ? nextCount : item.userQuantity) : nextCount,
+    userQuantity: measured && !userCountable ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
+    ...(measured && !userCountable ? { userUnit: unit } : {}),
     ...(spokenCount ? respokenAtCount(item, nextCount) : {}),
   };
 }
