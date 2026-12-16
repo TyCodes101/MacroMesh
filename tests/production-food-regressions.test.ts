@@ -469,6 +469,11 @@ describe('production food-resolution regressions', () => {
   ])('does not naively split the single-food phrase %s', async (message) => {
     const response = await offlineFirstTurn(message);
 
+    // With no source at all, an unknown dish is asked about as one food instead of logged with made-up numbers.
+    if (!response.meal.items.length) {
+      expect(response.assistant_reply).toContain(`I don't have nutrition for ${message} yet`);
+      return;
+    }
     expect(response.meal.items).toHaveLength(1);
   });
 

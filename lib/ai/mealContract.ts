@@ -139,7 +139,7 @@ export function applyStatedProteinLine<T extends { name: string; brand?: string 
 
 const sizeLabels: Record<string, string> = { kids: 'kids', mini: 'mini', small: 'small', medium: 'medium', large: 'large', extra_large: 'extra large', family: 'family size', tall: 'tall', grande: 'grande', venti: 'venti', trenta: 'trenta' };
 const sizeWordPattern = /\b(?:kids?|mini|fun size|small|medium|regular|large|extra large|xl|family size|tall|grande|venti|trenta)\b/gi;
-const correctionFiller = new Set(['it', 'was', 'that', 'actually', 'no', 'nah', 'meant', 'make', 'change', 'one', 'size', 'instead', 'sorry', 'oh', 'wait', 'oops', 'mine', 'just', 'only', 'mean', 'to', 'is']);
+const correctionFiller = new Set(['it', 'was', 'that', 'actually', 'no', 'nah', 'meant', 'make', 'change', 'one', 'size', 'instead', 'sorry', 'oh', 'wait', 'oops', 'mine', 'just', 'only', 'mean', 'to', 'is', 'they', 'were', 'those', 'my', 'bad', 'lol', 'all']);
 
 /**
  * "it was a small actually", "no, a large", "make it a medium": a correction that only changes the
@@ -151,8 +151,9 @@ export function parseSizeOnlyCorrection(message: string): string | null {
   // "oops, small not medium", "venti instead of grande": the size after "not" is the one being replaced.
   const replaced = new RegExp(`\\s+(?:not|instead of|rather than)\\s+(?:a |an |the )?(?:${sizeWordPattern.source})`, 'g');
   const named = said.replace(replaced, ' ').replace(/\s+/g, ' ').trim();
-  const text = named;
-  if (!/^(?:it was|that was|actually|no|nah|i meant|make it|make that|change it to|change that to|oh|wait|oops|sorry)\b/.test(text)) return null;
+  // "they were medium my bad": a sign-off after the size changes nothing.
+  const text = named.replace(/\s+(?:my bad|sorry|lol|oops)$/, '');
+  if (!/^(?:it was|that was|they were|those were|actually|no|nah|i meant|make it|make that|change it to|change that to|oh|wait|oops|sorry)\b/.test(text)) return null;
   const irItems = deterministicParse(text);
   if (irItems.length !== 1) return null;
   const size = irItems[0]!.size?.value;
@@ -212,7 +213,8 @@ const countWords: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, 
 /** Units where a bare count means servings, not this many units (28 g of bread, "make that 2" is 2 slices). Cups and spoons are counted as given. */
 const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|fl\.? ?oz|fluid ounces?|lbs?|pounds?|ml|milliliters?|l|liters?)$/i;
 
-export type CountCorrection = { count: number } | { factor: number } | { add: number; target?: string };
+/** `servings`: the count is of orders or packs as logged ("two of those" after a 6 piece), not single pieces. */
+export type CountCorrection = { count: number; servings?: true } | { factor: number } | { add: number; target?: string };
 
 // An extra serving is one addition. If it explicitly repeats the same
 // reviewed portion, that addition is worth the entire prior amount.
@@ -303,10 +305,11 @@ export function parseCountOnlyCorrection(message: string): CountCorrection | nul
   if (/^(?:i )?(?:ate|had|drank) (?:twice|double) (?:that|the) (?:amount|portion|much)$/.test(text)) return { factor: 2 };
   const fraction = fractionOnly(text);
   if (fraction) return { factor: fraction };
-  const match = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
+  const match = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total|orders?|packs?|boxes))?(?:\s+actually)?$/);
   if (!match) return null;
   const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
-  return value && value >= 1 && value <= 24 ? { count: value } : null;
+  if (!value || value < 1 || value > 24) return null;
+  return /\bof\s+(?:those|them|these)\b|\b(?:orders?|packs?|boxes)\b/.test(text) ? { count: value, servings: true } : { count: value };
 }
 
 function spokenItemCount(item: ParsedFoodItem) {
@@ -335,13 +338,30 @@ function respokenAtCount<T extends ParsedFoodItem>(item: T, count: number): Part
 }
 
 /** The logged item at the corrected count, from its own numbers (no new lookup). */
-export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correction: CountCorrection): T | null {
+const packWords: Record<string, number> = { four: 4, five: 5, six: 6, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20 };
+
+/** The order size the person named ("a 6 piece", "10 pc", "an 8 count"), or null. */
+function spokenPackSize(item: ParsedFoodItem, context = '') {
+  const text = [item.userTextSpan, item.original_user_text, context].filter(Boolean).join(' ').toLowerCase();
+  const match = text.match(/\b(\d{1,2}|four|five|six|eight|nine|ten|twelve|twenty)\s*-?\s*(?:piece|pc|pcs|count|ct)\b/);
+  if (!match) return null;
+  const size = /^\d/.test(match[1]!) ? Number(match[1]) : packWords[match[1]!] ?? null;
+  return size && size > 1 && size <= 50 ? size : null;
+}
+
+/** `context`: earlier words about this one item, for an order size its own text no longer carries. */
+export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correction: CountCorrection, context = ''): T | null {
   const unit = (item.unit ?? '').trim();
   const measured = weightOrVolumeUnits.test(unit);
   const userCountable = item.userUnit && !weightOrVolumeUnits.test(item.userUnit.trim()) && item.userQuantity && item.userQuantity > 0;
   // "3 12 oz beers" logged as 36 oz: the count lives in the person's words, not the unit.
   const spokenCount = measured && !userCountable ? spokenItemCount(item) : null;
   const currentCount = measured ? (userCountable ? item.userQuantity! : spokenCount ?? 1) : (item.quantity > 0 ? item.quantity : 1);
+  // "two of those" after "a 6 piece": two orders of six, not two pieces.
+  if ('count' in correction && correction.servings && !measured) {
+    const pack = spokenPackSize(item, context);
+    if (pack && pack === currentCount) correction = { count: correction.count * pack };
+  }
   if ('add' in correction && currentCount + correction.add > 100) return null;
   const factor = 'factor' in correction ? correction.factor
     : ('add' in correction ? currentCount + correction.add : correction.count) / currentCount;

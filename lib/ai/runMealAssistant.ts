@@ -78,7 +78,7 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
-import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { isCommonFoodWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, learnedFoodMatchKey, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -1243,6 +1243,42 @@ function isUntargetedWholeMealReplacement(message: string, operation: Normalized
   return /^(?:replace(?:\s+(?:it|that|this|meal|entry))?\s+(?:with|to)|change(?:\s+(?:it|that|this|meal|entry))?\s+to|switch(?:\s+(?:it|that|this|meal|entry))?\s+to)\b/.test(normalized);
 }
 
+const weightUnitGrams: Record<string, number> = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6 };
+
+/** Grams per unit when an edit moves an item to a different weight unit ("1 cup" -> "200 g"). */
+function changedWeightUnit(current: string | null | undefined, next: string | null | undefined) {
+  const to = weightUnitGrams[(next ?? '').trim().toLowerCase()];
+  const from = weightUnitGrams[(current ?? '').trim().toLowerCase()];
+  if (!to || (from && from === to)) return null;
+  return to;
+}
+
+/** Rescales an item to a stated weight from its source basis or its known weight. Null when the weight is unknown. */
+function rescaleItemToGrams(item: ParsedFoodItem, grams: number): ParsedFoodItem | null {
+  if (!(grams > 0)) return null;
+  const fromBasis = rescaleToEstimatedWeight(item, grams);
+  if (fromBasis) return fromBasis;
+  const currentGrams = itemGrams(item) ?? inferNormalizedGrams(item);
+  if (!currentGrams || currentGrams <= 0) return null;
+  const factor = grams / currentGrams;
+  return {
+    ...item,
+    quantity: Math.round(grams),
+    unit: 'g',
+    calories: roundNutrition(item.calories * factor),
+    protein: roundNutrition(item.protein * factor),
+    carbs: roundNutrition(item.carbs * factor),
+    fat: roundNutrition(item.fat * factor),
+    fiber: roundNutrition((item.fiber ?? 0) * factor),
+    sugar: roundNutrition((item.sugar ?? 0) * factor),
+    sodium: roundNutrition((item.sodium ?? 0) * factor),
+    normalizedGrams: Math.round(grams),
+    is_trusted: false,
+    confidence_label: item.confidence_label === 'Verified' || item.confidence_label === 'Matched' ? 'Estimated' : item.confidence_label,
+    notes: [item.notes, `Rescaled from about ${Math.round(currentGrams)} g to ${Math.round(grams)} g. Check the weight before saving.`].filter(Boolean).join(' '),
+  };
+}
+
 async function applyDecisionOperations(args: {
   operations: NormalizedMealAssistantOperation[];
   state: MealAssistantState;
@@ -1304,6 +1340,18 @@ async function applyDecisionOperations(args: {
       const nextQuantity = operation.items[0]?.quantity ?? targetItem?.quantity ?? null;
 
       if (targetItem && nextQuantity && nextQuantity > 0) {
+        // "200 grams" on 1 cup of rice is a new weight, not 200 cups. Rescale by weight, or skip when the weight is unknown.
+        const weightUnit = changedWeightUnit(targetItem.unit, operation.items[0]?.unit);
+        if (weightUnit) {
+          const rescaled = rescaleItemToGrams(targetItem, nextQuantity * weightUnit);
+          if (rescaled) {
+            nextItems[targetIndex] = rescaled;
+            summaryParts.push(`changed ${formatParsedItemLabel(rescaled)}`);
+            resolvedItems = [rescaled];
+            mutated = true;
+          }
+          continue;
+        }
         const updatedItem = scaleParsedItems([targetItem], nextQuantity)[0] ?? targetItem;
         nextItems[targetIndex] = {
           ...updatedItem,
@@ -5682,7 +5730,9 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   }
   const lastUserText = [...(input.conversationHistory ?? [])].reverse().find((entry) => entry.role === 'user' && entry.text.trim() !== input.message.trim())?.text ?? null;
   const targetItem = currentItems.length > 1 || loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
-  const updated = applyCountCorrection(targetItem, correction);
+  // With one food logged, the earlier messages are about it: "a 6 piece" then "two of those".
+  const itemContext = currentItems.length === 1 ? [state.currentMealText, previous, lastUserText].filter(Boolean).join(' ') : '';
+  const updated = applyCountCorrection(targetItem, correction, itemContext);
   if (!updated) return null;
   const nextItems = currentItems.map((item, position) => (position === index ? updated : item));
   const nextState: MealAssistantState = {
@@ -8361,7 +8411,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
       : quantityFactorForFallback(primaryItem);
   const { unmatched, ...nutrition } = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
 
-  return {
+  const estimate: ParsedFoodItem = {
     food_name: dimension ? titleCaseFoodLabel(rawLabel) : displayName,
     quantity,
     unit,
@@ -8382,6 +8432,126 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     used_ai_fallback: true,
     catalog_food_id: null,
     confidence: 0.55,
+  };
+  if (unmatched) placeholderEstimates.add(estimate);
+  return estimate;
+}
+
+/** Fallback rows whose numbers are a placeholder because no food category matched. */
+const placeholderEstimates = new WeakSet<ParsedFoodItem>();
+
+/** "corn dog" or "banana bread" names a kind of food, so a dish-sized estimate is honest. "lays" or "zorblax" does not. */
+function namesKnownFoodKind(name: string) {
+  return normalizeText(name).split(' ').some(word => word.length >= 3 && (isCommonFoodWord(word) || /^bars?$/.test(word)));
+}
+
+/** Tyler's rule: never log a food we can't identify. Ask what it is instead of inventing numbers. */
+function unknownFoodQuestion(name: string) {
+  return `I don't have nutrition for ${name.toLowerCase()} yet. What is it most like, or how many calories does the label say?`;
+}
+
+const statedCaloriesPattern = /^(?:(?:no|oh|wait|actually|oops|sorry|well)\s+)*(?:(?:the\s+)?([a-z][a-z ]*?)\s+(?:was|were|is|are|had)\s+|(?:it|that|they|those|this)\s*(?:s|was|were|is|are)?\s+|(?:it s|its|that s|thats)\s+)?(?:(?:about|around|roughly|like|only|actually|~)\s*)*(\d{1,4})\s*(?:k?cals?|calories|kcal)(?:\s+(?:total|in total|each|actually))?$/;
+
+/** "140 calories", "the eggs were 140 cal": set that food's calories and scale its macros. Ask when the food is unclear. */
+function buildStatedCaloriesEdit(input: MealAssistantRunInput, currentItems: ParsedFoodItem[]): MealAssistantResponse | null {
+  const text = input.message.toLowerCase().replace(/[^a-z0-9.~\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  // "about 400" on two KIND bars is not 400 bars. Ask what the number is.
+  const bare = text.match(/^(?:(?:about|around|roughly|like|maybe|~)\s*)*(\d{2,4})$/)?.[1];
+  if (bare && Number(bare) > 24) {
+    const question = `Is ${bare} the calories or the grams? Say "${bare} calories" or "${bare} grams" and I'll update it.`;
+    return buildDirectResponse({ intent: 'meal_review', assistantReply: question, nextState: input.state, message: input.message, activeQuestion: question });
+  }
+  const match = text.match(statedCaloriesPattern);
+  // The answer to "Which food was 140 calories?" names the food.
+  const asked = match ? null : input.state.activeQuestion?.match(/^Which food was (\d+) calories\?/)?.[1];
+  if (!match && !asked) return null;
+  const calories = Number(match ? match[2] : asked);
+  if (!(calories >= 1 && calories <= 5000)) return null;
+  const said = (match ? match[1] : text.replace(/^(?:the|it was the|it was|that was the)\s+/, ''))?.trim();
+  const named = said && !/^(?:it|that|they|those|this|which|what)$/.test(said) ? said : undefined;
+  if (asked && (!named || !findNamedServingTargets(named, currentItems).length)) return null;
+  const targets = named ? findNamedServingTargets(named, currentItems) : [];
+  const index = named ? (targets.length === 1 ? targets[0]!.index : -1) : currentItems.length === 1 ? 0 : -1;
+  if (index < 0) {
+    const question = `Which food was ${calories} calories? ${currentItems.map(item => item.food_name).join(', ')}?`;
+    const reply = buildDirectResponse({ intent: 'meal_review', assistantReply: question, nextState: input.state, message: input.message, activeQuestion: question });
+    return { ...reply, should_ask_clarification: true, clarification_question: question };
+  }
+  const item = currentItems[index]!;
+  const scale = item.calories > 0 ? calories / item.calories : 0;
+  const scaled = (value: number | null | undefined) => Math.round((value ?? 0) * scale * 10) / 10;
+  const updated: ParsedFoodItem = {
+    ...item,
+    calories,
+    protein: scaled(item.protein),
+    carbs: scaled(item.carbs),
+    fat: scaled(item.fat),
+    fiber: scaled(item.fiber),
+    sugar: scaled(item.sugar),
+    sodium: scaled(item.sodium),
+    notes: [item.notes, `You said ${calories} calories, so protein, carbs and fat were scaled to match. Check them against the label.`].filter(Boolean).join(' '),
+    is_trusted: false,
+    source_type: 'AI_ESTIMATE',
+    source_name: 'Your calories',
+    confidence_label: 'Estimated',
+    match_type: 'ai_estimate',
+    review_status: undefined,
+    catalog_food_id: null,
+  };
+  const nextItems = currentItems.map((entry, position) => (position === index ? updated : entry));
+  const baseState: MealAssistantState = {
+    ...input.state,
+    currentMealItems: nextItems,
+    currentMealText: buildMealTextFromItems(nextItems),
+    userCorrections: [...input.state.userCorrections, input.message],
+    confidenceScore: getConfidenceScore(nextItems),
+    pendingClarification: null,
+    pendingClarificationDetails: null,
+    lastAssistantQuestion: null,
+    activeQuestion: null,
+    saved: false,
+  };
+  const nextState = createReadyPendingMeal({ state: baseState, items: nextItems, rawText: baseState.currentMealText, replace: true });
+  return buildDirectResponse({
+    intent: 'correction',
+    assistantReply: `Set ${item.food_name} to ${calories} calories. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+    nextState,
+    message: input.message,
+  });
+}
+
+/** Reads "140 calories" or "about 300" as the answer to unknownFoodQuestion. Anything else falls through. */
+function statedCaloriesAnswer(question: string, message: string): ParsedFoodItem | null {
+  const name = (question.match(/^I don't have nutrition for (.+?) yet\. What is it most like/)
+    ?? question.match(/^I can log (.+?), but I need a little more detail/))?.[1];
+  if (!name || /\b(?:k?cals?|calories|kcal)\b|^\d+$/i.test(name)) return null;
+  const text = message.toLowerCase().replace(/[^a-z0-9.~\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  const match = text.match(/^(?:(?:it s|it was|its|about|around|roughly|maybe|like|~|the label says|label says|says)\s*)*(\d{1,4})\s*(?:k?cals?|calories|kcal)?(?:\s+(?:total|in total|for all of it|for the whole thing))?$/);
+  const calories = match ? Number(match[1]) : NaN;
+  if (!Number.isFinite(calories) || calories < 1 || calories > 3000) return null;
+  return {
+    food_name: titleCaseFoodLabel(name),
+    quantity: 1,
+    unit: 'serving',
+    calories,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    fiber: 0,
+    sugar: 0,
+    sodium: 0,
+    notes: `Calories you gave for the whole entry. I don't know its protein, carbs or fat, so those show as 0. Edit them if you have the label.`,
+    is_trusted: false,
+    source_type: 'AI_ESTIMATE',
+    source_name: 'Your calories',
+    confidence_label: 'Estimated',
+    match_type: 'ai_estimate',
+    matched_query: name,
+    original_user_text: `${name} (${calories} kcal)`,
+    provider_used: null,
+    used_ai_fallback: false,
+    catalog_food_id: null,
+    confidence: 0.6,
   };
 }
 
@@ -8432,6 +8602,10 @@ function buildReviewableFallbackFoodResponse(
   const fallbackEstimate = buildReviewableFallbackEstimate(input.message, fallbackItems);
   if (!fallbackEstimate) {
     return null;
+  }
+  // A placeholder is not an estimate of the named food: ask instead, unless a meal under review would be lost.
+  if (placeholderEstimates.has(fallbackEstimate) && !namesKnownFoodKind(fallbackEstimate.food_name) && !(input.state.currentMealItems.length && !input.state.saved)) {
+    return buildInitialClarificationResponse(input, unknownFoodQuestion(fallbackEstimate.food_name));
   }
 
   return buildDirectFoodEstimateResponse({
@@ -9653,6 +9827,25 @@ export async function runMealAssistant(
   if (invalidAmount) {
     return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, invalidAmount), workingInput, context);
   }
+
+  // "140 calories" answering "I don't have nutrition for X yet": log X with the calories the person gave.
+  const openQuestion = state.pendingClarification ?? (state.currentMealItems.length ? null : state.lastAssistantQuestion ?? state.lastAssistantReply);
+  const unknownFoodAnswer = openQuestion ? statedCaloriesAnswer(openQuestion, workingInput.message) : null;
+  if (unknownFoodAnswer) {
+    return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput,
+      state: { ...state, currentMealItems: [], saved: false },
+      items: [unknownFoodAnswer],
+      intent: 'new_food_item',
+      context,
+    }), workingInput, context);
+  }
+
+  // "140 calories" on a live meal is that food's calories, never a count of 140.
+  const calorieEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification
+    ? buildStatedCaloriesEdit(statefulWorkingInput, state.currentMealItems)
+    : null;
+  if (calorieEdit) return finalizeResponse(calorieEdit, workingInput, context);
 
   if (!state.pendingMeal && !state.pendingClarification && !state.editingMealId && !state.currentMealItems.length) {
     const text = rawInput.message;
