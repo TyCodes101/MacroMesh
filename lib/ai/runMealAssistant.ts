@@ -80,7 +80,7 @@ import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
-import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
+import { isCountableServingUnit, normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, learnedFoodMatchKey, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
@@ -1848,6 +1848,17 @@ function repairResolvedNutritionItem(item: MealAssistantItem, resolvedItem: Pars
   const userFacingUnit = normalizeQuantityUnit(item.unit);
   const resolvedUnit = normalizeQuantityUnit(resolvedItem.unit);
   const hasUserFacingServing = item.quantity > 0 && Boolean(userFacingUnit);
+
+  // The model may call two burgers "2 items". Preserve a matching count
+  // already scaled by the official catalog. Never infer a pack or weight.
+  if (/^items?$/.test(userFacingUnit ?? '') && item.quantity > 0 && resolvedItem.quantity === item.quantity
+      && resolvedItem.source_type === 'OFFICIAL_RESTAURANT' && resolvedItem.catalog_food_id
+      && isCountableServingUnit(resolvedUnit) && !item.modifiers?.length) {
+    const row = findCatalogFoodById(resolvedItem.catalog_food_id);
+    if (row?.active && row.servingQuantity === 1 && row.canonicalName === resolvedItem.food_name
+        && normalizeQuantityUnit(row.servingUnit) === resolvedUnit
+        && Math.abs(row.calories * item.quantity - resolvedItem.calories) < 0.01) return resolvedItem;
+  }
 
   if (hasUserFacingServing && (resolvedItem.quantity !== item.quantity || resolvedUnit !== userFacingUnit)) {
     const shouldUseGrilledChickenName = /\bgrilled chicken\b/.test(lookupNormalized) && /\bchicken breast\b/i.test(resolvedItem.food_name.trim());
