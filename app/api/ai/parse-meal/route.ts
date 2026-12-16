@@ -41,17 +41,19 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  if (request.headers.get('x-macromesh-ai-consent') === 'denied') {
-    return NextResponse.json({
-      code: 'AI_CONSENT_REQUIRED',
-      message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
-    });
-  }
-
+  const consentDenied = request.headers.get('x-macromesh-ai-consent') === 'denied';
   try {
     const body = await boundedJson(request, limits.assistantBody);
     capFoodMatchText(body);
     const { text, mealType, barcode, nutritionLabel, conversation } = requestSchema.parse(body);
+    // A barcode or label still works without AI consent, but only from structured sources: an unknown
+    // package must not fall through to an AI guess for someone who said no.
+    if (consentDenied && !barcode && !nutritionLabel) {
+      return NextResponse.json({
+        code: 'AI_CONSENT_REQUIRED',
+        message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
+      });
+    }
     const limited = await guardRoute(request, 'ai', 5);
     if (limited && !barcode && !nutritionLabel) return limited;
     const user = await getCurrentUserWithProfile();
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
       nutritionLabel,
       userPreferences: user?.profile?.aiPreferenceNotes ?? null,
       userHash: aiLogIdentity(user?.id),
-      allowAI: !limited,
+      allowAI: !limited && !consentDenied,
       conversation,
     });
     return NextResponse.json(parsed && 'items' in parsed && Array.isArray(parsed.items)
