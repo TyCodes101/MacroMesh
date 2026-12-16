@@ -569,3 +569,19 @@ it.each(["2 McDonald's cheeseburgers without onions", "2 McDonald's cheeseburger
     expect(classify).toHaveBeenCalled();
   },
 );
+
+it.each(['Blueberries, Fresh', 'Fresh Blueberries', 'Blueberries, Raw'])(
+  'binds an explicit weight to a reference when the model says %s and the resolver estimates', async name => {
+    const fruit = { ...item(name, 70, 'g', { grams:70, calories:40, protein:0.5, carbs:10.1, fat:0.2 }), modifiers:['fresh'] };
+    const estimate = createQaItem({ food_name:name, quantity:70, unit:'g', calories:40,
+      source_type:'AI_ESTIMATE' });
+    const [row] = await logWith('I finished 70g fresh blueberries', [fruit], { [name]:estimate });
+    expect(row).toMatchObject({ quantity:70, unit:'g', sourceId:'171711', calories:40, confidence_label:'Estimated' });
+  },
+);
+
+it('does not reuse the plain reference for a different preparation', async () => {
+  const fruit = { ...item('Blueberries, Fresh', 70, 'g', { grams:70, calories:40, protein:0.5, carbs:10, fat:0.2 }), modifiers:['must include: dried'] };
+  const [row] = await logWith('I finished 70g fresh blueberries', [fruit], {});
+  expect(row.sourceId).not.toBe('171711');
+});
