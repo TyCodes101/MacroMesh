@@ -2,6 +2,7 @@ import { checkLimit, day, fixedWindow, hour, memoryStore, minute, type CounterSt
 import { globalAiLimit, limits } from './config';
 import { clientIp, rateIdentity } from './identity';
 import { isReplayActive } from '@/lib/testing/replay-env';
+import { log } from '@/lib/observability/log';
 
 export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
 export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events' | 'menu';
@@ -9,6 +10,14 @@ export const MENU_SCAN_LIMITED = "You've scanned a lot of menus today. Try again
 const burst = memoryStore();
 const previews = memoryStore();
 const development = memoryStore();
+
+let budgetLoggedAt = Number.NEGATIVE_INFINITY;
+/** Once the app-wide daily AI budget is spent, every user sees AI_BUSY until midnight UTC. Tell Sentry, once an hour per instance. */
+function noteBudgetExhausted(now: number) {
+  if (now - budgetLoggedAt < hour) return;
+  budgetLoggedAt = now;
+  log.error('ai.daily_budget_exhausted', { route: 'rate-limit', budget: globalAiLimit() });
+}
 
 export function limitedResponse(retryAfterSeconds: number, error = 'Too many requests. Try again in a moment.') {
   return Response.json({ error, retryAfterSeconds }, {
@@ -62,7 +71,10 @@ export async function limitRequest(
   }
   const [ordinary, budget] = policy === 'ai' ? [rules.slice(0, -1), rules.at(-1)] : [rules, undefined];
   const blocked = (await Promise.all(ordinary.map(decide))).find((decision) => !decision.allowed)
-    ?? (budget ? await decide(budget) : null);
+    ?? (budget ? await decide(budget).then((decision) => {
+      if (!decision.allowed && !decision.unavailable) noteBudgetExhausted(now);
+      return decision;
+    }) : null);
   const message = policy === 'ai' ? AI_BUSY : policy === 'menu' ? MENU_SCAN_LIMITED : undefined;
   return blocked && !blocked.allowed ? limitedResponse(blocked.retryAfterSeconds, message) : null;
 }

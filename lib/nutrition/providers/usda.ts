@@ -8,6 +8,7 @@ import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
 import { slimUsdaFoods } from '@/lib/nutrition/providers/usdaSlim';
 import { isPlausibleUsdaRecord } from '@/lib/nutrition/providers/usdaPlausibility';
+import { noteUsdaResponse, usdaPaused } from '@/lib/nutrition/providers/usdaQuota';
 
 type UsdaFood = {
   fdcId?: number;
@@ -410,6 +411,8 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
+  // Over the hourly quota every call fails anyway; a miss here is never cached.
+  if (usdaPaused()) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -423,6 +426,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
       },
       cache: 'no-store',
     });
+    noteUsdaResponse(response);
 
     if (!response.ok) {
       return null;

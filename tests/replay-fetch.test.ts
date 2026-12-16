@@ -1,3 +1,4 @@
+import { limits } from '@/lib/rate-limit/config';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,10 +144,10 @@ describe('rate limits during a local replay sweep', () => {
     vi.stubEnv('MACROMESH_REPLAY', '1');
     vi.stubEnv('VERCEL', '');
     vi.stubEnv('VERCEL_ENV', '');
-    for (let i = 0; i < 30; i += 1) expect(await limitRequest(headers, 'guest')).toBeNull();
+    for (let i = 0; i < 2 * limits.guestHour; i += 1) expect(await limitRequest(headers, 'guest')).toBeNull();
     vi.stubEnv('VERCEL', '1');
     let blocked: Response | null = null;
-    for (let i = 0; i < 30 && !blocked; i += 1) blocked = await limitRequest(headers, 'guest');
+    for (let i = 0; i < 2 * limits.guestHour && !blocked; i += 1) blocked = await limitRequest(headers, 'guest');
     expect(blocked?.status).toBe(429);
   });
 });
