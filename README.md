@@ -1,10 +1,12 @@
 # MacroMesh
 
-**AI-assisted nutrition logging for web and iOS — designed around reviewable food data, not blind model guesses.**
+Describe a meal, check the portions and nutrition sources, then save it to your daily totals. The web app and SwiftUI client share a Next.js API backed by PostgreSQL.
 
-[Live web application](https://calorie-compass-chi.vercel.app/) · [Portfolio](https://tyler-portfolio-site.vercel.app/) · [Architecture](docs/architecture.md)
+[Open the web app](https://calorie-compass-chi.vercel.app/) · [Read the case study](https://tylercox.dev/work/macromesh) · [Architecture](docs/architecture.md)
 
-This independent software engineering project combines **Next.js, React, TypeScript, SwiftUI, PostgreSQL, Prisma, and the OpenAI API** to help users log meals conversationally, review proposed entries before saving, track history, and understand nutrition trends. The codebase includes the web application and native iOS client.
+## Try it
+
+Enter “two eggs and a slice of toast” in the meal logger. Review both foods and change the egg count to three. Check that the toast stays at one slice. You can leave the preview without saving or confirm it and check the updated totals on Today.
 
 ## Engineering highlights
 
