@@ -1298,3 +1298,21 @@ describe('runMealAssistant', () => {
   });
 
 });
+
+it.each(['item','items','oz'])('checks the model unit %s against an already scaled restaurant serving', async unit => {
+  const { findCatalogFoodById, scaleCatalogFood } = await import('@/lib/nutrition/catalog');
+  const row = scaleCatalogFood(findCatalogFoodById('mcdonalds_cheeseburger')!, 2, 'burger');
+  const resolveItemNutrition = vi.fn().mockResolvedValue(buildParsedMealResponse([row]));
+  const result = await runMealAssistant({
+    message:"this afternoon I ended up eating two McDonald's cheeseburgers", state:buildState(),
+  }, {
+    classify:vi.fn().mockResolvedValue(buildDecision({ should_lookup_nutrition:true, items:[
+      { name:'cheeseburger', brand:"McDonald's", quantity:2, unit, modifiers:[], action:'add' },
+    ] })),
+    resolveItemNutrition,
+  });
+  expect(resolveItemNutrition).toHaveBeenCalledOnce();
+  expect(result.meal.items[0]).toMatchObject({
+    quantity:2, unit:'burger', calories:600, confidence_label:unit === 'oz' ? 'Needs Review' : 'Verified',
+  });
+});

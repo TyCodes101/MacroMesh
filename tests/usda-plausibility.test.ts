@@ -42,3 +42,10 @@ describe('USDA per-100g plausibility', () => {
     expect(isPlausibleUsdaRecord(food)).toBe(false);
   });
 });
+
+it('keeps calorie energy distinct from kilojoules and missing nutrients', () => {
+  expect(isPlausibleUsdaRecord({ foodNutrients: [{ nutrientId:2047, unitName:'kJ', value:220 }] })).toBe(false);
+  expect(isPlausibleUsdaRecord({ foodNutrients: [{ nutrientNumber:'268', nutrientName:'Energy', value:220 }] })).toBe(false);
+  expect(isPlausibleUsdaRecord({ foodNutrients: [{ nutrientNumber:'208', unitName:'KCAL', value:0 }] })).toBe(true);
+  expect(isPlausibleUsdaRecord({ foodNutrients: [{ nutrientId:2047, unitName:'kcal' }] })).toBe(false);
+});
