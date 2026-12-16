@@ -40,3 +40,38 @@ From the last eight simulated-user runs (141 meals each, 4 at a time, real OpenA
 - Each request makes about 3 gpt-4.1-mini calls, and each call takes about 3 to 7 seconds (`openai.intent` timings in the logs) even though it returns only 35 to 200 tokens. The calls run one after another, so their latency adds up.
 - Cost isn't the issue: about $0.0012 per meal message.
 - Fixing it is food-pipeline work (`lib/ai/runMealAssistant.ts`), which this PR stays out of. Options worth measuring there: run independent calls in parallel, stream the reply, and check whether the structured-output schema or prompt size explains the per-call time.
+
+## Launch-rush check (2026-12-16)
+
+Production's Neon compute is capped at **0.25 CU** (about a quarter of one CPU, 1 GB RAM) on the Free plan, so this run squeezed the local Postgres to match: a cgroup with a 25% CPU quota and a 1 GB memory limit. Same seed (2,000 users, 600,000 meals), same script, one `next start` process on 4 cores, rate limits through the Postgres counter store.
+
+| Database | Concurrent users | Requests/s | Today p50 / p95 | Save p50 / p95 | Postgres throttled | Errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.25 CPU | 100 | 139 | 11 / 363 ms | 21 / 287 ms | 35% of periods | none |
+| 0.25 CPU | 200 | 192 | 269 / 580 ms | 397 / 996 ms | 97% of periods | none |
+| 0.25 CPU | 300 | 190 | 757 / 1,072 ms | 1,089 / 1,904 ms | saturated | none |
+| 1 CPU | 300 | 278 | 304 / 714 ms | 451 / 1,278 ms | no (Node is the limit) | none |
+
+- At prod's size the database, not the app, is the ceiling: about 190 requests a second, or roughly 150 to 200 people using the app at the same moment. Past that nothing fails, it just slows down.
+- Query time is tiny (pg_stat_statements: 38,000 statements took 1.5 s of execution in a 20 s run). The CPU goes to per-statement overhead, about 12 statements per request. Rate-limit upserts are 11% of statements.
+- On the Free plan the 0.25 CU cap should stay: a bigger cap burns the 100 CU-hours a month faster, and running out suspends the database until the 1st. On a paid plan, set autoscaling to 0.25 to 2 CU.
+
+### AI logging while OpenAI is overloaded
+
+`scripts/load/openai-overloaded-mock.mjs` makes every OpenAI call wait 1.5 s and answer 429, then `scripts/load/ai-burst.mjs` sends 200 meal messages at once from 200 guests on 200 IPs (no money spent).
+
+| | One message | 200 at once (p95) |
+| --- | --- | --- |
+| Before | 15.1 s | 18.1 s |
+| After | 1.9 s (first), 0.07 s while paused | 2.3 s |
+
+- Before, the main parser's OpenAI client kept the SDK's default two retries, and the SDK sleeps for `Retry-After` on a 429, so every message sat out the 12 s parser timeout before falling back.
+- Now that client has `maxRetries: 0` like the other six, and the fetch wrapper in `lib/observability/openai-usage.ts` pauses OpenAI calls on that instance for the `Retry-After` time (at most 30 s, 10 s if none) after a 429, or 5 minutes when the account is out of credit (`insufficient_quota`). Callers get the same 429 at once and take their existing no-AI path. Each pause logs `openai.rate_limited` or `openai.quota_exhausted` to Sentry.
+- All 200 still got a reviewable meal with the same items and labels as before the change.
+
+Reproduce:
+
+```bash
+OPENAI_API_KEY=sk-test-not-real NODE_OPTIONS="--import ./scripts/load/openai-overloaded-mock.mjs" npx next start -p 3457 &
+N=200 node scripts/load/ai-burst.mjs
+```

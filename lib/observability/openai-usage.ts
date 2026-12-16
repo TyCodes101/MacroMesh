@@ -100,14 +100,77 @@ function isOpenAICompletionUrl(input: RequestInfo | URL) {
 
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+function isOpenAIUrl(input: RequestInfo | URL) {
+  try {
+    return new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).hostname === 'api.openai.com';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Returns a `fetch` that behaves exactly like the original, and for successful non-streaming OpenAI completion
- * responses logs token counts and estimated cost in the background. It never reads request bodies (prompts),
- * never logs response content, and never delays or fails the caller.
+ * Pause after OpenAI says no. During a rush the account's per-minute limit (or its prepaid balance) runs out,
+ * and then every call fails. Without a pause each meal message still waits on several failing calls one after
+ * another before it falls back. With it, this instance answers those calls itself with the same 429 for a
+ * short while, so callers take their existing no-AI path at once, and OpenAI isn't hammered while it recovers.
+ */
+const RATE_LIMIT_PAUSE_DEFAULT_MS = 10_000;
+const RATE_LIMIT_PAUSE_MAX_MS = 30_000;
+const QUOTA_PAUSE_MS = 5 * 60_000;
+let pausedUntil = 0;
+let pauseReason: 'rate_limit_exceeded' | 'insufficient_quota' = 'rate_limit_exceeded';
+
+export function openAIPausedForMs(now = Date.now()) {
+  return Math.max(0, pausedUntil - now);
+}
+
+export function resetOpenAIPauseForTests() {
+  pausedUntil = 0;
+}
+
+function pausedResponse(now: number) {
+  const seconds = Math.max(1, Math.ceil(openAIPausedForMs(now) / 1000));
+  return new Response(JSON.stringify({ error: { message: 'Paused locally after OpenAI refused a request.', type: 'requests', code: pauseReason } }), {
+    status: 429,
+    headers: { 'content-type': 'application/json', 'retry-after': String(seconds), 'x-macromesh-openai-paused': '1' },
+  });
+}
+
+async function notePause(response: Response, now: number) {
+  let code = '';
+  try {
+    const body = await response.clone().json() as { error?: { code?: unknown; type?: unknown } };
+    code = String(body?.error?.code ?? body?.error?.type ?? '');
+  } catch {
+    // An unreadable 429 is still a 429.
+  }
+  const wasPaused = openAIPausedForMs(now) > 0;
+  if (code === 'insufficient_quota') {
+    pauseReason = 'insufficient_quota';
+    pausedUntil = now + QUOTA_PAUSE_MS;
+    if (!wasPaused) log.error('openai.quota_exhausted', { route: 'openai', pauseSeconds: QUOTA_PAUSE_MS / 1000 });
+    return;
+  }
+  const retryAfter = Number(response.headers.get('retry-after'));
+  const pauseMs = Number.isFinite(retryAfter) && retryAfter > 0
+    ? Math.min(retryAfter * 1000, RATE_LIMIT_PAUSE_MAX_MS)
+    : RATE_LIMIT_PAUSE_DEFAULT_MS;
+  pauseReason = 'rate_limit_exceeded';
+  pausedUntil = Math.max(pausedUntil, now + pauseMs);
+  if (!wasPaused) log.error('openai.rate_limited', { route: 'openai', pauseSeconds: Math.round(pauseMs / 1000) });
+}
+
+/**
+ * Returns a `fetch` that behaves like the original, except for the short pause after OpenAI answers 429 (above).
+ * For successful non-streaming OpenAI completion responses it logs token counts and estimated cost in the
+ * background. It never reads request bodies (prompts), never logs response content, and never delays the caller.
  */
 export function withOpenAIUsageTracking(original: FetchLike, getStore: () => CounterStore | null): FetchLike {
   const tracked: FetchLike = async (input, init) => {
+    const openai = isOpenAIUrl(input);
+    if (openai && openAIPausedForMs() > 0) return pausedResponse(Date.now());
     const response = await original(input, init);
+    if (openai && response.status === 429) await notePause(response, Date.now());
     if (!response.ok || !isOpenAICompletionUrl(input)) return response;
     if (!(response.headers.get('content-type') ?? '').includes('application/json')) return response;
 
