@@ -1,3 +1,4 @@
+import { readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
 import { parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
@@ -1752,6 +1753,26 @@ function buildCandyServingEstimate(item: MealAssistantItem, lookupText: string):
   }
 
   return null;
+}
+
+// A model may reorder a name ("Blueberries, Raw") and miss the provider.
+// Keep the exact original food and weight as evidence, never the model's
+// guessed grams or a neighboring item's amount.
+function statedWeightReference(message: string, item: MealAssistantItem) {
+  if (item.brand || item.modifiers.length) return null;
+  const requested = readWeight(item.quantity + ' ' + item.unit);
+  if (!requested) return null;
+  const key = (s: string) => s.toLowerCase().trim().replace(/,?\s+raw$/, '').replace(/^(fresh|raw) /, '');
+  const parts = message.split(/\s+(?:plus|alongside|and|with)\s+|[+;\n]/i);
+  const matches = parts.filter(span => {
+    const part = weighedFood(span);
+    return part && key(part.name) === key(item.name) && Math.abs(part.grams - requested.grams) < 0.01;
+  });
+  if (matches.length !== 1) return null;
+  const rows = weighedFoods(matches[0]);
+  const row = rows?.length === 1 ? rows[0] : null;
+  return row?.source_type === 'GENERIC_REFERENCE' && row.source_name?.startsWith('USDA FoodData Central SR Legacy ')
+    && row.confidence_label === 'Estimated' ? row : null;
 }
 
 function repairResolvedNutritionItem(item: MealAssistantItem, resolvedItem: ParsedFoodItem): ParsedFoodItem {
@@ -9132,6 +9153,11 @@ async function resolveAssistantItemsWithClarification(
       }
       resolved.push(...repairedItems);
     } else if (options.forceFoodItems || item.estimate) {
+      const local = statedWeightReference(message, removeInternalGuardrailModifiers(item));
+      if (local) {
+        resolved.push(local);
+        continue;
+      }
       const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
       if (second) {
         resolved.push(...second);
@@ -9683,6 +9709,15 @@ export async function runMealAssistant(
         const item = buildLearnedFoodItem({ name: usual[2], brand: null, quantity: food.quantity * parseCount(usual[1] ?? 'one'), unit: food.unit }, saved);
         if (item) return finalizeResponse(buildDirectFoodEstimateResponse({ input: statefulWorkingInput, state, items: [item], context }), workingInput, context);
       }
+    }
+    // A complete counted order has an authoritative serving already.
+    // Only exact official rows bypass classification. Keep customizations,
+    // mixed orders and historical menu estimates on the normal path.
+    const countedOrder = !mixedIntent.followUpMessage && exactMenuPortion(text);
+    if (countedOrder && countedOrder.source_type === 'OFFICIAL_RESTAURANT' && countedOrder.quantity > 1) {
+      return finalizeResponse(buildDirectFoodEstimateResponse({
+        input: statefulWorkingInput, state, items: [countedOrder], context, intent: 'new_food_item',
+      }), workingInput, context);
     }
     const labels = !mixedIntent.followUpMessage && weighedFoods(text, true);
     if (labels) return finalizeResponse(buildDirectFoodEstimateResponse({
