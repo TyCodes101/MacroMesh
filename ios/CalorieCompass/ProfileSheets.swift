@@ -512,7 +512,7 @@ struct RemindersEntrySheet: View {
 
 struct PrivacyAboutSheet: View {
     @AppStorage(AppErrorReporter.preferenceKey) private var shareDiagnostics = false
-    @AppStorage(Telemetry.preferenceKey) private var shareUsageStats = true
+    @AppStorage(Telemetry.preferenceKey) private var shareUsageStats = false
     let isGuest: Bool
 
     @Environment(\.dismiss) private var dismiss

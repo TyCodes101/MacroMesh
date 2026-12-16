@@ -14,7 +14,7 @@ import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoo
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { createHash } from 'node:crypto';
-import { applyMealContract, parseCountOnlyCorrection } from '@/lib/ai/mealContract';
+import { applyMealContract, parsePortionCorrection } from '@/lib/ai/mealContract';
 import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
@@ -107,8 +107,8 @@ async function handleTurn(request: Request) {
     const owner = user?.id && process.env.DATABASE_URL && (echo.supportsDrafts || echo.draftId) ? user.id : null;
     const stored = owner ? await readDraft(owner, echo).catch(() => null) : null;
     // Bind relative increments to the owner's original draft revision, including thin retries.
-    const countEdit = parseCountOnlyCorrection(message);
-    const countRequest = stored && echo.draftVersion && countEdit && 'add' in countEdit
+    const countEdit = parsePortionCorrection(message);
+    const countRequest = stored && echo.draftVersion && countEdit && ('add' in countEdit || 'factor' in countEdit)
       ? createHash('sha256').update(JSON.stringify([echo.draftVersion, message, echo.currentMealItems])).digest('hex') : undefined;
     if (stored && countRequest && stored.payload.countRequest === countRequest) {
       const restored = restoreDraft(echo, stored);
@@ -236,10 +236,10 @@ async function handleTurn(request: Request) {
       const choice = screenedResponse.food_choice;
       const index = items.findIndex(isUncertainIdentity);
       const amount = next.activeQuestion === 'Which food should I change?'
-        ? parseCountOnlyCorrection(next.previousUserMessage ?? message) : null;
+        ? parsePortionCorrection(next.previousUserMessage ?? message) : null;
       const question = amount ? {
         kind: 'count' as const, options: [], index: null,
-        phrase: 'add' in amount ? amount.add + ' more' : 'count' in amount ? 'make that ' + amount.count : amount.factor === 2 ? 'double it' : 'triple it',
+        phrase: 'add' in amount ? amount.add + ' more' : 'count' in amount ? 'make that ' + amount.count : amount.factor < 1 ? (next.previousUserMessage ?? message).slice(0, 240) : amount.factor === 2 ? 'double it' : 'triple it',
       } : choice ? {
         kind: 'choice' as const, phrase: choice.askedFor, options: choice.options, index: index < 0 ? null : index,
       } : next.pendingClarification ? {

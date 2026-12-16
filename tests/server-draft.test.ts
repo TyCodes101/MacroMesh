@@ -163,19 +163,24 @@ it('round trips source, portion, preparation and review metadata and invalidates
   expect(reconcileDraft(buildQaState({ currentMealItems: [{ ...food, quantity: 3 }] }), draft).payload.question).toBeNull();
   expect(reconcileDraft(buildQaState({ draftItemsEdited: true }), draft).payload.items).toEqual([]);
 });
-it('applies a relative count once across a stale draft retry', async () => {
+it.each([
+  ['I had a second one too', 3],
+  ['I had a second serving same size', 4],
+  ['split that evenly so half', 1],
+  ['halve it', 1],
+  ['i only ate half', 1],
+])('applies a relative count once across a stale draft retry for %s', async (message, expected) => {
   db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
   await send('2 eggs', { supportsDrafts: true });
   const { payload } = db.create.mock.calls[0][0].data;
   db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
   db.updateMany.mockResolvedValue({ count: 1 });
-  const message = 'I had a second one too';
   const result = await send(message, thin);
   expect(result.next_state.draftVersion).toBe(2);
-  expect(result.meal.items[0].quantity).toBe(3);
+  expect(result.meal.items[0].quantity).toBe(expected);
   db.findFirst.mockResolvedValueOnce({ ...thin, version: 2, payload: db.updateMany.mock.calls[0][0].data.payload });
   const retry = await send(message, thin);
-  expect(retry.meal.items[0].quantity).toBe(3);
+  expect(retry.meal.items[0].quantity).toBe(expected);
   expect(retry.next_state.draftVersion).toBe(2);
   expect(db.updateMany).toHaveBeenCalledTimes(1);
 });
@@ -197,3 +202,53 @@ it('asks before changing an ambiguous meal', async () => {
   expect(result.assistant_reply).toMatch(/burger.*fries/i);
   expect(result.next_state.currentMealItems).toHaveLength(2);
 });
+
+it.each([['a quarter', 1], ['three quarters', 3], ['half', 2]])(
+  'preserves %s while asking which draft item to change', async (fraction, expected) => {
+    db.create.mockResolvedValue({ draftId: 'opaque', version: 1 });
+    await send('4 eggs and toast', { supportsDrafts: true });
+    const { payload } = db.create.mock.calls[0][0].data;
+    db.findFirst.mockResolvedValueOnce({ ...thin, version: 1, payload });
+    db.updateMany.mockResolvedValue({ count: 1 });
+    const ask = await send('I only ate ' + fraction, thin);
+    expect(ask.next_state.activeQuestion).toBe('Which food should I change?');
+    db.findFirst.mockResolvedValueOnce({ ...thin, version: 2, payload: db.updateMany.mock.calls[0][0].data.payload });
+    const answer = await send('eggs', { ...thin, draftVersion: 2 });
+    expect(answer.meal.items.map((item: { quantity: number }) => item.quantity)).toEqual([expected, 1]);
+  },
+);
+
+it.each([
+  ["can you log one mcdonald's big breakfast", /big breakfast/i, 767],
+  ['my snack was 60 g of Quest cookies and cream protein bar', /cookies and cream/i, 180],
+  ['add 30g of Quest cookies and cream protein bar', /cookies and cream/i, 90],
+  ['lunch was 14 grams of Lay\'s sour cream and onion', /sour cream and onion/i, 80],
+] as const)('retains the complete product name for %s', async (text, flavor, calories) => {
+  const response = await send(text, {});
+  expect(response.meal.items).toHaveLength(1);
+  expect(response.meal.items[0].food_name).toMatch(flavor);
+  expect(response.meal.items[0].calories).toBe(calories);
+});
+
+it('keeps the scale reading with the product through review and consecutive corrections', async () => {
+  const start = await send('I had Nature Valley Protein Peanut Butter Dark Chocolate, 47g after work', {});
+  expect(start.meal.items).toHaveLength(1);
+  expect(start.meal.items[0]).toMatchObject({ quantity:47, unit:'g', calories:223.25 });
+  const edit = await send('I checked the scale, 42g', start.next_state);
+  const result = await send('actually 80 grams total', edit.next_state);
+  for (const [turn, quantity] of [[edit,42],[result,80]] as const) {
+    expect(turn.meal.items).toHaveLength(1);
+    expect(turn.meal.items[0]).toMatchObject({ quantity, sourceId:start.meal.items[0].sourceId });
+    expect(Math.abs(turn.meal.items[0].calories - 190 * quantity / 40)).toBeLessThanOrEqual(0.5);
+    expect(turn.next_state.currentMealItems).toEqual(turn.meal.items);
+    expect(turn.should_save_meal).toBeFalsy();
+  }
+});
+
+it.each(["i picked up 2 mcdonald's cheeseburger this afternoon", "I ordered two McDonald's cheeseburgers"])(
+  'preserves the count on %s', async message => {
+    const result = await send(message, {});
+    expect(result.meal.items).toHaveLength(1);
+    expect(result.meal.items[0]).toMatchObject({ quantity:2, calories:600, catalog_food_id:'mcdonalds_cheeseburger' });
+  },
+);

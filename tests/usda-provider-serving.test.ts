@@ -151,3 +151,23 @@ describe('USDA serving normalization', () => {
     expect(result?.items[0]?.review_status).not.toBe('required');
   });
 });
+
+it('uses the same Atwater energy for selection and scaling, ignoring kJ', async () => {
+  vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+  const fruit = {
+    fdcId: 1234567, description: 'Blueberries, raw', dataType: 'Foundation',
+    foodNutrients: [
+      { nutrientId:1062, nutrientName:'Energy', unitName:'kJ', value:240 },
+      { nutrientId:2047, nutrientName:'Energy (Atwater General Factors)', unitName:'KCAL', value:64 },
+      { nutrientId:2048, nutrientName:'Energy (Atwater Specific Factors)', unitName:'KCAL', value:57 },
+      { nutrientId:1005, unitName:'G', value:14 },
+    ],
+  };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ foods:[fruit] })));
+  const result = await usdaProvider.lookup({ text:'70g raw blueberries', mealType:'snack',
+    normalizedQuery: { rawText:'70g raw blueberries', normalizedText:'70g raw blueberries',
+      searchText:'blueberries raw', matchedQuery:'blueberries raw', quantity:70, quantityUnit:'g',
+      unitHint:'g', brandHint:null, requestedModifiers:[] },
+  });
+  expect(result?.items[0]).toMatchObject({ quantity:70, unit:'g', calories:39.9, carbs:9.8 });
+});

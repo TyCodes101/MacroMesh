@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { DATA_USE_PATH } from '@/lib/legal';
+import { DATA_USE_PATH, PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
+import { aiConsentHeader, readAiConsent, writeAiConsent } from '@/lib/ai-consent-client';
 import {
   useEffect,
   useMemo,
@@ -164,17 +165,51 @@ export function MealLoggerClient({
       userName,
     }),
   );
-  const [assistantMemory, setAssistantMemory] = useState<AssistantMemorySnapshot>(() => {
-    const localMemory = typeof window === 'undefined'
-      ? createEmptyAssistantMemory()
-      : parseAssistantMemory(window.localStorage.getItem(assistantMemoryStorageKey));
-
-    return mergeAssistantMemorySnapshots(localMemory, seedAssistantMemory);
+  // Private browsing may block the storage getter, reads or writes independently.
+  // Disable persistence for this page if we couldn't read the existing preferences.
+  const [preferences] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const storage = window.localStorage;
+      return {
+        storage,
+        memory: parseAssistantMemory(storage.getItem(assistantMemoryStorageKey)),
+        lists: loadQuickListsFromStorage(storage),
+      };
+    } catch {
+      return null;
+    }
   });
-  const [quickLists, setQuickLists] = useState(() =>
-    typeof window === 'undefined' ? defaultQuickListsState() : loadQuickListsFromStorage(window.localStorage),
+  const [assistantMemory, setAssistantMemory] = useState<AssistantMemorySnapshot>(() =>
+    mergeAssistantMemorySnapshots(preferences?.memory ?? createEmptyAssistantMemory(), seedAssistantMemory),
   );
+  const [quickLists, setQuickLists] = useState(() => preferences?.lists ?? defaultQuickListsState());
   const [templateDraftOpen, setTemplateDraftOpen] = useState(false);
+  const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  const pendingAiRef = useRef<(() => void) | null>(null);
+  const aiOffMessage = 'AI meal logging is off. Turn it on in Profile, or log with a barcode or nutrition label.';
+
+  /** Ask once before meal text first goes to OpenAI; true means hold this send. */
+  function holdForAiConsent(run: () => void) {
+    const consent = readAiConsent();
+    if (consent === 'granted') return false;
+    if (consent === 'denied') {
+      setError(aiOffMessage);
+      return true;
+    }
+    pendingAiRef.current = run;
+    setAiConsentOpen(true);
+    return true;
+  }
+
+  function answerAiConsent(choice: 'granted' | 'denied') {
+    writeAiConsent(choice);
+    setAiConsentOpen(false);
+    const pending = pendingAiRef.current;
+    pendingAiRef.current = null;
+    if (choice === 'granted') pending?.();
+    else setError(aiOffMessage);
+  }
   const [templateDraftName, setTemplateDraftName] = useState('');
   const [templateDraftError, setTemplateDraftError] = useState<string | null>(null);
   const [templateRenameDialog, setTemplateRenameDialog] = useState<{ templateId: string; name: string; error: string | null } | null>(null);
@@ -256,20 +291,21 @@ export function MealLoggerClient({
           : null;
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
+    try {
+      preferences?.storage.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
+    } catch {
+      // Keep the current conversation in memory when browser storage is full.
     }
-
-    window.localStorage.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
-  }, [assistantMemory]);
+  }, [assistantMemory, preferences]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
+    if (!preferences) return;
+    try {
+      saveQuickListsToStorage(preferences.storage, quickLists);
+    } catch {
+      // The lists remain usable in this session.
     }
-
-    saveQuickListsToStorage(window.localStorage, quickLists);
-  }, [quickLists]);
+  }, [quickLists, preferences]);
 
   useEffect(() => {
     if (!composerRef.current || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) {
@@ -843,6 +879,8 @@ export function MealLoggerClient({
       return;
     }
 
+    if (holdForAiConsent(() => void sendAssistantMessage(message, options))) return;
+
     const startedAt = Date.now();
     setTypingCopy(buildTypingCopy(trimmedMessage));
     setLoading(true);
@@ -861,7 +899,7 @@ export function MealLoggerClient({
     try {
       const response = await appFetch('/api/meal-assistant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...aiConsentHeader(readAiConsent()) },
         body: JSON.stringify({
           message: trimmedMessage,
           state: buildAssistantRequestState(),
@@ -907,6 +945,8 @@ export function MealLoggerClient({
       return;
     }
 
+    if (!isDirectPackageInput && holdForAiConsent(() => void parseMeal(options))) return;
+
     if (!isOnline) {
       setError('You appear to be offline. Reconnect to estimate this meal.');
       setErrorAction('parse');
@@ -939,7 +979,7 @@ export function MealLoggerClient({
     try {
       const response = await appFetch('/api/ai/parse-meal', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(isDirectPackageInput ? {} : aiConsentHeader(readAiConsent())) },
         body: JSON.stringify({
           text: fullText,
           mealType,
@@ -1750,6 +1790,34 @@ export function MealLoggerClient({
           </div>
         </div>
       </div>
+
+      <AppModal
+        open={aiConsentOpen}
+        title="Use AI to log meals?"
+        description="MacroMesh sends what you type, your current meal, recent meal names, your goals and today's totals to OpenAI to identify foods and portions."
+        onClose={() => answerAiConsent('denied')}
+        footer={
+          <>
+            <button type="button" onClick={() => answerAiConsent('denied')} className="app-button-secondary px-4 py-2 text-sm font-medium">
+              Not now
+            </button>
+            <button type="button" onClick={() => answerAiConsent('granted')} className="app-button-primary px-4 py-2 text-sm font-semibold">
+              Agree and continue
+            </button>
+          </>
+        }
+      >
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-700">
+          <li>OpenAI does not train on it and keeps it for up to 30 days to prevent abuse.</li>
+          <li>MacroMesh does not add your name, email, weight or Apple Health data. Anything you type is sent as written.</li>
+          <li>Estimates can be wrong. Review each food before you save.</li>
+          <li>Without AI you can still log with a barcode or nutrition label. Change this anytime in Profile.</li>
+        </ul>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          By agreeing you accept the <Link className="font-medium text-slate-900 underline underline-offset-2" href={TERMS_PATH}>Terms of Service</Link> and{' '}
+          <Link className="font-medium text-slate-900 underline underline-offset-2" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>.
+        </p>
+      </AppModal>
 
       <AppModal
         open={templateDraftOpen}

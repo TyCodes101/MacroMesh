@@ -317,7 +317,7 @@ struct FirstRunSetup: View {
                             Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
                             Link("Terms of Service", destination: AppConfig.termsURL)
                         } footer: {
-                            Text("Using MacroMesh means you agree to the terms. Usage stats are on by default. Turn them off in Profile → Privacy & About.")
+                            Text("Using MacroMesh means you agree to the terms. Usage stats stay off unless you turn them on in Profile → Privacy & About.")
                         }
                     case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
                     case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)

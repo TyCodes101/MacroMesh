@@ -1,5 +1,7 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import { weighedFood } from '@/lib/nutrition/weighedFood';
+import { snackLabel } from '@/lib/nutrition/catalog';
 import { parseCount } from '@/lib/nutrition/quantityText';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { sumNutrition } from '@/lib/nutrition';
@@ -28,7 +30,11 @@ export function applyFieldContractToItem<T extends ParsedFoodItem>(item: T, irIt
   const ir = irItemFor(item, irItems);
   if (!ir) return item;
   // The unit carries the size on restaurant rows ("McDonald's Fries", "medium order").
-  const result = checkFields(ir, { name: `${item.food_name} ${item.unit ?? ''}`.trim() }, { withIdentity: false });
+  // A fully named, weighed snack is different from "the 42 gram shake".
+  // Only disambiguate when the exact label and the weight both agree.
+  const portion = ir.nutrientLine && item.catalog_food_id && item.unit === 'g' ? weighedFood(ir.text) : null;
+  const weighedLabel = portion && portion.grams === item.quantity && snackLabel(portion.name)?.id === item.catalog_food_id;
+  const result = checkFields(weighedLabel ? { ...ir, nutrientLine: null } : ir, { name: `${item.food_name} ${item.unit ?? ''}`.trim() }, { withIdentity: false });
   const values = Object.values(result.verdicts);
   const note = (reason: string | null) => [item.notes, reason].filter(Boolean).join(' ');
   if (values.includes('conflict')) {
@@ -69,7 +75,7 @@ export function applyPackCount<T extends ParsedFoodItem>(item: T, irItems: MealI
     fiber: r1(item.fiber ?? 0),
     sugar: r1(item.sugar ?? 0),
     sodium: Math.round((item.sodium ?? 0) * factor),
-    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
+    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor * 100) / 100 : item.normalizedGrams,
     nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
     notes: [item.notes, `That record is a ${size}-piece pack, so ${count} pieces is ${Math.round((count / size) * 100) / 100} packs.`].filter(Boolean).join(' '),
   };
@@ -208,10 +214,22 @@ const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|fl\.? ?oz|fluid ounce
 
 export type CountCorrection = { count: number } | { factor: number } | { add: number; target?: string };
 
+// An extra serving is one addition. If it explicitly repeats the same
+// reviewed portion, that addition is worth the entire prior amount.
+export function parsePortionCorrection(message: string): CountCorrection | null {
+  const edit = parseCountOnlyCorrection(message);
+  if (edit && 'add' in edit && /serving same size[.!]?$/i.test(message.trim())) return { factor: 2 };
+  return edit;
+}
+
 function relativeCount(text: string): CountCorrection | null {
-  const phrase = text.replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
-    .replace(/ (?:too|as well|please)$/, '');
-  const match = phrase.match(/^(another|a second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);
+  if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { add: 1 };
+  if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
+      || /^(?:(?:no |actually )?(?:make it |ate )?)half(?: portion actually| only| that many)$/.test(text)) return { factor: 0.5 };
+  const phrase = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
+    .replace(/ (?:too|as well|please|same thing)$/, '');
+  if (/^second(?: one)?$/.test(text)) return null; // ordinal answer, not another serving
+  const match = phrase.match(/^(another|(?:a )?second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);
   if (!match) return null;
   const add = match[1].endsWith(' more') ? parseCount(match[1].split(' ')[0]) : 1;
   if (!(add >= 1 && add <= 24)) return null;
@@ -247,20 +265,45 @@ function fractionOnly(text: string): number | null {
   return fractionWords.find(([pattern]) => pattern.test(word === 'in half' ? 'in half' : word))?.[1] ?? null;
 }
 
+/** Sign-offs that carry no amount ("just two sorry", "second one too lol"). */
+const countChatter = / (?:lol|lmao|haha|sorry|my bad|pls|please|btw|oops|thx|thanks)$/;
+
+/**
+ * The same correction said the way people text it, rewritten to the forms below: "one more same
+ * thing", "same again", "plus another serving" and "i had a second serving same size" add one;
+ * "actually i got ten" and "just two" are totals; "half that many" and "shared equally with my
+ * brother" are halves. Anything that names a food is left alone.
+ */
+function tidyCountChatter(text: string) {
+  let out = text;
+  while (countChatter.test(out)) out = out.replace(countChatter, '');
+  out = out.replace(/^(?:ok|okay|oh|wait|and)\s+/, '');
+  if (/^(?:(?:i had |i ate |plus |and )?(?:one more|another|a second)(?: one| serving| order| of (?:the )?same| (?:of )?(?:the )?same(?: thing| size)?)*(?: same (?:thing|size))?(?: too| as well| again)?|second (?:one|serving|order)(?: same (?:thing|size))? (?:too|as well|again)|same (?:thing )?again|(?:the )?same thing again|one more of those)$/.test(out)) return 'another';
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*(?:i\s+)?got\s+(?=(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$)/, '$1i had ');
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*just\s+(?=(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$)/, '$1only ');
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*(?:i\s+)?(?:only\s+)?(?:ate|had)\s+half\s+only$/, '$1i only ate half');
+  out = out.replace(/\bhalf (?:that many|as many|that much|as much)$/, 'half');
+  out = out.replace(/^((?:no|nah|oh|wait|actually|oops|sorry)\s+)*(?:i\s+|we\s+)?(?:split|shared)(?:\s+(?:it|that))?\s+(?:equally|evenly|50 50)\s+with (?:my|a|one) [a-z]+$/, '$1split it in half');
+  return out;
+}
+
 /**
  * "make that 2", "i had 2 of those actually", "actually 3", "double it": a correction that only
  * changes how many of the item already logged. Null when the message names a food.
  */
 export function parseCountOnlyCorrection(message: string): CountCorrection | null {
-  const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  const text = tidyCountChatter(message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, ''));
   const relative = relativeCount(text);
   if (relative) return relative;
+  if (/^(?:same (?:thing )?again|(?:plus )?another serving)$/.test(text)) return { add: 1 };
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
+  if (/^(?:(?:i )?(?:ate |had |kept )?(?:only )?)?1\/2(?: of (?:it|that))?[.!]?$/i.test(message.trim())) return { factor: 0.5 };
+  if (/^(?:i )?(?:ate|had|drank) (?:twice|double) (?:that|the) (?:amount|portion|much)$/.test(text)) return { factor: 2 };
   const fraction = fractionOnly(text);
   if (fraction) return { factor: fraction };
-  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
+  const match = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|just|i meant|correction)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank|got)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
   if (!match) return null;
   const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
   return value && value >= 1 && value <= 24 ? { count: value } : null;
@@ -319,7 +362,8 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
     normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
     normalizedOunces: typeof item.normalizedOunces === 'number' ? Math.round(item.normalizedOunces * factor * 100) / 100 : item.normalizedOunces,
     nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
-    userQuantity: measured ? (userCountable ? nextCount : item.userQuantity) : nextCount,
+    userQuantity: measured && !userCountable ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
+    ...(measured && !userCountable ? { userUnit: unit } : {}),
     ...(spokenCount ? respokenAtCount(item, nextCount) : {}),
   };
 }

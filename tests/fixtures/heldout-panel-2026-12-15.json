@@ -1,0 +1,1547 @@
+[
+ {
+  "id": "H001",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "grabbed a mcchicken and a small fry",
+    "items": [
+     {
+      "re": "mcchicken",
+      "min": 320,
+      "max": 480,
+      "basis": "McChicken",
+      "source": "reference"
+     },
+     {
+      "re": "fr(y|ies)",
+      "min": 184,
+      "max": 276,
+      "basis": "small fries",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H002",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "chick fil a chicken sandwich for lunch",
+    "items": [
+     {
+      "re": "chick|sandwich",
+      "min": 336,
+      "max": 504,
+      "basis": "Chick-fil-A Chicken Sandwich",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H003",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "two crunchy tacos from taco bell",
+    "items": [
+     {
+      "re": "taco",
+      "min": 272,
+      "max": 408,
+      "basis": "2 crunchy tacos",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H004",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "large mcdonalds fries",
+    "items": [
+     {
+      "re": "fr(y|ies)",
+      "min": 384,
+      "max": 576,
+      "basis": "large fries",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H005",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "10 piece chicken mcnuggets",
+    "items": [
+     {
+      "re": "nugget",
+      "min": 328,
+      "max": 492,
+      "basis": "10 pc McNuggets",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H006",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "wendys baconator",
+    "items": [
+     {
+      "re": "baconator",
+      "min": 760,
+      "max": 1140,
+      "basis": "Baconator",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H007",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "whopper jr from burger king",
+    "items": [
+     {
+      "re": "whopper",
+      "min": 264,
+      "max": 396,
+      "basis": "Whopper Jr",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H008",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "6 inch subway turkey on wheat",
+    "items": [
+     {
+      "re": "turkey|sub",
+      "min": 200,
+      "max": 340,
+      "basis": "6in turkey",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H009",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "egg mcmuffin this morning",
+    "items": [
+     {
+      "re": "mcmuffin",
+      "min": 248,
+      "max": 372,
+      "basis": "Egg McMuffin",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H010",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "crunchwrap supreme from taco bell",
+    "items": [
+     {
+      "re": "crunchwrap",
+      "min": 424,
+      "max": 636,
+      "basis": "Crunchwrap Supreme",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H011",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "grande caramel frappuccino starbucks",
+    "items": [
+     {
+      "re": "frapp",
+      "min": 304,
+      "max": 456,
+      "basis": "grande caramel frappuccino",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H012",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "something off the dollar menu at mcdonalds",
+    "items": [
+     {
+      "re": "burger|chicken|mc",
+      "min": 150,
+      "max": 600,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H013",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "a sub from subway cant remember which",
+    "items": [
+     {
+      "re": "sub",
+      "min": 250,
+      "max": 700,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H014",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "some chicken from kfc",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 150,
+      "max": 800,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H015",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "had a 6 piece mcnuggets",
+    "items": [
+     {
+      "re": "nugget",
+      "min": 200,
+      "max": 300,
+      "basis": "6 pc McNuggets",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "actually it was two of those",
+    "items": [
+     {
+      "re": "nugget",
+      "min": 400,
+      "max": 600,
+      "basis": "12 pc McNuggets",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H016",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "medium fries from wendys",
+    "items": [
+     {
+      "re": "fr(y|ies)",
+      "min": 280,
+      "max": 420,
+      "basis": "medium fries",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "make it a large",
+    "items": [
+     {
+      "re": "fr(y|ies)",
+      "min": 376,
+      "max": 564,
+      "basis": "large fries",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H017",
+  "group": "home",
+  "turns": [
+   {
+    "text": "2 scrambled eggs and a slice of whole wheat toast",
+    "items": [
+     {
+      "re": "egg",
+      "min": 140,
+      "max": 230,
+      "basis": "2 scrambled eggs",
+      "source": "reference"
+     },
+     {
+      "re": "toast|bread",
+      "min": 60,
+      "max": 110,
+      "basis": "1 slice ww",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H018",
+  "group": "home",
+  "turns": [
+   {
+    "text": "bowl of oatmeal with a banana",
+    "items": [
+     {
+      "re": "oat",
+      "min": 120,
+      "max": 320,
+      "basis": "1 cup oatmeal",
+      "source": "reference"
+     },
+     {
+      "re": "banana",
+      "min": 84,
+      "max": 126,
+      "basis": "medium banana",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H019",
+  "group": "home",
+  "turns": [
+   {
+    "text": "a cup of white rice and 5 oz grilled chicken breast",
+    "items": [
+     {
+      "re": "rice",
+      "min": 164,
+      "max": 246,
+      "basis": "1 cup rice",
+      "source": "reference"
+     },
+     {
+      "re": "chicken",
+      "min": 187,
+      "max": 281,
+      "basis": "5 oz chicken",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H020",
+  "group": "home",
+  "turns": [
+   {
+    "text": "1 cup cooked spaghetti with half a cup of marinara",
+    "items": [
+     {
+      "re": "spaghetti|pasta",
+      "min": 177,
+      "max": 265,
+      "basis": "1 cup pasta",
+      "source": "reference"
+     },
+     {
+      "re": "marinara|sauce",
+      "min": 45,
+      "max": 100,
+      "basis": "1/2 cup marinara",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H021",
+  "group": "home",
+  "turns": [
+   {
+    "text": "an apple and 2 tbsp peanut butter",
+    "items": [
+     {
+      "re": "apple",
+      "min": 76,
+      "max": 114,
+      "basis": "medium apple",
+      "source": "reference"
+     },
+     {
+      "re": "peanut",
+      "min": 150,
+      "max": 226,
+      "basis": "2 tbsp PB",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H022",
+  "group": "home",
+  "turns": [
+   {
+    "text": "made a salad with lettuce tomato and ranch not sure how much",
+    "items": [
+     {
+      "re": "ranch|salad",
+      "min": 50,
+      "max": 400,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H023",
+  "group": "home",
+  "turns": [
+   {
+    "text": "some pasta for dinner",
+    "items": [
+     {
+      "re": "pasta",
+      "min": 200,
+      "max": 800,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H024",
+  "group": "home",
+  "turns": [
+   {
+    "text": "a glass of 2% milk",
+    "items": [
+     {
+      "re": "milk",
+      "min": 98,
+      "max": 146,
+      "basis": "1 cup 2% milk",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H025",
+  "group": "home",
+  "turns": [
+   {
+    "text": "150g baked salmon",
+    "items": [
+     {
+      "re": "salmon",
+      "min": 240,
+      "max": 380,
+      "basis": "150 g cooked salmon",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H026",
+  "group": "home",
+  "turns": [
+   {
+    "text": "half an avocado",
+    "items": [
+     {
+      "re": "avocado",
+      "min": 90,
+      "max": 145,
+      "basis": "1/2 avocado",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H027",
+  "group": "home",
+  "turns": [
+   {
+    "text": "3 oz sirloin steak",
+    "items": [
+     {
+      "re": "steak|sirloin",
+      "min": 140,
+      "max": 260,
+      "basis": "3 oz sirloin",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H028",
+  "group": "home",
+  "turns": [
+   {
+    "text": "a handful of almonds",
+    "items": [
+     {
+      "re": "almond",
+      "min": 120,
+      "max": 210,
+      "basis": "1 oz almonds",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H029",
+  "group": "home",
+  "turns": [
+   {
+    "text": "bowl of cereal with milk",
+    "items": [
+     {
+      "re": "cereal",
+      "min": 120,
+      "max": 450,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H030",
+  "group": "home",
+  "turns": [
+   {
+    "text": "toast with butter",
+    "items": [
+     {
+      "re": "toast|bread",
+      "min": 60,
+      "max": 140,
+      "basis": "1 slice",
+      "source": "reference"
+     },
+     {
+      "re": "butter",
+      "min": 30,
+      "max": 110,
+      "basis": "1 pat-1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H031",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "2 fried eggs",
+    "items": [
+     {
+      "re": "egg",
+      "min": 144,
+      "max": 216,
+      "basis": "2 fried eggs",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "make that 3",
+    "items": [
+     {
+      "re": "egg",
+      "min": 216,
+      "max": 324,
+      "basis": "3 fried eggs",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H032",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "1 cup of white rice",
+    "items": [
+     {
+      "re": "rice",
+      "min": 164,
+      "max": 246,
+      "basis": "1 cup rice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "actually half a cup",
+    "items": [
+     {
+      "re": "rice",
+      "min": 82,
+      "max": 124,
+      "basis": "1/2 cup rice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H033",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "200g plain greek yogurt",
+    "items": [
+     {
+      "re": "yogurt",
+      "min": 94,
+      "max": 200,
+      "basis": "200 g nonfat greek",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "oh and 50g granola",
+    "items": [
+     {
+      "re": "yogurt",
+      "min": 94,
+      "max": 200,
+      "basis": "200 g nonfat greek",
+      "source": "reference"
+     },
+     {
+      "re": "granola",
+      "min": 190,
+      "max": 260,
+      "basis": "50 g granola",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H034",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "a banana",
+    "items": [
+     {
+      "re": "banana",
+      "min": 84,
+      "max": 126,
+      "basis": "medium banana",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "another one",
+    "items": [
+     {
+      "re": "banana",
+      "min": 168,
+      "max": 252,
+      "basis": "2 bananas",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H035",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "4 oz chicken breast",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 150,
+      "max": 224,
+      "basis": "4 oz chicken",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "change it to 6 oz",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 225,
+      "max": 337,
+      "basis": "6 oz chicken",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H036",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "two slices of bacon",
+    "items": [
+     {
+      "re": "bacon",
+      "min": 60,
+      "max": 110,
+      "basis": "2 slices bacon",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "and 2 eggs",
+    "items": [
+     {
+      "re": "bacon",
+      "min": 60,
+      "max": 110,
+      "basis": "2 slices bacon",
+      "source": "reference"
+     },
+     {
+      "re": "egg",
+      "min": 120,
+      "max": 190,
+      "basis": "2 eggs",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H037",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "12 oz can of coke",
+    "items": [
+     {
+      "re": "coke|cola",
+      "min": 112,
+      "max": 168,
+      "basis": "12 oz coke",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "had two actually",
+    "items": [
+     {
+      "re": "coke|cola",
+      "min": 224,
+      "max": 336,
+      "basis": "2 cans coke",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H038",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "100g cooked chicken breast",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 132,
+      "max": 198,
+      "basis": "100 g chicken",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "make it 150 grams",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 198,
+      "max": 298,
+      "basis": "150 g chicken",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H039",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "3 hard boiled eggs",
+    "items": [
+     {
+      "re": "egg",
+      "min": 180,
+      "max": 280,
+      "basis": "3 boiled eggs",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "i only ate two",
+    "items": [
+     {
+      "re": "egg",
+      "min": 120,
+      "max": 190,
+      "basis": "2 boiled eggs",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H040",
+  "group": "edits",
+  "turns": [
+   {
+    "text": "a slice of cheese pizza",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 220,
+      "max": 360,
+      "basis": "1 slice cheese pizza",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "one more slice",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 440,
+      "max": 720,
+      "basis": "2 slices",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H041",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "a small bag of lays classic",
+    "items": [
+     {
+      "re": "lay|chip",
+      "min": 128,
+      "max": 250,
+      "basis": "1 oz bag",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H042",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "kind bar dark chocolate nuts and sea salt",
+    "items": [
+     {
+      "re": "kind",
+      "min": 152,
+      "max": 228,
+      "basis": "KIND DCNSS",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H043",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "a can of red bull",
+    "items": [
+     {
+      "re": "red bull",
+      "min": 88,
+      "max": 132,
+      "basis": "8.4 oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H044",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "two oreos",
+    "items": [
+     {
+      "re": "oreo",
+      "min": 85,
+      "max": 127,
+      "basis": "2 cookies",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H045",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "a snickers bar",
+    "items": [
+     {
+      "re": "snickers",
+      "min": 200,
+      "max": 300,
+      "basis": "full size",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H046",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "clif bar chocolate chip",
+    "items": [
+     {
+      "re": "clif",
+      "min": 200,
+      "max": 300,
+      "basis": "Clif choc chip",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H047",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "a protein shake",
+    "items": [
+     {
+      "re": "shake|protein",
+      "min": 100,
+      "max": 400,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H048",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "a pack of reeses cups",
+    "items": [
+     {
+      "re": "rees",
+      "min": 168,
+      "max": 252,
+      "basis": "2 cups",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H049",
+  "group": "packaged",
+  "turns": [
+   {
+    "text": "some chips",
+    "items": [
+     {
+      "re": "chip",
+      "min": 100,
+      "max": 400,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H050",
+  "group": "single",
+  "turns": [
+   {
+    "text": "50 grams of dried mango",
+    "items": [
+     {
+      "re": "mango",
+      "min": 128,
+      "max": 192,
+      "basis": "50 g dried mango",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "needs review"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H051",
+  "group": "single",
+  "turns": [
+   {
+    "text": "100g cooked lentils",
+    "items": [
+     {
+      "re": "lentil",
+      "min": 93,
+      "max": 139,
+      "basis": "100 g lentils",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H052",
+  "group": "single",
+  "turns": [
+   {
+    "text": "30g cheddar cheese",
+    "items": [
+     {
+      "re": "cheddar|cheese",
+      "min": 97,
+      "max": 145,
+      "basis": "30 g cheddar",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H053",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a tablespoon of olive oil",
+    "items": [
+     {
+      "re": "olive",
+      "min": 95,
+      "max": 143,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H054",
+  "group": "single",
+  "turns": [
+   {
+    "text": "200 ml orange juice",
+    "items": [
+     {
+      "re": "orange",
+      "min": 72,
+      "max": 108,
+      "basis": "200 ml OJ",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H055",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 medium baked sweet potato",
+    "items": [
+     {
+      "re": "sweet potato",
+      "min": 82,
+      "max": 124,
+      "basis": "medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H056",
+  "group": "single",
+  "turns": [
+   {
+    "text": "25g chia seeds",
+    "items": [
+     {
+      "re": "chia",
+      "min": 98,
+      "max": 146,
+      "basis": "25 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "needs review",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H057",
+  "group": "single",
+  "turns": [
+   {
+    "text": "80 grams firm tofu",
+    "items": [
+     {
+      "re": "tofu",
+      "min": 55,
+      "max": 140,
+      "basis": "80 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "needs review",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H058",
+  "group": "single",
+  "turns": [
+   {
+    "text": "60g carrots",
+    "items": [
+     {
+      "re": "carrot",
+      "min": 20,
+      "max": 30,
+      "basis": "60 g carrots",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H059",
+  "group": "single",
+  "turns": [
+   {
+    "text": "40 grams of cashews",
+    "items": [
+     {
+      "re": "cashew",
+      "min": 177,
+      "max": 265,
+      "basis": "40 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ }
+]

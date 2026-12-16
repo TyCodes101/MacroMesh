@@ -156,6 +156,9 @@ final class UsageEventTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "usage-tests-\(UUID())")!
         let telemetry = Telemetry(defaults: defaults, send: { _ in true })
         telemetry.record(.setupStarted)
+        XCTAssertTrue(telemetry.queue.entries.isEmpty, "Usage stats are opt-in")
+        telemetry.setEnabled(true)
+        telemetry.record(.setupStarted)
         XCTAssertEqual(telemetry.queue.entries.count, 1)
         XCTAssertNotNil(defaults.string(forKey: Telemetry.installKey))
         telemetry.setEnabled(false)

@@ -156,9 +156,9 @@ describe('meal assistant follow-ups', () => {
   it('never keeps the old size Verified', async () => {
     const fries = item({ food_name: "McDonald's medium fries", unit: 'medium order', calories: 320, source_type: 'OFFICIAL_RESTAURANT', match_type: 'exact_restaurant', confidence_label: 'Verified' });
     const response = await reply('make it a large', [fries], {});
-    // The chain's own large row replaces the medium one; the medium numbers never stay Verified.
+    // The catalog documents medium only. A large serving uses estimated nutrition.
     expect([response.meal.items[0]?.food_name, response.meal.items[0]?.calories, response.meal.items[0]?.confidence_label])
-      .toEqual(["McDonald's large fries", 480, 'Verified']);
+      .toEqual(["McDonald's large fries", 480, 'Estimated']);
   });
 
   it('flags a chain item when its new size has no menu row', async () => {

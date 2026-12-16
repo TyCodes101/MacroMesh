@@ -1,4 +1,5 @@
-import { dishWords } from './foodVocabulary';
+import { dishWords, isFoodNoun } from './foodVocabulary';
+import { mealDescription } from '../weighedFood';
 import catalogData from '@/data/nutrition-catalog.json';
 import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
@@ -164,7 +165,26 @@ export function restaurantItemMiss(recordName: string, said: string, catalogId?:
   if (!all.length) return false;
   const head = lead.at(-1);
   if (head && namedInSaid(head, saidCompact, saidWords)) return false;
+  // A flavor or style word alone ("caramel") can't name the item when the person named another
+  // product noun: a "caramel frappuccino" is not the Caramel Macchiato.
+  if (head && !weakWords.has(head) && otherProductNoun(saidWords, all)) return true;
   return !all.some((word) => !weakWords.has(word) && namedInSaid(word, saidCompact, saidWords));
+}
+
+/** Words that only say when, where or how it went, never which item. */
+const chatter = new Set(['today', 'yesterday', 'tonight', 'earlier', 'lunch', 'dinner', 'breakfast', 'brunch', 'snack', 'lol', 'lmao', 'pls', 'please',
+  'btw', 'rn', 'drive', 'thru', 'through', 'way', 'home', 'work', 'school', 'class', 'mall', 'quick', 'real', 'morning', 'night', 'noon', 'after', 'before',
+  'off', 'out', 'myself', 'grabbed', 'ate', 'had', 'got', 'get', 'from', 'at', 'for', 'to', 'my', 'i', 'it', 'just', 'some', 'this', 'that', 'the', 'was']);
+
+/** Words inside chain names ("taco" in Taco Bell, "burger" in Burger King): a misspelled chain leaves them behind. */
+const chainWords = new Set(restaurantPhrases.flatMap((phrase) => phrase.split(' ')));
+
+/** A word the person said that is a food noun of its own (not the record's, not filler or chatter). */
+function otherProductNoun(saidWords: string[], recordWords: string[]) {
+  const record = new Set(recordWords.flatMap(forms));
+  return saidWords.some((word) => word.length >= 4 && !fillerWords.has(word) && !weakWords.has(word) && !chatter.has(word)
+    && !notModifiers.has(word) && !neutralModifiers.has(word) && readCount(word) === null && !chainWords.has(word)
+    && !forms(word).some((form) => record.has(form)) && isFoodNoun(word) && !dishWords(` ${word} `).length);
 }
 
 function readCount(token: string) {
@@ -330,6 +350,9 @@ export function variantMiss(recordName: string, said: string, catalogId?: string
   return false;
 }
 
+/** Words after a menu item's name that make it another item on the same menu. */
+const variantSuffixes = new Set(['jr', 'junior', 'mini', 'minis', 'xl', 'king', 'deluxe', 'melt', 'stacker', 'bites', 'snack']);
+
 export function modifierMiss(recordName: string, said: string, catalogId?: string | null): boolean {
   const { all, lead } = itemWords(recordName);
   const head = lead.at(-1);
@@ -337,10 +360,13 @@ export function modifierMiss(recordName: string, said: string, catalogId?: strin
   const aliases = (catalogId ? catalogAliases.get(`id:${catalogId}`) : undefined) ?? catalogAliases.get(`name:${normalizeBrandText(recordName).trim()}`) ?? [];
   const recordForms = new Set([...all, ...normalizeBrandText(recordName).trim().split(' '), ...aliases.flatMap((alias) => alias.split(' '))].flatMap(forms));
   const part = partsNaming(recordName, said, catalogId)[0];
-  if (!part || aliasNamed(recordName, catalogId, part)) return false;
+  if (!part) return false;
   const words = stripBrands(part).trim().split(' ').filter(Boolean);
   const at = words.findIndex((word) => forms(head).includes(singular(word)) || forms(word).includes(singular(head)));
-  if (at <= 0) return false;
+  // A version word after the item ("whopper jr", "big mac minis") names a different menu item, even when an alias names the base item.
+  const after = at >= 0 ? words[at + 1] : undefined;
+  if (after && variantSuffixes.has(after) && !recordForms.has(after) && !(after === 'junior' && recordForms.has('jr')) && !(after === 'jr' && recordForms.has('junior'))) return true;
+  if (at <= 0 || aliasNamed(recordName, catalogId, part)) return false;
   const before: string[] = [];
   for (let index = at - 1; index >= 0; index -= 1) {
     const word = words[index]!;
@@ -372,7 +398,7 @@ export function statedCountMiss(recordName: string, quantity: number | null | un
   const parts = partsNaming(recordName, message, catalogId);
   if (parts.length !== 1) return false;
   const part = parts[0]!.replace(/^\s+/, '').replace(/^(?:for |at )?(?:breakfast|lunch|dinner|brunch|snack)\s+(?:was |is |i had |i ate )?/, '');
-  const match = part.match(leadingCount);
+  const match = mealDescription(part).match(leadingCount);
   const word = match?.[1];
   const stated = !word ? 1 : /^an?$/.test(word) ? 1 : /couple/.test(word) ? 2 : /^half/.test(word) ? 0.5 : readCount(word) ?? Number(word);
   const pieceCount = Boolean(match?.[2]);

@@ -10,27 +10,39 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 type UsdaNutrient = { nutrientId?: number | string; nutrientName?: string; nutrientNumber?: string; unitName?: string; value?: number };
 type UsdaRecord = { dataType?: string; foodNutrients?: UsdaNutrient[] };
 
-function nutrientValue(food: UsdaRecord, names: string[], ids: string[]) {
-  const entry = food.foodNutrients?.find((nutrient) => (
-    names.includes(nutrient.nutrientName ?? '') || ids.includes(String(nutrient.nutrientId ?? ''))
-  ) && (nutrient.nutrientName !== 'Energy' || !nutrient.unitName || /^kcal$/i.test(nutrient.unitName)));
-  const value = Number(entry?.value);
-  return entry && Number.isFinite(value) ? value : null;
+// Search, validation and serving conversion must read the same per-100g
+// values. FDC uses both current IDs and legacy nutrient numbers.
+export function nutrientValue(food: UsdaRecord, names: string[], ids: string[], legacy: string[] = []) {
+  const energy = names[0]?.startsWith('Energy');
+  const entry = food.foodNutrients?.find(nutrient => {
+    if (nutrient.value == null || !Number.isFinite(Number(nutrient.value))) return false;
+    if (energy && (nutrient.unitName && !/^kcal$/i.test(nutrient.unitName)
+        || String(nutrient.nutrientId) === '1062' || nutrient.nutrientNumber === '268')) return false;
+    return names.includes(nutrient.nutrientName ?? '') || ids.includes(String(nutrient.nutrientId))
+      || ids.includes(String(nutrient.nutrientNumber)) || legacy.includes(String(nutrient.nutrientNumber));
+  });
+  return entry ? Number(entry.value) : null;
 }
 
-function energyKcal(food: UsdaRecord) {
-  return nutrientValue(food, ['Energy'], ['1008'])
-    ?? nutrientValue(food, ['Energy (Atwater Specific Factors)'], ['2048'])
-    ?? nutrientValue(food, ['Energy (Atwater General Factors)'], ['2047']);
+export function energyKcal(food: UsdaRecord) {
+  return nutrientValue(food, ['Energy'], ['1008'], ['208'])
+    ?? nutrientValue(food, ['Energy (Atwater Specific Factors)'], ['2048'], ['958'])
+    ?? nutrientValue(food, ['Energy (Atwater General Factors)'], ['2047'], ['957']);
+}
+
+export function usdaMacros(food: UsdaRecord) {
+  return {
+    protein: nutrientValue(food, ['Protein'], ['1003'], ['203']) ?? 0,
+    carbs: nutrientValue(food, ['Carbohydrate, by difference'], ['1005'], ['205']) ?? 0,
+    fat: nutrientValue(food, ['Total lipid (fat)'], ['1004'], ['204']) ?? 0,
+    fiber: nutrientValue(food, ['Fiber, total dietary'], ['1079'], ['291']) ?? 0,
+  };
 }
 
 export function isPlausibleUsdaRecord(food: UsdaRecord) {
   const calories = energyKcal(food);
   if (calories === null) return false;
-  const protein = nutrientValue(food, ['Protein'], ['1003']) ?? 0;
-  const carbs = nutrientValue(food, ['Carbohydrate, by difference'], ['1005']) ?? 0;
-  const fat = nutrientValue(food, ['Total lipid (fat)'], ['1004']) ?? 0;
-  const fiber = nutrientValue(food, ['Fiber, total dietary'], ['1079']) ?? 0;
+  const { protein, carbs, fat, fiber } = usdaMacros(food);
   if ([calories, protein, carbs, fat, fiber].some((value) => value < 0)) return false;
   // Pure fat is about 900 kcal per 100 g, and 100 g of food can't hold more than 100 g of macros.
   if (calories > 910) return false;
