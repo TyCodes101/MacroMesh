@@ -229,3 +229,26 @@ it.each([
   expect(response.meal.items[0].food_name).toMatch(flavor);
   expect(response.meal.items[0].calories).toBe(calories);
 });
+
+it('keeps the scale reading with the product through review and consecutive corrections', async () => {
+  const start = await send('I had Nature Valley Protein Peanut Butter Dark Chocolate, 47g after work', {});
+  expect(start.meal.items).toHaveLength(1);
+  expect(start.meal.items[0]).toMatchObject({ quantity:47, unit:'g', calories:223.25 });
+  const edit = await send('I checked the scale, 42g', start.next_state);
+  const result = await send('actually 80 grams total', edit.next_state);
+  for (const [turn, quantity] of [[edit,42],[result,80]] as const) {
+    expect(turn.meal.items).toHaveLength(1);
+    expect(turn.meal.items[0]).toMatchObject({ quantity, sourceId:start.meal.items[0].sourceId });
+    expect(Math.abs(turn.meal.items[0].calories - 190 * quantity / 40)).toBeLessThanOrEqual(0.5);
+    expect(turn.next_state.currentMealItems).toEqual(turn.meal.items);
+    expect(turn.should_save_meal).toBeFalsy();
+  }
+});
+
+it.each(["i picked up 2 mcdonald's cheeseburger this afternoon", "I ordered two McDonald's cheeseburgers"])(
+  'preserves the count on %s', async message => {
+    const result = await send(message, {});
+    expect(result.meal.items).toHaveLength(1);
+    expect(result.meal.items[0]).toMatchObject({ quantity:2, calories:600, catalog_food_id:'mcdonalds_cheeseburger' });
+  },
+);

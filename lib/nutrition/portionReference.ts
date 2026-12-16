@@ -1,3 +1,4 @@
+import { mealDescription, resolveWeighedMeal } from './weighedFood';
 import { detectBrands } from './trust/brandLexicon';
 import { normalizeKnownFoodTypos } from './trust/foodVocabulary';
 import { menuReference, weighedReference } from './srReference';
@@ -37,7 +38,7 @@ export function portionReference(text: string, allowEggCount = false): ParsedFoo
   const food = measure?.[2] ?? rest;
   // Keep existing household measures consistent with the single-food parser.
   if (/^(?:(?:raw )?almonds|(?:cooked )?quinoa)$/.test(food) &&
-      (!measure || /^(?:cups?|c|g|grams?|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?)$/.test(measure[1]))) {
+      (!measure || (!weighedReference(food) && /^(?:g|grams?|oz|ounces?)$/.test(measure[1])) || /^(?:cups?|c|tbsp|tablespoons?|tsp|teaspoons?)$/.test(measure[1]))) {
     const canonical = [parseCount(count), measure?.[1] === 'c' ? 'cup' : measure?.[1], food].filter(Boolean).join(' ');
     return extractCommonServings(canonical, text).items[0] ?? null;
   }
@@ -574,26 +575,61 @@ export function uncertainOrder(text: string) {
   return null;
 }
 
-// A conjunction inside a reference name ("hazelnuts or filberts") is not
-// a choice. Only bypass ordinary splitting if every weighed span is exact.
-export function weighedCompoundFoods(message: string) {
-  if (!/\b(?:and|or|without)\b/i.test(message)) return null;
-  const text = message.toLowerCase().replace(/^(?:i (?:weighed out|ate|had)|(?:breakfast|lunch|dinner) was|log) /, '');
-  const parts = text.split(/(?:,\s*| (?:and|with|plus|alongside) )(?=\d+(?:\.\d+)?\s*(?:grams?|g|oz)\b)/);
-  if (parts.length > 10) return null;
-  const items: ParsedFoodItem[] = [];
-  let compound = false;
-  for (const part of parts) {
-    const match = part.match(/^(\d+(?:\.\d+)?)\s*(grams?|g|oz) (?:of )?(.+)$/);
-    if (!match) return null;
-    const row = weighedReference(match[3]);
-    if (!row) return null;
-    const item = portionReference(part);
-    if (!item || item.sourceId !== String(row.fdcId)) return null;
-    compound ||= /\b(?:and|or|without)\b/.test(match[3]);
-    items.push(item);
+// Match the full chain order before a generic fallback can claim an ingredient.
+// Keep ambiguous sizes and any unmatched modifiers out of this path.
+export function exactMenuPortion(message: string): ParsedFoodItem | null {
+  if (message.length > 300 || /[?;+]/.test(message) || !/\b(?:mcdonald'?s|mcds|bk|burger king|wendy'?s|kfc|popeyes|subway|taco bell|pizza hut|domino'?s)\b/i.test(message)) return null;
+  const text = mealDescription(message)
+    .replace(/\b(?:mcds|mickey ds)\b/g, 'mcdonalds').replace(/\bbk\b/g, 'burger king')
+    .replace(/\bon the way (?:back|home) from /, 'from ')
+    .replace(/\bw (?=[a-z])/g, 'with ')
+    .replace(/\b(?:removed|peeled off) (?:the )?skin and breading\b/, 'without skin or breading')
+    .replace(/\b(?:had it )?without breading (?:or|and) skin\b/, 'without skin or breading')
+    .replace(/\bleft (?:the )?skin on\b/, 'skin on')
+    .replace(/^(?:from )?(?:a )?(.+?) (?:i had )?(\d+|one|two|three|four) (slices?|pieces?)$/, '$2 $3 $1')
+    .replace(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|an?) pieces? (?:of )?/, '$1 ')
+    .replace(/ (?:breakfast|lunch|dinner)$/, (meal, offset, original) =>
+      /\b(?:from|at) [a-z']+$/i.test(original.slice(0, offset)) ? '' : meal);
+  const order = text.match(/^(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten|an?) )?(.+)$/);
+  if (!order) return null;
+  const [, count, food] = order;
+  // A leading diameter is part of the product, not a number of orders.
+  if (/^(?:inches?|in)\b/.test(food)) return null;
+  const quantity = count ? parseCount(count) : 1;
+  if (!(quantity > 0 && quantity <= 20)) return null;
+  const product = food.replace(/^(.+) from (.+)$/, '$2 $1')
+    .replace(/\bsandwiches$/, 'sandwich').replace(/(burger|taco|wrap|bowl|burrito|donut|mac)s$/, '$1');
+  const official = findCatalogFoodByAlias(product);
+  // Count only complete single-serving products. Never multiply a named pack size.
+  if (official && count && official.servingQuantity === 1 && /^(burger|sandwich|taco|burrito|wrap|bowl|donut)$/.test(official.servingUnit)
+      && !findCatalogFoodByAlias(text)) {
+    const item = scaleCatalogFood(official, quantity, official.servingUnit);
+    if (item.source_type === 'OFFICIAL_RESTAURANT') return { ...item, original_user_text: message, userTextSpan: message };
   }
-  return compound ? items : null;
+  const row = menuReference(food);
+  if (!row || official || findCatalogFoodByAlias(text)) return null;
+  if (row.grams.piece && !count) return null;
+  const item = portionReference(quantity + ' ' + food);
+  if (!item || item.sourceId !== String(row.fdcId)) return null;
+  return { ...item, original_user_text: message, userTextSpan: message };
+}
+
+// The same amount binder serves packaged and generic foods. Resolve each
+// identity in isolation, or leave the complete request to the normal pipeline.
+export function weighedFoods(message: string, labelsOnly = false) {
+  return resolveWeighedMeal<ParsedFoodItem>(message, part => {
+    const { name, quantity, unit, grams, span } = part;
+    const label = snackLabel(name);
+    if (label && 'servingGrams' in label && label.servingGrams && grams <= 1000) {
+      const item = scaleCatalogFood(label, quantity, unit);
+      if (item.quantity !== quantity || item.unit !== unit) return null;
+      return { ...item, normalizedGrams: grams, original_user_text: span, userTextSpan: span };
+    }
+    if (labelsOnly || label) return null;
+    const item = portionReference(quantity + ' ' + unit + ' ' + name);
+    if (!item || item.unit !== unit || Math.abs(item.quantity - quantity) > 0.01) return null;
+    return { ...item, original_user_text:span, userTextSpan:span };
+  });
 }
 
 // Peel only unambiguous measured sides from the right. Keep compound names together.

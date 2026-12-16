@@ -1,6 +1,9 @@
+import { finalizeMealResponse } from '@/lib/nutrition/trust/finalize';
+import { readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
+import { replaceWeight } from '@/lib/nutrition/portionFollowUp';
 import { expect, it } from 'vitest';
 import { makeGenericEstimate, detectKnownFoodEstimates } from '@/lib/nutrition/knownFoodFallback';
-import { measuredItem, uncertainOrder, weighedCompoundFoods } from '@/lib/nutrition/portionReference';
+import { measuredItem, uncertainOrder, weighedFoods } from '@/lib/nutrition/portionReference';
 
 it.each(['GENERIC_REFERENCE', 'OFFICIAL_RESTAURANT'] as const)(
   'does not treat a %s label as evidence', sourceType => {
@@ -55,7 +58,37 @@ it.each(['one reeses big cup', "a Reese's Fast Break single bar"])(
 );
 
 it('keeps conjunctions in complete weighed names but leaves real alternatives unresolved', () => {
-  const items = weighedCompoundFoods('42g hazelnuts or filberts with 25g sunflower seed butter without salt');
+  const items = weighedFoods('42g hazelnuts or filberts with 25g sunflower seed butter without salt');
   expect(items?.map(item => item.normalizedGrams)).toEqual([42, 25]);
-  expect(weighedCompoundFoods('42g hazelnuts or chocolate')).toBeNull();
+  expect(weighedFoods('42g hazelnuts or chocolate')).toBeNull();
+});
+
+it('distinguishes scale readings from nutrient claims, ranges and incomplete identities', () => {
+  expect(readWeight('.5 kg')?.grams).toBe(500);
+  expect(readWeight('1/2 oz')?.grams).toBeCloseTo(14.175, 2);
+  expect(readWeight('1½ lb')?.quantity).toBe(24);
+  expect(weighedFood('3 Musketeers (28g)')?.name).toBe('3 musketeers');
+  for (const text of ['-20 g almonds', '10-20 g almonds', '30 g of protein', 'almonds 20g each']) {
+    expect(weighedFood(text)).toBeNull();
+  }
+  expect(weighedFoods('25 g raw almonds and 15 g mystery topping')).toBeNull();
+});
+
+it('rejects a stale label serving even for a small weight difference', () => {
+  const name = 'Nature Valley Protein Peanut Butter Dark Chocolate';
+  const [row] = weighedFoods('40 g ' + name)!;
+  expect(row.calories).toBe(190);
+  const text = name + ', 47g';
+  expect(finalizeMealResponse({items:[row]}, text, text).items[0].confidence_label).toBe('Needs Review');
+});
+
+it('keeps ambiguous edits intact and changes just the named row from its own basis', () => {
+  const rows = weighedFoods('21g raw almonds plus 36g blue cheese')!;
+  expect(replaceWeight(rows, 'actually 32g')).toBe('ask');
+  expect(replaceWeight(rows, 'change the walnuts to 32g')).toBe('ask');
+  const edited = replaceWeight(rows, 'change the cheese to 72g');
+  if (!Array.isArray(edited)) throw Error('Expected edit');
+  expect(edited[0]).toBe(rows[0]);
+  expect(edited[1]).toMatchObject({ quantity:72, normalizedGrams:72, sourceId:rows[1].sourceId });
+  expect(edited[1].calories).toBeCloseTo(rows[1].calories * 2, -1);
 });

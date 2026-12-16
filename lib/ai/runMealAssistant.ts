@@ -1,8 +1,8 @@
 import { parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
-import { customizeOrder, editPortions, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
+import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { isSupplementalMenuItem, mealFragments, uncertainOrder, weighedCompoundFoods, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
+import { exactMenuPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -547,6 +547,8 @@ function extractExplicitFoodLogCommand(message: string) {
 
 function isRecommendationRequestMessage(message: string) {
   const normalized = stripEmotionalPreface(message).toLowerCase();
+  // "Dessert" may be part of the menu item's full name.
+  if (healthyTreatRegex.test(normalized) && exactMenuPortion(message)) return false;
   return (
     recommendationRegex.test(normalized) ||
     dinnerSuggestionRegex.test(normalized) ||
@@ -2097,6 +2099,12 @@ function estimateGramsPerUnit(item: ParsedFoodItem, normalizedUnit: string | nul
 
 function inferNormalizedGrams(item: ParsedFoodItem) {
   const normalizedUnit = normalizeQuantityUnit(item.unit);
+  // SR menu records carry a product-specific weight per piece. A generic
+  // slice estimate would contradict the nutrition calculated from that record.
+  if (item.source_type === 'GENERIC_REFERENCE' && item.source_name?.startsWith('USDA FoodData Central SR Legacy ')
+      && /^(slice|piece|bottle|can)$/.test(normalizedUnit ?? '') && item.normalizedGrams && item.normalizedGrams > 0) {
+    return item.normalizedGrams;
+  }
   const gramsPerUnit = estimateGramsPerUnit(item, normalizedUnit);
 
   if (gramsPerUnit !== null) {
@@ -9665,6 +9673,10 @@ export async function runMealAssistant(
         if (item) return finalizeResponse(buildDirectFoodEstimateResponse({ input: statefulWorkingInput, state, items: [item], context }), workingInput, context);
       }
     }
+    const labels = !mixedIntent.followUpMessage && weighedFoods(text, true);
+    if (labels) return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput, state, items: labels, context, intent: 'new_food_item',
+    }), workingInput, context);
     // Keep a weighed product intact before the mixed-food parser splits flavor words like "cookies and cream".
     const labelText = text.includes('?') ? '' : text.trim()
       .replace(/^(?:log |i (?:had|ate) )/i, '')
@@ -9780,7 +9792,8 @@ export async function runMealAssistant(
   }
 
   if (!state.saved && !state.editingMealId && !state.pendingClarification && !mixedIntent.followUpMessage && state.currentMealItems.length) {
-    const edit = customizeOrder(state.currentMealItems, rawInput.message) ?? editPortions(state.currentMealItems, rawInput.message);
+    const weightEdit = replaceWeight(state.currentMealItems, rawInput.message);
+    const edit = weightEdit ?? customizeOrder(state.currentMealItems, rawInput.message) ?? editPortions(state.currentMealItems, rawInput.message);
     if (edit === 'ask') {
       const question = 'Which food should I change, and what should the new serving be?';
       const reply = buildDirectResponse({ intent: 'meal_review', assistantReply: question, nextState: state,
@@ -9788,7 +9801,7 @@ export async function runMealAssistant(
       return { ...reply, should_ask_clarification: true, clarification_question: question };
     }
     if (edit) return finalizeResponse(buildDirectFoodEstimateResponse({
-      input: statefulWorkingInput, state, items: edit, context, intent: 'clarification_answer',
+      input: statefulWorkingInput, state, items: edit, context, intent: weightEdit ? 'quantity_change' : 'clarification_answer',
     }), workingInput, context);
   }
 
@@ -10307,9 +10320,13 @@ export async function runMealAssistant(
       !/\bfor (?:breakfast|lunch|dinner)$/i.test(message.trim()) && messageHasRestaurantCue(message);
     const fragments = mealFragments(keepMenuName ? message : text);
     if (!state.currentMealItems.length && !state.pendingClarification && !state.saved && !state.editingMealId) {
-      const weighed = !mixedIntent.followUpMessage && weighedCompoundFoods(fragments);
+      const weighed = !mixedIntent.followUpMessage && weighedFoods(rawInput.message);
       if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({
         input: statefulWorkingInput, state, items: weighed, context, intent: 'new_food_item',
+      }), workingInput, context);
+      const order = !mixedIntent.followUpMessage && exactMenuPortion(rawInput.message);
+      if (order) return finalizeResponse(buildDirectFoodEstimateResponse({
+        input: statefulWorkingInput, state, items: [order], context, intent: 'new_food_item',
       }), workingInput, context);
       const question = uncertainOrder(rawInput.message);
       if (question) return buildInitialClarificationResponse(statefulWorkingInput, question);

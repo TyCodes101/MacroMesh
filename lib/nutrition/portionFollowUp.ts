@@ -1,7 +1,8 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { applyCountCorrection } from '@/lib/ai/mealContract';
 import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
-import { measuredItem } from './portionReference';
+import { readWeight, weighedFood } from './weighedFood';
+import { measuredItem, weighedFoods } from './portionReference';
 
 // A correction can reuse the portion only when the target and unit are compatible.
 const substitutions: [RegExp, RegExp, RegExp][] = [
@@ -52,8 +53,47 @@ export function specificPortion(previous: string, message: string) {
   return pair ? measuredItem(pair[2] ?? answer) : null;
 }
 
-// The amount is absolute, not a multiplier. Only replace like units and
-// only when the food name (or a single existing row) determines the target.
+// An explicit replacement weight is absolute, even after an earlier edit.
+// Resolve the target first. Never apply a weight to an arbitrary neighbor.
+export function replaceWeight(items: ParsedFoodItem[], message: string): PortionEdit {
+  const text = message.toLowerCase().trim().replace(/[.!]$/, '')
+    .replace(/(?: (?:total|instead|please|actually|sorry))+$/, '');
+  const edit = text.match(/^(?:(?:actually|wait|sorry|oops|correction|i checked(?: (?:again|the scale))?|make (?:that|it)|change (?:that|it) to)[ ,]+)+(?:it was |just |only )?(.+)$/);
+  const named = edit ? null : text.match(/^(?:change|set|make|update) (?:just )?(?:the )?(.+?) (?:to )?(\d.+)$/);
+  const requested = readWeight(edit?.[1] ?? named?.[2] ?? '');
+  if (!requested) return null;
+  const targets = items.filter(item => !named || mentions(item, named[1]));
+  const target = targets[0];
+  if (!target || targets.length !== 1 || requested.grams <= 0 || requested.grams > 2000) return 'ask';
+  const basis = target.nutrition_basis;
+  const previous = readWeight(target.quantity + ' ' + target.unit)?.grams ?? target.normalizedGrams
+    ?? (basis?.provider_weight_grams ? basis.provider_weight_grams * basis.scale_factor : null);
+  if (!previous || previous <= 0) return 'ask';
+  // Scale from the original serving when available so repeated edits don't compound rounding.
+  const original = weighedFood(target.original_user_text ?? '')?.name ?? target.food_name;
+  const record = target.catalog_food_id ?? target.sourceId;
+  const fresh = !basis && record && !target.requested_modifiers?.length && !target.modifiers?.length
+    ? weighedFoods(requested.quantity + ' ' + requested.unit + ' ' + original) : null;
+  const source = fresh?.length === 1 && (fresh[0].catalog_food_id ?? fresh[0].sourceId) === record
+    && fresh[0].food_name === target.food_name ? fresh[0] : null;
+  const changed = source ? {
+    ...target, calories: source.calories, protein: source.protein, carbs: source.carbs,
+    fat: source.fat, fiber: source.fiber, sugar: source.sugar, sodium: source.sodium,
+  } : basis?.provider_weight_grams && basis.base_nutrition
+    ? applyCountCorrection({ ...target, ...basis.base_nutrition, nutrition_basis: { ...basis, scale_factor: 1 } },
+        { factor: requested.grams / basis.provider_weight_grams })
+    : applyCountCorrection(target, { factor: requested.grams / previous });
+  if (!changed || changed.calories > 5000 || !Number.isFinite(changed.calories)) return 'ask';
+  const label = requested.quantity + ' ' + requested.unit + ' ' + target.food_name;
+  return items.map(item => item === target ? {
+    ...changed, quantity: requested.quantity, unit: requested.unit, normalizedGrams: requested.grams,
+    normalizedOunces: requested.grams / 28.349523125, userQuantity: requested.quantity,
+    userUnit: requested.unit, userTextSpan: label, original_user_text: label, matched_query: label,
+    notes: [target.notes?.replace(/Scaled to the corrected weight using the previous serving basis\./g, '').trim().replace(/^Estimated as .+ using about [\d.]+ g\.$/, ''),
+      'Scaled to the corrected weight using the previous serving basis.'].filter(Boolean).join(' '),
+  } : item);
+}
+
 export function revisePortion(items: ParsedFoodItem[], message: string) {
   // Count-based slice edits already have a dedicated correction reply.
   if (/^make (?:that|it) .*slices?\b/i.test(message)) return null;
@@ -84,7 +124,7 @@ export function revisePortion(items: ParsedFoodItem[], message: string) {
 }
 
 function mentions(item: ParsedFoodItem, name: string) {
-  const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(w => w.replace(/s$/, ''));
+  const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(w => w.replace(/s$/, ''));
   const target = words(name);
   return target.length > 0 && target.every(w => words(item.food_name).includes(w));
 }

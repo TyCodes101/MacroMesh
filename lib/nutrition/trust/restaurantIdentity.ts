@@ -1,4 +1,5 @@
 import { dishWords, isFoodNoun } from './foodVocabulary';
+import { mealDescription } from '../weighedFood';
 import catalogData from '@/data/nutrition-catalog.json';
 import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
@@ -397,7 +398,7 @@ export function statedCountMiss(recordName: string, quantity: number | null | un
   const parts = partsNaming(recordName, message, catalogId);
   if (parts.length !== 1) return false;
   const part = parts[0]!.replace(/^\s+/, '').replace(/^(?:for |at )?(?:breakfast|lunch|dinner|brunch|snack)\s+(?:was |is |i had |i ate )?/, '');
-  const match = part.match(leadingCount);
+  const match = mealDescription(part).match(leadingCount);
   const word = match?.[1];
   const stated = !word ? 1 : /^an?$/.test(word) ? 1 : /couple/.test(word) ? 2 : /^half/.test(word) ? 0.5 : readCount(word) ?? Number(word);
   const pieceCount = Boolean(match?.[2]);
