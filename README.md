@@ -2,7 +2,7 @@
 
 **AI-assisted nutrition logging for web and iOS — designed around reviewable food data, not blind model guesses.**
 
-[Live web application](https://calorie-compass-chi.vercel.app/) · [Portfolio](https://tyler-portfolio-site.vercel.app/) · [Architecture](docs/architecture.md)
+[Live web application](https://macromesh-app.vercel.app/) · [Portfolio](https://tylercox.dev/) · [Architecture](docs/architecture.md)
 
 This independent software engineering project combines **Next.js, React, TypeScript, SwiftUI, PostgreSQL, Prisma, and the OpenAI API** to help users log meals conversationally, review proposed entries before saving, track history, and understand nutrition trends. The codebase includes the web application and native iOS client.
 
