@@ -42,13 +42,28 @@ describe('App Review readiness', () => {
   it.each([parseMeal, mealAssistant])('returns the consent code before calling AI', async (handler) => {
     const response = await handler(new Request('https://example.com', {
       method: 'POST',
-      headers: { 'x-macromesh-ai-consent': 'denied' },
+      headers: { 'x-macromesh-ai-consent': 'denied', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'two eggs and toast', message: 'two eggs and toast' }),
     }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ code: 'AI_CONSENT_REQUIRED' });
     expect(mocks.parseMealText).not.toHaveBeenCalled();
     expect(mocks.runMealAssistant).not.toHaveBeenCalled();
     expect(mocks.guardRoute).not.toHaveBeenCalled();
+  });
+
+  it('resolves a barcode without AI when consent was declined', async () => {
+    mocks.guardRoute.mockResolvedValue(null);
+    mocks.parseMealText.mockResolvedValue({ code: 'NOT_FOUND' });
+    const response = await parseMeal(new Request('https://example.com', {
+      method: 'POST',
+      headers: { 'x-macromesh-ai-consent': 'denied', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Barcode 012345678905', barcode: '012345678905' }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.parseMealText).toHaveBeenCalledWith(expect.any(String), undefined, expect.objectContaining({
+      barcode: '012345678905', allowAI: false,
+    }));
   });
 
   it('passes a consented assistant request through the weighted rate limit exactly once', async () => {

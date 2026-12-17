@@ -979,7 +979,10 @@ export function MealLoggerClient({
     try {
       const response = await appFetch('/api/ai/parse-meal', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(isDirectPackageInput ? {} : aiConsentHeader(readAiConsent())) },
+        headers: { 'Content-Type': 'application/json', ...(isDirectPackageInput
+          // Without a yes, a barcode or label is resolved from structured sources only.
+          ? { 'x-macromesh-ai-consent': readAiConsent() === 'granted' ? 'granted' : 'denied' }
+          : aiConsentHeader(readAiConsent())) },
         body: JSON.stringify({
           text: fullText,
           mealType,

@@ -23,6 +23,9 @@ export const OPENAI_PRICES_PER_MILLION: Record<string, { input: number; cachedIn
 const FALLBACK_PRICE = { input: 2.5, cachedInput: 1.25, output: 10 };
 
 export const DEFAULT_DAILY_SPEND_ALERT_USD = 20;
+/** Hard stop: past this estimated spend in a UTC day, AI routes refuse until midnight UTC. */
+export const DEFAULT_DAILY_SPEND_CAP_USD = 60;
+const SPEND_CAPPED_KEY = 'openai:spend-capped';
 
 export type OpenAIUsage = {
   model: string;
@@ -71,6 +74,34 @@ export function dailySpendAlertUsd(env: Record<string, string | undefined> = pro
   return Number.isFinite(value) && value > 0 ? Math.min(value, 2_000) : DEFAULT_DAILY_SPEND_ALERT_USD;
 }
 
+export function dailySpendCapUsd(env: Record<string, string | undefined> = process.env) {
+  const value = Number(env.OPENAI_DAILY_SPEND_CAP_USD);
+  return Number.isFinite(value) && value > 0 ? Math.min(value, 2_000) : DEFAULT_DAILY_SPEND_CAP_USD;
+}
+
+/**
+ * Adds a call's cost to today's capped total. The first call that would cross the cap sets today's
+ * capped flag, logs one error-level event, and returns true. Calls already in flight still finish.
+ */
+export async function recordSpendCap(store: CounterStore, costUsd: number, now = Date.now(), capUsd = dailySpendCapUsd()) {
+  const micro = Math.max(1, Math.round(costUsd * 1_000_000));
+  const underCap = await store.consume(fixedWindow('openai:spend-cap', day, Math.round(capUsd * 1_000_000), now, micro));
+  if (underCap) return false;
+  const firstToday = await store.consume(fixedWindow(SPEND_CAPPED_KEY, day, 1, now));
+  if (firstToday) {
+    log.error('openai.daily_spend_cap_reached', { route: 'openai', capUsd, day: new Date(now).toISOString().slice(0, 10) });
+  }
+  return true;
+}
+
+/**
+ * Whether today's spend has crossed the cap. A zero-cost, zero-limit consume reads the flag without setting it
+ * in every store (memory, Postgres, Redis): it passes while the flag is 0 and fails once the flag is 1.
+ */
+export async function isDailySpendCapped(store: CounterStore, now = Date.now()) {
+  return !(await store.consume(fixedWindow(SPEND_CAPPED_KEY, day, 0, now, 0)));
+}
+
 /**
  * Adds a call's cost to today's UTC total and raises one error-level event (which Sentry turns into an alert
  * when SENTRY_DSN is set) the first time the day's estimated spend crosses the threshold.
@@ -105,7 +136,14 @@ type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Respo
  * responses logs token counts and estimated cost in the background. It never reads request bodies (prompts),
  * never logs response content, and never delays or fails the caller.
  */
-export function withOpenAIUsageTracking(original: FetchLike, getStore: () => CounterStore | null): FetchLike {
+/**
+ * On Vercel an instance can suspend once the route has answered, which would drop counter writes the spend cap
+ * depends on. `keepAlive` registers the accounting with the request (Next's `after`). Outside a request it is a
+ * no-op and the work runs detached as before.
+ */
+export type KeepAlive = (work: Promise<unknown>) => void;
+
+export function withOpenAIUsageTracking(original: FetchLike, getStore: () => CounterStore | null, keepAlive: KeepAlive = () => {}): FetchLike {
   const tracked: FetchLike = async (input, init) => {
     const response = await original(input, init);
     if (!response.ok || !isOpenAICompletionUrl(input)) return response;
@@ -114,7 +152,7 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
     const path = /responses$/.test(typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url)
       ? 'responses'
       : 'chat.completions';
-    void response.clone().json()
+    const accounting = response.clone().json()
       .then(async (body: unknown) => {
         const usage = readUsage(body);
         if (!usage) return;
@@ -129,11 +167,15 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
           costUsd: Number(costUsd.toFixed(6)),
         });
         const store = getStore();
-        if (store) await recordSpend(store, costUsd);
+        if (store) {
+          // The cap enforces, so it must not wait behind the alert's writes.
+          await Promise.allSettled([recordSpendCap(store, costUsd), recordSpend(store, costUsd)]);
+        }
       })
       .catch(() => {
         // Usage tracking must never surface an error to the request that triggered it.
       });
+    keepAlive(accounting);
     return response;
   };
   return tracked;
@@ -142,8 +184,8 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
 let installed = false;
 
 /** Installs the tracker on the server's global fetch once. Safe to call repeatedly. */
-export function installOpenAIUsageTracking(getStore: () => CounterStore | null) {
+export function installOpenAIUsageTracking(getStore: () => CounterStore | null, keepAlive?: KeepAlive) {
   if (installed || typeof globalThis.fetch !== 'function') return;
   installed = true;
-  globalThis.fetch = withOpenAIUsageTracking(globalThis.fetch.bind(globalThis), getStore) as typeof fetch;
+  globalThis.fetch = withOpenAIUsageTracking(globalThis.fetch.bind(globalThis), getStore, keepAlive) as typeof fetch;
 }

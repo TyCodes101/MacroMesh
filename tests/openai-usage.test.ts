@@ -88,6 +88,21 @@ describe('fetch wrapper', () => {
     expect(line).not.toMatch(/Secret meal text|prompt text|eggs/);
   });
 
+  it('hands the spend accounting to keepAlive and records the cap before it resolves', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const writes: string[] = [];
+    const inner = memoryStore();
+    const store = { consume: (window: Parameters<typeof inner.consume>[0]) => { writes.push(window.key); return inner.consume(window); } };
+    const kept: Promise<unknown>[] = [];
+    const tracked = withOpenAIUsageTracking(async () => jsonResponse(chatBody), () => store, (work) => kept.push(work));
+
+    await tracked('https://api.openai.com/v1/chat/completions', { method: 'POST' });
+    expect(kept).toHaveLength(1);
+    await kept[0];
+    expect(writes.some((key) => key.startsWith('openai:spend-cap:'))).toBe(true);
+    expect(writes.some((key) => key.startsWith('openai:spend:'))).toBe(true);
+  });
+
   it('ignores other hosts, failed calls, and streaming responses', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const responses = [

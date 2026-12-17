@@ -781,6 +781,19 @@ describe('meal logger client', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith('/api/ai/parse-meal', expect.anything());
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.headers).toMatchObject({ 'x-macromesh-ai-consent': 'granted' });
+  });
+
+  it('marks a barcode lookup structured-only when AI consent is not granted', async () => {
+    writeAiConsent('denied');
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ code: 'NOT_FOUND', items: [] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Barcode' }).at(-1)!);
+    fireEvent.change(screen.getByLabelText('Barcode digits'), { target: { value: '049000028911' } });
+    fireEvent.click(screen.getByRole('button', { name: /use barcode/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/parse-meal', expect.anything()));
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.headers).toMatchObject({ 'x-macromesh-ai-consent': 'denied' });
   });
 
   it('supports manual nutrition label entry for packaged foods', async () => {
