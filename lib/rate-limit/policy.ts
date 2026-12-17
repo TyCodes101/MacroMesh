@@ -53,7 +53,13 @@ export async function limitRequest(
     : (await import('./store')).sharedCounterStore());
   if (policy === 'ai' || policy === 'menu') {
     // The hard spend cap. Fail open on a store error: the request budget below still fails closed.
-    const capped = await Promise.resolve(isDailySpendCapped(store, now)).catch(() => false);
+    // Read the flag where instrumentation.ts records spend (database or Redis), even on previews whose
+    // ordinary limits are kept in memory.
+    const capStore = options.store
+      ?? (process.env.NODE_ENV !== 'test' && (process.env.DATABASE_URL || process.env.UPSTASH_REDIS_REST_URL)
+        ? (await import('./store')).sharedCounterStore()
+        : store);
+    const capped = await Promise.resolve(isDailySpendCapped(capStore, now)).catch(() => false);
     if (capped) {
       console.warn(JSON.stringify({ event: 'rate_limit.spend_capped', policy }));
       return limitedResponse(Math.max(1, Math.ceil((Math.floor(now / day) * day + day - now) / 1000)), policy === 'ai' ? AI_BUSY : MENU_SCAN_LIMITED);

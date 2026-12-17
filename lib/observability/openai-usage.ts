@@ -136,7 +136,14 @@ type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Respo
  * responses logs token counts and estimated cost in the background. It never reads request bodies (prompts),
  * never logs response content, and never delays or fails the caller.
  */
-export function withOpenAIUsageTracking(original: FetchLike, getStore: () => CounterStore | null): FetchLike {
+/**
+ * On Vercel an instance can suspend once the route has answered, which would drop counter writes the spend cap
+ * depends on. `keepAlive` registers the accounting with the request (Next's `after`). Outside a request it is a
+ * no-op and the work runs detached as before.
+ */
+export type KeepAlive = (work: Promise<unknown>) => void;
+
+export function withOpenAIUsageTracking(original: FetchLike, getStore: () => CounterStore | null, keepAlive: KeepAlive = () => {}): FetchLike {
   const tracked: FetchLike = async (input, init) => {
     const response = await original(input, init);
     if (!response.ok || !isOpenAICompletionUrl(input)) return response;
@@ -145,7 +152,7 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
     const path = /responses$/.test(typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url)
       ? 'responses'
       : 'chat.completions';
-    void response.clone().json()
+    const accounting = response.clone().json()
       .then(async (body: unknown) => {
         const usage = readUsage(body);
         if (!usage) return;
@@ -161,13 +168,14 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
         });
         const store = getStore();
         if (store) {
-          await recordSpend(store, costUsd);
-          await recordSpendCap(store, costUsd);
+          // The cap enforces, so it must not wait behind the alert's writes.
+          await Promise.allSettled([recordSpendCap(store, costUsd), recordSpend(store, costUsd)]);
         }
       })
       .catch(() => {
         // Usage tracking must never surface an error to the request that triggered it.
       });
+    keepAlive(accounting);
     return response;
   };
   return tracked;
@@ -176,8 +184,8 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
 let installed = false;
 
 /** Installs the tracker on the server's global fetch once. Safe to call repeatedly. */
-export function installOpenAIUsageTracking(getStore: () => CounterStore | null) {
+export function installOpenAIUsageTracking(getStore: () => CounterStore | null, keepAlive?: KeepAlive) {
   if (installed || typeof globalThis.fetch !== 'function') return;
   installed = true;
-  globalThis.fetch = withOpenAIUsageTracking(globalThis.fetch.bind(globalThis), getStore) as typeof fetch;
+  globalThis.fetch = withOpenAIUsageTracking(globalThis.fetch.bind(globalThis), getStore, keepAlive) as typeof fetch;
 }
