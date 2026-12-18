@@ -137,7 +137,7 @@ import { applyCountCorrection, parseCountOnlyCorrection } from '@/lib/ai/mealCon
 describe('count-only corrections', () => {
   it.each([
     ['make that 2', { count: 2 }],
-    ['i had 2 of those actually', { count: 2 }],
+    ['i had 2 of those actually', { count: 2, servings: true }],
     ['actually 3', { count: 3 }],
     ['double it', { factor: 2 }],
     ['triple it', { factor: 3 }],
