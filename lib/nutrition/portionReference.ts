@@ -616,8 +616,8 @@ export function exactMenuPortion(message: string): ParsedFoodItem | null {
 
 // The same amount binder serves packaged and generic foods. Resolve each
 // identity in isolation, or leave the complete request to the normal pipeline.
-export function weighedFoods(message: string, labelsOnly = false) {
-  return resolveWeighedMeal<ParsedFoodItem>(message, part => {
+export function weighedFoods(message: string, mode: 'direct' | 'fallback' = 'fallback') {
+  const rows = resolveWeighedMeal<ParsedFoodItem>(message, part => {
     const { name, quantity, unit, grams, span } = part;
     const label = snackLabel(name);
     if (label && 'servingGrams' in label && label.servingGrams && grams <= 1000) {
@@ -625,11 +625,22 @@ export function weighedFoods(message: string, labelsOnly = false) {
       if (item.quantity !== quantity || item.unit !== unit) return null;
       return { ...item, normalizedGrams: grams, original_user_text: span, userTextSpan: span };
     }
-    if (labelsOnly || label) return null;
+    if (label) return null;
     const item = portionReference(quantity + ' ' + unit + ' ' + name);
     if (!item || item.unit !== unit || Math.abs(item.quantity - quantity) > 0.01) return null;
+    if (mode === 'direct') {
+      // Only a complete reference name can skip model parsing. A regex alias
+      // alone may assume a fat level, cooking method or preparation.
+      const key = (s: string) => s.toLowerCase().replace(/^fresh /, '').trim();
+      if (!item.source_name?.startsWith('USDA FoodData Central SR Legacy ')
+          || item.confidence_label !== 'Estimated' || key(name) !== key(item.food_name)
+          || findCatalogFoodByAlias(name)) return null;
+    }
     return { ...item, original_user_text:span, userTextSpan:span };
   });
+  // Single ingredients still get the normal provider lookup.
+  if (mode === 'direct' && rows?.length === 1 && !rows[0].catalog_food_id) return null;
+  return rows;
 }
 
 // Peel only unambiguous measured sides from the right. Keep compound names together.

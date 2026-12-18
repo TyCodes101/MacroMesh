@@ -252,3 +252,22 @@ it.each(["i picked up 2 mcdonald's cheeseburger this afternoon", "I ordered two 
     expect(result.meal.items[0]).toMatchObject({ quantity:2, calories:600, catalog_food_id:'mcdonalds_cheeseburger' });
   },
 );
+
+it.each([
+  'At brunch I finished 85 grams of plain nonfat Greek yogurt plus 70 grams of fresh blueberries.',
+  '85g plain nonfat Greek yogurt plus 70g fresh blueberries',
+])('binds the complete weighed meal before model parsing and edits only the berry portion: %s', async text => {
+  const first = await send(text, {});
+  expect(first.meal.items).toMatchObject([
+    { sourceId:'170894', quantity:85, calories:50, confidence_label:'Estimated' },
+    { sourceId:'171711', quantity:70, calories:40, confidence_label:'Estimated' },
+  ]);
+  const edit = await send('change the blueberries to 100g', first.next_state);
+  expect(edit.meal.items[0]).toEqual(first.meal.items[0]);
+  expect(edit.meal.items[1]).toMatchObject({ sourceId:'171711', quantity:100, calories:57 });
+  for (const turn of [first, edit]) {
+    expect(turn.food_choice).toBeUndefined();
+    expect(turn.should_save_meal).toBeFalsy();
+    expect(turn.next_state.currentMealItems).toEqual(turn.meal.items);
+  }
+});
