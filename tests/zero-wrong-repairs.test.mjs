@@ -42,3 +42,60 @@ it('checks scaled nutrients and rejects changed catalog evidence', async () => {
     }
   }
 });
+
+it('sizes the whole before sharing, including on edits', async () => {
+  offline();
+  for (const [food, energy] of [
+    ['personal pizza', 600], ['small pizza', 1200], ['medium pizza', 1800],
+    ['large pepperoni pizza', 2400], ['XL cheese pizza', 3120],
+    ['6 inch turkey sub', 280], ['footlong turkey sub', 560],
+    ['large apple pie', 3000], ['medium chocolate cake', 2800],
+  ]) {
+    for (const text of ['half a ' + food, 'half of the ' + food, food + ', ate half', food + ', split it with one friend']) {
+      const [meal] = await chat([{ text }]);
+      expect(meal.items[0], text).toMatchObject({ quantity: 0.5, calories: energy / 2 });
+    }
+    for (const text of ['ate half', 'split it with one friend']) {
+      const [, meal] = await chat([{ text: food }, { text }]);
+      expect(meal.items[0], food + ' / ' + text).toMatchObject({ quantity: 0.5, calories: energy / 2 });
+    }
+  }
+  const [, resized] = await chat([{ text: 'medium pizza' }, { text: 'half of the large' }]);
+  expect(resized.items[0]).toMatchObject({ calories: 1200, nutrition_basis: { scale_factor: 0.5, base_nutrition: { calories: 2400 } } });
+}, 60000);
+
+it('keeps household counts separate from toppings and uses the default chain size', async () => {
+  offline();
+  const meal = async text => (await chat([{ text }]))[0].items;
+  expect((await meal('1/2 cup of rice'))[0].calories).toBeCloseTo(102.5);
+  expect((await meal('chik fil a sandwhich and waffle fries'))[1].unit).toBe('medium order');
+  expect(await meal('3 pancakes with syrup')).toMatchObject([
+    { quantity: 3, unit: 'pancake', calories: 270 }, { quantity: 2, unit: 'tbsp', calories: 104 },
+  ]);
+  expect(await meal('western omelet with hash browns')).toMatchObject([{ calories: 420 }, { calories: 300 }]);
+});
+
+it('demotes a flavor-only match and a lost weight before a comma', async () => {
+  offline();
+  for (const text of ['oatmeal creme pies', 'oatmeal cookies', "i ate 50g MDcONALD'S, McCHICKEN Sandwich pls"]) {
+    const [meal] = await chat([{ text }]);
+    expect(meal.items.some(item => ['Matched', 'Verified'].includes(item.confidence_label)), text).toBe(false);
+  }
+});
+
+it('requires all three signals for a stated high portion and checks source macros independently', async () => {
+  const { wrongFoodOracle } = await import('@/lib/nutrition/trust/wrongFoodOracle');
+  const { statedAmountReason } = await import('@/lib/nutrition/trust/finalize');
+  const item = { name: 'nuts', grams: 400, kcal: 2600, notes: statedAmountReason, label: 'Needs Review' };
+  const flags = (a, said = '400 g nuts') =>
+    wrongFoodOracle({ said, expected: [{ name: 'nuts' }], items: [a] }).map(v => v.class);
+  expect(flags(item)).not.toContain(15);
+  expect(flags(item, 'nuts')).toContain(15);
+  expect(flags({ ...item, notes: null })).toContain(15);
+  expect(flags({ ...item, label: 'Matched' })).toContain(15);
+  const source = { name: 'fiber bar', kcal: 180, panel: { protein: 20, carbs: 24, fat: 8 } };
+  const check = protein => wrongFoodOracle({ said: 'fiber bar', expected: [source],
+    items: [{ name: source.name, kcal: 180, ...source.panel, protein, label: 'Verified' }] });
+  expect(check(20)).toEqual([]);
+  expect(check(25).some(v => v.class === 16)).toBe(true);
+});

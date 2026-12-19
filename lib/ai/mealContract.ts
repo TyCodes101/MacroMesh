@@ -232,6 +232,7 @@ export function mealFraction(message: string) {
 }
 
 function relativeCount(text: string): CountCorrection | null {
+  if (/^(?:i |we )?(?:shared|split) (?:it |that )?with (?:one|a|my) friend$/.test(text)) return { factor: 0.5 };
   if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { add: 1 };
   if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
       || /^(?:(?:no |actually )?(?:make it |ate )?)half(?: portion actually| only| that many)$/.test(text)) return { factor: 0.5 };

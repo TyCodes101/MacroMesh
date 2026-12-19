@@ -1,3 +1,4 @@
+import { householdPortions } from '@/lib/nutrition/householdPortions';
 import { exactWeight } from '@/lib/nutrition/exactWeight';
 import { scalePortion } from '@/lib/nutrition/scaling';
 import { readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
@@ -10032,6 +10033,13 @@ async function runMealAssistantTurn(
     && !mixedIntent.followUpMessage && exactWeight(rawInput.message);
   if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({
     input: statefulWorkingInput, state, items: [weighed], context,
+  }), workingInput, context);
+
+  const household = !state.pendingClarification && !state.saved && !mixedIntent.followUpMessage
+    && householdPortions(rawInput.message, state.currentMealItems);
+  if (household) return finalizeResponse(buildDirectFoodEstimateResponse({
+    input: statefulWorkingInput, state, items: household, context,
+    intent: state.currentMealItems.length ? 'quantity_change' : 'new_food_item',
   }), workingInput, context);
 
   // "140 calories" answering "I don't have nutrition for X yet": log X with the calories the person gave.
