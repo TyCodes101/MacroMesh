@@ -30,9 +30,10 @@ describe('launch route boundaries', () => {
     expect(await limitRequest(local, 'ai', 'local-production-test')).toBeNull();
   });
 
-  it('limits native guest creation per IP and sends Retry-After', async () => {
+  it('lets a crowd on one shared Wi-Fi address sign up, then limits guest creation per IP with Retry-After', async () => {
     const run = (ip: string) => guest(new Request('https://example.test/api/session/guest', { method: 'POST', headers: headers(ip) }));
-    const responses = await Promise.all(Array.from({ length: 11 }, () => run('192.0.2.10')));
+    // A classroom of 60 people behind one address all get in; the 61st in the same window waits.
+    const responses = await Promise.all(Array.from({ length: 61 }, () => run('192.0.2.10')));
     const blocked = responses.filter((response) => response.status === 429);
     expect(blocked).toHaveLength(1);
     const retry = Number(blocked[0].headers.get('Retry-After'));
@@ -56,6 +57,18 @@ describe('launch route boundaries', () => {
     const rejected = await checkGlobal('192.0.2.31', 'two');
     expect(rejected?.status).toBe(429);
     expect(await rejected?.json()).toMatchObject({ error: expect.stringContaining('search') });
+  });
+
+  it('tells Sentry when the app-wide daily AI budget runs out', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const store = memoryStore();
+    const check = (user: string) => limitRequest(headers('192.0.2.35'), 'ai', user, { store, now: 3 * 60 * minute, aiBudget: 1 });
+    expect(await check('first')).toBeNull();
+    expect((await check('second'))?.status).toBe(429);
+    expect((await check('third'))?.status).toBe(429);
+    const logged = error.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('ai.daily_budget_exhausted'));
+    expect(logged).toHaveLength(1);
+    error.mockRestore();
   });
 
   it('fails open for writes and closed for AI when counters are unavailable', async () => {

@@ -743,7 +743,9 @@ export async function runOpenAIFoodIntelligence(
 
   const model = dependencies.model ?? getOpenAIMealModel().name;
   const createChatCompletion = dependencies.createChatCompletion ?? (async (params, options) => {
-    const client = new OpenAI({ apiKey });
+    // No SDK retries, like every other OpenAI client here: on a 429 the SDK sleeps for Retry-After, so during a
+    // rush every meal message sat out the whole 12 s timeout before falling back.
+    const client = new OpenAI({ apiKey, maxRetries: 0 });
     return client.chat.completions.create(params as never, options as never) as Promise<ChatCompletionLike>;
   });
 

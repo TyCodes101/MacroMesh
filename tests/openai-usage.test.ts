@@ -1,12 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryStore } from '@/lib/rate-limit/core';
 import {
   dailySpendAlertUsd,
   estimateCostUsd,
   priceForModel,
+  openAIPausedForMs,
   readUsage,
   recordSpend,
+  resetOpenAIPauseForTests,
   withOpenAIUsageTracking,
 } from '@/lib/observability/openai-usage';
 
@@ -134,5 +136,55 @@ describe('fetch wrapper', () => {
     const tracked = withOpenAIUsageTracking(vi.fn(async () => jsonResponse(chatBody)), () => throwingStore);
     await expect(tracked('https://api.openai.com/v1/chat/completions')).resolves.toBeInstanceOf(Response);
     await flush();
+  });
+});
+
+describe('pause after OpenAI refuses', () => {
+  beforeEach(() => resetOpenAIPauseForTests());
+  afterEach(() => {
+    resetOpenAIPauseForTests();
+    vi.restoreAllMocks();
+  });
+
+  const url = 'https://api.openai.com/v1/chat/completions';
+  const refused = (code: string, retryAfter?: string) => new Response(
+    JSON.stringify({ error: { code, type: code === 'insufficient_quota' ? 'insufficient_quota' : 'requests' } }),
+    { status: 429, headers: { 'content-type': 'application/json', ...(retryAfter ? { 'retry-after': retryAfter } : {}) } },
+  );
+
+  it('answers OpenAI calls itself with 429 for the Retry-After window and logs once', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const original = vi.fn(async () => refused('rate_limit_exceeded', '2'));
+    const fetcher = withOpenAIUsageTracking(original, () => null);
+    expect((await fetcher(url, { method: 'POST' })).status).toBe(429);
+    const paused = await fetcher(url, { method: 'POST' });
+    expect(paused.status).toBe(429);
+    expect(paused.headers.get('x-macromesh-openai-paused')).toBe('1');
+    expect(await paused.json()).toMatchObject({ error: { code: 'rate_limit_exceeded' } });
+    expect(original).toHaveBeenCalledTimes(1);
+    expect(openAIPausedForMs()).toBeGreaterThan(0);
+    expect(openAIPausedForMs()).toBeLessThanOrEqual(2_000);
+    expect(error.mock.calls.filter(([line]) => String(line).includes('openai.rate_limited'))).toHaveLength(1);
+  });
+
+  it('caps a long Retry-After at 30 seconds and pauses five minutes when the account is out of credit', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await withOpenAIUsageTracking(async () => refused('rate_limit_exceeded', '600'), () => null)(url);
+    expect(openAIPausedForMs()).toBeLessThanOrEqual(30_000);
+    resetOpenAIPauseForTests();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await withOpenAIUsageTracking(async () => refused('insufficient_quota'), () => null)(url);
+    expect(openAIPausedForMs()).toBeGreaterThan(4 * 60_000);
+    expect(error.mock.calls.some(([line]) => String(line).includes('openai.quota_exhausted'))).toBe(true);
+  });
+
+  it('leaves other hosts and other OpenAI errors alone', async () => {
+    const original = vi.fn(async () => new Response('{}', { status: 500, headers: { 'content-type': 'application/json' } }));
+    const fetcher = withOpenAIUsageTracking(original, () => null);
+    await fetcher(url);
+    expect(openAIPausedForMs()).toBe(0);
+    const usda = vi.fn(async () => refused('rate_limit_exceeded', '5'));
+    await withOpenAIUsageTracking(usda, () => null)('https://api.nal.usda.gov/fdc/v1/foods/search');
+    expect(openAIPausedForMs()).toBe(0);
   });
 });
