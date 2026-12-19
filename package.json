@@ -29,7 +29,8 @@
     "catalog:sync": "node scripts/sync-nutrition-catalog.js",
     "postinstall": "prisma generate",
     "benchmark:nutrition": "vitest run tests/nutrition-accuracy-baseline.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
-    "accuracy:gate": "vitest run tests/accuracy-gate tests/food-feedback.test.ts tests/branded-foods-sweep.test.ts tests/identity-verdict.test.ts tests/food-search-collisions.test.ts tests/model-estimate-reconcile.test.ts tests/portion-words.test.ts tests/food-vocabulary.test.ts tests/trust-exit-coverage.test.ts tests/catalog-macro-audit.test.ts tests/restaurant-identity.test.ts",
+    "qa:zero-wrong": "node scripts/zero-wrong-gate.mjs",
+    "accuracy:gate": "vitest run tests/accuracy-gate tests/food-feedback.test.ts tests/branded-foods-sweep.test.ts tests/identity-verdict.test.ts tests/food-search-collisions.test.ts tests/model-estimate-reconcile.test.ts tests/portion-words.test.ts tests/food-vocabulary.test.ts tests/trust-exit-coverage.test.ts tests/catalog-macro-audit.test.ts tests/restaurant-identity.test.ts && npm run qa:zero-wrong",
     "accuracy:nutrition": "vitest run tests/nutrition-corpus-v1.test.ts tests/nutrition-corpus-v2.test.ts",
     "golden:nutrition": "vitest run tests/nutrition-golden-dataset.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
     "reliability:nutrition": "npm run benchmark:nutrition && npm run golden:nutrition"

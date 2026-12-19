@@ -161,6 +161,12 @@ it('measures trusted mutations against clean catalog controls', async () => {
       rows.push({ id: f.id, kind, retained });
     }
   }
-  if (mode) writeFileSync('tmp/hunt-' + mode + '.jsonl', rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  if (mode === 'gate') {
+    const controls = rows.filter(r => ['original', 'threeControl'].includes(r.kind));
+    const missed = rows.filter(r => !controls.includes(r) && Object.values(r.retained).some(Boolean));
+    const rejected = controls.filter(r => !Object.values(r.retained).every(Boolean));
+    expect.soft(missed.length).toBe(0);
+    expect(rejected.length / controls.length).toBeLessThanOrEqual(0.01);
+  } else if (mode) writeFileSync('tmp/hunt-' + mode + '.jsonl', rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   expect(rows.length).toBeGreaterThan(20);
 }, 600000);

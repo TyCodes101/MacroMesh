@@ -63,7 +63,7 @@ jobs:
       - name: Run named food release gates
         run: env -u OPENAI_API_KEY npm run test:release-food
 
-      - name: Run food accuracy gate
+      - name: Run food accuracy and zero-wrong gates
         run: env -u OPENAI_API_KEY npm run accuracy:gate
 
       - name: Build production app
