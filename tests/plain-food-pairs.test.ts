@@ -28,3 +28,16 @@ describe('a combination row next to its own parts', () => {
     expect(names(dropCombinationCountedTwice(pb))).toEqual(names(pb));
   });
 });
+
+import { expandFoodNicknames } from '@/lib/ai/messageAmounts';
+
+describe('nicknames and bowls', () => {
+  it('reads pb and j as one sandwich, with its count', () => {
+    expect(expandFoodNicknames('pb and j')).toBe('peanut butter and jelly sandwich');
+    expect(expandFoodNicknames('pb&j sandwich, oj')).toBe('peanut butter and jelly sandwich, orange juice');
+    expect(expandFoodNicknames('2 pb&js')).toBe('2 peanut butter and jelly sandwiches');
+  });
+  it('names the cereal in "bowl of cheerios with milk" when only milk was logged', () => {
+    expect(findMissingFoods('bowl of cheerios with milk', ['Milk'])).toEqual(['bowl of cheerios']);
+  });
+});
