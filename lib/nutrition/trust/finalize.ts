@@ -3,7 +3,7 @@ import { consistentPortion, sourcePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
-import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
@@ -98,6 +98,12 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
         && !said.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(said)) {
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, identityReason].filter(Boolean).join(' ') };
+    }
+    // Source energy can differ from the general Atwater factors (e.g. fiber).
+    // Retain the printed numbers but surface large differences for review.
+    if ((food || item.nutrition_basis) && Math.abs(macroKcal(item) - item.calories) > item.calories * 0.15) {
+      return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
+        notes: [item.notes, 'Check the listed calories against the macros.'].filter(Boolean).join(' ') };
     }
     const unsupported = item.confidence_label === 'Verified' && !sameFood;
     if (unsupported || (item.catalog_food_id && !sameFood) || item.review_status === 'required'

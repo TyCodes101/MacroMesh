@@ -24,3 +24,21 @@ it('uses weighed USDA amounts on chat and search', async () => {
     expect(result.items[0].calories).toBeLessThan(200);
   }
 });
+
+it('checks scaled nutrients and rejects changed catalog evidence', async () => {
+  const { getCatalogFoods, scaleCatalogFood } = await import('@/lib/nutrition/catalog');
+  const { consistentPortion, scalePortion } = await import('@/lib/nutrition/scaling');
+  const { finalizeFoodItem } = await import('@/lib/nutrition/trust/finalize');
+  for (const food of getCatalogFoods().filter(f => f.calories > 1)) {
+    const item = scaleCatalogFood(food, food.servingQuantity, food.servingUnit);
+    for (const factor of [0.5, 1.25, 3]) {
+      const next = scalePortion(item, factor);
+      for (const key of ['calories', 'protein', 'carbs', 'fat']) {
+        expect(Math.abs(next[key] - item[key] * factor)).toBeLessThan(0.006);
+      }
+      const bad = { ...next, calories: next.calories + 50, confidence_label: 'Verified' };
+      expect(consistentPortion(bad)).toBe(false);
+      expect(finalizeFoodItem(bad).confidence_label).toBe('Needs Review');
+    }
+  }
+});
