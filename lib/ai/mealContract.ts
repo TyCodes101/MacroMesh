@@ -1,3 +1,4 @@
+import { scalePortion } from '@/lib/nutrition/scaling';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { weighedFood } from '@/lib/nutrition/weighedFood';
@@ -224,6 +225,12 @@ export function parsePortionCorrection(message: string): CountCorrection | null 
   return edit;
 }
 
+export function mealFraction(message: string) {
+  const text = message.toLowerCase().replace(/[,.!?]/g, '').trim();
+  const scope = /(?:the (?:whole |entire )?(?:meal|plate|order)|everything)$/;
+  return scope.test(text) ? fractionOnly(text.replace(scope, 'it')) : null;
+}
+
 function relativeCount(text: string): CountCorrection | null {
   if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { add: 1 };
   if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
@@ -368,20 +375,10 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
   if (!Number.isFinite(factor) || factor <= 0) return null;
   if (factor === 1) return item;
   const nextCount = 'count' in correction ? correction.count : Math.round(currentCount * factor * 100) / 100;
-  const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;
   return {
-    ...item,
-    quantity: measured ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
+    ...scalePortion(item, factor),
     calories: Math.round(item.calories * factor),
-    protein: r1(item.protein),
-    carbs: r1(item.carbs),
-    fat: r1(item.fat),
-    fiber: r1(item.fiber),
-    sugar: r1(item.sugar),
-    sodium: Math.round((item.sodium ?? 0) * factor),
-    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
-    normalizedOunces: typeof item.normalizedOunces === 'number' ? Math.round(item.normalizedOunces * factor * 100) / 100 : item.normalizedOunces,
-    nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
+    quantity: measured ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
     userQuantity: measured && !userCountable ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
     ...(measured && !userCountable ? { userUnit: unit } : {}),
     ...(spokenCount ? respokenAtCount(item, nextCount) : {}),

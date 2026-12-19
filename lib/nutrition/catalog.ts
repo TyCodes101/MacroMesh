@@ -1,3 +1,4 @@
+import { scalePortion } from '@/lib/nutrition/scaling';
 import { permitsSnackMatch } from './snackIdentity';
 import catalogData from '@/data/nutrition-catalog.json';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
@@ -276,16 +277,8 @@ export function scaleCatalogFood(food: CatalogFoodRecord, quantity: number, unit
 
 export function scaleParsedFoodItem(item: ParsedFoodItem, factor: number, unitOverride?: string): ParsedFoodItem {
   return {
-    ...item,
-    quantity: Math.round(item.quantity * factor * 100) / 100,
+    ...scalePortion(item, factor),
     unit: unitOverride ?? item.unit,
-    calories: Math.round(item.calories * factor * 100) / 100,
-    protein: Math.round(item.protein * factor * 100) / 100,
-    carbs: Math.round(item.carbs * factor * 100) / 100,
-    fat: Math.round(item.fat * factor * 100) / 100,
-    fiber: Math.round(item.fiber * factor * 100) / 100,
-    sugar: Math.round(item.sugar * factor * 100) / 100,
-    sodium: Math.round(item.sodium * factor * 100) / 100,
     userQuantity: Math.round(item.quantity * factor * 100) / 100,
     userUnit: unitOverride ?? item.unit,
   };
