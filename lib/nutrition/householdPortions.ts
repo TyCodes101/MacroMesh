@@ -79,4 +79,3 @@ export function householdPortions(message: string, current: ParsedFoodItem[] = [
   if (whole) return [whole];
   return current.length ? null : breakfast(text);
 }
-

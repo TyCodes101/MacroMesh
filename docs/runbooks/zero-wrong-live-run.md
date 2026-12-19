@@ -14,4 +14,3 @@ Using the repo's gpt-4.1-mini cost table, 370 calls averaging 3,000 input and 40
 2. Replay the same user turns against the preview with model and providers enabled. Preserve state within a case and reset it between cases. Record route, flags, items, question, provider, latency and usage under the case ID. Stop on budget refusal. Report missing requests separately.
 3. Use the same response shape as tests/score-zero-wrong.test.mjs with a fresh preview prefix. Grade through scripts/score-frozen.mjs and run the wrongFoodOracle on independently specified evidence where available. Compare identical IDs and denominators. Report correct, critical, major, minor, asked, missing and range, plus all new trusted errors.
 4. Offline mocked parsing can miss meals a model would understand. A model can also introduce new errors. Offline results do not establish live trust or provider accuracy. Keep the two reports separate.
-
