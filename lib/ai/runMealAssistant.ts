@@ -28,6 +28,7 @@ import {
   isSeparateChipotleSide,
   isChipotleBuildName,
   dropItemsInsideChipotleBuild,
+  dropCombinationCountedTwice,
   stripEmotionalPreface,
   stripCorrectionLeadIn,
   cleanMealMutationFoodText,
@@ -2848,7 +2849,7 @@ function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodI
 
 function suppressNearDuplicateResolvedItems(items: ParsedFoodItem[], message: string) {
   const normalizedMessage = normalizeFoodText(message);
-  let nextItems = dropItemsInsideChipotleBuild([...items], message);
+  let nextItems = dropCombinationCountedTwice(dropItemsInsideChipotleBuild([...items], message));
 
   if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage) && !/\bbars?\b/.test(normalizedMessage)) {
     const hasQuestCookie = nextItems.some((item) => /\bquest\b/i.test(item.food_name) && /\bcookie\b/i.test(item.food_name));
@@ -7528,7 +7529,8 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     },
     { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp' },
     { pattern: /\bsourdough toast\b/, name: 'sourdough toast', unit: 'slice' },
-    { pattern: /\btoast\b/, name: (text) => /\bsourdough\b/.test(text) ? 'sourdough toast' : 'toast', unit: 'slice' },
+    { pattern: /\btoast\b/, name: (text) => /\bsourdough\b/.test(text) ? 'sourdough toast' : 'toast', unit: 'slice',
+      quantity: (text) => readCountBeforeFromText(text, '(?:(?:slices?|pieces?)\\s+(?:of\\s+)?)?(?:sourdough\\s+)?toast', 1) },
     { pattern: /\bstrawberry jam\b|\bjam\b/, name: (text) => /\bstrawberry\b/.test(text) ? 'strawberry jam' : 'jam', unit: 'tbsp' },
     { pattern: /\bgreek yogurt\b/, name: 'Greek yogurt', unit: 'cup',
       quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text),
@@ -8580,7 +8582,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
  * is not: 300 for green beans (about 35) or a Quest bar (about 190) is a made-up number, so those foods
  * are left uncounted on the card instead of carrying it.
  */
-const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola)$/i;
+const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola|^(?:shredded |sliced |american |cheddar |swiss |mozzarella |parmesan |pepper jack |provolone )?cheese|pepperoni|bacon|sausage|ham|turkey|butter|cream cheese|sour cream|guac(?:amole)?|avocado|olives?)$/i;
 /** A product type anywhere in the name ("Quest Bar Cookies And Cream", "Sweet Tea From McDonald's") sets its size. */
 const productTypes = /\b(?:bars?|tea|juice|coffee|latte|soda|drink|shake|smoothie|yogurt|milk|water|lemonade|energy)\b/i;
 function isDishSizedFood(name: string) {
@@ -9938,16 +9940,22 @@ export async function runMealAssistant(
   const unresolved = unresolvedFoodParts(rawInput, response);
   if (!unresolved) return response;
   const { parts, dropped } = unresolved;
-  let split = await runMealAssistantTurn({ ...rawInput, message: parts[0]! }, dependencies);
-  for (const part of parts.slice(1)) {
-    if (!split.next_state.currentMealItems.length) return response;
-    split = await runMealAssistantTurn({ ...rawInput, message: `add ${part}`, state: split.next_state }, dependencies);
-  }
-  const items = split.next_state.currentMealItems;
   const before = rawInput.state.saved ? 0 : rawInput.state.currentMealItems.length;
-  const added = items.slice(before);
+  // A plain food nothing could look up ("carrots" in "carrots and hummus") is left out here and named as
+  // Not counted by the route's missing-food check, instead of sharing the other food's numbers in one row.
+  let split: MealAssistantResponse | null = null;
+  let skipped = 0;
+  for (const part of parts) {
+    const next = await runMealAssistantTurn(split ? { ...rawInput, message: `add ${part}`, state: split.next_state } : { ...rawInput, message: part }, dependencies);
+    const grew = next.next_state.currentMealItems.length > (split ? split.next_state.currentMealItems.length : before);
+    if (grew) split = next;
+    else if (part.split(' ').every(word => isCommonFoodWord(word))) skipped += 1;
+    else return response;
+  }
+  if (!split) return response;
+  const added = split.next_state.currentMealItems.slice(before);
   // A placeholder row for a named food beats a food that silently went missing or shared one made-up row.
-  if (added.length < parts.length || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
+  if (added.length < parts.length - skipped || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
   // The person sent one message, so the reply reads as one: "Reviewing A and B", not "Added B".
   const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=(?:Reviewing|Ready to review)\b)/, '');
   return reply === split.assistant_reply ? split : { ...split, assistant_reply: reply };
