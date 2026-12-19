@@ -57,6 +57,7 @@ export function buildStoredItemNotes(item: ParsedFoodItem) {
     item.requested_modifiers?.length ? `modifiers=${item.requested_modifiers.join(';')}` : null,
     item.modifier_resolution ? `modifierResolution=${item.modifier_resolution}` : null,
     item.review_status ? `reviewStatus=${item.review_status}` : null,
+    item.confidence_label ? 'checked=yes' : null,
     typeof item.used_ai_fallback === 'boolean' ? `aiFallback=${item.used_ai_fallback ? 'yes' : 'no'}` : null,
   ].filter((part): part is string => Boolean(part)).map(part => part.replace(/[|\r\n]+/g, ' '));
 

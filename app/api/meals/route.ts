@@ -1,4 +1,4 @@
-import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
+import { finalizeForStorage, finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
           mealType: payload.meal_type.toUpperCase(),
           rawText: payload.raw_text ?? null,
           confidenceScore: payload.confidence_score,
-          items: payload.items,
+          items: payload.items.map(finalizeForStorage),
         },
         dashboard,
         localOnly: true,

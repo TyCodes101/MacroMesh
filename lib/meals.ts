@@ -1,3 +1,4 @@
+import { finalizeForStorage } from '@/lib/nutrition/trust/finalize';
 import { MealType, Prisma } from '@prisma/client';
 
 import { draftPayload } from '@/lib/mealDraft';
@@ -64,7 +65,7 @@ async function normalizeMealPayload(payload: SaveMealPayload) {
   const date = startOfDayUtc(payload.date ?? await getRequestToday());
   const mealType = toMealType(payload.meal_type);
   const persistableCatalogFoodIds = await getPersistableCatalogFoodIds(payload.items.map((item) => item.catalog_food_id ?? null));
-  const normalizedItems = payload.items.map((item) => ({
+  const normalizedItems = payload.items.map(finalizeForStorage).map((item) => ({
     foodName: stripNul(item.food_name),
     quantity: sanitizeNumber(item.quantity || 1),
     unit: stripNul(item.unit) || 'serving',

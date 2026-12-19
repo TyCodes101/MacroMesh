@@ -6,6 +6,9 @@ import { wrongFoodOracle } from '@/lib/nutrition/trust/wrongFoodOracle';
 import { GET as history, POST as save } from '@/app/api/meals/route';
 import { PATCH as edit } from '@/app/api/meals/[mealId]/route';
 import { POST as favorite } from '@/app/api/reusable-meals/route';
+import { POST as copy } from '@/app/api/meals/copy-yesterday/route';
+import { POST as repeat } from '@/app/api/reusable-meals/[reusableMealId]/repeat/route';
+import { finalizeFoodItem } from '@/lib/nutrition/trust/finalize';
 import { POST as custom } from '@/app/api/custom-foods/route';
 
 const store = vi.hoisted(() => {
@@ -24,9 +27,11 @@ const store = vi.hoisted(() => {
       })),
     };
   }
-  let meal;
+  let meal, template;
   const write = async (arg) => (meal = record(arg));
   const db = {
+    stored: () => meal,
+    favorite: () => template,
     $transaction: (fn) => fn(db),
     $connect: async () => {},
     meal: {
@@ -36,7 +41,7 @@ const store = vi.hoisted(() => {
       findMany: async () => (meal ? [meal] : []),
     },
     dailyLog: { upsert: async () => ({}) },
-    reusableMeal: { create: async (arg) => record(arg), findFirst: async () => null, findMany: async () => [] },
+    reusableMeal: { create: async (arg) => (template = record(arg)), findFirst: async ({ where }) => where.id ? template : null, findMany: async () => [] },
     catalogFood: { findMany: async ({ where }) => where.id.in.map((id) => ({ id })) },
     appEvent: { createMany: async () => ({ count: 0 }) },
   };
@@ -148,3 +153,36 @@ it('tracks save, edit, repeat, learning and daily totals with synthetic storage'
     else expect(results[0]).toEqual(results[1]);
   }
 }, 86400000);
+
+
+it.each(['history', 'favorite', 'copy-yesterday', 'repeat'])('preserves a reviewed label through %s', async path => {
+  vi.stubEnv('OPENAI_API_KEY', '');
+  const food = getCatalogFoods().find(f => f.calories > 0 && f.servingGrams > 0);
+  const item = scaleCatalogFood(food, food.servingQuantity, food.servingUnit);
+  const reviewed = finalizeFoodItem({ ...item, calories: item.calories + 90 });
+  expect(reviewed.confidence_label).toBe('Needs Review');
+  const payload = { meal_type: 'lunch', confidence_score: 0.8, raw_text: food.canonicalName, items: [reviewed] };
+  const saved = await body(await save(request(payload)));
+  expect(view(saved.meal.items)).toEqual(view([reviewed]));
+  expect(store.stored().items[0].notes).toContain('confidence=Needs Review');
+  if (path === 'favorite' || path === 'repeat') {
+    const result = await body(await favorite(request(payload)));
+    expect(store.favorite().items[0].notes).toContain('confidence=Needs Review');
+    expect(view(result.favoriteMeal.items)).toEqual(view([reviewed]));
+    if (path === 'repeat') {
+      const repeated = await body(await repeat(request({}), { params: Promise.resolve({ reusableMealId: 'fixture' }) }));
+      expect(view(repeated.review.items)).toEqual(view([reviewed]));
+    }
+  }
+  if (path === 'copy-yesterday') {
+    const today = vi.spyOn(store.meal, 'findMany').mockResolvedValueOnce([]);
+    try {
+      expect((await body(await copy(request({})))).copied).toBe(true);
+      expect(store.stored().items[0].notes).toContain('confidence=Needs Review');
+    } finally {
+      today.mockRestore();
+    }
+  }
+  const latest = (await body(await history(new Request('http://localhost/api/meals')))).meals[0];
+  expect(view(latest.items)).toEqual(view([reviewed]));
+});

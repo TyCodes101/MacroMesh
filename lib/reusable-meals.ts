@@ -1,3 +1,4 @@
+import { finalizeForStorage } from '@/lib/nutrition/trust/finalize';
 import { buildStoredItemNotes, currentTrace, savedEvidence } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
@@ -142,7 +143,7 @@ export function buildReusableMealTemplateInput(payload: TemplateInput) {
     mealType: toStoredMealType(payload.meal_type),
     rawText: payload.raw_text?.trim() ?? null,
     confidenceScore: payload.confidence_score,
-    items: payload.items.map((item) => ({
+    items: payload.items.map(finalizeForStorage).map((item) => ({
       foodName: item.food_name,
       quantity: item.quantity / servings,
       unit: item.unit,

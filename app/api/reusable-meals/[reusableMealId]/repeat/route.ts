@@ -1,4 +1,4 @@
-import { finalizeReview } from '@/lib/nutrition/trust/finalize';
+import { finalizeReview, hasSavedDecision } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
@@ -14,6 +14,16 @@ export async function POST(request: Request, context: { params: Promise<{ reusab
 
   try {
     const reusableMeal = await repeatReusableMeal(reusableMealId);
+    // Only DB-owned favorites carry an authoritative saved decision. Legacy
+    // rows without a checked trace still need a fresh resolution.
+    const items = reusableMeal.items ?? [];
+    if (items.length && items.every(hasSavedDecision)) {
+      return NextResponse.json({ saved: false, review: {
+        origin: 'favorite', mealType: reusableMeal.mealType, items, confidenceScore: reusableMeal.confidenceScore,
+        needsReview: items.some(item => !item.is_trusted || item.review_status === 'required'),
+        unresolvedItems: items.filter(item => item.review_status === 'required').map(item => item.food_name),
+      } });
+    }
     const aiLimited = await guardRoute(request, 'ai', Math.max(1, 2 * (reusableMeal.items?.length ?? 0)));
     const review = await revalidateFoodIntelligenceItems({
       origin: 'favorite',
