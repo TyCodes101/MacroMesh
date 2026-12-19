@@ -1,0 +1,1787 @@
+[
+ {
+  "id": "P001",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "1 cup cooked quinoa and 3 oz smoked salmon",
+    "items": [
+     {
+      "re": "quinoa",
+      "min": 166,
+      "max": 278,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     },
+     {
+      "re": "salmon",
+      "min": 75,
+      "max": 150,
+      "basis": "3 oz lox",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P002",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "2 rice cakes with 30g hummus",
+    "items": [
+     {
+      "re": "rice cake",
+      "min": 55,
+      "max": 90,
+      "basis": "2 plain cakes",
+      "source": "reference"
+     },
+     {
+      "re": "hummus",
+      "min": 35,
+      "max": 70,
+      "basis": "30 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P003",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "half an avocado and 2 hard boiled eggs",
+    "items": [
+     {
+      "re": "avocado",
+      "min": 90,
+      "max": 170,
+      "basis": "half medium",
+      "source": "reference"
+     },
+     {
+      "re": "egg",
+      "min": 130,
+      "max": 190,
+      "basis": "2 large",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P004",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "150g greek yogurt plus 1 tbsp chia seeds",
+    "items": [
+     {
+      "re": "yogurt",
+      "min": 85,
+      "max": 220,
+      "basis": "150 g plain nonfat-2%",
+      "source": "reference"
+     },
+     {
+      "re": "chia",
+      "min": 45,
+      "max": 75,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P005",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "a sweet potato and 4 oz ground turkey",
+    "items": [
+     {
+      "re": "sweet potato",
+      "min": 80,
+      "max": 180,
+      "basis": "medium baked",
+      "source": "reference"
+     },
+     {
+      "re": "turkey",
+      "min": 170,
+      "max": 290,
+      "basis": "4 oz cooked 93%",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P006",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "1 cup edamame and a clementine",
+    "items": [
+     {
+      "re": "edamame",
+      "min": 150,
+      "max": 230,
+      "basis": "1 cup shelled",
+      "source": "reference"
+     },
+     {
+      "re": "clementine|mandarin",
+      "min": 25,
+      "max": 50,
+      "basis": "1 fruit",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P007",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "2 tbsp tahini with a pita",
+    "items": [
+     {
+      "re": "tahini",
+      "min": 150,
+      "max": 210,
+      "basis": "2 tbsp",
+      "source": "reference"
+     },
+     {
+      "re": "pita",
+      "min": 120,
+      "max": 200,
+      "basis": "1 large 6.5in",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P008",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "1 cup lentil soup and a slice of sourdough",
+    "items": [
+     {
+      "re": "lentil",
+      "min": 120,
+      "max": 230,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "sourdough|bread",
+      "min": 85,
+      "max": 180,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P009",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "3 oz shrimp with 1 cup zucchini noodles",
+    "items": [
+     {
+      "re": "shrimp",
+      "min": 70,
+      "max": 110,
+      "basis": "3 oz cooked",
+      "source": "reference"
+     },
+     {
+      "re": "zucchini",
+      "min": 12,
+      "max": 40,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P010",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "a pear and 1 oz brie",
+    "items": [
+     {
+      "re": "pear",
+      "min": 76,
+      "max": 126,
+      "basis": "medium",
+      "source": "reference"
+     },
+     {
+      "re": "brie",
+      "min": 71,
+      "max": 119,
+      "basis": "1 oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P011",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "1 cup cottage cheese and half a cup of pineapple",
+    "items": [
+     {
+      "re": "cottage",
+      "min": 160,
+      "max": 230,
+      "basis": "1 cup 2%",
+      "source": "reference"
+     },
+     {
+      "re": "pineapple",
+      "min": 30,
+      "max": 60,
+      "basis": "1/2 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P012",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "2 oz prosciutto and a handful of figs",
+    "items": [
+     {
+      "re": "prosciutto",
+      "min": 100,
+      "max": 170,
+      "basis": "2 oz",
+      "source": "reference"
+     },
+     {
+      "re": "fig",
+      "min": 60,
+      "max": 200,
+      "basis": "handful ~3 fresh",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P013",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "tofu scramble with 200g tofu and a cup of spinach",
+    "items": [
+     {
+      "re": "tofu",
+      "min": 130,
+      "max": 300,
+      "basis": "200 g firm",
+      "source": "reference"
+     },
+     {
+      "re": "spinach",
+      "min": 4,
+      "max": 45,
+      "basis": "1 cup raw",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P014",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "a cup of borscht and 2 tbsp sour cream",
+    "items": [
+     {
+      "re": "borscht|beet",
+      "min": 50,
+      "max": 160,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "sour cream",
+      "min": 40,
+      "max": 70,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P015",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "1 cup cooked farro and 1 oz feta",
+    "items": [
+     {
+      "re": "farro",
+      "min": 170,
+      "max": 260,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     },
+     {
+      "re": "feta",
+      "min": 56,
+      "max": 94,
+      "basis": "1 oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P016",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "a kiwi and 20 almonds",
+    "items": [
+     {
+      "re": "kiwi",
+      "min": 30,
+      "max": 60,
+      "basis": "1 fruit",
+      "source": "reference"
+     },
+     {
+      "re": "almond",
+      "min": 115,
+      "max": 165,
+      "basis": "20 nuts",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P017",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "2 corn tortillas and 1/2 cup refried beans",
+    "items": [
+     {
+      "re": "tortilla",
+      "min": 80,
+      "max": 140,
+      "basis": "2 small corn",
+      "source": "reference"
+     },
+     {
+      "re": "refried|bean",
+      "min": 90,
+      "max": 150,
+      "basis": "1/2 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P018",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "100g tempeh and 1 cup brown rice",
+    "items": [
+     {
+      "re": "tempeh",
+      "min": 144,
+      "max": 240,
+      "basis": "100 g",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 164,
+      "max": 272,
+      "basis": "1 cup cooked brown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P019",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "a bowl of miso soup and 6 pieces of salmon sashimi",
+    "items": [
+     {
+      "re": "miso",
+      "min": 25,
+      "max": 85,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "salmon|sashimi",
+      "min": 120,
+      "max": 260,
+      "basis": "6 pc ~ 3.5oz raw",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P020",
+  "group": "pair",
+  "turns": [
+   {
+    "text": "1 cup kimchi fried rice and a fried egg",
+    "items": [
+     {
+      "re": "rice",
+      "min": 230,
+      "max": 450,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "egg",
+      "min": 70,
+      "max": 120,
+      "basis": "1 fried large",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P021",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "had a banana then like 2 tbsp almond butter",
+    "items": [
+     {
+      "re": "banana",
+      "min": 79,
+      "max": 131,
+      "basis": "medium",
+      "source": "reference"
+     },
+     {
+      "re": "almond butter",
+      "min": 170,
+      "max": 220,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P022",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "overnight oats (1/2 cup oats) + 1 cup almond milk",
+    "items": [
+     {
+      "re": "oat",
+      "min": 120,
+      "max": 180,
+      "basis": "1/2 cup dry",
+      "source": "reference"
+     },
+     {
+      "re": "almond milk",
+      "min": 25,
+      "max": 70,
+      "basis": "1 cup unsweetened",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P023",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "grilled cheese & tomato soup",
+    "items": [
+     {
+      "re": "grilled cheese|sandwich",
+      "min": 280,
+      "max": 550,
+      "basis": "1 sandwich",
+      "source": "reference"
+     },
+     {
+      "re": "tomato soup|soup",
+      "min": 80,
+      "max": 230,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P024",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "2 waffles w/ 2 tbsp maple syrup",
+    "items": [
+     {
+      "re": "waffle",
+      "min": 150,
+      "max": 260,
+      "basis": "2 frozen",
+      "source": "reference"
+     },
+     {
+      "re": "syrup",
+      "min": 90,
+      "max": 120,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P025",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "beef jerky 1oz and an apple",
+    "items": [
+     {
+      "re": "jerky",
+      "min": 80,
+      "max": 140,
+      "basis": "1 oz",
+      "source": "reference"
+     },
+     {
+      "re": "apple",
+      "min": 71,
+      "max": 119,
+      "basis": "medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P026",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "ate 1 cup of mango and also a cup of plain kefir",
+    "items": [
+     {
+      "re": "mango",
+      "min": 74,
+      "max": 124,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "kefir",
+      "min": 90,
+      "max": 160,
+      "basis": "1 cup lowfat plain",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P027",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "two eggs, one slice rye toast",
+    "items": [
+     {
+      "re": "egg",
+      "min": 120,
+      "max": 190,
+      "basis": "2 large",
+      "source": "reference"
+     },
+     {
+      "re": "rye|toast|bread",
+      "min": 65,
+      "max": 110,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P028",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "pho with beef, a large bowl",
+    "items": [
+     {
+      "re": "pho",
+      "min": 350,
+      "max": 700,
+      "basis": "large bowl",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P029",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "one samosa and some mint chutney",
+    "items": [
+     {
+      "re": "samosa",
+      "min": 150,
+      "max": 320,
+      "basis": "1 medium",
+      "source": "reference"
+     },
+     {
+      "re": "chutney",
+      "min": 5,
+      "max": 60,
+      "basis": "1-2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P030",
+  "group": "connector",
+  "turns": [
+   {
+    "text": "3 pierogi with a dollop of sour cream",
+    "items": [
+     {
+      "re": "pierogi",
+      "min": 150,
+      "max": 300,
+      "basis": "3 potato cheese",
+      "source": "reference"
+     },
+     {
+      "re": "sour cream",
+      "min": 20,
+      "max": 60,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P031",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "a 12 oz oat milk latte and a blueberry muffin",
+    "items": [
+     {
+      "re": "latte",
+      "min": 130,
+      "max": 250,
+      "basis": "12 oz oat",
+      "source": "reference"
+     },
+     {
+      "re": "muffin",
+      "min": 280,
+      "max": 500,
+      "basis": "bakery",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P032",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "16 oz cold brew black and a plain croissant",
+    "items": [
+     {
+      "re": "cold brew|coffee",
+      "min": 0,
+      "max": 20,
+      "basis": "16 oz",
+      "source": "reference"
+     },
+     {
+      "re": "croissant",
+      "min": 180,
+      "max": 300,
+      "basis": "medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P033",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "glass of red wine and 1 oz dark chocolate",
+    "items": [
+     {
+      "re": "wine",
+      "min": 100,
+      "max": 150,
+      "basis": "5 oz",
+      "source": "reference"
+     },
+     {
+      "re": "chocolate",
+      "min": 140,
+      "max": 180,
+      "basis": "1 oz 70%",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P034",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "a can of la croix and a bag of pretzels",
+    "items": [
+     {
+      "re": "croix|sparkling|water",
+      "min": 0,
+      "max": 5,
+      "basis": "12 oz",
+      "source": "reference"
+     },
+     {
+      "re": "pretzel",
+      "min": 90,
+      "max": 240,
+      "basis": "1 oz bag",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P035",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "8 oz coconut water and a protein bar",
+    "items": [
+     {
+      "re": "coconut",
+      "min": 35,
+      "max": 60,
+      "basis": "8 oz",
+      "source": "reference"
+     },
+     {
+      "re": "bar",
+      "min": 150,
+      "max": 300,
+      "basis": "unknown bar",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P036",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "chai latte 16 oz with whole milk",
+    "items": [
+     {
+      "re": "chai",
+      "min": 180,
+      "max": 300,
+      "basis": "grande whole milk",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P037",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "a mug of hot chocolate and 2 marshmallows",
+    "items": [
+     {
+      "re": "chocolate|cocoa",
+      "min": 110,
+      "max": 260,
+      "basis": "1 cup with milk",
+      "source": "reference"
+     },
+     {
+      "re": "marshmallow",
+      "min": 30,
+      "max": 60,
+      "basis": "2 regular",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P038",
+  "group": "drink",
+  "turns": [
+   {
+    "text": "a tall glass of orange juice, like 12 oz, and a slice of banana bread",
+    "items": [
+     {
+      "re": "orange",
+      "min": 126,
+      "max": 210,
+      "basis": "12 oz",
+      "source": "reference"
+     },
+     {
+      "re": "banana bread",
+      "min": 180,
+      "max": 340,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P039",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "1 cup black beans and 1 cup white rice",
+    "items": [
+     {
+      "re": "bean",
+      "min": 170,
+      "max": 284,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 154,
+      "max": 256,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "make the rice half a cup",
+    "items": [
+     {
+      "re": "bean",
+      "min": 170,
+      "max": 284,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 80,
+      "max": 130,
+      "basis": "1/2 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P040",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "2 slices pizza and a side salad",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 450,
+      "max": 720,
+      "basis": "2 slices cheese",
+      "source": "reference"
+     },
+     {
+      "re": "salad",
+      "min": 15,
+      "max": 200,
+      "basis": "side",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "remove the salad",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 450,
+      "max": 720,
+      "basis": "2 slices",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P041",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a bagel with cream cheese",
+    "items": [
+     {
+      "re": "bagel",
+      "min": 220,
+      "max": 330,
+      "basis": "plain",
+      "source": "reference"
+     },
+     {
+      "re": "cream cheese",
+      "min": 50,
+      "max": 140,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "swap the bagel for an english muffin",
+    "items": [
+     {
+      "re": "muffin|english",
+      "min": 110,
+      "max": 160,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "cream cheese",
+      "min": 50,
+      "max": 140,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P042",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "3 oz chicken and 1 cup broccoli",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 110,
+      "max": 190,
+      "basis": "3 oz cooked",
+      "source": "reference"
+     },
+     {
+      "re": "broccoli",
+      "min": 30,
+      "max": 70,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "chicken was 5 oz actually",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 180,
+      "max": 300,
+      "basis": "5 oz",
+      "source": "reference"
+     },
+     {
+      "re": "broccoli",
+      "min": 30,
+      "max": 70,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P043",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "10 baby carrots and 2 tbsp ranch",
+    "items": [
+     {
+      "re": "carrot",
+      "min": 25,
+      "max": 50,
+      "basis": "10 baby",
+      "source": "reference"
+     },
+     {
+      "re": "ranch",
+      "min": 110,
+      "max": 160,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "light ranch actually",
+    "items": [
+     {
+      "re": "carrot",
+      "min": 25,
+      "max": 50,
+      "basis": "10",
+      "source": "reference"
+     },
+     {
+      "re": "ranch",
+      "min": 50,
+      "max": 110,
+      "basis": "2 tbsp light",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P044",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a cup of strawberries and a cup of plain greek yogurt",
+    "items": [
+     {
+      "re": "strawberr",
+      "min": 35,
+      "max": 60,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "yogurt",
+      "min": 120,
+      "max": 240,
+      "basis": "1 cup nonfat",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "add a tablespoon of honey",
+    "items": [
+     {
+      "re": "strawberr",
+      "min": 35,
+      "max": 60,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "yogurt",
+      "min": 120,
+      "max": 240,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "honey",
+      "min": 48,
+      "max": 80,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P045",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "2 hot dogs with buns",
+    "items": [
+     {
+      "re": "hot dog|frank",
+      "min": 380,
+      "max": 640,
+      "basis": "2 dogs+buns",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "and a tbsp of mustard",
+    "items": [
+     {
+      "re": "hot dog|frank",
+      "min": 380,
+      "max": 640,
+      "basis": "2",
+      "source": "reference"
+     },
+     {
+      "re": "mustard",
+      "min": 0,
+      "max": 20,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P046",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "4 oz steak and a baked potato",
+    "items": [
+     {
+      "re": "steak",
+      "min": 190,
+      "max": 330,
+      "basis": "4 oz cooked sirloin",
+      "source": "reference"
+     },
+     {
+      "re": "potato",
+      "min": 120,
+      "max": 280,
+      "basis": "medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "the potato was large",
+    "items": [
+     {
+      "re": "steak",
+      "min": 190,
+      "max": 330,
+      "basis": "4 oz",
+      "source": "reference"
+     },
+     {
+      "re": "potato",
+      "min": 220,
+      "max": 340,
+      "basis": "large",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P047",
+  "group": "units",
+  "turns": [
+   {
+    "text": "250 ml soy milk and 40g granola",
+    "items": [
+     {
+      "re": "soy",
+      "min": 80,
+      "max": 140,
+      "basis": "250 ml",
+      "source": "reference"
+     },
+     {
+      "re": "granola",
+      "min": 150,
+      "max": 210,
+      "basis": "40 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P048",
+  "group": "units",
+  "turns": [
+   {
+    "text": "a quarter pound of ground beef and 1 hamburger bun",
+    "items": [
+     {
+      "re": "beef",
+      "min": 200,
+      "max": 330,
+      "basis": "4 oz raw 85% cooked ~ 3 oz",
+      "source": "reference"
+     },
+     {
+      "re": "bun",
+      "min": 100,
+      "max": 150,
+      "basis": "1",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P049",
+  "group": "units",
+  "turns": [
+   {
+    "text": "2 cups popcorn and a string cheese",
+    "items": [
+     {
+      "re": "popcorn",
+      "min": 50,
+      "max": 150,
+      "basis": "2 cups air popped",
+      "source": "reference"
+     },
+     {
+      "re": "string|cheese",
+      "min": 70,
+      "max": 90,
+      "basis": "1 stick",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P050",
+  "group": "units",
+  "turns": [
+   {
+    "text": "half a cup of trail mix and a cup of milk",
+    "items": [
+     {
+      "re": "trail",
+      "min": 280,
+      "max": 400,
+      "basis": "1/2 cup",
+      "source": "reference"
+     },
+     {
+      "re": "milk",
+      "min": 80,
+      "max": 160,
+      "basis": "1 cup 2%",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P051",
+  "group": "units",
+  "turns": [
+   {
+    "text": "3 tablespoons of hummus and 1 cup cucumber slices",
+    "items": [
+     {
+      "re": "hummus",
+      "min": 60,
+      "max": 90,
+      "basis": "3 tbsp",
+      "source": "reference"
+     },
+     {
+      "re": "cucumber",
+      "min": 8,
+      "max": 25,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P052",
+  "group": "units",
+  "turns": [
+   {
+    "text": "1.5 oz cheddar with 6 saltine crackers",
+    "items": [
+     {
+      "re": "cheddar",
+      "min": 140,
+      "max": 190,
+      "basis": "1.5 oz",
+      "source": "reference"
+     },
+     {
+      "re": "saltine|cracker",
+      "min": 60,
+      "max": 90,
+      "basis": "6 crackers",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P053",
+  "group": "vague",
+  "turns": [
+   {
+    "text": "some leftover curry and naan, not sure how much",
+    "items": [
+     {
+      "re": "curry",
+      "min": 200,
+      "max": 700,
+      "basis": "unknown",
+      "source": "reference"
+     },
+     {
+      "re": "naan",
+      "min": 200,
+      "max": 350,
+      "basis": "1 piece",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P054",
+  "group": "vague",
+  "turns": [
+   {
+    "text": "had a smoothie and a wrap from the cafe idk what was in them",
+    "items": [
+     {
+      "re": "smoothie",
+      "min": 150,
+      "max": 500,
+      "basis": "unknown",
+      "source": "reference"
+     },
+     {
+      "re": "wrap",
+      "min": 300,
+      "max": 700,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P055",
+  "group": "vague",
+  "turns": [
+   {
+    "text": "whatever my mom made for dinner, it was chicken and rice",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 150,
+      "max": 400,
+      "basis": "unknown",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 150,
+      "max": 320,
+      "basis": "unknown",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "P056",
+  "group": "vague",
+  "turns": [
+   {
+    "text": "a couple cookies and some milk",
+    "items": [
+     {
+      "re": "cookie",
+      "min": 100,
+      "max": 300,
+      "basis": "2 medium",
+      "source": "reference"
+     },
+     {
+      "re": "milk",
+      "min": 60,
+      "max": 160,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ }
+]

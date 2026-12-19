@@ -21,6 +21,9 @@ export const statedAmountMissReason = "This doesn't match the amount you said. C
 const gramsPer: Record<string, number> = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 };
 const mlPer: Record<string, number> = { ml: 1, l: 1000, cup: 240, tbsp: 15, tsp: 5, 'fl oz': 29.57 };
 
+/** Drink containers a reference serving is often written in. */
+const containerMl: Record<string, number> = { glass: 240, can: 355, mug: 240 };
+
 const unitAliases: Record<string, string> = {
   g: 'g', gram: 'g', grams: 'g', gm: 'g', kg: 'kg', kgs: 'kg', oz: 'oz', ounce: 'oz', ounces: 'oz', lb: 'lb', lbs: 'lb', pound: 'lb', pounds: 'lb',
   ml: 'ml', l: 'l', liter: 'l', liters: 'l', cup: 'cup', cups: 'cup', c: 'cup', tbsp: 'tbsp', tbsps: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp',
@@ -131,14 +134,23 @@ export function statedAmountMiss(item: AmountItem, message: string | null | unde
 /** Scales a fixed-serving estimate to the amount the person said, when the units are the same. */
 export function scaleToStatedAmount<T extends AmountItem & Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat'> & Partial<Pick<ParsedFoodItem, 'fiber' | 'sugar' | 'sodium'>>>(item: T, message: string | null | undefined): T {
   const stated = statedAmountFor(item, message);
-  if (!stated || canonicalUnit(item.unit) !== stated.unit) return item;
+  if (!stated) return item;
   const quantity = Number(item.quantity ?? 0);
-  if (!(quantity > 0) || Math.abs(quantity - stated.qty) < 1e-9) return item;
-  const factor = stated.qty / quantity;
+  if (!(quantity > 0)) return item;
+  const loggedUnit = canonicalUnit(item.unit);
+  // "300 ml milk" against a 1 cup reference, "500 ml coke" against a 12 fl oz can: same kind of
+  // amount, so the reference scales to what was said.
+  const loggedMl = loggedUnit && loggedUnit in mlPer ? mlPer[loggedUnit]! : containerMl[(item.unit ?? '').toLowerCase().replace(/(?:es|s)$/, '')];
+  const volumeFactor = stated.unit in mlPer && loggedUnit !== stated.unit && loggedMl
+    ? (stated.qty * mlPer[stated.unit]!) / (quantity * loggedMl)
+    : null;
+  if (!volumeFactor && (loggedUnit !== stated.unit || Math.abs(quantity - stated.qty) < 1e-9)) return item;
+  const factor = volumeFactor ?? stated.qty / quantity;
   const scale = (value: number | null | undefined) => (value == null ? value : Number((Number(value) * factor).toFixed(1)));
   return {
     ...item,
     quantity: stated.qty,
+    ...(volumeFactor ? { unit: stated.unit } : {}),
     calories: scale(item.calories) as number,
     protein: scale(item.protein) as number,
     carbs: scale(item.carbs) as number,
