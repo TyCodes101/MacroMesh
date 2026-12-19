@@ -121,6 +121,8 @@ export function invalidAmountQuestion(message: string): string | null {
 // Only unambiguous food abbreviations, as whole words.
 const foodShorthand: Array<[RegExp, string]> = [
   [/\boj\b/gi, 'orange juice'],
+  [/\b(?:pb\s*(?:&|and|n)\s*j|pbj)\s+sandwich(es)?\b/gi, 'peanut butter and jelly sandwich$1'],
+  [/\b(?:pb\s*(?:&|and|n)\s*j|pbj)'?s\b/gi, 'peanut butter and jelly sandwiches'],
   [/\bpb\s*(?:&|and|n)\s*j\b|\bpbj\b/gi, 'peanut butter and jelly sandwich'],
 ];
 
@@ -137,6 +139,13 @@ function expandBareProductName(message: string) {
     && candidate.aliases.some((alias) => alias.toLowerCase() === bare));
   if (!food || food.canonicalName.toLowerCase() === bare) return message;
   return `1 ${food.servingUnit} of ${food.canonicalName}`;
+}
+
+/** Only the nicknames ("pb and j", "oj"), so every path reads the same food, including ones that see the raw message. */
+export function expandFoodNicknames(message: string) {
+  // "Uncrustables PB&J grape" is a product name the catalog matches as written.
+  if (/\buncrustables?\b/i.test(message)) return message;
+  return foodShorthand.reduce((text, [pattern, phrase]) => text.replace(pattern, phrase), message);
 }
 
 export function expandFoodShorthand(message: string) {
