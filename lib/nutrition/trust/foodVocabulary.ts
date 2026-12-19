@@ -164,6 +164,15 @@ function getFoodWords() {
   return all;
 }
 
+let commonFoodSet: Set<string> | null = null;
+
+/** True when a word is one of the common food words ("cookie", "corn", "beans"), descriptors that are foods included. */
+export function isCommonFoodWord(word: string) {
+  commonFoodSet ??= new Set(words(commonFoods));
+  const root = word.length > 3 ? word.replace(/(?:es|s)$/, '') : word;
+  return [word, root, word.replace(/s$/, '')].some((form) => commonFoodSet!.has(form));
+}
+
 let foodNounSet: Set<string> | null = null;
 
 /** True when a word names a kind of food on its own ("frappuccino", "salad"), not a description, amount or brand. */

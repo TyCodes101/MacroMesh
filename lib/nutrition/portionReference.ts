@@ -28,7 +28,10 @@ const measurePattern = /^(cups?|c|g|grams?|oz|ounces?|fl oz|fluid ounces?|tbsp|t
 const weight: Record<string, number> = { g: 1, oz: 28.35 };
 
 export function portionReference(text: string, allowEggCount = false): ParsedFoodItem | null {
-  const normalized = normalizeQuantityNotation(text.toLowerCase().replace(/^\.(?=\d)/, '0.').replace(/^(\S+) (?:oz|ounces?) oj$/, '$1 fl oz orange juice').replace(/(\w)-(?=[a-z])/g, '$1 ')
+  const normalized = normalizeQuantityNotation(text.toLowerCase().replace(/^\.(?=\d)/, '0.').replace(/^(\S+) (?:oz|ounces?) oj$/, '$1 fl oz orange juice')
+    // Metric drinks: "200 ml orange juice" is 6.8 fl oz, "1 liter of water" 33.8.
+    .replace(/^(\d+(?:\.\d+)?) ?(ml|milliliters?|millilitres?|l|liters?|litres?) (?:of )?/, (_, amount: string, unit: string) =>
+      Math.round(Number(amount) * (/^l|^li/.test(unit) && unit !== 'ml' ? 1000 : 1) / 29.5735 * 10) / 10 + ' fl oz ').replace(/(\w)-(?=[a-z])/g, '$1 ')
     .replace(/\b80\/20\b/g, '80 percent lean').replace(/^(eleven|twelve|thirteen|fourteen|fifteen|sixteen)\b/,
       word => String(11 + ['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'].indexOf(word)))).trim();
   const parsed = normalized.match(quantityPattern);
