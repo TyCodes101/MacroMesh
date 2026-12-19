@@ -142,7 +142,7 @@ describe('USDA lookups are cached', () => {
   it('retries after a USDA failure instead of caching it', async () => {
     let failing = true;
     const fetchMock = stubUsda(() => (failing
-      ? new Response('rate limited', { status: 429 })
+      ? new Response('unavailable', { status: 503 })
       : new Response(JSON.stringify({ foods: [banana] }), { status: 200 })));
     expect(await lookup('banana')).toBeNull();
     const failedCalls = fetchMock.mock.calls.length;

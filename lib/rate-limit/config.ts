@@ -1,6 +1,8 @@
 export const limits = {
-  guestHour: 10,
-  guestDay: 30,
+  // New guest accounts per IP. A dorm, classroom or event shares one Wi-Fi address, and phone
+  // carriers put many people behind one IPv4 address, so these must allow a crowd signing up at once.
+  guestHour: 60,
+  guestDay: 300,
   aiUserMinute: 20,
   aiUserDay: 300,
   aiIpMinute: 60,
