@@ -376,9 +376,10 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
   if (!Number.isFinite(factor) || factor <= 0) return null;
   if (factor === 1) return item;
   const nextCount = 'count' in correction ? correction.count : Math.round(currentCount * factor * 100) / 100;
+  const scaled = scalePortion(item, factor);
   return {
-    ...scalePortion(item, factor),
-    calories: Math.round(item.calories * factor),
+    ...scaled,
+    calories: item.nutrition_basis?.type === 'per_unit' ? scaled.calories : Math.round(scaled.calories),
     quantity: measured ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
     userQuantity: measured && !userCountable ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
     ...(measured && !userCountable ? { userUnit: unit } : {}),

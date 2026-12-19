@@ -46,8 +46,8 @@ it('checks scaled nutrients and rejects changed catalog evidence', async () => {
 it('sizes the whole before sharing, including on edits', async () => {
   offline();
   for (const [food, energy] of [
-    ['personal pizza', 600], ['small pizza', 1200], ['medium pizza', 1800],
-    ['large pepperoni pizza', 2400], ['XL cheese pizza', 3120],
+    ['personal pizza', 575], ['small pizza', 1150], ['medium pizza', 1725],
+    ['large pepperoni pizza', 2300], ['XL cheese pizza', 2990],
     ['6 inch turkey sub', 280], ['footlong turkey sub', 560],
     ['large apple pie', 3000], ['medium chocolate cake', 2800],
   ]) {
@@ -61,7 +61,7 @@ it('sizes the whole before sharing, including on edits', async () => {
     }
   }
   const [, resized] = await chat([{ text: 'medium pizza' }, { text: 'half of the large' }]);
-  expect(resized.items[0]).toMatchObject({ calories: 1200, nutrition_basis: { scale_factor: 0.5, base_nutrition: { calories: 2400 } } });
+  expect(resized.items[0]).toMatchObject({ calories: 1150, nutrition_basis: { scale_factor: 0.5, base_nutrition: { calories: 2300 } } });
 }, 60000);
 
 it('keeps household counts separate from toppings and uses the default chain size', async () => {

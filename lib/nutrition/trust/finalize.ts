@@ -80,13 +80,16 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   // A huge amount the person did type ("600 grams of butter", "50 tbsp peanut butter") keeps its
   // numbers, but is never shown as a confident log: they may have meant something else.
   const amountMiss = isReferenceChecked(item) ? referenceRangeMiss(item, said) : null;
-  if (item.confidence_label !== 'Needs Review' && (item.calories > 2500 || absurdityOf(item) || amountMiss?.kind === 'amount')) {
+  const amountWarning = absurdityOf(item) || amountMiss?.kind === 'amount';
+  if (item.confidence_label !== 'Needs Review' && (item.calories > 2500 || amountWarning)) {
+    // A high-energy serving alone doesn't prove the user specified its size.
+    const stated = amountWarning || item.normalizedGrams || Number(item.quantity) > 1;
     return {
       ...item,
       confidence_label: 'Needs Review',
       review_status: 'required',
       ...(item.is_trusted ? { is_trusted: false } : {}),
-      notes: [item.notes, statedAmountReason].filter(Boolean).join(' '),
+      notes: stated ? [item.notes, statedAmountReason].filter(Boolean).join(' ') : item.notes,
     };
   }
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');

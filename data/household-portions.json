@@ -1,8 +1,8 @@
 {
   "whole": {
     "pizza": {
-      "basis": "Estimated whole pizza. Large uses eight roughly 300 kcal slices, consistent with the local pepperoni pizza reference (FDC 173295). Sizes scale by approximate area.",
-      "calories": 2400, "protein": 96, "carbs": 288, "fat": 96,
+      "basis": "Estimated whole pizza. Large uses eight typical 285 kcal slices rounded to about 2,300 kcal whole. Sizes scale by approximate area.",
+      "calories": 2300, "protein": 96, "carbs": 268, "fat": 94,
       "sizes": { "personal": 0.25, "small": 0.5, "medium": 0.75, "large": 1, "xl": 1.3 }
     },
     "sub": {
