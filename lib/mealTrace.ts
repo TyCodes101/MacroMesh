@@ -28,7 +28,7 @@ export function savedEvidence(notes: string | null | undefined, source: ParsedFo
   const fallback = fields.get('aiFallback');
   const allowed = Boolean(trusted && source && source !== 'AI_ESTIMATE' && review !== 'required'
     && modifier !== 'estimated' && modifier !== 'unresolved' && fields.get('trusted') !== 'no' && fallback !== 'yes');
-  const label = normalizeNutritionVerificationLabel(fields.get('confidence'), { source_type: source, is_trusted: allowed });
+  const label = review === 'required' ? 'Needs Review' as const : normalizeNutritionVerificationLabel(fields.get('confidence'), { source_type: source, is_trusted: allowed });
   return {
     is_trusted: allowed && label !== 'Needs Review' && label !== 'Estimated',
     confidence_label: label,
@@ -42,4 +42,28 @@ export function savedEvidence(notes: string | null | undefined, source: ParsedFo
     original_user_text: fields.get('input') ?? null,
     matched_query: fields.get('matched') ?? null,
   };
+}
+
+export function buildStoredItemNotes(item: ParsedFoodItem) {
+  const baseNotes = withoutTrace(item.notes);
+  const traceParts = [
+    item.match_type ? `matchType=${item.match_type}` : null,
+    typeof item.is_trusted === 'boolean' ? `trusted=${item.is_trusted ? 'yes' : 'no'}` : null,
+    item.original_user_text ? `input=${item.original_user_text}` : null,
+    item.matched_query ? `matched=${item.matched_query}` : null,
+    item.provider_used ? `provider=${item.provider_used}` : null,
+    item.providerCandidateId ? `candidate=${item.providerCandidateId}` : null,
+    item.confidence_label ? `confidence=${item.confidence_label}` : null,
+    item.requested_modifiers?.length ? `modifiers=${item.requested_modifiers.join(';')}` : null,
+    item.modifier_resolution ? `modifierResolution=${item.modifier_resolution}` : null,
+    item.review_status ? `reviewStatus=${item.review_status}` : null,
+    typeof item.used_ai_fallback === 'boolean' ? `aiFallback=${item.used_ai_fallback ? 'yes' : 'no'}` : null,
+  ].filter((part): part is string => Boolean(part)).map(part => part.replace(/[|\r\n]+/g, ' '));
+
+  if (!traceParts.length) {
+    return baseNotes || null;
+  }
+
+  const traceText = `Trace: ${traceParts.join(' | ')}`;
+  return baseNotes ? `${baseNotes}\n\n${traceText}` : traceText;
 }

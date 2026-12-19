@@ -1,3 +1,4 @@
+import { consistentPortion, sourcePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
@@ -43,13 +44,14 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   }
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
   if (isEstimate && item.confidence_label !== 'Estimated' && item.confidence_label !== 'Needs Review') {
-    return { ...item, confidence_label: 'Estimated' };
+    return { ...item, confidence_label: 'Estimated', is_trusted: false };
   }
   if (!isEstimate && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && hasImpossibleMacros(item)) {
     return {
       ...item,
       confidence_label: 'Needs Review',
       review_status: 'required',
+      is_trusted: false,
       notes: [item.notes, impossibleReason].filter(Boolean).join(' '),
     };
   }
@@ -85,6 +87,18 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       ...(item.is_trusted ? { is_trusted: false } : {}),
       notes: [item.notes, referenceReason].filter(Boolean).join(' '),
     };
+  }
+  if (trusted && item.food_name) {
+    const source = sourcePortion(item);
+    const food = source?.food;
+    const sameFood = food && [food.canonicalName, ...food.aliases].some(name =>
+      name.trim().toLowerCase() === item.food_name!.trim().toLowerCase());
+    const unsupported = item.confidence_label === 'Verified' && !sameFood;
+    if (unsupported || (item.catalog_food_id && !sameFood) || item.review_status === 'required'
+        || item.is_trusted === false || ((food || item.nutrition_basis) && !consistentPortion(item))) {
+      return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
+        notes: [item.notes, 'Check the product and serving against the source.'].filter(Boolean).join(' ') };
+    }
   }
   return item;
 }
@@ -203,7 +217,7 @@ export function finalizeSearchResults(results: FoodSearchResult[], query?: strin
     }
     const items = original.map((item) => finalizeFoodItem(item));
     const demoted = items.some((item, index) => item !== original[index]);
-    const sourceLabel = result.estimated && result.sourceLabel !== 'Estimated' ? 'Estimated' as const : result.sourceLabel;
+    const sourceLabel = (result.estimated || demoted || items.some(i => i.confidence_label === 'Needs Review')) && result.sourceLabel !== 'Estimated' ? 'Estimated' as const : result.sourceLabel;
     const impossible = !result.estimated && typeof result.calories === 'number' && hasImpossibleMacros(result);
     if (!demoted && sourceLabel === result.sourceLabel && !impossible) return result;
     return {
