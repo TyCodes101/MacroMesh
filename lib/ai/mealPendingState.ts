@@ -494,6 +494,13 @@ function buildPendingSourceSummary(items: ParsedFoodItem[]) {
     return 'Estimated.';
   }
 
+  // A food with no source is on the card at 0 and left out of the total: say which, so 0 calories never reads as an answer.
+  const notCounted = items.filter(item => item.calories === 0 && item.review_status === 'required' && (item.notes ?? '').startsWith('Not counted yet'));
+  if (notCounted.length) {
+    const names = notCounted.map(item => item.food_name.toLowerCase());
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    return `I couldn't look up ${list} yet, so ${names.length === 1 ? "it isn't" : "they aren't"} counted. Set the calories or send ${names.length === 1 ? 'it' : 'them'} with more detail.`;
+  }
   if (items.some(item => item.review_status === 'required' || item.confidence_label === 'Needs Review')) {
     return 'Check the flagged items.';
   }

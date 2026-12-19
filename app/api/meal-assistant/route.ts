@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma';
 import { findHotfix } from '@/lib/nutrition/trust/hotfixes';
 import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoods';
+import { flagIgnoredCorrection } from '@/lib/ai/ignoredCorrection';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { createHash } from 'node:crypto';
@@ -213,7 +214,7 @@ async function handleTurn(request: Request) {
     const environment = getFoodPipelineEnvironmentStatus();
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
-    const finalized = noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message), message);
+    const finalized = flagIgnoredCorrection(noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message), message), message, state);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
     const rules = await loadFoodHotfixes();
     const finalizedResponse = applyHotfixesToAssistant(finalized, rules, said);

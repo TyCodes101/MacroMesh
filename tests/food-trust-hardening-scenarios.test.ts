@@ -56,6 +56,13 @@ function expectIdentity(response: ParsedMealResponse, expected: readonly RegExp[
 }
 
 function expectSourceHonest(item: ParsedFoodItem) {
+  // Not looked up at all: uncounted, flagged, and never trusted.
+  if ((item.notes ?? '').startsWith('Not counted yet')) {
+    expect(item.calories).toBe(0);
+    expect(item.confidence_label).toBe('Needs Review');
+    expect(item.is_trusted).toBe(false);
+    return;
+  }
   if (item.confidence_label === 'Needs Review') {
     expect(item.source_type).toMatch(/OFFICIAL_RESTAURANT|GENERIC_REFERENCE/);
     expect(item.used_ai_fallback).not.toBe(true);
@@ -209,7 +216,10 @@ describe('food trust hardening scenarios', () => {
     }
     expect(pending?.status).toBe('readyForReview');
     expect(pending?.items.length).toBeGreaterThan(0);
-    expect(pending?.totals.calories ?? 0).toBeGreaterThan(0);
+    // A food with no source is on the card uncounted (Needs Review, 0 kcal) and named in the reply, never given a made-up number.
+    const uncounted = pending?.items.filter((item) => item.calories === 0 && item.review_status === 'required') ?? [];
+    uncounted.forEach((item) => expect(response.assistant_reply.toLowerCase()).toContain(item.food_name.toLowerCase()));
+    if (uncounted.length < (pending?.items.length ?? 0)) expect(pending?.totals.calories ?? 0).toBeGreaterThan(0);
     expect(pending?.totals.calories ?? 0).toBeLessThan(3_000);
     pending?.items.forEach(expectSourceHonest);
   });
