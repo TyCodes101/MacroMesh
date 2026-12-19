@@ -1351,7 +1351,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bpeanut butter\b/.test(normalized)) {
+  if (/\bpeanut butter\b(?!\s+(?:and|&|n)\s+(?:jelly|jam)\b)/.test(normalized)) {
     const serving = parseLeadingServingFood(message);
     const spoonMatch = normalized.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(tbsp|tablespoons?|tsp|teaspoons?)\s+(?:of\s+)?peanut butter\b/);
     const quantity = serving?.unit && /^(?:tbsp|tsp)$/.test(serving.unit)
