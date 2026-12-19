@@ -99,3 +99,13 @@ it('requires all three signals for a stated high portion and checks source macro
   expect(check(20)).toEqual([]);
   expect(check(25).some(v => v.class === 16)).toBe(true);
 });
+
+it('compares native ounces without requiring a separate gram field', async () => {
+  const { getCatalogFoods, scaleCatalogFood } = await import('@/lib/nutrition/catalog');
+  const { finalizeMealResponse } = await import('@/lib/nutrition/trust/finalize');
+  const row = getCatalogFoods().find(f => f.servingUnit === 'oz');
+  const item = scaleCatalogFood(row, 3, 'oz');
+  const check = qty => finalizeMealResponse({ items: [item] }, qty + ' oz ' + row.canonicalName).items[0];
+  expect(check(3).confidence_label).toBe(item.confidence_label);
+  expect(check(6).confidence_label).toBe('Needs Review');
+});

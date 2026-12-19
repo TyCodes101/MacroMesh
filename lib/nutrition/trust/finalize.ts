@@ -1,4 +1,5 @@
 import { traceValue } from '@/lib/mealTrace';
+import { readWeight } from '../weighedFood';
 import { confirmedReference, explicitWeight } from '../exactWeight';
 import { ingredientOnlyMatch, namedProduct, productConflict } from '@/lib/nutrition/trust/identityGate';
 import { consistentPortion, sourcePortion, matchesDefaultPanel, matchesReferencePortion } from '@/lib/nutrition/scaling';
@@ -247,7 +248,8 @@ function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null
       && !siblings.some(other => other !== item && other.calories > 0)) {
     const weight = explicitWeight(thisMessage);
     if (weight && !/\b(?:and|plus|with)\b/i.test(weight.name)) {
-      const grams = sourcePortion(item)?.grams ?? item.normalizedGrams;
+      const grams = sourcePortion(item)?.grams ?? item.normalizedGrams
+        ?? (item.quantity && item.unit ? readWeight(item.quantity + ' ' + item.unit)?.grams : null);
       if (!grams || Math.abs(grams - weight.grams) > Math.max(1, weight.grams * 0.02)) {
         return { ...item, confidence_label: 'Needs Review', is_trusted: false, review_status: 'required',
           notes: [item.notes, statedAmountMissReason].filter(Boolean).join(' ') };
