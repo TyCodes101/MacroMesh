@@ -589,6 +589,6 @@ export function productConflict(query: string, name: string, brand?: string | nu
   const words = productKey(query);
   const requested = products.get(words) ?? products.get(words.replace(/^\d+ \w+ /, ''));
   if (requested) return ![requested.canonicalName, ...requested.aliases].some(alias => productKey(alias) === productKey(name));
-  if (words === productKey(name)) return false;
+  if (words.replace(/^(?:(?:lunch|dinner|breakfast|snack|log|had|i ate) )?\d+(?: \d+)? ?(?:g|kg|oz|lb|grams|ounces|lbs) /, '').replace(/ (?:pls|please|lol)$/, '') === productKey(name)) return false;
   return checkIdentity({ query, recordName: name, recordBrand: brand }).verdict === 'conflict';
 }

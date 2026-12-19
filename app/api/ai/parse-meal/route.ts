@@ -1,3 +1,5 @@
+import { exactWeight } from '@/lib/nutrition/exactWeight';
+import { makeCatalogMealResponse } from '@/lib/nutrition/catalog';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -57,7 +59,9 @@ export async function POST(request: Request) {
     const limited = await guardRoute(request, 'ai', 5);
     if (limited && !barcode && !nutritionLabel) return limited;
     const user = await getCurrentUserWithProfile();
-    const parsed = await parseMealText(Array.from(text).slice(0, 1000).join(''), mealType, {
+    const weighed = !barcode && !nutritionLabel && !conversation?.currentItems?.length
+      && (!conversation?.mode || conversation.mode === 'new') && exactWeight(text);
+    const parsed = weighed ? makeCatalogMealResponse(mealType ?? 'snack', [weighed], 0.95) : await parseMealText(Array.from(text).slice(0, 1000).join(''), mealType, {
       barcode,
       nutritionLabel,
       userPreferences: user?.profile?.aiPreferenceNotes ?? null,

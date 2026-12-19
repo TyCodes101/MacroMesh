@@ -1,3 +1,4 @@
+import { exactWeight, weightedResult } from '@/lib/nutrition/exactWeight';
 import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
@@ -57,7 +58,11 @@ export async function GET(request: Request) {
       getReusableMealLibrary(),
     ]));
 
-    const response = await searchFoodIntelligence({
+    const weighed = exactWeight(query);
+    const response = weighed ? {
+      query, normalizedQuery: query, results: [weightedResult(weighed)], clarificationQuestion: null,
+      usedResolver: false, usedRanking: false, cache: { resolverHit: false, rankingHit: false, selectedResultHit: false },
+    } : await searchFoodIntelligence({
       query,
       origin: 'search',
       customFoods,

@@ -1,3 +1,4 @@
+import { exactWeight } from '@/lib/nutrition/exactWeight';
 import { scalePortion } from '@/lib/nutrition/scaling';
 import { readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
 import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
@@ -9996,6 +9997,12 @@ async function runMealAssistantTurn(
   if (invalidAmount) {
     return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, invalidAmount), workingInput, context);
   }
+
+  const weighed = !state.currentMealItems.length && !state.pendingClarification && !state.editingMealId
+    && !mixedIntent.followUpMessage && exactWeight(rawInput.message);
+  if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({
+    input: statefulWorkingInput, state, items: [weighed], context,
+  }), workingInput, context);
 
   // "140 calories" answering "I don't have nutrition for X yet": log X with the calories the person gave.
   const openQuestion = state.pendingClarification ?? (state.currentMealItems.length ? null : state.lastAssistantQuestion ?? state.lastAssistantReply);

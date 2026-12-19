@@ -14,3 +14,13 @@ it('asks about a different product under the same brand', async () => {
   expect(result.asked || result.items[0]?.food_name.includes('Cookie Dough')).toBe(true);
   expect(result.items.some(i => /chips/i.test(i.food_name) && i.confidence_label === 'Verified')).toBe(false);
 });
+
+it('uses weighed USDA amounts on chat and search', async () => {
+  offline();
+  const text = "lunch: 50 g McDONALD'S, BIG MAC";
+  const [logged] = await chat([{ text }]);
+  for (const result of [logged, await search(text)]) {
+    expect(result.items[0].normalizedGrams).toBe(50);
+    expect(result.items[0].calories).toBeLessThan(200);
+  }
+});
