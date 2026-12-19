@@ -5,6 +5,8 @@ import { labelRungs, outranks, type SourceRung } from './sourceLadder';
 export type Observation = {
   name: string;
   label?: string;
+  notes?: string;
+  panel?: { protein: number; carbs: number; fat: number };
   brand?: string;
   category?: string;
   quantity?: number;
@@ -137,6 +139,23 @@ function compare(
   if (changed && e.protein != null) add(16, 'nutrients did not scale together');
 }
 
+// A printed serving panel is stronger than a 4/4/9 estimate, which treats
+// fiber and sugar alcohols as ordinary carbohydrates. Check all four values.
+function matchesPrintedPanel(a: Observation, e?: Observation) {
+  if (!e?.panel || e.kcal == null || a.kcal == null || Math.abs(a.kcal - e.kcal) > 0.51) return false;
+  return (['protein', 'carbs', 'fat'] as const).every(key =>
+    Math.abs(Number(a[key]) - e.panel![key]) <= 0.06);
+}
+
+function reviewedWeight(a: Observation, said: string) {
+  if (a.label !== 'Needs Review' || !a.notes?.includes("That's far more than one sitting usually holds. Check the amount before saving.")) return false;
+  const mass = said.match(/\b(\d+(?:\.\d+)?)\s*(g|grams?|kg|kilograms?|oz|ounces?|lb|lbs|pounds?)\b/i);
+  if (!mass || !a.grams) return false;
+  const unit = mass[2].toLowerCase();
+  const grams = Number(mass[1]) * (/^k/.test(unit) ? 1000 : /^o/.test(unit) ? 28.3495 : /^(?:lb|p)/.test(unit) ? 453.592 : 1);
+  return Math.abs(grams - a.grams) < 1;
+}
+
 // The fixture supplies independent intent and evidence. Never derive expected amounts from a candidate.
 export function wrongFoodOracle(t: Trial): Violation[] {
   const failures: Violation[] = [];
@@ -158,15 +177,12 @@ export function wrongFoodOracle(t: Trial): Violation[] {
     if (t.nonFood || /^(ok thanks|lol|im hungry|thanks|never mind)$/.test(norm(t.said))) add(8, 'non-food logged');
     if (!t.expected.some((e) => same(e, a)) && t.priorMeals?.some((e) => same(e, a)))
       add(23, 'unrequested prior meal');
-    if (
-      total > 5000 ||
-      ((a.kcal ?? 0) > 2500 && !/\b(?:dozen|[1-9]\d{3,})\b/i.test(t.said)) ||
-      (a.kcal != null &&
-        referenceRangeMiss(
-          { food_name: a.name, normalizedGrams: a.grams, quantity: a.quantity, unit: a.unit, calories: a.kcal },
-          t.said,
-        ))
-    )
+    const miss = a.kcal == null ? null : referenceRangeMiss(
+      { food_name: a.name, normalizedGrams: a.grams, quantity: a.quantity, unit: a.unit, calories: a.kcal },
+      t.said,
+    );
+    const excessive = total > 5000 || (a.kcal ?? 0) > 2500 || miss?.kind === 'amount';
+    if ((miss && miss.kind !== 'amount') || (excessive && !reviewedWeight(a, t.said)))
       add(15, 'outside plausible range');
     const { kcal, protein, carbs, fat } = a;
     const badMath =
@@ -175,7 +191,7 @@ export function wrongFoodOracle(t: Trial): Violation[] {
       carbs != null &&
       fat != null &&
       off(kcal, 4 * (protein + carbs) + 9 * fat, 0.15);
-    if (badMath) add(16, 'energy and macros disagree');
+    if (badMath && !matchesPrintedPanel(a, t.expected.find(e => same(e, a)))) add(16, 'energy and macros disagree');
     if (
       a.provider &&
       (badMath ||

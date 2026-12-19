@@ -3,13 +3,14 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { offline, chat, search, lookup } from './utils/zeroWrongOffline.mjs';
 import { wrongFoodOracle } from '@/lib/nutrition/trust/wrongFoodOracle';
 import { rungOf } from '@/lib/nutrition/trust/sourceLadder';
-import { foods, pool, sample } from './utils/zeroWrongMatrix.mjs';
+import { foods, pool, sample, scaledPanel } from './utils/zeroWrongMatrix.mjs';
 import baseline from './fixtures/zero-wrong-baseline.json';
 
 function asRow(a) {
   return {
     name: a.food_name,
     label: a.confidence_label,
+    notes: a.notes,
     quantity: a.quantity,
     unit: a.unit,
     grams: a.normalizedGrams,
@@ -83,7 +84,7 @@ else
         if (i < 3000)
           turns.push({
             text: 'actually half the meal',
-            expected: main.expected.map((a) => ({ ...a, kcal: a.kcal / 2, grams: a.grams / 2 })),
+            expected: main.expected.map((a) => ({ ...a, kcal: a.kcal / 2, grams: a.grams / 2, panel: a.panel && scaledPanel(a.panel, 0.5) })),
           });
         const answer = await chat(turns);
         const rows = answer.map((a, j) => grade(j ? 'edit' : 'chat', turns[j], a));
@@ -91,7 +92,7 @@ else
         const f = foods[i % foods.length];
         const single = {
           text: f.canonicalName,
-          expected: [{ name: f.canonicalName, kcal: f.calories, tolerance: 0.05 }],
+          expected: [{ name: f.canonicalName, kcal: f.calories, panel: scaledPanel(f, 1), tolerance: 0.05 }],
         };
         const { calories, protein, carbs, fat, servingQuantity, servingUnit } = f;
         rows.push(

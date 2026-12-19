@@ -9,8 +9,9 @@ export const pool = [
     grams: f.servingGrams,
     kcal: f.calories,
     record: f.id,
+    panel: f,
   })),
-  ...sr.map((f) => ({ name: f.name, aliases: f.aliases, grams: 100, kcal: f.per100g.calories })),
+  ...sr.map((f) => ({ name: f.name, aliases: f.aliases, grams: 100, kcal: f.per100g.calories, panel: f.per100g })),
 ];
 const units = [
   ['g', 1],
@@ -41,7 +42,12 @@ export function sample(i) {
         grams: qty * weight,
         kcal: (f.kcal * qty * weight) / f.grams,
         tolerance: 0.15,
+        panel: f.panel && scaledPanel(f.panel, qty * weight / f.grams),
       },
     ],
   };
+}
+
+export function scaledPanel(row, factor) {
+  return { protein: row.protein * factor, carbs: row.carbs * factor, fat: row.fat * factor };
 }

@@ -20,11 +20,17 @@ const catalog = index(getCatalogFoods(), food => food.canonicalName);
 const references = index(sr, food => food.name);
 
 /** Only a complete, unique source name can bypass fuzzy resolution. */
-export function exactWeight(text: string): ParsedFoodItem | null {
+export function explicitWeight(text: string) {
   if (!/\d/.test(text) || text.includes('?')) return null;
   const portion = weighedFood(text.replace(/^(?:breakfast|lunch|dinner|snack):\s*/i, '')
     .replace(/(?:\s+(?:lol|pls|please)|\s*\p{Extended_Pictographic})+$/u, ''));
   if (!portion || portion.grams < 0.1 || portion.grams > 2000) return null;
+  return portion;
+}
+
+export function exactWeight(text: string): ParsedFoodItem | null {
+  const portion = explicitWeight(text);
+  if (!portion) return null;
   const { quantity, unit, grams } = portion;
   const name = key(portion.name);
   const food = catalog.get(name);
@@ -55,4 +61,14 @@ export function weightedResult(item: ParsedFoodItem): FoodSearchResult {
     barcode: null, mealType: 'snack', confidenceScore: 0.95, estimated: false,
     needsReview: false, reason: null, sourceReusableMealId: null, items: [item],
   };
+}
+
+// Use the local record itself, not a caller-supplied base panel, to corroborate
+// a low-energy or high-fiber food whose general Atwater estimate differs.
+export function confirmedReference(item: Partial<ParsedFoodItem>) {
+  const row = references.get(key(item.food_name ?? ''));
+  if (!row || String(row.fdcId) !== item.sourceId || !item.normalizedGrams) return false;
+  const factor = item.normalizedGrams / 100;
+  return (['calories', 'protein', 'carbs', 'fat'] as const).every(k =>
+    Math.abs(Number(item[k]) - row.per100g[k] * factor) <= (k === 'calories' ? 0.51 : 0.06));
 }

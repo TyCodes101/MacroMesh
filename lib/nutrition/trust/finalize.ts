@@ -1,4 +1,6 @@
-import { productConflict } from '@/lib/nutrition/trust/identityGate';
+import { traceValue } from '@/lib/mealTrace';
+import { confirmedReference, explicitWeight } from '../exactWeight';
+import { ingredientOnlyMatch, namedProduct, productConflict } from '@/lib/nutrition/trust/identityGate';
 import { consistentPortion, sourcePortion, matchesDefaultPanel, matchesReferencePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -22,7 +24,7 @@ import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason
  *   they contradicted ("6 count" logged as the 10 piece), is never Verified or Matched.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
-const statedAmountReason = "That's far more than one sitting usually holds. Check the amount before saving.";
+export const statedAmountReason = "That's far more than one sitting usually holds. Check the amount before saving.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
@@ -51,6 +53,18 @@ function countBecameSpoons(item: LabeledItem, said?: string | null, message?: st
   return false;
 }
 
+// Count words can be part of a chain name. A literal record with its own
+// native serving needs no fuzzy dish or count inference.
+function exactServing(item: LabeledItem, text?: string | null) {
+  if (!text || !item.catalog_food_id || !item.food_name) return false;
+  const food = sourcePortion(item)?.food;
+  if (!food || food.canonicalName !== item.food_name || food.servingUnit !== item.unit) return false;
+  const typed = text.trim().toLowerCase();
+  const name = food.canonicalName.toLowerCase();
+  return (typed === name && item.quantity === food.servingQuantity)
+    || typed === [item.quantity, item.unit, name].join(' ').toLowerCase();
+}
+
 export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null, message?: string | null): T {
   const item = guardAbsurdAmount(input, said);
   if (item !== input) return item;
@@ -66,7 +80,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   // A huge amount the person did type ("600 grams of butter", "50 tbsp peanut butter") keeps its
   // numbers, but is never shown as a confident log: they may have meant something else.
   const amountMiss = isReferenceChecked(item) ? referenceRangeMiss(item, said) : null;
-  if (item.confidence_label !== 'Needs Review' && (absurdityOf(item) || amountMiss?.kind === 'amount')) {
+  if (item.confidence_label !== 'Needs Review' && (item.calories > 2500 || absurdityOf(item) || amountMiss?.kind === 'amount')) {
     return {
       ...item,
       confidence_label: 'Needs Review',
@@ -79,7 +93,11 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   if (isEstimate && item.confidence_label !== 'Estimated' && item.confidence_label !== 'Needs Review') {
     return { ...item, confidence_label: 'Estimated', is_trusted: false };
   }
-  if (!isEstimate && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && hasImpossibleMacros(item)) {
+  // A package's label rounding allowance applies per serving. Scaling a
+  // corroborated panel must not turn it into an impossible single serving.
+  const source = item.catalog_food_id ? sourcePortion(item) : null;
+  const panel = source?.food && source.factor > 1 && consistentPortion(item) ? source.food : item;
+  if (!isEstimate && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && hasImpossibleMacros(panel)) {
     return {
       ...item,
       confidence_label: 'Needs Review',
@@ -89,7 +107,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     };
   }
   const trusted = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
-  if (trusted && said && item.food_name) {
+  if (trusted && said && item.food_name && !exactServing(item, message ?? said)) {
     const isRestaurant = item.source_type === 'OFFICIAL_RESTAURANT' || item.match_type === 'exact_restaurant' || item.match_type === 'fuzzy_restaurant';
     const wrongDish = isRestaurant && (
       variantMiss(item.food_name, message || said, item.catalog_food_id) ||
@@ -122,10 +140,14 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     };
   }
   if (trusted && item.food_name) {
-    const source = sourcePortion(item);
     const food = source?.food;
-    const sameFood = food && [food.canonicalName, ...food.aliases].some(name =>
-      name.trim().toLowerCase() === item.food_name!.trim().toLowerCase());
+    const sameFood = food && food.canonicalName.toLowerCase() === item.food_name.trim().toLowerCase();
+    const phrase = message ?? said;
+    const named = phrase && namedProduct(phrase);
+    const wrongProduct = phrase && named ? productConflict(phrase, item.food_name) :
+      phrase && !food?.brand && ingredientOnlyMatch(phrase, item.food_name);
+    if (wrongProduct) return { ...item, confidence_label: 'Needs Review', review_status: 'required',
+      is_trusted: false, notes: [item.notes, identityReason].filter(Boolean).join(' ') };
     if (said && food && productConflict(said, item.food_name, food.brand)
         && !said.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(said)) {
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
@@ -133,7 +155,8 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     }
     // Source energy can differ from the general Atwater factors (e.g. fiber).
     // Retain the printed numbers but surface large differences for review.
-    if ((food || item.nutrition_basis) && Math.abs(macroKcal(item) - item.calories) > item.calories * 0.15) {
+    if (!food && item.nutrition_basis && Math.abs(macroKcal(item) - item.calories) > item.calories * 0.15
+        && !confirmedReference(item)) {
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, 'Check the listed calories against the macros.'].filter(Boolean).join(' ') };
     }
@@ -184,7 +207,7 @@ function isHomemadeItem(item: LabeledItem, message?: string | null) {
  */
 function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null | undefined, siblings: LabeledItem[]): T {
   if (item.confidence_label === 'Needs Review') return item;
-  if (!statedAmountMiss(item, text, siblings)) return item;
+  if (exactServing(item, text) || !statedAmountMiss(item, text, siblings)) return item;
   return {
     ...item,
     confidence_label: 'Needs Review',
@@ -214,6 +237,19 @@ function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null
       conflictingServing(item, thisMessage)) {
     return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
       notes: [item.notes, 'Check the product and serving before saving.'].filter(Boolean).join(' ') };
+  }
+  // A comma can be part of a source name. A failed brand lookup must not
+  // leave a whole sandwich trusted beside an uncounted weight fragment.
+  if (thisMessage && item.catalog_food_id && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')
+      && !siblings.some(other => other !== item && other.calories > 0)) {
+    const weight = explicitWeight(thisMessage);
+    if (weight && !/\b(?:and|plus|with)\b/i.test(weight.name)) {
+      const grams = sourcePortion(item)?.grams ?? item.normalizedGrams;
+      if (!grams || Math.abs(grams - weight.grams) > Math.max(1, weight.grams * 0.02)) {
+        return { ...item, confidence_label: 'Needs Review', is_trusted: false, review_status: 'required',
+          notes: [item.notes, statedAmountMissReason].filter(Boolean).join(' ') };
+      }
+    }
   }
   const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said, thisMessage);
   return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item));
@@ -261,17 +297,18 @@ export const identityReason = 'Check the brand and product before saving.';
 export function finalizeSearchResults(results: FoodSearchResult[], query?: string): FoodSearchResult[] {
   return results.map((result) => {
     const original = result.items ?? [];
-    const conflicting = (query && productConflict(query, result.name, result.brand))
+    const nativeServing = original.length === 1 && result.name === original[0].food_name && exactServing(original[0], query);
+    const conflicting = (query && !nativeServing && productConflict(query, result.name, result.brand))
       || (result.id?.startsWith('catalog:') && original.some(item => item.catalog_food_id !== result.id.slice(8)));
     if (conflicting) {
       return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: identityReason,
         items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };
     }
-    if (query && (result.restaurant || result.sourceType === 'OFFICIAL_RESTAURANT') && partialDish(result.name, query)) {
+    if (query && !nativeServing && (result.restaurant || result.sourceType === 'OFFICIAL_RESTAURANT') && partialDish(result.name, query)) {
       return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: restaurantMissReason,
         items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };
     }
-    const items = original.map((item) => finalizeFoodItem(item));
+    const items = original.map((item) => finalizeFoodItem(item, query));
     const demoted = items.some((item, index) => item !== original[index]);
     const sourceLabel = (result.estimated || demoted || items.some(i => i.confidence_label === 'Needs Review')) && result.sourceLabel !== 'Estimated' ? 'Estimated' as const : result.sourceLabel;
     const impossible = !result.estimated && typeof result.calories === 'number' && hasImpossibleMacros(result);
@@ -346,12 +383,25 @@ export function finalizeReview<T extends { items: ParsedFoodItem[]; needsReview:
   return { ...checked, needsReview: review.needsReview || checked.items.some(i => i.review_status === 'required') };
 }
 
+// Validate the label before persisting it. A save must never resize a reviewed meal.
+export function finalizeForStorage(item: ParsedFoodItem): ParsedFoodItem {
+  const checked = finalizeFoodItem(item);
+  if (checked === item) return item;
+  return { ...item, confidence_label: checked.confidence_label, review_status: checked.review_status,
+    notes: checked.notes, is_trusted: false };
+}
+
+export function hasSavedDecision(item: ParsedFoodItem) {
+  return traceValue(item.notes, 'checked') === 'yes' && Boolean(traceValue(item.notes, 'confidence'));
+}
+
 /** History, dashboard and favorite projections may nest meals. Never rewrite saved amounts. */
 export function finalizeStoredFoods<T>(value: T): T {
   if (Array.isArray(value)) return value.map(finalizeStoredFoods) as T;
   if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
   if ('food_name' in value && 'calories' in value) {
     const item = value as unknown as ParsedFoodItem;
+    if (hasSavedDecision(item)) return value;
     const checked = finalizeFoodItem(item);
     return checked === item ? value : { ...value, confidence_label: checked.confidence_label,
       review_status: checked.review_status, is_trusted: false };

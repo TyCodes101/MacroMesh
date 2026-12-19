@@ -585,10 +585,33 @@ function namedBrandCoversWord(entries: BrandEntry[], detail: string) {
 const productKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const products = new Map(catalog.foods.filter(food => food.active).map(food => [productKey(food.canonicalName), food]));
 
+// A complete catalog phrase can contain "and" or a comma. Resolve it before
+// splitting the message into foods, and keep every variant word.
+export function namedProduct(text: string) {
+  const words = productKey(text);
+  return products.get(words) ?? products.get(words.replace(/^\d+ \w+ /, ''));
+}
+
+const productForm = /^(?:(?:creme|cream) pies?|(?:protein |granola )?bars?|cookies?|chips?|cereals?|crackers?|pastries|pastry)\b/;
+
+export function ingredientOnlyMatch(text: string, name: string) {
+  const candidate = productKey(name.split(',')[0]);
+  if (!candidate) return false;
+  const phrase = productKey(text);
+  const index = (' ' + phrase + ' ').indexOf(' ' + candidate + ' ');
+  if (index < 0) return false;
+  const suffix = phrase.slice(index + candidate.length).trim();
+  // "oatmeal cookies" does not describe a separate serving of oatmeal.
+  if (productForm.test(suffix)) return true;
+  if (/[,+;]|\b(?:and|with|plus)\b/i.test(text)) return false;
+  return detectBrands(text).some(brand => !recordHasBrand(brand, name))
+    && !detectBrands(name).length && !/\b(?:from|at)\b/i.test(text);
+}
+
 export function productConflict(query: string, name: string, brand?: string | null) {
   const words = productKey(query);
-  const requested = products.get(words) ?? products.get(words.replace(/^\d+ \w+ /, ''));
-  if (requested) return ![requested.canonicalName, ...requested.aliases].some(alias => productKey(alias) === productKey(name));
+  const requested = namedProduct(query);
+  if (requested) return productKey(requested.canonicalName) !== productKey(name);
   if (words.replace(/^(?:(?:lunch|dinner|breakfast|snack|log|had|i ate) )?\d+(?: \d+)? ?(?:g|kg|oz|lb|grams|ounces|lbs) /, '').replace(/ (?:pls|please|lol)$/, '') === productKey(name)) return false;
-  return checkIdentity({ query, recordName: name, recordBrand: brand }).verdict === 'conflict';
+  return ingredientOnlyMatch(query, name) || checkIdentity({ query, recordName: name, recordBrand: brand }).verdict === 'conflict';
 }

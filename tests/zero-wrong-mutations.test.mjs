@@ -162,6 +162,10 @@ it('measures trusted mutations against clean catalog controls', async () => {
     }
   }
   if (mode === 'gate') {
+    const stage = process.env.MM_AUDIT_STAGE;
+    if (stage && /^[a-z0-9-]+$/.test(stage)) {
+      writeFileSync('tmp/hunt-' + stage + '-mutation.jsonl', rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+    }
     const controls = rows.filter(r => ['original', 'threeControl'].includes(r.kind));
     const missed = rows.filter(r => !controls.includes(r) && Object.values(r.retained).some(Boolean));
     const rejected = controls.filter(r => !Object.values(r.retained).every(Boolean));
