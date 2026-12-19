@@ -745,6 +745,23 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
+  if (recipeMatches('turkey bacon', normalized)) {
+    const quantity = readCountBefore('(?:slices?|pieces?|strips?)\\s+(?:of\\s+)?turkey\\s+bacon|turkey\\s+bacon', 2);
+    items.push(
+      makeGenericEstimate(
+        {
+          key: 'turkey bacon',
+          label: 'Turkey bacon',
+          quantity,
+          unit: quantity === 1 ? 'slice' : 'slices',
+          ...recipeEstimate('turkey bacon', quantity),
+          sourceName: 'Turkey bacon common serving estimate',
+        },
+        message,
+      ),
+    );
+  }
+
   if (recipeMatches('bacon', normalized)) {
     const serving = parseLeadingServingFood(message);
     const quantity = serving?.unit && /^(?:slice|piece)$/.test(serving.unit)
@@ -2020,6 +2037,11 @@ const chipotleBuildAliases: Record<string, string> = {
   guac: 'guacamole', veggies: 'fajita', vegetables: 'fajita', veggie: 'fajita', bean: 'beans', carnita: 'carnitas', sofrita: 'sofritas',
 };
 
+const chipotleComponentWords = new Set([
+  'chicken', 'steak', 'barbacoa', 'carnitas', 'sofritas', 'rice', 'beans', 'cheese', 'salsa', 'guacamole', 'queso',
+  'sour', 'cream', 'lettuce', 'fajita', 'corn',
+]);
+
 function chipotleBuildWords(text: string) {
   return normalizeFoodText(text)
     .split(/\s+/)
@@ -2043,7 +2065,7 @@ export function isSeparateChipotleSide(item: { food_name: string }, message: str
 }
 
 export function isChipotleBuildName(name: string) {
-  return /^chipotle (?:bowl|burrito|\d+ tacos) with\b|^chipotle \w+(?: \w+)? bowl$/i.test(name.trim());
+  return /^chipotle (?:burrito bowl|bowl|burrito|\d+ tacos) with\b|^chipotle \w+(?: \w+)? bowl$/i.test(name.trim());
 }
 
 /**
@@ -2061,6 +2083,9 @@ export function dropItemsInsideChipotleBuild<T extends { food_name: string }>(it
     return items;
   }
   const buildWords = new Set(chipotleBuildWords(build.food_name).filter((word) => !['bowl', 'burrito', 'tacos'].includes(word)));
+  // The toppings the person listed for the build ("bowl with chicken white rice black beans cheese") are inside it too,
+  // even when the build row's own name stops at "with chicken".
+  const listed = new Set(chipotleBuildWords(normalizedMessage.split(/\bwith\b/).slice(1).join(' ').split(/\b(?:plus|and a side|side of|separate)\b/)[0] ?? ''));
   return items.filter((item) => {
     if (item === build) {
       return true;
@@ -2074,7 +2099,12 @@ export function dropItemsInsideChipotleBuild<T extends { food_name: string }>(it
       // A bare "Taco" next to a Chipotle taco order is the same tacos again.
       return !(/\btacos?\b/i.test(item.food_name) && /\btacos with\b/i.test(build.food_name));
     }
-    return !words.every((word) => buildWords.has(word));
+    if (words.every((word) => buildWords.has(word))) {
+      return false;
+    }
+    // A lookup row for one listed topping ("Chipotle Rice, White, Cooked", "... Chipotle Cheddar Cheese") is that topping again.
+    const component = words.find((word) => chipotleComponentWords.has(word));
+    return !(component && listed.has(component) && !/\b(?:chips|drink|soda|lemonade|tea|juice)\b/i.test(item.food_name));
   });
 }
 
