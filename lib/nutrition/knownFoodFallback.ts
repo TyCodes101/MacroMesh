@@ -1351,7 +1351,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bpeanut butter\b/.test(normalized)) {
+  if (/\bpeanut butter\b(?!\s+(?:and|&|n)\s+(?:jelly|jam)\b)/.test(normalized)) {
     const serving = parseLeadingServingFood(message);
     const spoonMatch = normalized.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(tbsp|tablespoons?|tsp|teaspoons?)\s+(?:of\s+)?peanut butter\b/);
     const quantity = serving?.unit && /^(?:tbsp|tsp)$/.test(serving.unit)
@@ -2106,6 +2106,30 @@ export function dropItemsInsideChipotleBuild<T extends { food_name: string }>(it
     const component = words.find((word) => chipotleComponentWords.has(word));
     return !(component && listed.has(component) && !/\b(?:chips|drink|soda|lemonade|tea|juice)\b/i.test(item.food_name));
   });
+}
+
+/**
+ * "Buttered toast" next to its own "butter" and "toast" rows is the same food counted twice. Keep the
+ * combination row, which carries the person's wording and count, and drop the parts when two or more
+ * rows, each made only of its words, cover all of them.
+ */
+export function dropCombinationCountedTwice<T extends { food_name: string }>(items: T[]): T[] {
+  const filler = new Set(['with', 'and', 'of', 'a', 'on', 'the']);
+  const root = (word: string) => word.replace(/(?:ed|s)$/, '');
+  const wordsOf = (name: string) => normalizeFoodText(name).split(/\s+/).filter((word) => word && !filler.has(word)).map(root);
+  const drop = new Set<T>();
+  for (const item of items) {
+    const mine = wordsOf(item.food_name);
+    if (mine.length < 2) continue;
+    const parts = items.filter((other) => {
+      const theirs = wordsOf(other.food_name);
+      return other !== item && theirs.length > 0 && theirs.length < mine.length && theirs.every((word) => mine.includes(word));
+    });
+    if (parts.length < 2) continue;
+    const covered = new Set(parts.flatMap((other) => wordsOf(other.food_name)));
+    if (mine.every((word) => covered.has(word))) parts.forEach((part) => drop.add(part));
+  }
+  return items.filter((item) => !drop.has(item));
 }
 
 export function stripEmotionalPreface(text: string) {

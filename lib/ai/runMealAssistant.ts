@@ -31,6 +31,7 @@ import {
   isSeparateChipotleSide,
   isChipotleBuildName,
   dropItemsInsideChipotleBuild,
+  dropCombinationCountedTwice,
   stripEmotionalPreface,
   stripCorrectionLeadIn,
   cleanMealMutationFoodText,
@@ -39,7 +40,7 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfi
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
-import { expandFoodEmoji, expandFoodShorthand, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
+import { expandFoodEmoji, expandFoodShorthand, expandFoodNicknames, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -92,7 +93,7 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
-import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
+import { isMissedFoodRow, notCountedRow, oneFood } from '@/lib/ai/missingFoods';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -423,7 +424,7 @@ function hasStrongFoodSignal(text: string) {
   return strongFoodSignalRegex.test(normalizeKnownFoodTypos(text.toLowerCase()));
 }
 
-const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burrito|wrap|sub|wings?|breadsticks?|yogurt|smoothie|salad|breakfast sandwich|bagel|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
+const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burritos?|wraps?|subs?|wings?|breadsticks?|yogurts?|smoothies?|salads?|breakfast sandwich(?:es)?|bagels?|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
 
 function hasReviewableFoodSignal(text: string) {
   const normalized = normalizeKnownFoodTypos(text.toLowerCase());
@@ -2851,7 +2852,7 @@ function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodI
 
 function suppressNearDuplicateResolvedItems(items: ParsedFoodItem[], message: string) {
   const normalizedMessage = normalizeFoodText(message);
-  let nextItems = dropItemsInsideChipotleBuild([...items], message);
+  let nextItems = dropCombinationCountedTwice(dropItemsInsideChipotleBuild([...items], message));
 
   if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage) && !/\bbars?\b/.test(normalizedMessage)) {
     const hasQuestCookie = nextItems.some((item) => /\bquest\b/i.test(item.food_name) && /\bcookie\b/i.test(item.food_name));
@@ -7502,7 +7503,8 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     },
     { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp' },
     { pattern: /\bsourdough toast\b/, name: 'sourdough toast', unit: 'slice' },
-    { pattern: /\btoast\b/, name: (text) => /\bsourdough\b/.test(text) ? 'sourdough toast' : 'toast', unit: 'slice' },
+    { pattern: /\btoast\b/, name: (text) => /\bsourdough\b/.test(text) ? 'sourdough toast' : 'toast', unit: 'slice',
+      quantity: (text) => readCountBeforeFromText(text, '(?:(?:slices?|pieces?)\\s+(?:of\\s+)?)?(?:sourdough\\s+)?toast', 1) },
     { pattern: /\bstrawberry jam\b|\bjam\b/, name: (text) => /\bstrawberry\b/.test(text) ? 'strawberry jam' : 'jam', unit: 'tbsp' },
     { pattern: /\bgreek yogurt\b/, name: 'Greek yogurt', unit: 'cup',
       quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text),
@@ -7513,7 +7515,7 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     { pattern: /\btaco bell\b.*\bcrunchwrap\b|\bcrunchwrap\b/, name: 'Crunchwrap', brand: 'Taco Bell', unit: 'wrap' },
     { pattern: /\bchips?\b/, name: 'chips', unit: 'serving', quantity: (text) => readFlexibleCountBeforeFromText(text, 'chips?', 1) },
     { pattern: /\brice cakes?\b/, name: 'rice cakes', unit: 'cake', quantity: (text) => readCountBeforeFromText(text, 'rice cakes?', 1) },
-    { pattern: /\bpeanut butter\b(?!\s+cups?\b)/, name: 'peanut butter', unit: 'tbsp',
+    { pattern: /\bpeanut butter\b(?!\s+cups?\b|\s+(?:and|&|n)\s+(?:jelly|jam)\b)/, name: 'peanut butter', unit: 'tbsp',
       quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text),
         '(?:tbsp|tablespoon)s?\\s+(?:of\\s+)?peanut butter', 1) },
     {
@@ -8499,7 +8501,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     .trim();
   const itemLabel = primaryItem ? buildHumanFoodNameFromAssistantItem(primaryItem) : rawLabel;
   // "6 piece chicken nuggets" shows as 6 x "Chicken Nuggets", not "6 6 Piece Chicken Nuggets".
-  const displayName = titleCaseFoodLabel(tidyFallbackLabel(rawLabel.replace(/^\d+(?:\.\d+)?\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '')) || itemLabel || 'Food estimate');
+  const displayName = titleCaseFoodLabel(tidyFallbackLabel(rawLabel.replace(/^(?:\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|twelve)\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '')) || itemLabel || 'Food estimate');
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
   const unit = dimension ? 'serving' : primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
@@ -8554,7 +8556,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
  * is not: 300 for green beans (about 35) or a Quest bar (about 190) is a made-up number, so those foods
  * are left uncounted on the card instead of carrying it.
  */
-const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola)$/i;
+const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola|^(?:shredded |sliced |american |cheddar |swiss |mozzarella |parmesan |pepper jack |provolone )?cheese|pepperoni|bacon|sausage|ham|turkey|butter|cream cheese|sour cream|guac(?:amole)?|avocado|olives?)$/i;
 /** A product type anywhere in the name ("Quest Bar Cookies And Cream", "Sweet Tea From McDonald's") sets its size. */
 const productTypes = /\b(?:bars?|tea|juice|coffee|latte|soda|drink|shake|smoothie|yogurt|milk|water|lemonade|energy)\b/i;
 function isDishSizedFood(name: string) {
@@ -9908,20 +9910,27 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
+  rawInput = { ...rawInput, message: expandFoodNicknames(rawInput.message) };
   const response = await runMealAssistantTurn(rawInput, dependencies);
   const unresolved = unresolvedFoodParts(rawInput, response);
   if (!unresolved) return response;
   const { parts, dropped } = unresolved;
-  let split = await runMealAssistantTurn({ ...rawInput, message: parts[0]! }, dependencies);
-  for (const part of parts.slice(1)) {
-    if (!split.next_state.currentMealItems.length) return response;
-    split = await runMealAssistantTurn({ ...rawInput, message: `add ${part}`, state: split.next_state }, dependencies);
-  }
-  const items = split.next_state.currentMealItems;
   const before = rawInput.state.saved ? 0 : rawInput.state.currentMealItems.length;
-  const added = items.slice(before);
+  // A plain food nothing could look up ("carrots" in "carrots and hummus") is left out here and named as
+  // Not counted by the route's missing-food check, instead of sharing the other food's numbers in one row.
+  let split: MealAssistantResponse | null = null;
+  let skipped = 0;
+  for (const part of parts) {
+    const next = await runMealAssistantTurn(split ? { ...rawInput, message: `add ${part}`, state: split.next_state } : { ...rawInput, message: part }, dependencies);
+    const grew = next.next_state.currentMealItems.length > (split ? split.next_state.currentMealItems.length : before);
+    if (grew) split = next;
+    else if (part.split(' ').every(word => isCommonFoodWord(word))) skipped += 1;
+    else return response;
+  }
+  if (!split) return response;
+  const added = split.next_state.currentMealItems.slice(before);
   // A placeholder row for a named food beats a food that silently went missing or shared one made-up row.
-  if (added.length < parts.length || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
+  if (added.length < parts.length - skipped || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
   // The person sent one message, so the reply reads as one: "Reviewing A and B", not "Added B".
   const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=(?:Reviewing|Ready to review)\b)/, '');
   return reply === split.assistant_reply ? split : { ...split, assistant_reply: reply };
@@ -9944,7 +9953,9 @@ function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssista
   const text = stripEmotionalPreface(input.message).toLowerCase().replace(/\s+/g, ' ').trim();
   // A restaurant build ("chipotle bowl, chicken, rice and guac") is one order with its own builder.
   if (messageHasRestaurantCue(text)) return null;
-  const parts = text.split(pairJoiner).map(part => part.trim()).filter(Boolean);
+  // "peanut butter and jelly sandwich" or "mac and cheese" is one food: don't split inside it.
+  const parts = text.replace(new RegExp(oneFood.source, 'gi'), (phrase) => phrase.replace(/ and /g, ' \u0001 '))
+    .split(pairJoiner).map(part => part.replace(/ \u0001 /g, ' and ').trim()).filter(Boolean);
   if (parts.length < 2 || parts.length > 4 || parts.some(part => part.length < 3 || !(hasReviewableFoodSignal(part) || part.split(' ').some(word => word.length >= 3 && isCommonFoodWord(word))))) return null;
   const items = response.next_state.currentMealItems;
   if (!items.length) return null;

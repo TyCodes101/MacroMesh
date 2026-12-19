@@ -73,7 +73,7 @@ const blenderIngredients: Ingredient[] = [
   ingredient('greek-yogurt', 'plain nonfat Greek yogurt', /\bgreek\s+yog(?:h)?urt\b/, 0.5, 'cup', 113, 67, 11.5, 4.1, 0.4),
   ingredient('yogurt', 'plain yogurt', /\byog(?:h)?urt\b/, 0.5, 'cup', 123, 75, 4.3, 5.7, 4),
   ingredient('protein-powder', 'whey protein powder', /\bprotein\s+powder\b|\bwhey\b|\bscoops?\s+(?:of\s+)?protein\b|\bprotein\b/, 1, 'scoop', 30, 120, 24, 3, 1.5),
-  ingredient('peanut-butter', 'peanut butter', /\bpeanut\s+butter\b|\bpb\b/, 1, 'tbsp', 16, 95, 3.6, 3.6, 8.2),
+  ingredient('peanut-butter', 'peanut butter', /\bpeanut\s+butter\b(?!\s+(?:and|&|n)\s+(?:jelly|jam|j)\b)|\bpb\b(?!\s*(?:&|and|n)\s*j\b)/, 1, 'tbsp', 16, 95, 3.6, 3.6, 8.2),
   ingredient('almond-butter', 'almond butter', /\balmond\s+butter\b/, 1, 'tbsp', 16, 98, 3.4, 3, 8.9),
   ingredient('oats', 'rolled oats', /\b(?:rolled\s+)?oats\b|\boatmeal\b/, 0.25, 'cup', 20, 77, 2.7, 13.7, 1.3),
   ingredient('honey', 'honey', /\bhoney\b/, 1, 'tbsp', 21, 64, 0.1, 17.3, 0),
