@@ -1,3 +1,4 @@
+import { productConflict } from '@/lib/nutrition/trust/identityGate';
 import { consistentPortion, sourcePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -93,6 +94,11 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     const food = source?.food;
     const sameFood = food && [food.canonicalName, ...food.aliases].some(name =>
       name.trim().toLowerCase() === item.food_name!.trim().toLowerCase());
+    if (said && food && productConflict(said, item.food_name, food.brand)
+        && !said.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(said)) {
+      return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
+        notes: [item.notes, identityReason].filter(Boolean).join(' ') };
+    }
     const unsupported = item.confidence_label === 'Verified' && !sameFood;
     if (unsupported || (item.catalog_food_id && !sameFood) || item.review_status === 'required'
         || item.is_trusted === false || ((food || item.nutrition_basis) && !consistentPortion(item))) {
@@ -208,9 +214,17 @@ export function guardAssistantAmounts<T extends {
   };
 }
 
+export const identityReason = 'Check the brand and product before saving.';
+
 export function finalizeSearchResults(results: FoodSearchResult[], query?: string): FoodSearchResult[] {
   return results.map((result) => {
     const original = result.items ?? [];
+    const conflicting = (query && productConflict(query, result.name, result.brand))
+      || (result.id.startsWith('catalog:') && original.some(item => item.catalog_food_id !== result.id.slice(8)));
+    if (conflicting) {
+      return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: identityReason,
+        items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };
+    }
     if (query && (result.restaurant || result.sourceType === 'OFFICIAL_RESTAURANT') && partialDish(result.name, query)) {
       return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: restaurantMissReason,
         items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };

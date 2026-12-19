@@ -1,3 +1,4 @@
+import catalog from '@/data/nutrition-catalog.json';
 import { snackConflict } from '../snackIdentity';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { detectBrands, normalizeBrandText, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
@@ -579,4 +580,15 @@ function namedBrandCoversWord(entries: BrandEntry[], detail: string) {
   const word = detail.match(/"([^"]+)"/)?.[1];
   if (!word) return false;
   return entries.some((entry) => [entry.canonical, ...entry.aliases].some((alias) => normalizeBrandText(alias).includes(` ${word} `)));
+}
+
+const productKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const products = new Map(catalog.foods.filter(food => food.active).map(food => [productKey(food.canonicalName), food]));
+
+export function productConflict(query: string, name: string, brand?: string | null) {
+  const words = productKey(query);
+  const requested = products.get(words) ?? products.get(words.replace(/^\d+ \w+ /, ''));
+  if (requested) return ![requested.canonicalName, ...requested.aliases].some(alias => productKey(alias) === productKey(name));
+  if (words === productKey(name)) return false;
+  return checkIdentity({ query, recordName: name, recordBrand: brand }).verdict === 'conflict';
 }
