@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "tests", "vitest.config.ts", "vitest.setup.ts"]
+  "exclude": ["node_modules", "tmp", "tests", "vitest.config.ts", "vitest.setup.ts"]
 }

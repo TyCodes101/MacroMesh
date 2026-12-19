@@ -60,6 +60,9 @@ export function askAboutUncertainFood(response: MealAssistantResponse, message: 
   const items = response.meal?.items ?? [];
   // A save already happened (or is happening): keep its acknowledgment, there's no draft left to fix.
   if (!items.length || response.next_state.pendingClarification || response.next_state.saved || response.should_save_meal) return response;
+  // A quantity edit is not a new identity claim. Preserve the existing
+  // review flag without asking which food "change the rice to 140g" is.
+  if (response.intent === 'quantity_change') return response;
   const target = items.find(isUncertainIdentity);
   if (!target) return response;
   const askedFor = askedPhrase(target, message, items.length);

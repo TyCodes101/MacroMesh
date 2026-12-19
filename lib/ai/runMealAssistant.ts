@@ -1759,10 +1759,11 @@ function buildCandyServingEstimate(item: MealAssistantItem, lookupText: string):
 // Keep the exact original food and weight as evidence, never the model's
 // guessed grams or a neighboring item's amount.
 function statedWeightReference(message: string, item: MealAssistantItem) {
-  if (item.brand || item.modifiers.length) return null;
+  const lookup = removeInternalGuardrailModifiers(item);
+  if (item.brand || lookup.modifiers.some(value => !/^(fresh|raw)$/i.test(value))) return null;
   const requested = readWeight(item.quantity + ' ' + item.unit);
   if (!requested) return null;
-  const key = (s: string) => s.toLowerCase().trim().replace(/,?\s+raw$/, '').replace(/^(fresh|raw) /, '');
+  const key = (s: string) => s.toLowerCase().trim().replace(/,?\s+(fresh|raw)$/, '').replace(/^(fresh|raw) /, '');
   const parts = message.split(/\s+(?:plus|alongside|and|with)\s+|[+;\n]/i);
   const matches = parts.filter(span => {
     const part = weighedFood(span);
@@ -1772,7 +1773,7 @@ function statedWeightReference(message: string, item: MealAssistantItem) {
   const rows = weighedFoods(matches[0]);
   const row = rows?.length === 1 ? rows[0] : null;
   return row?.source_type === 'GENERIC_REFERENCE' && row.source_name?.startsWith('USDA FoodData Central SR Legacy ')
-    && row.confidence_label === 'Estimated' ? row : null;
+    && row.confidence_label === 'Estimated' && !resolvedItemsViolateGuardrails(item, [row]) ? row : null;
 }
 
 function repairResolvedNutritionItem(item: MealAssistantItem, resolvedItem: ParsedFoodItem): ParsedFoodItem {
@@ -9136,7 +9137,15 @@ async function resolveAssistantItemsWithClarification(
         item,
         response.items.map((resolvedItem) => repairResolvedNutritionItem(item, resolvedItem)),
       );
-      if (resolvedItemsViolateGuardrails(item, repairedItems)) {
+      const rejected = resolvedItemsViolateGuardrails(item, repairedItems);
+      if (rejected || (repairedItems.length === 1 && repairedItems[0].source_type === 'AI_ESTIMATE')) {
+        const local = statedWeightReference(message, item);
+        if (local) {
+          resolved.push(local);
+          continue;
+        }
+      }
+      if (rejected) {
         const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
         const fallback = second ? null : buildGuardrailFallbackEstimate(item);
         if (second) resolved.push(...second);
@@ -9153,7 +9162,7 @@ async function resolveAssistantItemsWithClarification(
       }
       resolved.push(...repairedItems);
     } else if (options.forceFoodItems || item.estimate) {
-      const local = statedWeightReference(message, removeInternalGuardrailModifiers(item));
+      const local = statedWeightReference(message, item);
       if (local) {
         resolved.push(local);
         continue;
@@ -9719,9 +9728,9 @@ export async function runMealAssistant(
         input: statefulWorkingInput, state, items: [countedOrder], context, intent: 'new_food_item',
       }), workingInput, context);
     }
-    const labels = !mixedIntent.followUpMessage && weighedFoods(text, true);
-    if (labels) return finalizeResponse(buildDirectFoodEstimateResponse({
-      input: statefulWorkingInput, state, items: labels, context, intent: 'new_food_item',
+    const weighed = !mixedIntent.followUpMessage && weighedFoods(text, 'direct');
+    if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: statefulWorkingInput, state, items: weighed, context, intent: 'new_food_item',
     }), workingInput, context);
     // Keep a weighed product intact before the mixed-food parser splits flavor words like "cookies and cream".
     const labelText = text.includes('?') ? '' : text.trim()
