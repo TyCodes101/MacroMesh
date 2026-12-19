@@ -62,7 +62,7 @@ export function formatFoodItemForDisplay(item: Pick<ParsedFoodItem, 'food_name' 
   }
 
   const formattedQuantity = Number.isInteger(quantity) ? `${quantity}` : `${Number(quantity.toFixed(1))}`;
-  const pluralUnit = unit && quantity !== 1 && !unit.endsWith('s') ? `${unit}s` : unit;
+  const pluralUnit = unit && quantity !== 1 && !unit.endsWith('s') && !/^(?:ml|l|fl oz|tbsp|tsp|kg|lb|mg)$/.test(unit) ? `${unit}s` : unit;
 
   const lowerName = name.toLowerCase();
   const compactMetric = unit && /^(g|mg|oz|ml)$/.test(unit) ? `${formattedQuantity}${unit}` : null;

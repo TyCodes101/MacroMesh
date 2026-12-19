@@ -437,25 +437,28 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\b(?:oatmeal|oats?)\b/.test(normalized)) {
     const cupMatch = normalized.match(/\b(\d+(?:\.\d+)?|\.\d+|half|a half|one|two|three)\s+cups?\s+(?:of\s+)?(?:oatmeal|oats?)\b/);
-    const packetMatch = normalized.match(/\b(\d+(?:\.\d+)?|one|two|three)\s+(?:packets?|servings?)\s+(?:of\s+)?(?:oatmeal|oats?)\b/);
+    const packetMatch = normalized.match(/\b(\d+(?:\.\d+)?|a|an|one|two|three)\s+(?:packets?|servings?)\s+(?:of\s+)?(?:(?:instant|flavored|maple|brown sugar|apple cinnamon|plain|quaker)\s+){0,3}(?:oatmeal|oats?)\b/);
     const quantity = cupMatch ? parseCount(cupMatch[1] ?? '1') : packetMatch ? parseCount(packetMatch[1] ?? '1') : 1;
     const unit = cupMatch ? 'cup' : packetMatch ? 'packet' : 'serving';
 
-    if (!packetMatch && !/\b(?:dry|raw|uncooked|flavored|instant)\b/.test(normalized)) items.push(cupReference(173905, quantity, 'Oatmeal', message));
+    // "1/2 cup oats" or "overnight oats" measures dry rolled oats (about 300 kcal a cup). "oatmeal" is cooked (166 a cup).
+    const dryOats = (/\boats\b/.test(normalized) && !/\b(?:oatmeal|cooked)\b/.test(normalized)) || /\b(?:dry|raw|uncooked)\b/.test(normalized);
+    const perUnit = dryOats && unit === 'cup' ? 2 : 1;
+    if (!packetMatch && !dryOats && !/\b(?:flavored|instant)\b/.test(normalized)) items.push(cupReference(173905, quantity, 'Oatmeal', message));
     else items.push(
       makeGenericEstimate(
         {
           key: 'oatmeal',
-          label: 'Oatmeal',
+          label: dryOats ? 'Rolled oats (dry)' : 'Oatmeal',
           quantity,
           unit,
-          calories: quantity * 150,
-          protein: quantity * 5,
-          carbs: quantity * 27,
-          fat: quantity * 3,
-          fiber: quantity * 4,
-          sugar: quantity * 1,
-          sodium: quantity * 115,
+          calories: quantity * 150 * perUnit,
+          protein: quantity * 5 * perUnit,
+          carbs: quantity * 27 * perUnit,
+          fat: quantity * 3 * perUnit,
+          fiber: quantity * 4 * perUnit,
+          sugar: quantity * 1 * perUnit,
+          sodium: dryOats ? 0 : quantity * 115,
           sourceName: 'Oatmeal common serving estimate',
           sourceType: 'GENERIC_REFERENCE',
         },
@@ -999,6 +1002,23 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
+  // 8 fl oz of 100% apple juice (USDA FDC 173933: 46 kcal per 100 g, 248 g per cup).
+  if (/\bapple juice\b/.test(normalized)) {
+    items.push(
+      makeGenericEstimate(
+        {
+          key: 'apple juice',
+          label: 'Apple juice',
+          quantity: 1,
+          unit: 'glass',
+          calories: 114, protein: 0.2, carbs: 28, fat: 0.3, fiber: 0.5, sugar: 24, sodium: 10,
+          sourceName: 'Apple juice common serving estimate',
+        },
+        message,
+      ),
+    );
+  }
+
   if (/\bstarbucks\b/.test(normalized) && /\blatte\b/.test(normalized)) {
     const size = /\bventi\b/.test(normalized) ? 'venti' : /\bgrande\b/.test(normalized) ? 'grande' : 'tall';
     const calories = size === 'venti' ? 250 : size === 'grande' ? 190 : 150;
@@ -1029,19 +1049,20 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/\bcoffee\b/.test(normalized) && !/\bstarbucks\b/.test(normalized)) {
-    const hasCream = /\bcream|creamer|latte|milk\b/.test(normalized);
+    // Name the add-in the person said: "coffee with oat milk" is not coffee with cream. About 1/4 cup of milk or 2 tbsp of cream.
+    const addIn = coffeeAddIn(normalized);
     items.push(
       makeGenericEstimate(
         {
           key: 'coffee',
-          label: hasCream ? 'Coffee with cream' : 'Coffee',
+          label: addIn ? `Coffee with ${addIn.name}` : 'Coffee',
           quantity: 1,
           unit: 'cup',
-          calories: hasCream ? 60 : 5,
-          protein: hasCream ? 1 : 0,
-          carbs: hasCream ? 4 : 0,
-          fat: hasCream ? 4 : 0,
-          sugar: hasCream ? 3 : 0,
+          calories: 5 + (addIn?.calories ?? 0),
+          protein: addIn?.protein ?? 0,
+          carbs: addIn?.carbs ?? 0,
+          fat: addIn?.fat ?? 0,
+          sugar: addIn?.sugar ?? 0,
           sodium: 5,
           sourceName: 'Coffee common serving estimate',
           sourceType: 'GENERIC_REFERENCE',
@@ -1055,20 +1076,15 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     items.push(makeWholeMilkItem(message, 1));
   }
 
-  if (/\bmilk\b/.test(normalized) && !/\bwhole milk\b/.test(normalized) && !/\bcereal\b/.test(normalized) && !/\bcoffee\b/.test(normalized)) {
+  if (/\bmilk\b/.test(normalized) && !/\bwhole milk\b/.test(normalized) && !/\b(?:cereal|coffee|smoothies?)\b/.test(normalized)) {
     items.push(
       makeGenericEstimate(
         {
           key: 'milk',
-          label: 'Milk',
+          // "soy milk" is soy milk, not cow's milk. Per cup; plain cow's milk is 2%.
+          ...milkKind(normalized),
           quantity: 1,
           unit: 'cup',
-          calories: 120,
-          protein: 8,
-          carbs: 12,
-          fat: 5,
-          sugar: 12,
-          sodium: 115,
           sourceName: 'Milk common serving estimate',
           sourceType: 'GENERIC_REFERENCE',
         },
@@ -2081,4 +2097,36 @@ export function cleanMealMutationFoodText(text: string) {
     .replace(/\b(?:to|with)\s+(?:this|that|the)?\s*(?:meal|order)\b.*$/i, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+const coffeeAddIns: { pattern: RegExp; name: string; calories: number; protein: number; carbs: number; fat: number; sugar: number }[] = [
+  { pattern: /\bhalf (?:and|n|&) half\b/, name: 'half and half', calories: 40, protein: 1, carbs: 1, fat: 3.5, sugar: 1 },
+  { pattern: /\bcreamer\b/, name: 'creamer', calories: 70, protein: 0, carbs: 10, fat: 3, sugar: 10 },
+  { pattern: /\bcream\b/, name: 'cream', calories: 55, protein: 1, carbs: 4, fat: 4, sugar: 3 },
+  { pattern: /\boat ?milk\b/, name: 'oat milk', calories: 30, protein: 1, carbs: 4, fat: 1.5, sugar: 2 },
+  { pattern: /\balmond ?milk\b/, name: 'almond milk', calories: 10, protein: 0, carbs: 0, fat: 1, sugar: 0 },
+  { pattern: /\bsoy ?milk\b/, name: 'soy milk', calories: 25, protein: 2, carbs: 1, fat: 1, sugar: 1 },
+  { pattern: /\bcoconut milk\b/, name: 'coconut milk', calories: 12, protein: 0, carbs: 1, fat: 1, sugar: 1 },
+  { pattern: /\b(?:skim|nonfat|fat free) milk\b/, name: 'skim milk', calories: 21, protein: 2, carbs: 3, fat: 0, sugar: 3 },
+  { pattern: /\bwhole milk\b/, name: 'whole milk', calories: 37, protein: 2, carbs: 3, fat: 2, sugar: 3 },
+  { pattern: /\b(?:2%|2 percent|reduced fat) milk\b/, name: '2% milk', calories: 30, protein: 2, carbs: 3, fat: 1, sugar: 3 },
+  { pattern: /\bmilk\b|\blatte\b/, name: 'milk', calories: 30, protein: 2, carbs: 3, fat: 1, sugar: 3 },
+];
+
+function coffeeAddIn(normalized: string) {
+  return coffeeAddIns.find(entry => entry.pattern.test(normalized)) ?? null;
+}
+
+const milkKinds: { pattern: RegExp; label: string; calories: number; protein: number; carbs: number; fat: number; sugar: number; sodium: number }[] = [
+  { pattern: /\boat ?milk\b/, label: 'Oat milk', calories: 120, protein: 3, carbs: 16, fat: 5, sugar: 7, sodium: 100 },
+  { pattern: /\balmond ?milk\b/, label: 'Almond milk', calories: 40, protein: 1, carbs: 2, fat: 3, sugar: 0, sodium: 170 },
+  { pattern: /\bsoy ?milk\b/, label: 'Soy milk', calories: 100, protein: 7, carbs: 8, fat: 4, sugar: 6, sodium: 90 },
+  { pattern: /\bcoconut milk\b/, label: 'Coconut milk', calories: 75, protein: 0, carbs: 7, fat: 5, sugar: 6, sodium: 45 },
+  { pattern: /\b(?:skim|nonfat|fat free) milk\b/, label: 'Skim milk', calories: 85, protein: 8, carbs: 12, fat: 0, sugar: 12, sodium: 105 },
+];
+
+function milkKind(normalized: string) {
+  const kind = milkKinds.find(entry => entry.pattern.test(normalized));
+  if (!kind) return { label: 'Milk', calories: 120, protein: 8, carbs: 12, fat: 5, sugar: 12, sodium: 115 };
+  return { label: kind.label, calories: kind.calories, protein: kind.protein, carbs: kind.carbs, fat: kind.fat, sugar: kind.sugar, sodium: kind.sodium };
 }
