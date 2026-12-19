@@ -1,0 +1,3508 @@
+[
+ {
+  "id": "Z-001",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a banana",
+    "items": [
+     {
+      "re": "banana",
+      "min": 90,
+      "max": 125,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-002",
+  "group": "single",
+  "turns": [
+   {
+    "text": "2 large eggs scrambled",
+    "items": [
+     {
+      "re": "egg",
+      "min": 140,
+      "max": 220,
+      "basis": "2 large scrambled",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-003",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 cup of white rice",
+    "items": [
+     {
+      "re": "rice",
+      "min": 190,
+      "max": 250,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-004",
+  "group": "single",
+  "turns": [
+   {
+    "text": "an apple",
+    "items": [
+     {
+      "re": "apple",
+      "min": 75,
+      "max": 120,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-005",
+  "group": "single",
+  "turns": [
+   {
+    "text": "6 oz grilled chicken breast",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 250,
+      "max": 320,
+      "basis": "6 oz cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-006",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a slice of whole wheat toast",
+    "items": [
+     {
+      "re": "toast|bread",
+      "min": 65,
+      "max": 110,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-007",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 tbsp peanut butter",
+    "items": [
+     {
+      "re": "peanut butter",
+      "min": 85,
+      "max": 105,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-008",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of 2% milk",
+    "items": [
+     {
+      "re": "milk",
+      "min": 110,
+      "max": 135,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-009",
+  "group": "single",
+  "turns": [
+   {
+    "text": "half an avocado",
+    "items": [
+     {
+      "re": "avocado",
+      "min": 110,
+      "max": 170,
+      "basis": "1/2 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-010",
+  "group": "single",
+  "turns": [
+   {
+    "text": "3 oz salmon",
+    "items": [
+     {
+      "re": "salmon",
+      "min": 150,
+      "max": 200,
+      "basis": "3 oz cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-011",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a medium baked potato",
+    "items": [
+     {
+      "re": "potato",
+      "min": 140,
+      "max": 190,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-012",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 cup of oatmeal made with water",
+    "items": [
+     {
+      "re": "oat",
+      "min": 140,
+      "max": 175,
+      "basis": "1 cup cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-013",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of broccoli",
+    "items": [
+     {
+      "re": "broccoli",
+      "min": 25,
+      "max": 60,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-014",
+  "group": "single",
+  "turns": [
+   {
+    "text": "12 almonds",
+    "items": [
+     {
+      "re": "almond",
+      "min": 75,
+      "max": 95,
+      "basis": "12 nuts",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-015",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a can of coke",
+    "items": [
+     {
+      "re": "coke|cola",
+      "min": 135,
+      "max": 150,
+      "basis": "12 fl oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-016",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of black coffee",
+    "items": [
+     {
+      "re": "coffee",
+      "min": 0,
+      "max": 10,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-017",
+  "group": "single",
+  "turns": [
+   {
+    "text": "two slices of cheddar cheese",
+    "items": [
+     {
+      "re": "cheddar|cheese",
+      "min": 140,
+      "max": 240,
+      "basis": "2 slices",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-018",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1/2 cup greek yogurt nonfat plain",
+    "items": [
+     {
+      "re": "yogurt",
+      "min": 60,
+      "max": 80,
+      "basis": "1/2 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-019",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a hard boiled egg",
+    "items": [
+     {
+      "re": "egg",
+      "min": 65,
+      "max": 80,
+      "basis": "1 large",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-020",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 cup of strawberries",
+    "items": [
+     {
+      "re": "strawberr",
+      "min": 45,
+      "max": 60,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-021",
+  "group": "single",
+  "turns": [
+   {
+    "text": "150g cooked pasta",
+    "items": [
+     {
+      "re": "pasta",
+      "min": 200,
+      "max": 250,
+      "basis": "150 g cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-022",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a tablespoon of olive oil",
+    "items": [
+     {
+      "re": "olive oil",
+      "min": 115,
+      "max": 125,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-023",
+  "group": "single",
+  "turns": [
+   {
+    "text": "2 cups of spinach",
+    "items": [
+     {
+      "re": "spinach",
+      "min": 10,
+      "max": 20,
+      "basis": "2 cups raw",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-024",
+  "group": "single",
+  "turns": [
+   {
+    "text": "4 strips of bacon",
+    "items": [
+     {
+      "re": "bacon",
+      "min": 140,
+      "max": 240,
+      "basis": "4 slices",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-025",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a bagel with cream cheese",
+    "items": [
+     {
+      "re": "bagel",
+      "min": 240,
+      "max": 320,
+      "basis": "1 bagel",
+      "source": "reference"
+     },
+     {
+      "re": "cream cheese",
+      "min": 70,
+      "max": 110,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-026",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a turkey sandwich",
+    "items": [
+     {
+      "re": "sandwich|turkey",
+      "min": 250,
+      "max": 450,
+      "basis": "1 sandwich",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-027",
+  "group": "single",
+  "turns": [
+   {
+    "text": "an orange",
+    "items": [
+     {
+      "re": "orange",
+      "min": 55,
+      "max": 80,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-028",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of cottage cheese",
+    "items": [
+     {
+      "re": "cottage",
+      "min": 160,
+      "max": 230,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-029",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 cup of cooked quinoa",
+    "items": [
+     {
+      "re": "quinoa",
+      "min": 210,
+      "max": 235,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-030",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a handful of grapes",
+    "items": [
+     {
+      "re": "grape",
+      "min": 30,
+      "max": 90,
+      "basis": "handful",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-031",
+  "group": "single",
+  "turns": [
+   {
+    "text": "8 oz sirloin steak",
+    "items": [
+     {
+      "re": "steak|sirloin",
+      "min": 380,
+      "max": 560,
+      "basis": "8 oz cooked",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-032",
+  "group": "single",
+  "turns": [
+   {
+    "text": "2 tortillas",
+    "items": [
+     {
+      "re": "tortilla",
+      "min": 100,
+      "max": 300,
+      "basis": "2 tortillas",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-033",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of black beans",
+    "items": [
+     {
+      "re": "bean",
+      "min": 215,
+      "max": 245,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-034",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 slice of pepperoni pizza",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 250,
+      "max": 340,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-035",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a glass of orange juice",
+    "items": [
+     {
+      "re": "orange juice|juice",
+      "min": 100,
+      "max": 130,
+      "basis": "8 fl oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-036",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 cup of mac and cheese",
+    "items": [
+     {
+      "re": "mac",
+      "min": 300,
+      "max": 420,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-037",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a protein shake with one scoop whey and water",
+    "items": [
+     {
+      "re": "whey|protein",
+      "min": 100,
+      "max": 140,
+      "basis": "1 scoop",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-038",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a medium sweet potato",
+    "items": [
+     {
+      "re": "sweet potato",
+      "min": 100,
+      "max": 130,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-039",
+  "group": "single",
+  "turns": [
+   {
+    "text": "5 shrimp",
+    "items": [
+     {
+      "re": "shrimp",
+      "min": 25,
+      "max": 60,
+      "basis": "5 large",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-040",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 cup of chicken noodle soup",
+    "items": [
+     {
+      "re": "soup",
+      "min": 60,
+      "max": 120,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-041",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a granola bar",
+    "items": [
+     {
+      "re": "granola",
+      "min": 90,
+      "max": 200,
+      "basis": "1 bar",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-042",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of blueberries",
+    "items": [
+     {
+      "re": "blueberr",
+      "min": 80,
+      "max": 90,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-043",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a pear",
+    "items": [
+     {
+      "re": "pear",
+      "min": 95,
+      "max": 115,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-044",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a chocolate chip cookie",
+    "items": [
+     {
+      "re": "cookie",
+      "min": 50,
+      "max": 230,
+      "basis": "1 cookie",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-045",
+  "group": "single",
+  "turns": [
+   {
+    "text": "1 oz of tortilla chips",
+    "items": [
+     {
+      "re": "chip",
+      "min": 135,
+      "max": 150,
+      "basis": "1 oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-046",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of ice cream",
+    "items": [
+     {
+      "re": "ice cream",
+      "min": 250,
+      "max": 300,
+      "basis": "1 cup vanilla",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-047",
+  "group": "single",
+  "turns": [
+   {
+    "text": "3 pancakes",
+    "items": [
+     {
+      "re": "pancake",
+      "min": 250,
+      "max": 520,
+      "basis": "3 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-048",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cheeseburger",
+    "items": [
+     {
+      "re": "cheeseburger|burger",
+      "min": 280,
+      "max": 700,
+      "basis": "1 burger",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-049",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a small caesar salad",
+    "items": [
+     {
+      "re": "caesar|salad",
+      "min": 150,
+      "max": 400,
+      "basis": "small",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-050",
+  "group": "single",
+  "turns": [
+   {
+    "text": "a cup of cooked lentils",
+    "items": [
+     {
+      "re": "lentil",
+      "min": 220,
+      "max": 240,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-051",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "2 eggs, 2 slices of toast and a banana",
+    "items": [
+     {
+      "re": "egg",
+      "min": 140,
+      "max": 180,
+      "basis": "2 large",
+      "source": "reference"
+     },
+     {
+      "re": "toast|bread",
+      "min": 130,
+      "max": 220,
+      "basis": "2 slices",
+      "source": "reference"
+     },
+     {
+      "re": "banana",
+      "min": 90,
+      "max": 125,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-052",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "chicken breast with a cup of rice and broccoli",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 120,
+      "max": 330,
+      "basis": "1 breast",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 190,
+      "max": 250,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "broccoli",
+      "min": 15,
+      "max": 60,
+      "basis": "serving",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-053",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "greek yogurt with granola and blueberries",
+    "items": [
+     {
+      "re": "yogurt",
+      "min": 80,
+      "max": 200,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "granola",
+      "min": 100,
+      "max": 300,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "blueberr",
+      "min": 20,
+      "max": 90,
+      "basis": "serving",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-054",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "a turkey sandwich and an apple",
+    "items": [
+     {
+      "re": "sandwich|turkey",
+      "min": 250,
+      "max": 450,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "apple",
+      "min": 75,
+      "max": 120,
+      "basis": "1 medium",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-055",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "salmon, asparagus and half a cup of brown rice",
+    "items": [
+     {
+      "re": "salmon",
+      "min": 150,
+      "max": 420,
+      "basis": "fillet",
+      "source": "reference"
+     },
+     {
+      "re": "asparagus",
+      "min": 15,
+      "max": 50,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 100,
+      "max": 130,
+      "basis": "1/2 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-056",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "a bowl of cereal with milk",
+    "items": [
+     {
+      "re": "cereal",
+      "min": 100,
+      "max": 250,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "milk",
+      "min": 60,
+      "max": 130,
+      "basis": "1/2-1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-057",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "2 tacos with ground beef and cheese",
+    "items": [
+     {
+      "re": "taco",
+      "min": 300,
+      "max": 560,
+      "basis": "2 tacos",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-058",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "a coffee with a splash of cream and a blueberry muffin",
+    "items": [
+     {
+      "re": "coffee",
+      "min": 0,
+      "max": 60,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "muffin",
+      "min": 300,
+      "max": 480,
+      "basis": "1 muffin",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-059",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "spaghetti with marinara and 2 meatballs",
+    "items": [
+     {
+      "re": "spaghetti|pasta",
+      "min": 200,
+      "max": 450,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "marinara|sauce",
+      "min": 30,
+      "max": 140,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "meatball",
+      "min": 100,
+      "max": 240,
+      "basis": "2",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-060",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "peanut butter and jelly sandwich and a glass of milk",
+    "items": [
+     {
+      "re": "peanut butter|pb|sandwich",
+      "min": 300,
+      "max": 450,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "milk",
+      "min": 100,
+      "max": 150,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-061",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "steak, mashed potatoes and green beans",
+    "items": [
+     {
+      "re": "steak",
+      "min": 300,
+      "max": 700,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "mashed",
+      "min": 150,
+      "max": 280,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "green bean",
+      "min": 20,
+      "max": 60,
+      "basis": "serving",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-062",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "carrots and hummus",
+    "items": [
+     {
+      "re": "carrot",
+      "min": 15,
+      "max": 60,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "hummus",
+      "min": 50,
+      "max": 140,
+      "basis": "2-4 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-063",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "a big salad with chicken, ranch, and croutons",
+    "items": [
+     {
+      "re": "salad|greens|lettuce",
+      "min": 10,
+      "max": 80,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "chicken",
+      "min": 120,
+      "max": 300,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "ranch",
+      "min": 120,
+      "max": 160,
+      "basis": "2 tbsp",
+      "source": "reference"
+     },
+     {
+      "re": "crouton",
+      "min": 30,
+      "max": 130,
+      "basis": "serving",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-064",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "oatmeal with a banana and a spoon of peanut butter",
+    "items": [
+     {
+      "re": "oat",
+      "min": 140,
+      "max": 320,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "banana",
+      "min": 90,
+      "max": 125,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "peanut butter",
+      "min": 85,
+      "max": 105,
+      "basis": "1 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-065",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "2 hot dogs with buns",
+    "items": [
+     {
+      "re": "hot dog",
+      "min": 280,
+      "max": 600,
+      "basis": "2 with buns",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-066",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "a burrito bowl with rice, beans, chicken and guac",
+    "items": [
+     {
+      "re": "rice",
+      "min": 150,
+      "max": 260,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "bean",
+      "min": 100,
+      "max": 140,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "chicken",
+      "min": 150,
+      "max": 280,
+      "basis": "serving",
+      "source": "reference"
+     },
+     {
+      "re": "guac",
+      "min": 150,
+      "max": 250,
+      "basis": "serving",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-067",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "fried rice and 4 egg rolls",
+    "items": [
+     {
+      "re": "fried rice",
+      "min": 230,
+      "max": 550,
+      "basis": "1-2 cups",
+      "source": "reference"
+     },
+     {
+      "re": "egg roll",
+      "min": 400,
+      "max": 900,
+      "basis": "4",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-068",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "a beer and a basket of wings",
+    "items": [
+     {
+      "re": "beer",
+      "min": 100,
+      "max": 200,
+      "basis": "12 oz",
+      "source": "reference"
+     },
+     {
+      "re": "wing",
+      "min": 400,
+      "max": 1200,
+      "basis": "basket",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-069",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "big mac",
+    "items": [
+     {
+      "re": "big mac",
+      "min": 540,
+      "max": 600,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-070",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "large fries from mcdonalds",
+    "items": [
+     {
+      "re": "fries",
+      "min": 440,
+      "max": 520,
+      "basis": "large",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-071",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "chipotle chicken burrito with rice, black beans, cheese and salsa",
+    "items": [
+     {
+      "re": "burrito|chicken|rice|bean|cheese|salsa|tortilla",
+      "min": 800,
+      "max": 1200,
+      "basis": "burrito",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-072",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "chick-fil-a chicken sandwich",
+    "items": [
+     {
+      "re": "chick|sandwich",
+      "min": 420,
+      "max": 460,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-073",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "a grande caramel frappuccino",
+    "items": [
+     {
+      "re": "frapp",
+      "min": 350,
+      "max": 420,
+      "basis": "grande",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-074",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "starbucks grande latte",
+    "items": [
+     {
+      "re": "latte",
+      "min": 180,
+      "max": 200,
+      "basis": "grande 2%",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-075",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "taco bell crunchwrap supreme",
+    "items": [
+     {
+      "re": "crunchwrap",
+      "min": 510,
+      "max": 560,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-076",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "a 6 inch subway turkey sub",
+    "items": [
+     {
+      "re": "turkey|sub",
+      "min": 250,
+      "max": 330,
+      "basis": "6 inch",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-077",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "2 slices of dominos pepperoni large hand tossed",
+    "items": [
+     {
+      "re": "pizza|pepperoni",
+      "min": 560,
+      "max": 640,
+      "basis": "2 slices large",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-078",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "mcchicken",
+    "items": [
+     {
+      "re": "mcchicken",
+      "min": 380,
+      "max": 420,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-079",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "10 piece chicken mcnuggets",
+    "items": [
+     {
+      "re": "nugget",
+      "min": 400,
+      "max": 440,
+      "basis": "10 pc",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-080",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "a wendys frosty small chocolate",
+    "items": [
+     {
+      "re": "frosty",
+      "min": 320,
+      "max": 380,
+      "basis": "small",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-081",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "panera broccoli cheddar soup bowl",
+    "items": [
+     {
+      "re": "broccoli|soup",
+      "min": 340,
+      "max": 380,
+      "basis": "bowl",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-082",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "in n out double double",
+    "items": [
+     {
+      "re": "double",
+      "min": 600,
+      "max": 690,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-083",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "chipotle chips and guac",
+    "items": [
+     {
+      "re": "chip",
+      "min": 500,
+      "max": 560,
+      "basis": "regular",
+      "source": "chain"
+     },
+     {
+      "re": "guac",
+      "min": 220,
+      "max": 240,
+      "basis": "side",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-084",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "dunkin glazed donut",
+    "items": [
+     {
+      "re": "donut|doughnut",
+      "min": 230,
+      "max": 270,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-085",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "popeyes spicy chicken sandwich",
+    "items": [
+     {
+      "re": "sandwich|chicken",
+      "min": 680,
+      "max": 720,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-086",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "mcdonalds egg mcmuffin",
+    "items": [
+     {
+      "re": "mcmuffin",
+      "min": 300,
+      "max": 320,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-087",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "burger king whopper",
+    "items": [
+     {
+      "re": "whopper",
+      "min": 640,
+      "max": 700,
+      "basis": "1",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-088",
+  "group": "chain",
+  "turns": [
+   {
+    "text": "a medium sweet tea from mcdonalds",
+    "items": [
+     {
+      "re": "tea",
+      "min": 100,
+      "max": 190,
+      "basis": "medium",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-089",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a fairlife core power chocolate",
+    "items": [
+     {
+      "re": "core power|fairlife|protein",
+      "min": 165,
+      "max": 175,
+      "basis": "14 fl oz",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-090",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a quest bar cookies and cream",
+    "items": [
+     {
+      "re": "quest",
+      "min": 180,
+      "max": 200,
+      "basis": "1 bar",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-091",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a bag of lays classic chips",
+    "items": [
+     {
+      "re": "lay|chip",
+      "min": 150,
+      "max": 250,
+      "basis": "1 oz to 1.5 oz bag",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-092",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a snickers bar",
+    "items": [
+     {
+      "re": "snicker",
+      "min": 240,
+      "max": 260,
+      "basis": "1 bar 1.86oz",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-093",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "2 oreos",
+    "items": [
+     {
+      "re": "oreo",
+      "min": 100,
+      "max": 115,
+      "basis": "2 cookies",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-094",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a celsius",
+    "items": [
+     {
+      "re": "celsius",
+      "min": 0,
+      "max": 15,
+      "basis": "1 can",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-095",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a red bull",
+    "items": [
+     {
+      "re": "red bull",
+      "min": 105,
+      "max": 115,
+      "basis": "8.4 oz",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-096",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a chobani vanilla greek yogurt",
+    "items": [
+     {
+      "re": "chobani|yogurt",
+      "min": 110,
+      "max": 140,
+      "basis": "5.3 oz",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-097",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a cup of cheerios",
+    "items": [
+     {
+      "re": "cheerio",
+      "min": 95,
+      "max": 110,
+      "basis": "1 cup",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-098",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "1 kind bar dark chocolate nuts and sea salt",
+    "items": [
+     {
+      "re": "kind",
+      "min": 180,
+      "max": 200,
+      "basis": "1 bar",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-099",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a pack of reeses cups",
+    "items": [
+     {
+      "re": "reese",
+      "min": 200,
+      "max": 220,
+      "basis": "2 cups",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-100",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a gatorade 20 oz",
+    "items": [
+     {
+      "re": "gatorade",
+      "min": 130,
+      "max": 145,
+      "basis": "20 oz",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-101",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a bowl of kraft mac and cheese",
+    "items": [
+     {
+      "re": "mac|kraft",
+      "min": 250,
+      "max": 400,
+      "basis": "1 cup prepared",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-102",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a can of monster energy",
+    "items": [
+     {
+      "re": "monster",
+      "min": 200,
+      "max": 240,
+      "basis": "16 oz",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-103",
+  "group": "brand",
+  "turns": [
+   {
+    "text": "a pop tart",
+    "items": [
+     {
+      "re": "pop.?tart",
+      "min": 180,
+      "max": 210,
+      "basis": "1 pastry",
+      "source": "brand"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-104",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "1\u00bd cups of rice",
+    "items": [
+     {
+      "re": "rice",
+      "min": 290,
+      "max": 370,
+      "basis": "1.5 cups",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-105",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "2 1/2 slices of bacon",
+    "items": [
+     {
+      "re": "bacon",
+      "min": 85,
+      "max": 140,
+      "basis": "2.5 slices",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-106",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "half a bagel",
+    "items": [
+     {
+      "re": "bagel",
+      "min": 120,
+      "max": 160,
+      "basis": "1/2",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-107",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "a quarter cup of almonds",
+    "items": [
+     {
+      "re": "almond",
+      "min": 190,
+      "max": 215,
+      "basis": "1/4 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-108",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "three eggs",
+    "items": [
+     {
+      "re": "egg",
+      "min": 200,
+      "max": 240,
+      "basis": "3 large",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-109",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "a dozen grapes",
+    "items": [
+     {
+      "re": "grape",
+      "min": 35,
+      "max": 45,
+      "basis": "12",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-110",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "200 grams of chicken thigh cooked",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 360,
+      "max": 460,
+      "basis": "200 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-111",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "16 oz of water",
+    "items": [
+     {
+      "re": "water",
+      "min": 0,
+      "max": 0,
+      "basis": "16 oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-112",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "a pint of ice cream",
+    "items": [
+     {
+      "re": "ice cream",
+      "min": 500,
+      "max": 1150,
+      "basis": "pint",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-113",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "one and a half bananas",
+    "items": [
+     {
+      "re": "banana",
+      "min": 140,
+      "max": 180,
+      "basis": "1.5",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-114",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "a few strawberries",
+    "items": [
+     {
+      "re": "strawberr",
+      "min": 10,
+      "max": 40,
+      "basis": "3-5",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-115",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "2 tbsp of ranch",
+    "items": [
+     {
+      "re": "ranch",
+      "min": 120,
+      "max": 160,
+      "basis": "2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-116",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "a large pizza slice",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 280,
+      "max": 450,
+      "basis": "1 large slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-117",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "100g of tofu",
+    "items": [
+     {
+      "re": "tofu",
+      "min": 70,
+      "max": 150,
+      "basis": "100 g",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-118",
+  "group": "amount",
+  "turns": [
+   {
+    "text": "8 ounces of 2% milk",
+    "items": [
+     {
+      "re": "milk",
+      "min": 115,
+      "max": 130,
+      "basis": "8 fl oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-119",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a sandwich",
+    "items": [
+     {
+      "re": "sandwich",
+      "min": 150,
+      "max": 700,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-120",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "some chicken",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 100,
+      "max": 500,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-121",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a smoothie",
+    "items": [
+     {
+      "re": "smoothie",
+      "min": 150,
+      "max": 500,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-122",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a bowl from cava",
+    "items": [
+     {
+      "re": "bowl|cava",
+      "min": 400,
+      "max": 1100,
+      "basis": "?",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-123",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a protein bar",
+    "items": [
+     {
+      "re": "bar",
+      "min": 150,
+      "max": 280,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-124",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "pasta",
+    "items": [
+     {
+      "re": "pasta",
+      "min": 150,
+      "max": 700,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-125",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a muffin",
+    "items": [
+     {
+      "re": "muffin",
+      "min": 150,
+      "max": 500,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-126",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "chicken nuggets",
+    "items": [
+     {
+      "re": "nugget",
+      "min": 150,
+      "max": 600,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-127",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a burger and fries",
+    "items": [
+     {
+      "re": "burger",
+      "min": 250,
+      "max": 800,
+      "basis": "?",
+      "source": "reference"
+     },
+     {
+      "re": "fries",
+      "min": 220,
+      "max": 550,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-128",
+  "group": "ambiguous",
+  "turns": [
+   {
+    "text": "a coffee from starbucks",
+    "items": [
+     {
+      "re": "coffee|starbucks",
+      "min": 0,
+      "max": 450,
+      "basis": "?",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-129",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "2 eggs and toast",
+    "items": [
+     {
+      "re": "egg",
+      "min": 140,
+      "max": 180,
+      "basis": "2 large",
+      "source": "reference"
+     },
+     {
+      "re": "toast|bread",
+      "min": 65,
+      "max": 110,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "make that 3 eggs",
+    "items": [
+     {
+      "re": "egg",
+      "min": 210,
+      "max": 270,
+      "basis": "3 large",
+      "source": "reference"
+     },
+     {
+      "re": "toast|bread",
+      "min": 65,
+      "max": 110,
+      "basis": "1 slice",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-130",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a cup of rice and chicken breast",
+    "items": [
+     {
+      "re": "rice",
+      "min": 190,
+      "max": 250,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "chicken",
+      "min": 120,
+      "max": 330,
+      "basis": "1 breast",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "actually it was brown rice",
+    "items": [
+     {
+      "re": "brown rice",
+      "min": 210,
+      "max": 250,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "chicken",
+      "min": 120,
+      "max": 330,
+      "basis": "1 breast",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-131",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a bagel and coffee",
+    "items": [
+     {
+      "re": "bagel",
+      "min": 240,
+      "max": 320,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "coffee",
+      "min": 0,
+      "max": 10,
+      "basis": "1 cup",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "add cream cheese",
+    "items": [
+     {
+      "re": "bagel",
+      "min": 240,
+      "max": 320,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "coffee",
+      "min": 0,
+      "max": 10,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "cream cheese",
+      "min": 50,
+      "max": 110,
+      "basis": "1-2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-132",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a banana and peanut butter",
+    "items": [
+     {
+      "re": "banana",
+      "min": 90,
+      "max": 125,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "peanut butter",
+      "min": 85,
+      "max": 200,
+      "basis": "1-2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "remove the banana",
+    "items": [
+     {
+      "re": "peanut butter",
+      "min": 85,
+      "max": 200,
+      "basis": "1-2 tbsp",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-133",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a large fries from mcdonalds",
+    "items": [
+     {
+      "re": "fries",
+      "min": 440,
+      "max": 520,
+      "basis": "large",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "make it a medium",
+    "items": [
+     {
+      "re": "fries",
+      "min": 300,
+      "max": 360,
+      "basis": "medium",
+      "source": "chain"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-134",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "chicken and rice",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 100,
+      "max": 330,
+      "basis": "?",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 150,
+      "max": 250,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "the rice was 2 cups",
+    "items": [
+     {
+      "re": "chicken",
+      "min": 100,
+      "max": 330,
+      "basis": "?",
+      "source": "reference"
+     },
+     {
+      "re": "rice",
+      "min": 380,
+      "max": 500,
+      "basis": "2 cups",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-135",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "an apple",
+    "items": [
+     {
+      "re": "apple",
+      "min": 75,
+      "max": 120,
+      "basis": "1",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "and a cheese stick",
+    "items": [
+     {
+      "re": "apple",
+      "min": 75,
+      "max": 120,
+      "basis": "1",
+      "source": "reference"
+     },
+     {
+      "re": "cheese|string",
+      "min": 70,
+      "max": 90,
+      "basis": "1 stick",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-136",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "a burrito",
+    "items": [
+     {
+      "re": "burrito",
+      "min": 300,
+      "max": 1100,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "it was a bean and cheese burrito",
+    "items": [
+     {
+      "re": "burrito|bean",
+      "min": 300,
+      "max": 500,
+      "basis": "1",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "ask",
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-137",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "2 slices of pizza",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 400,
+      "max": 700,
+      "basis": "2",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "oh and a coke",
+    "items": [
+     {
+      "re": "pizza",
+      "min": 400,
+      "max": 700,
+      "basis": "2",
+      "source": "reference"
+     },
+     {
+      "re": "coke|cola",
+      "min": 135,
+      "max": 150,
+      "basis": "12 oz",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Z-138",
+  "group": "followup",
+  "turns": [
+   {
+    "text": "oatmeal with milk",
+    "items": [
+     {
+      "re": "oat",
+      "min": 140,
+      "max": 320,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "milk",
+      "min": 40,
+      "max": 130,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   },
+   {
+    "text": "it was almond milk",
+    "items": [
+     {
+      "re": "oat",
+      "min": 140,
+      "max": 320,
+      "basis": "1 cup",
+      "source": "reference"
+     },
+     {
+      "re": "almond milk",
+      "min": 15,
+      "max": 60,
+      "basis": "?",
+      "source": "reference"
+     }
+    ],
+    "accept": [
+     "estimated",
+     "trusted"
+    ]
+   }
+  ]
+ }
+]
