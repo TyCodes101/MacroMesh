@@ -220,7 +220,7 @@ export function finalizeSearchResults(results: FoodSearchResult[], query?: strin
   return results.map((result) => {
     const original = result.items ?? [];
     const conflicting = (query && productConflict(query, result.name, result.brand))
-      || (result.id.startsWith('catalog:') && original.some(item => item.catalog_food_id !== result.id.slice(8)));
+      || (result.id?.startsWith('catalog:') && original.some(item => item.catalog_food_id !== result.id.slice(8)));
     if (conflicting) {
       return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: identityReason,
         items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };

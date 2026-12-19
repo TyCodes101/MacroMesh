@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     payload = { ...payload, date: payload.date ?? await getRequestToday() };
     if (!hasDatabaseConnectionString()) {
       const dashboard = await getDashboardData(payload.date);
-      return NextResponse.json({
+      return NextResponse.json(finalizeStoredFoods({
         meal: {
           id: `local-${Date.now()}`,
           mealType: payload.meal_type.toUpperCase(),
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
         },
         dashboard,
         localOnly: true,
-      });
+      }));
     }
 
     const meal = await saveConfirmedMeal(payload);

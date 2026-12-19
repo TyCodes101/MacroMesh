@@ -16,7 +16,7 @@ import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLex
  * pounder" -> McDonald's Quarter Pounder, not -> a salad).
  */
 
-const uncertainIdentity = /may not be the food you named|may be a different (?:version|preparation|brand)|doesn't look like the item you named|reported wrong|was reported|did not confirm/i;
+const uncertainIdentity = /may not be the food you named|may be a different (?:version|preparation|brand)|doesn't look like the item you named|check the brand and product|reported wrong|was reported|did not confirm/i;
 const questionLead = "I'm not sure that's the right ";
 const questionPattern = /I'm not sure that's the right (.+?)\. /;
 
