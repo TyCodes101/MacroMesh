@@ -10,3 +10,8 @@ export function reportFixture(props) {
   if (!food) throw Error('No approved food words');
   return { id:'report-' + randomUUID(), category:'report', turns:[{ text:food, expect:null }] };
 }
+
+export function draftReview(fixture) {
+  return { active: false, action: 'review', recordMatch: fixture.turns[0].text,
+    queryMatch: fixture.turns[0].text, note: 'Confirm the product and source before use.', reportRef: fixture.id };
+}

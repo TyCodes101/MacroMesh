@@ -2,7 +2,7 @@ import { expect, it, vi, afterEach } from 'vitest';
 import { POST } from '@/app/api/food-reports/route';
 import { mealDecision, decisionSteps } from '@/lib/mealDecision';
 import { buildFeedbackDigest, renderFeedbackDigest } from '@/lib/nutrition/trust/feedbackDigest';
-import { reportFixture } from '../scripts/report-fixture.mjs';
+import { draftReview, reportFixture } from '../scripts/report-fixture.mjs';
 import { createQaItem } from './utils/assistantQaHarness';
 import { scaleCatalogFood, findCatalogFoodById } from '@/lib/nutrition/catalog';
 import { chosenFoodToRemember } from '@/lib/ai/foodChoice';
@@ -37,6 +37,7 @@ it('keeps the selected decision and voluntary note through storage and the priva
 it('exports only approved food words and a new identifier', () => {
   const fixture = reportFixture({foodKey:'Alice chicken rice',id:'secret',userId:'abc',installId:'device',note:'Alice@example.org private',decision:{food:'Alice'}});
   expect(fixture).toEqual({id:expect.stringMatching(/^report-[0-9a-f-]+$/),category:'report',turns:[{text:'chicken rice',expect:null}]});
+  expect(draftReview(fixture)).toMatchObject({ active: false, action: 'review', recordMatch: 'chicken rice', reportRef: fixture.id });
   expect(() => reportFixture({foodKey:'alice@example.com'})).toThrow();
 });
 
