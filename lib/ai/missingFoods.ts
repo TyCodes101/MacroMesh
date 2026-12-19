@@ -51,6 +51,28 @@ const sameFood: Record<string, string[]> = {
 
 const stem = (word: string) => (word.length > 4 && word.endsWith('es') ? word.slice(0, -2) : word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word);
 
+/** Phrases where "and" or "with" joins one food, not two. */
+const oneFood = /\b(?:cookies? (?:and|n) cream|mac(?:aroni)? and cheese|sweet and sour|salt and vinegar|peanut butter and jelly|pb and j|half and half|surf and turf|bread and butter|black and white|rock and roll)\b|\bpizzas? with\b/i;
+const plainSplit = new Set<string>();
+
+/**
+ * "salad with chicken" or "celery and peanut butter" name two foods with no amount on either. Split
+ * them only when every word on both sides is a common food word, so "quest cookies and cream bar"
+ * and "chicken with a little sauce" stay whole. Only used to find a food no logged item covers.
+ */
+function splitPlainFoods(part: string): string[] {
+  if (oneFood.test(part)) return [part];
+  const pieces = part.split(/\s+(?:with|and|n)\s+/i);
+  if (pieces.length < 2) return [part];
+  const plain = pieces.every((piece) => {
+    const content = words(piece).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));
+    return content.length > 0 && content.length <= 3 && content.every((word) => isCommonFoodWord(word));
+  });
+  if (!plain) return [part];
+  for (const piece of pieces) plainSplit.add(piece.trim());
+  return pieces.map((piece) => piece.trim());
+}
+
 /** Parts of the message that name a food no logged item covers, as the person wrote them. */
 export function findMissingFoods(message: string, itemTexts: string[]): string[] {
   if (correctionCue.test(message)) return [];
@@ -64,7 +86,8 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
       else merged.push(piece);
     }
     return merged;
-  }).map((part) => part.replace(/^\s*(?:and|plus|also)\s+/i, '').replace(/\b(?:with\s+)?no\s+[a-z]+/gi, ' ').trim()).filter(Boolean);
+  }).map((part) => part.replace(/^\s*(?:and|plus|also)\s+/i, '').replace(/\b(?:with\s+)?no\s+[a-z]+/gi, ' ').trim()).filter(Boolean)
+    .flatMap(splitPlainFoods);
   if (parts.length < 2) return [];
   // In a comma list ("rice, beans, chicken and guac") each entry is a food, even one bare word.
   const listed = body.split(strongSeparators).length >= 3;
@@ -82,7 +105,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     // "a banana and two cookies" lists a second food.
     const previous = parts[index - 1];
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
-    if (!amountCue.test(part) && content.length < 2 && !(listed && content.every((word) => isCommonFoodWord(word)))) return false;
+    if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word)))) return false;
     // Covered when any of its food words is in a logged item ("cooked shrimp" -> "Shrimp, cooked").
     return !content.some((word) => {
       const forms = [stem(word), ...(sameFood[word] ?? sameFood[stem(word)] ?? sameFood[word.replace(/s$/, '')] ?? [])];
