@@ -1,3 +1,4 @@
+import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
@@ -26,10 +27,10 @@ const customFoodSchema = z.object({
 export async function GET() {
   try {
     const customFoods = await getCustomFoods();
-    return NextResponse.json({ customFoods: customFoods.map(customFoodToSearchResult) });
+    return NextResponse.json(finalizeStoredFoods({ customFoods: customFoods.map(customFoodToSearchResult) }));
   } catch (error) {
     logWriteFailure('custom-food.route.get', error);
-    return NextResponse.json({ customFoods: [] });
+    return NextResponse.json(finalizeStoredFoods({ customFoods: [] }));
   }
 }
 
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
   try {
     const payload = customFoodSchema.parse(await boundedJson(request, limits.writeBody));
     const customFood = await createCustomFood(payload);
-    return NextResponse.json({ customFood: customFoodToSearchResult(customFood) });
+    return NextResponse.json(finalizeStoredFoods({ customFood: customFoodToSearchResult(customFood) }));
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;

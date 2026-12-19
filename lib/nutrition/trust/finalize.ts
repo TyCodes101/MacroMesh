@@ -298,3 +298,21 @@ export function askToCheckLargeAmounts(response: MealAssistantResponse): MealAss
 export function finalizeAssistantResponse(response: MealAssistantResponse, said?: string | null, message?: string | null): MealAssistantResponse {
   return askToCheckLargeAmounts(guardAssistantAmounts(response, said, message));
 }
+
+export function finalizeReview<T extends { items: ParsedFoodItem[]; needsReview: boolean }>(review: T) {
+  const checked = finalizeMealResponse(review);
+  return { ...checked, needsReview: review.needsReview || checked.items.some(i => i.review_status === 'required') };
+}
+
+/** History, dashboard and favorite projections may nest meals. Never rewrite saved amounts. */
+export function finalizeStoredFoods<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(finalizeStoredFoods) as T;
+  if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
+  if ('food_name' in value && 'calories' in value) {
+    const item = value as unknown as ParsedFoodItem;
+    const checked = finalizeFoodItem(item);
+    return checked === item ? value : { ...value, confidence_label: checked.confidence_label,
+      review_status: checked.review_status, is_trusted: false };
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, finalizeStoredFoods(entry)])) as T;
+}

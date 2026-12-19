@@ -1,3 +1,4 @@
+import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
     });
 
     const dashboard = await getDashboardData(today);
-    return NextResponse.json({ copied: true, mealCount: filteredYesterday.length, dashboard });
+    return NextResponse.json(finalizeStoredFoods({ copied: true, mealCount: filteredYesterday.length, dashboard }));
   } catch (error) {
     logWriteFailure('meal.copyYesterday', error);
     return NextResponse.json({ copied: false, reason: 'error' }, { status: 500 });

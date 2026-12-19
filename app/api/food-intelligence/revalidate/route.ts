@@ -1,3 +1,4 @@
+import { finalizeReview } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -30,12 +31,12 @@ export async function POST(request: Request) {
       getCustomFoods(),
       getReusableMealLibrary(),
     ]);
-    return NextResponse.json(await revalidateFoodIntelligenceItems({
+    return NextResponse.json(finalizeReview(await revalidateFoodIntelligenceItems({
       ...parsed.data,
       customFoods,
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
-    }));
+    })));
   } catch (error) {
     const invalid = bodyErrorResponse(error);
     if (invalid) return invalid;

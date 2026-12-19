@@ -1,3 +1,4 @@
+import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
@@ -57,11 +58,11 @@ export async function GET(request: Request) {
     userId = user?.id ?? null;
 
     if (!user) {
-      return NextResponse.json({ meals: [], nextCursor: null });
+      return NextResponse.json(finalizeStoredFoods({ meals: [], nextCursor: null }));
     }
 
     if (!hasDatabaseConnectionString()) {
-      return NextResponse.json({ meals: [], nextCursor: null });
+      return NextResponse.json(finalizeStoredFoods({ meals: [], nextCursor: null }));
     }
 
     const rows = await timing.data(() => prisma.meal.findMany({
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
     }));
     const { meals, nextCursor } = splitMealHistoryPage(rows, page.limit);
 
-    return NextResponse.json({ meals: meals.map(mapMealForNative), nextCursor });
+    return NextResponse.json(finalizeStoredFoods({ meals: meals.map(mapMealForNative), nextCursor }));
   } catch (error) {
     logWriteFailure('meal.route.get', error, {
       traceId,
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
     const meal = await saveConfirmedMeal(payload);
     const dashboard = await getDashboardData(payload.date);
 
-    return NextResponse.json({ meal: mapMealForNative(meal), dashboard });
+    return NextResponse.json(finalizeStoredFoods({ meal: mapMealForNative(meal), dashboard }));
   } catch (error) {
     if (error instanceof ApiRequestParseError) {
       // A rejected save used to leave no trace in the logs. Record which fields failed, never their values.

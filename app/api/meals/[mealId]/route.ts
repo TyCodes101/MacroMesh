@@ -1,3 +1,4 @@
+import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
@@ -32,7 +33,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
     const meal = await updateSavedMeal(mealId, payload);
     const dashboard = await getDashboardData(payload.date ?? meal.date);
 
-    return NextResponse.json({ meal, dashboard });
+    return NextResponse.json(finalizeStoredFoods({ meal, dashboard }));
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
@@ -67,7 +68,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ meal
     const deleted = await deleteSavedMeal(mealId);
     const dashboard = await getDashboardData(deleted.date);
 
-    return NextResponse.json({ deleted, dashboard });
+    return NextResponse.json(finalizeStoredFoods({ deleted, dashboard }));
   } catch (error) {
     logWriteFailure('meal.route.delete', error, { mealId });
 

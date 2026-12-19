@@ -1,3 +1,4 @@
+import { finalizeReview } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
@@ -23,7 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ reusab
       recentMeals: [],
     }, aiLimited ? { search: { ai: { resolveQuery: () => null, rankCandidates: () => null } } } : undefined);
 
-    return NextResponse.json({ review, saved: false });
+    return NextResponse.json({ review: finalizeReview(review), saved: false });
   } catch (error) {
     logWriteFailure('favorite.route.repeat', error, { reusableMealId });
 
