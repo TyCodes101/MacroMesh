@@ -1,5 +1,5 @@
 import { productConflict } from '@/lib/nutrition/trust/identityGate';
-import { consistentPortion, sourcePortion } from '@/lib/nutrition/scaling';
+import { consistentPortion, sourcePortion, matchesDefaultPanel, matchesReferencePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
@@ -106,6 +106,10 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
         notes: [item.notes, 'Check the listed calories against the macros.'].filter(Boolean).join(' ') };
     }
     const unsupported = item.confidence_label === 'Verified' && !sameFood;
+    if (unsupported && item.is_trusted && item.review_status !== 'required') {
+      if (matchesDefaultPanel(item)) return item;
+      if (matchesReferencePortion(item)) return { ...item, confidence_label: 'Matched' };
+    }
     if (unsupported || (item.catalog_food_id && !sameFood) || item.review_status === 'required'
         || item.is_trusted === false || ((food || item.nutrition_basis) && !consistentPortion(item))) {
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,

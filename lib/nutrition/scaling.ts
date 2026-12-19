@@ -1,3 +1,4 @@
+import portions from '@/data/portion-references.json';
 import catalog from '@/data/nutrition-catalog.json';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 
@@ -216,6 +217,26 @@ export function scaleNutritionItemOnce(item: ParsedFoodItem, request: ServingSca
 }
 
 const records = new Map(catalog.foods.filter(food => food.active).map(food => [food.id, food]));
+
+// Some projections carry only the nutrient panel for one named serving.
+export function matchesDefaultPanel(item: Partial<ParsedFoodItem>) {
+  if (item.quantity != null || item.unit != null || item.catalog_food_id || item.nutrition_basis) return false;
+  const rows = catalog.foods.filter(row => row.active && row.canonicalName === item.food_name);
+  return rows.length === 1 && rows[0].calories === item.calories
+    && (['protein', 'carbs', 'fat'] as const).every(key => Math.abs(rows[0][key] - Number(item[key])) <= 1);
+}
+
+export function matchesReferencePortion(item: Partial<ParsedFoodItem>) {
+  if (!item.unit || !item.quantity || item.catalog_food_id || item.nutrition_basis) return false;
+  const reference = portions.find(row => row.name === item.food_name);
+  const grams = (reference?.grams as Record<string, number> | undefined)?.[item.unit];
+  if (!reference || !grams) return false;
+  const factor = grams * item.quantity / 100;
+  return (['calories', 'protein', 'carbs', 'fat'] as const).every(key => {
+    const expected = reference.per100g[key] * factor;
+    return Math.abs(expected - Number(item[key])) <= Math.max(1, expected * 0.10);
+  });
+}
 
 export function sourcePortion(item: Partial<ParsedFoodItem>) {
   const food = records.get(item.catalog_food_id ?? '');
