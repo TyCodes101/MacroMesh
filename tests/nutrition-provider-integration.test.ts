@@ -50,6 +50,7 @@ describe('multi-provider resolver integration', () => {
   it('keeps curated local and USDA behavior ahead of external supporting providers', () => {
     expect(defaultNutritionProviders.map((entry) => entry.id)).toEqual([
       'local-verified-catalog',
+      'usda-table',
       'usda-fdc',
       'open-food-facts',
       'fatsecret',

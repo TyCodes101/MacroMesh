@@ -1,0 +1,21 @@
+{
+  "about": "Reviewed spoken-name decisions for data/usda-table.json. deny: names the table must not answer because USDA's default row is not what people mean by them (\"cereal\" is cold cereal, USDA's default is hot; FNDDS \"rice cake\" is the 3 g mini snack, not a 9 g rice cake). ask: names with more than one common meaning; the person picks once. Every id is a USDA FDC id. Rebuild the table with scripts/build-usda-table.py; tests/usda-table.test.ts pins the key answers.",
+  "deny": [
+    "cereal",
+    "cereal wheat",
+    "cereal wheat whole",
+    "green",
+    "green pepper",
+    "pepper red",
+    "pepper",
+    "vegetable",
+    "fresh tomato",
+    "rice cake"
+  ],
+  "ask": {
+    "hot dog": [
+      2707056,
+      2706166
+    ]
+  }
+}

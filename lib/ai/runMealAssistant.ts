@@ -78,6 +78,8 @@ import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
+import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 import { isCommonFoodWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
@@ -373,7 +375,7 @@ function parseCorrectedServing(message: string) {
 
 function modifierTextForLookup(modifier: string) {
   const normalized = modifier.trim();
-  if (/^(?:must include|must not match|expected (?:restaurant|brand|category|item)|serving default):/i.test(normalized)) {
+  if (/^(?:must include|must not match|expected (?:restaurant|brand|category|item)|serving default|amount):/i.test(normalized)) {
     return null;
   }
 
@@ -383,9 +385,27 @@ function modifierTextForLookup(modifier: string) {
   return structured?.[1]?.trim() || normalized;
 }
 
+const UNSTATED_AMOUNT = 'amount: unstated';
+
+/** True when the person named no amount for this food, so its quantity and unit are only a default. */
+function amountIsDefault(item: MealAssistantItem) {
+  return item.modifiers.includes(UNSTATED_AMOUNT);
+}
+
+/** No number, fraction or unit right before the food in what the person wrote. */
+function amountUnstatedBefore(text: string, pattern: RegExp) {
+  const match = pattern.exec(text);
+  if (!match) return false;
+  // The words since the previous food ("and", "with", a comma) are this food's amount, if any.
+  const before = text.slice(0, match.index).split(/,|\band\b(?! a half)|\bwith\b|\bplus\b/).at(-1) ?? '';
+  return !/\d|\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|dozen|couple|few|some|several|cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|grams?|g|lbs?|pounds?|slices?|pieces?|scoops?|bowls?|plates?|glass(?:es)?|cans?|bottles?|handful|small|medium|large|big|little)\b/.test(before);
+}
+
 export function buildItemLookupText(item: MealAssistantItem) {
-  const prefix = item.quantity > 0 ? `${item.quantity} ` : '';
-  const unit = item.unit?.trim() && !/^counts?$/i.test(item.unit.trim()) ? `${item.unit.trim()} ` : '';
+  // A defaulted amount stays out of the lookup, so every source uses its own typical serving.
+  const defaulted = amountIsDefault(item);
+  const prefix = item.quantity > 0 && !defaulted ? `${item.quantity} ` : '';
+  const unit = !defaulted && item.unit?.trim() && !/^counts?$/i.test(item.unit.trim()) ? `${item.unit.trim()} ` : '';
   const normalizedName = normalizeFoodText(item.name);
   const normalizedBrand = normalizeFoodText(item.brand ?? '');
   const brand = item.brand?.trim() && normalizedBrand && !normalizedName.includes(normalizedBrand)
@@ -1958,6 +1978,10 @@ function repairResolvedNutritionItem(item: MealAssistantItem, resolvedItem: Pars
           providerServingWeightGrams: providerBasis?.provider_weight_grams ?? resolvedItem.normalizedGrams,
         });
 
+    // A defaulted amount is not the person's, so the source's own serving stands.
+    if (!quantityScaledItem && amountIsDefault(item)) {
+      return { ...resolvedItem, matched_query: resolvedItem.matched_query ?? lookupText, original_user_text: resolvedItem.original_user_text ?? lookupText };
+    }
     if (!quantityScaledItem) {
       return {
         ...resolvedItem,
@@ -2421,6 +2445,14 @@ async function mapInOrderWithConcurrency<T, R>(items: readonly T[], limit: numbe
 
 async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType']) {
   return mapInOrderWithConcurrency(items, ITEM_LOOKUP_CONCURRENCY, async (item) => {
+    // USDA data beats a built-in number: when the bundled table knows this exact food, use it.
+    // Only the person's own words count: a built-in item's amount may be a default, so the
+    // amount is read from what they said, and only when those words name this same food.
+    const said = item.original_user_text?.trim() ?? '';
+    if (said && !item.brand && (item.source_type === 'AI_ESTIMATE' || (item.source_type === 'GENERIC_REFERENCE' && !/usda/i.test(item.source_name ?? '')))) {
+      const table = usdaTableItemFor(said, said, said);
+      if (table) return normalizeParsedMealResponse({ needs_clarification: false, clarifying_question: null, meal_type: mealType, confidence_score: 0.86, items: [table] }).items[0]!;
+    }
     if (!shouldTryOnlineHydration(item)) {
       return item;
     }
@@ -7583,12 +7615,13 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
       const brand = valueFromSpec(spec.brand, normalized, null);
       const unit = valueFromSpec(spec.unit, normalized, null);
       const explicitModifiers = valueFromSpec(spec.modifiers, normalized, []);
+      const modifiers = buildFallbackIdentityModifiers({ name, brand, unit, explicitModifiers });
       return {
         name,
         brand,
         quantity: valueFromSpec(spec.quantity, normalized, 1),
         unit,
-        modifiers: buildFallbackIdentityModifiers({ name, brand, unit, explicitModifiers }),
+        modifiers: amountUnstatedBefore(normalized, spec.pattern) ? [...modifiers, UNSTATED_AMOUNT] : modifiers,
         action: itemActionForFallbackListItem(name, normalized, state),
       };
     })
@@ -8835,11 +8868,16 @@ function resolvedItemsViolateGuardrails(item: MealAssistantItem, resolvedItems: 
 }
 
 function removeInternalGuardrailModifiers(item: MealAssistantItem): MealAssistantItem {
+  const defaulted = amountIsDefault(item) ? [UNSTATED_AMOUNT] : [];
   return {
     ...item,
-    modifiers: item.modifiers
-      .map(modifierTextForLookup)
-      .filter((modifier): modifier is string => Boolean(modifier)),
+    modifiers: [
+      ...item.modifiers
+        .map(modifierTextForLookup)
+        .filter((modifier): modifier is string => Boolean(modifier)),
+      // Kept so the lookup knows the amount was a default; buildItemLookupText leaves it out of the text.
+      ...defaulted,
+    ],
   };
 }
 
@@ -10223,7 +10261,7 @@ async function runMealAssistantTurn(
     const previous = current?.food_name ?? state.previousUserMessage ?? '';
     // Keep database-backed corrections on their existing resolver path.
     const swapped = current?.confidence_label === 'Estimated' && !state.pendingClarification ? portionSwap(current, rawInput.message) : null;
-    const refined = !swapped && (!current || (current.quantity === 1 && current.confidence_label === 'Estimated')) ? specificPortion(previous, rawInput.message) : null;
+    const refined = !swapped && (!current || (current.quantity === 1 && !current.brand && (current.confidence_label === 'Estimated' || current.source_type === 'GENERIC_REFERENCE'))) ? specificPortion(previous, rawInput.message) : null;
     const item = swapped ?? refined;
     if (!item) return null;
     return finalizeResponse(buildDirectFoodEstimateResponse({

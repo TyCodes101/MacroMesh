@@ -22,7 +22,7 @@ async function offline(...messages: string[]) {
 it.each([
   ['a fried egg', /egg/i, 60, 100],
   ['kimchi fried rice', /kimchi fried rice/i, 150, 600],
-  ['1/2 cup oats', /oats \(dry\)/i, 130, 170],
+  ['1/2 cup oats', /oats/i, 130, 170],
   ['half a bagel', /bagel/i, 120, 160],
   ['1 cup marinara', /marinara/i, 100, 180],
   ['200 ml orange juice', /orange juice/i, 80, 110],
@@ -65,12 +65,12 @@ it.each([
 
 it('a lone extra food on a live meal is added, not a new meal', async () => {
   const { items } = await offline('eggs and toast', 'a banana');
-  expect(items.map(item => item.food_name.toLowerCase())).toEqual(['eggs', 'toast', 'banana']);
+  expect(items.map(item => item.food_name.toLowerCase())).toEqual([expect.stringMatching(/eggs$/), 'toast', 'banana']);
 });
 
 it.each(['a large', 'swap the toast for a bagel'])('an edit the fallback cannot apply keeps the meal and says so: %s', async (edit) => {
   const { items, reply } = await offline('eggs and toast', edit);
-  expect(items.map(item => item.food_name.toLowerCase())).toEqual(['eggs', 'toast']);
+  expect(items.map(item => item.food_name.toLowerCase())).toEqual([expect.stringMatching(/eggs$/), 'toast']);
   expect(reply).toMatch(/couldn't make that change/i);
 });
 

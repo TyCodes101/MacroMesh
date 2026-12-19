@@ -12,6 +12,7 @@ import {
   type CatalogFoodRecord,
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
 import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
@@ -391,6 +392,8 @@ function roundedTotal(items: ParsedFoodItem[], key: 'calories' | 'protein' | 'ca
 function hasStrongExactMatch(query: string, results: FoodSearchResult[]) {
   return results.some((result) => {
     if (result.estimated || result.needsReview) return false;
+    // The bundled USDA table only answers an exact name, so its row is the identity.
+    if (result.providerId === 'usda-table') return true;
     const score = searchScore(query, `${result.name} ${result.brand ?? ''}`) ?? 0;
     return score >= 110
       || normalizeSearchText(query) === normalizeSearchText(result.name)
@@ -404,6 +407,7 @@ function sourceStrength(result: FoodSearchResult) {
   if (result.sourceLabel === 'Favorite') return 116;
   if (result.sourceLabel === 'Recent') return 112;
   if (result.sourceLabel === 'Restaurant verified') return 110;
+  if (result.providerId === 'usda-table') return 108;
   if (result.providerId === 'usda-fdc') return 100;
   if (result.providerId === 'open-food-facts') return 92;
   if (result.providerId === 'fatsecret') return 88;
@@ -1234,6 +1238,7 @@ async function searchProviders(
 
 function needsRanking(query: string, resolver: FoodSearchResolverOutput | null, candidates: FoodSearchResult[]) {
   if (candidates.length < 2) return false;
+  if (candidates[0]?.providerId === 'usda-table') return false;
   if (resolver?.category === 'restaurant' || resolver?.category === 'branded') return true;
   if (resolver?.modifiers.length || resolver?.servingHint || resolver?.amountHint) return true;
   if (tokens(query).some((token) => candidates.every((candidate) => !normalizeSearchText(candidate.name).includes(token)))) return true;
@@ -1686,8 +1691,12 @@ export async function buildFoodSearchResponse(
     };
   }
 
-  const providers = options?.providers ?? defaultNutritionProviders;
   const initialQueries = searchQueries(query, null);
+  // When the bundled USDA table knows the food, a live USDA search only spends quota.
+  const configured = options?.providers ?? defaultNutritionProviders;
+  const tableAnswers = configured.some(provider => provider.id === 'usda-table')
+    && initialQueries.some(candidate => usdaTableAnswers(candidate, { ...normalizeFoodQuery(candidate), rawText: deterministicQuery.rawText }));
+  const providers = tableAnswers ? configured.filter(provider => provider.id !== 'usda-fdc') : configured;
   let localResults = localResultsForQueries(input, initialQueries, deterministicQuery, options?.catalogFoods);
   const unavailable = new Set<NutritionLookupProvider>();
   let providerResults = await searchProviders(

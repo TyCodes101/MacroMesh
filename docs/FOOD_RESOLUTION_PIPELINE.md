@@ -50,7 +50,7 @@ The default command only reports presence/configuration and never makes network 
 
 1. User-provided nutrition label or barcode.
 2. Local verified catalog, including exact official restaurant and branded records.
-3. USDA FoodData Central.
+3. USDA FoodData Central, bundled first: `data/usda-table.json` (FNDDS 2021-2023 + SR Legacy with USDA household portions, built by `scripts/build-usda-table.py`) answers offline through `lib/nutrition/usdaTable.ts`. A name with rival USDA rows that disagree by more than 15% at the stated amount, a spoken size with no USDA portion, or an unstated plural is not answered and falls through. The live USDA API is called only when the table has no answer. `data/usda-spoken.json` lists names the table must not answer or must ask about.
 4. Open Food Facts community data for eligible packaged products.
 5. FatSecret Platform when configured.
 6. Calorie API when configured and its candidate passes identity, serving, and nutrition plausibility gates.
