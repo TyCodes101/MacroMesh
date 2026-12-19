@@ -206,7 +206,9 @@ type QueryShape = {
 const usdaNotPhrases = new Set(['eaten', 'included', 'drained', 'specified', 'further', 'added', 'prepared', 'reconstituted', 'fortified', 'enriched']);
 
 function parseQuery(query: string): QueryShape {
-  const tokens = tokenize(query);
+  // A compact leading measure ("85g yogurt") is portion evidence, just
+  // like "85 g yogurt". Leave embedded product numbers and percentages alone.
+  const tokens = tokenize(query.replace(/^(\s*\d+(?:\.\d+)?)(g|kg|oz|lbs?|grams?|ounces?)\b/i, '$1 $2'));
   const negated: string[] = [];
   const kept: string[] = [];
   for (let index = 0; index < tokens.length; index += 1) {

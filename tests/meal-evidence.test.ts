@@ -92,3 +92,10 @@ it('keeps ambiguous edits intact and changes just the named row from its own bas
   expect(edited[1]).toMatchObject({ quantity:72, normalizedGrams:72, sourceId:rows[1].sourceId });
   expect(edited[1].calories).toBeCloseTo(rows[1].calories * 2, -1);
 });
+
+it('keeps compact gram weights out of identity while preserving product qualifiers', async () => {
+  const { foodIdentityViolations } = await import('@/lib/nutrition/trust/identityGate');
+  const name = 'Yogurt, Greek, plain, nonfat';
+  expect(foodIdentityViolations('85g plain nonfat Greek yogurt', name)).toEqual([]);
+  expect(foodIdentityViolations('85g strawberry Greek yogurt', name).length).toBeGreaterThan(0);
+});

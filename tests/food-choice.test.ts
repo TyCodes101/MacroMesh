@@ -164,3 +164,11 @@ describe('alternateFoodNames', () => {
     expect(alternateFoodNames(exact, [result('McDouble')])).toEqual([]);
   });
 });
+
+it('does not turn an edit into a food name or erase the original warning', () => {
+  const meal = response([item({food_name:'Yogurt'}), item({food_name:'Blueberries',confidence_label:'Estimated'})], {
+    intent:'quantity_change', assistant_reply:'Updated blueberries to 100 g.',
+  });
+  expect(askAboutUncertainFood(meal, 'change the blueberries to 100g')).toBe(meal);
+  expect(meal.meal.items[0].review_status).toBe('required');
+});
