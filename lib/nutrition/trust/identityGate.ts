@@ -592,6 +592,17 @@ export function namedProduct(text: string) {
   return products.get(words) ?? products.get(words.replace(/^\d+ \w+ /, ''));
 }
 
+// A full variant embedded in conversational text outranks its generic line.
+export function omittedVariant(text: string, name: string, brand: string) {
+  const message = ' ' + productKey(text) + ' ';
+  const candidate = productKey(name);
+  if (message.includes(' ' + candidate + ' ')) return false;
+  for (const [key, food] of products) {
+    if (food.brand === brand && key.length > candidate.length && message.includes(' ' + key + ' ')) return true;
+  }
+  return false;
+}
+
 const productForm = /^(?:(?:creme|cream) pies?|(?:protein |granola )?bars?|cookies?|chips?|cereals?|crackers?|pastries|pastry)\b/;
 
 export function ingredientOnlyMatch(text: string, name: string) {

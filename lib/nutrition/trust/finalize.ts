@@ -1,7 +1,8 @@
 import { traceValue } from '@/lib/mealTrace';
 import { readWeight } from '../weighedFood';
 import { confirmedReference, explicitWeight } from '../exactWeight';
-import { ingredientOnlyMatch, namedProduct, productConflict } from '@/lib/nutrition/trust/identityGate';
+import { normalizeFoodQuery } from '../normalizeFoodQuery';
+import { omittedVariant, ingredientOnlyMatch, namedProduct, productConflict } from '@/lib/nutrition/trust/identityGate';
 import { consistentPortion, sourcePortion, matchesDefaultPanel, matchesReferencePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -150,7 +151,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     const named = phrase && namedProduct(phrase);
     const wrongProduct = phrase && named ? productConflict(phrase, item.food_name) :
       phrase && !food?.brand && ingredientOnlyMatch(phrase, item.food_name);
-    if (wrongProduct) return { ...item, confidence_label: 'Needs Review', review_status: 'required',
+    if (wrongProduct || (phrase && food?.brand && omittedVariant(phrase, item.food_name, food.brand))) return { ...item, confidence_label: 'Needs Review', review_status: 'required',
       is_trusted: false, notes: [item.notes, identityReason].filter(Boolean).join(' ') };
     if (said && food && productConflict(said, item.food_name, food.brand)
         && !said.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(said)) {
@@ -299,6 +300,22 @@ export function guardAssistantAmounts<T extends {
 
 export const identityReason = 'Check the brand and product before saving.';
 
+// A corrected catalog alias may be useful for review. It cannot restore trust
+// or excuse an ID mismatch, a dropped modifier or a missing variant word.
+function reviewableAlias(query: string, result: FoodSearchResult) {
+  const [item] = result.items ?? [];
+  if (!item || result.items.length !== 1 || result.id !== 'catalog:' + item.catalog_food_id) return false;
+  const food = sourcePortion(item)?.food;
+  if (!food || food.canonicalName !== result.name || item.food_name !== result.name) return false;
+  const { normalizedText, requestedModifiers } = normalizeFoodQuery(query);
+  let base = normalizedText.toLowerCase();
+  for (const modifier of requestedModifiers ?? []) {
+    if (!item.requested_modifiers?.includes(modifier)) return false;
+    base = base.replace(modifier.toLowerCase(), ' ').trim();
+  }
+  return food.aliases.some(alias => alias.toLowerCase() === base);
+}
+
 export function finalizeSearchResults(results: FoodSearchResult[], query?: string): FoodSearchResult[] {
   return results.map((result) => {
     const original = result.items ?? [];
@@ -306,7 +323,8 @@ export function finalizeSearchResults(results: FoodSearchResult[], query?: strin
     const conflicting = (query && !nativeServing && productConflict(query, result.name, result.brand))
       || (result.id?.startsWith('catalog:') && original.some(item => item.catalog_food_id !== result.id.slice(8)));
     if (conflicting) {
-      return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason: identityReason,
+      const reason = query && reviewableAlias(query, result) ? 'Confirm the product and any changes.' : identityReason;
+      return { ...result, estimated: true, needsReview: true, sourceLabel: 'Estimated' as const, reason,
         items: original.map(item => ({ ...item, confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false })) };
     }
     if (query && !nativeServing && (result.restaurant || result.sourceType === 'OFFICIAL_RESTAURANT') && partialDish(result.name, query)) {

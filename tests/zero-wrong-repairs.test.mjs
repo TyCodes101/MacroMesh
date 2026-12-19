@@ -109,3 +109,20 @@ it('compares native ounces without requiring a separate gram field', async () =>
   expect(check(3).confidence_label).toBe(item.confidence_label);
   expect(check(6).confidence_label).toBe('Needs Review');
 });
+
+it('A198 rejects a generic line for a named variant inside a sentence', async () => {
+  offline();
+  const [meal] = await chat([{ text: 'yday snack was quest cookies and cream protein bar just now' }]);
+  expect(meal.asked || meal.items.length > 0).toBe(true);
+  for (const item of meal.items) {
+    if (['Verified', 'Matched'].includes(item.confidence_label)) expect(item.catalog_food_id).toBe('snack_quest_cookies_and_cream');
+  }
+});
+
+it('keeps corrected aliases and applied modifiers available for review', async () => {
+  offline();
+  const chips = await search('hot cheeots');
+  expect(chips.items[0]).toMatchObject({ catalog_food_id: 'cheetos_flamin_hot_crunchy', confidence_label: 'Needs Review' });
+  const burger = await search('McDouble no cheese');
+  expect(burger.items[0]).toMatchObject({ catalog_food_id: 'mcdonalds_mcdouble', requested_modifiers: ['no cheese'], confidence_label: 'Needs Review' });
+});
