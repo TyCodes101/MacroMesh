@@ -30,7 +30,9 @@ const identityHeads = new Set([
 ]);
 
 const words = (text: string) => text.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
-const singular = (word: string) => (word.endsWith('oes') ? word.slice(0, -2) : word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word);
+// "blueberries" and "blueberry", "patties" and "patty", "potatoes" and "potato" are one word.
+const singular = (word: string) => (word.length > 4 && word.endsWith('ies') ? `${word.slice(0, -3)}y`
+  : word.endsWith('oes') ? word.slice(0, -2) : word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word);
 
 /** True when the message's words around this row's food word name a different food. */
 export function fallbackNamesOtherFood(item: Pick<ParsedFoodItem, 'food_name' | 'source_type'>, message: string): boolean {

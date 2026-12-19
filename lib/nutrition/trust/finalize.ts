@@ -28,9 +28,41 @@ const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
   & Partial<Pick<ParsedFoodItem, 'food_name' | 'catalog_food_id' | 'original_user_text' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted'>>;
 
+const countBecameSpoonsReason = "You gave a count for this, but it's logged by the spoonful. Check the amount before saving.";
+const spoonUnit = /^(?:tbsps?|tablespoons?|tsps?|teaspoons?)$/;
+const spokenCounts = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
+
+/**
+ * "3 pancakes with syrup" logged as "Pancakes With Syrup, 2 tbsp": the person counted the food,
+ * and a spoon amount from a neighbor (the syrup) replaced the count. Never confident.
+ */
+function countBecameSpoons(item: LabeledItem, said?: string | null, message?: string | null) {
+  const unit = (item.unit ?? '').toLowerCase().trim();
+  if (!spoonUnit.test(unit) || !item.food_name) return false;
+  const name = item.food_name.toLowerCase();
+  const text = `${said ?? ''} ${message ?? ''}`.toLowerCase();
+  if (/\b(?:tbsps?|tablespoons?|tsps?|teaspoons?|spoons?(?:ful)?)\b/.test(said ?? '')) return false;
+  for (const match of text.matchAll(new RegExp(`\\b(\\d+|${spokenCounts})\\s+([a-z]+)`, 'g'))) {
+    const noun = match[2]!;
+    if (/^(?:tbsps?|tablespoons?|tsps?|teaspoons?|cups?|oz|ounces?|g|grams?|ml|slices?|pieces?|strips?|servings?|scoops?|of|small|medium|large)$/.test(noun)) continue;
+    const stem = noun.replace(/(?:es|s)$/, '');
+    if (stem.length >= 4 && name.includes(stem)) return true;
+  }
+  return false;
+}
+
 export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null, message?: string | null): T {
   const item = guardAbsurdAmount(input, said);
   if (item !== input) return item;
+  if (item.confidence_label !== 'Needs Review' && countBecameSpoons(item, said, message)) {
+    return {
+      ...item,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      ...(item.is_trusted ? { is_trusted: false } : {}),
+      notes: [item.notes, countBecameSpoonsReason].filter(Boolean).join(' '),
+    };
+  }
   // A huge amount the person did type ("600 grams of butter", "50 tbsp peanut butter") keeps its
   // numbers, but is never shown as a confident log: they may have meant something else.
   const amountMiss = isReferenceChecked(item) ? referenceRangeMiss(item, said) : null;

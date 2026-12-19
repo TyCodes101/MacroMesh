@@ -4,6 +4,7 @@ import type { ParsedFoodItem } from '@/lib/ai/types';
 import { buildPendingReviewReply, syncPendingMealWithCurrentItems } from '@/lib/ai/mealPendingState';
 import { sumNutrition } from '@/lib/nutrition';
 import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
+import { isCommonFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
 
 /**
  * A meal that silently drops a food the person listed ("4 oz ground turkey, a Core Power shake,
@@ -65,6 +66,8 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     return merged;
   }).map((part) => part.replace(/^\s*(?:and|plus|also)\s+/i, '').replace(/\b(?:with\s+)?no\s+[a-z]+/gi, ' ').trim()).filter(Boolean);
   if (parts.length < 2) return [];
+  // In a comma list ("rice, beans, chicken and guac") each entry is a food, even one bare word.
+  const listed = body.split(strongSeparators).length >= 3;
   const covered = words(itemTexts.join(' ')).map(stem);
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
@@ -79,7 +82,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     // "a banana and two cookies" lists a second food.
     const previous = parts[index - 1];
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
-    if (!amountCue.test(part) && content.length < 2) return false;
+    if (!amountCue.test(part) && content.length < 2 && !(listed && content.every((word) => isCommonFoodWord(word)))) return false;
     // Covered when any of its food words is in a logged item ("cooked shrimp" -> "Shrimp, cooked").
     return !content.some((word) => {
       const forms = [stem(word), ...(sameFood[word] ?? sameFood[stem(word)] ?? sameFood[word.replace(/s$/, '')] ?? [])];
@@ -116,6 +119,11 @@ export function isMissedFoodRow(item: Pick<ParsedFoodItem, 'calories' | 'review_
   return item.calories === 0 && item.review_status === 'required' && (item.notes ?? '').startsWith(missedFoodNote);
 }
 
+/** A food the person named that has no source behind it: on the card, not counted, never a made-up number. */
+export function notCountedRow(name: string, part: string, message: string, amount?: { quantity: number; unit: string }): ParsedFoodItem {
+  return { ...missedFoodRow(name, message), ...(amount ?? {}), userTextSpan: part };
+}
+
 function missedFoodRow(part: string, message: string): ParsedFoodItem {
   const name = part.replace(/^(?:\s*(?:a|an|some|one|1)\s+)/i, '').trim();
   return {
@@ -148,8 +156,11 @@ export function noteMissingFoods(response: MealAssistantResponse, message: strin
   const placeholders = items.filter(isMissedFoodRow);
   const logged = items.filter((item) => !isMissedFoodRow(item));
   const stillMissing = placeholders.filter((row) => findMissingFoods(`${row.userTextSpan ?? row.food_name}, x`, logged.map((item) => loggedItemText(item, message))).length > 0);
-  const missing = missedFoodParts({ ...response, meal: { ...response.meal, items: logged } }, message)
-    .filter((part) => !stillMissing.some((row) => row.userTextSpan === part));
+  // A not-counted row already on the card stands for its food, so the same words never get a second row.
+  const missing = missedFoodParts({ ...response, meal: { ...response.meal, items: [...logged, ...stillMissing] } }, message)
+    // A not-counted row already standing for this food (by its words or its name) covers it: never two rows for one food.
+    .filter((part) => !stillMissing.some((row) => row.userTextSpan === part
+      || words(row.food_name).join(' ') === words(part).filter((word) => !['a', 'an', 'some', 'the'].includes(word)).join(' ')));
   if (!missing.length && stillMissing.length === placeholders.length) return response;
   const nextItems = [...logged, ...stillMissing, ...missing.map((part) => missedFoodRow(part, message))];
   const note = missing.length

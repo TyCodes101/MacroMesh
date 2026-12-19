@@ -146,7 +146,7 @@ function normalizeRestaurantText(text: string) {
   return text
     .toLowerCase()
     .replace(/[’]/g, "'")
-    .replace(/\bchic\s+fil\s+a\b/g, 'chick fil a')
+    .replace(/\b(?:chic|chik|chik?k)\s+fil+\s+a\b/g, 'chick fil a')
     .replace(/\bsandwhich\b/g, 'sandwich')
     .replace(/\bsandwhiches\b/g, 'sandwiches');
 }

@@ -1,3 +1,4 @@
+import { limits } from '@/lib/rate-limit/config';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 
@@ -29,7 +30,7 @@ describe('guest session proxy', () => {
     const request = () => new NextRequest('https://example.test/api/food-search', {
       headers: { 'x-forwarded-for': '192.0.2.199' },
     });
-    for (let i = 0; i < 10; i++) expect(proxy(request()).status).toBe(200);
+    for (let i = 0; i < limits.guestHour; i++) expect(proxy(request()).status).toBe(200);
     const denied = proxy(request());
     expect(denied.status).toBe(429);
     const body = await denied.json();

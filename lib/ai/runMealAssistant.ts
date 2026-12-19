@@ -91,6 +91,7 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
+import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -1295,7 +1296,7 @@ async function applyDecisionOperations(args: {
   let shouldSaveMeal = false;
   let mutated = false;
 
-  for (const operation of args.operations) {
+  for (let operation of args.operations) {
     if (operation.action === 'save_meal' || operation.should_save_meal) {
       shouldSaveMeal = true;
       continue;
@@ -1368,6 +1369,8 @@ async function applyDecisionOperations(args: {
     }
 
     if (operation.action === 'update_item_name') {
+      // "actually it was brown rice" names brown rice: the correction words are never part of the food.
+      operation = { ...operation, items: operation.items.map((item) => ({ ...item, name: stripCorrectionCue(item.name) || item.name })) };
       const targetIndex = resolveOperationTargetIndex(operation, nextItems, args.message);
       const targetItem = targetIndex >= 0 ? nextItems[targetIndex] : null;
       if (!targetItem) {
@@ -5277,6 +5280,13 @@ function parseReplacementCorrection(message: string) {
 }
 
 
+const correctionCuePrefix = /^(?:(?:oh|oops|sorry|no|nope|nah|wait|actually|well|i meant|it was|that was|they were|it's|its|it is|that's|thats)\s+)+(?:(?:the|a|an)\s+)?/i;
+
+/** "actually it was brown rice" -> "brown rice", "no i meant the oat milk" -> "oat milk". */
+function stripCorrectionCue(text: string) {
+  return text.replace(correctionCuePrefix, '').trim();
+}
+
 function parseSwapReplacement(message: string) {
   const normalized = stripEmotionalPreface(message)
     .toLowerCase()
@@ -8504,20 +8514,25 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
       ? Math.min(Math.max(quantity, 1), 50)
       : quantityFactorForFallback(primaryItem);
   const { unmatched, ...nutrition } = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
+  // These numbers are per serving of an unknown weight, so "150 g pasta" or "1 oz chips" can't be scaled from them.
+  // A placeholder (no food category matched) isn't an estimate of the food at all. Neither may show a number:
+  // the food goes on the card as Needs Review and not counted, so the total never includes a made-up value.
+  // One dish-sized guess can stand for one serving; "3 pancakes" at 3 x 300 multiplies a guess into a wrong total.
+  if ((unmatched && (!isDishSizedFood(displayName) || factor > 1)) || (weightGrams && !perPiece)) {
+    const row = notCountedRow(dimension ? titleCaseFoodLabel(rawLabel) : displayName, message, message, { quantity, unit });
+    placeholderEstimates.add(row);
+    return row;
+  }
 
   const estimate: ParsedFoodItem = {
     food_name: dimension ? titleCaseFoodLabel(rawLabel) : displayName,
     quantity,
     unit,
     ...nutrition,
-    // An unknown food gets a placeholder so the meal can be reviewed. The note says it is not an estimate of that food.
-    notes: unmatched
-      ? `I don't have nutrition for ${displayName.toLowerCase()} yet, so these numbers are a placeholder. Tell me what it's most like or enter the calories before saving.`
-      : 'Reviewable fallback estimate because no source-backed nutrition match was available. Confirm restaurant, serving, and modifiers before saving.',
+      notes: 'Reviewable fallback estimate because no source-backed nutrition match was available. Confirm restaurant, serving, and modifiers before saving.',
     is_trusted: false,
     source_type: 'AI_ESTIMATE',
     source_name: 'AI estimate',
-    // Needs Review is kept for source records; an unmatched placeholder stays Estimated with a note that says so.
     confidence_label: 'Estimated',
     match_type: 'ai_estimate',
     matched_query: itemLabel || rawLabel || message,
@@ -8527,8 +8542,23 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     catalog_food_id: null,
     confidence: 0.55,
   };
+  // A dish-sized placeholder is kept only for a food we can name a kind of; an unknown name still asks.
   if (unmatched) placeholderEstimates.add(estimate);
   return estimate;
+}
+
+/**
+ * A dish, baked good or entree ("corn dog", "homemade chili", "apple crisp") is about one 300 kcal
+ * serving, so a dish-sized estimate is honest. A vegetable, fruit, drink, bar, condiment or cheese stick
+ * is not: 300 for green beans (about 35) or a Quest bar (about 190) is a made-up number, so those foods
+ * are left uncounted on the card instead of carrying it.
+ */
+const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola)$/i;
+/** A product type anywhere in the name ("Quest Bar Cookies And Cream", "Sweet Tea From McDonald's") sets its size. */
+const productTypes = /\b(?:bars?|tea|juice|coffee|latte|soda|drink|shake|smoothie|yogurt|milk|water|lemonade|energy)\b/i;
+function isDishSizedFood(name: string) {
+  const text = normalizeText(name).trim();
+  return !notDishSized.test(text) && !productTypes.test(text);
 }
 
 /** Fallback rows whose numbers are a placeholder because no food category matched. */
@@ -9892,7 +9922,7 @@ export async function runMealAssistant(
   // A placeholder row for a named food beats a food that silently went missing or shared one made-up row.
   if (added.length < parts.length || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
   // The person sent one message, so the reply reads as one: "Reviewing A and B", not "Added B".
-  const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=Reviewing\b)/, '');
+  const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=(?:Reviewing|Ready to review)\b)/, '');
   return reply === split.assistant_reply ? split : { ...split, assistant_reply: reply };
 }
 
@@ -9903,7 +9933,7 @@ function joinedName(item: ParsedFoodItem) {
 }
 
 function placeholderNamed(item: ParsedFoodItem) {
-  return /\bplaceholder\b/i.test(item.notes ?? '');
+  return /\bplaceholder\b/i.test(item.notes ?? '') || isMissedFoodRow(item);
 }
 
 function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssistantResponse) {
@@ -9923,7 +9953,7 @@ function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssista
   // A fallback row named after the whole sentence ("Fried Rice And Egg Rolls") is two foods under one estimate.
   // "and", "&", "+" or a comma inside one estimated row's name always joins two foods; "with" only does on a fallback estimate.
   const blob = items.length === 1 && joinedName(items[0]!) && (
-    /\s(?:and|&|\+|plus)\s|,/i.test(items[0]!.food_name) || /\b(?:placeholder|Reviewable fallback estimate)\b/i.test(items[0]!.notes ?? ''));
+    /\s(?:and|&|\+|plus)\s|,/i.test(items[0]!.food_name) || (/\b(?:placeholder|Reviewable fallback estimate)\b/i.test(items[0]!.notes ?? '') || isMissedFoodRow(items[0]!)));
   const dropped = blob || (items.length < parts.length && partMissing);
   return dropped || items.some(placeholderNamed) ? { parts, dropped } : null;
 }
@@ -10758,7 +10788,12 @@ async function runMealAssistantTurn(
         (reference?.source_name?.startsWith('USDA FoodData Central SR Legacy') &&
           /\b(?:kfc|popeyes|burger king|subway|twizzlers|pizza hut|domino'?s|bk|mcchicken sandwich|standard sauce|filet[ -]o[ -]fish|fries (?:small|medium|large))\b/i.test(main));
       const namedServing = /\b(?:brazil nuts?|filet-o-fish|sausage mcmuffin|whopper with cheese|croissan'?wich|burrito supreme|plain hamburger|strips? of bacon|slices? of whole wheat bread|^grande caramel macchiato|almond joy|baby ruth|pay ?day|egg rolls?|rice krispies? treats?|chicken pot pies?|root beer|monster energy|swedish fish|kit ?kat bar|celsius|orange chicken from panda|(?:tall|grande|venti) 2% latte|large mcdonald'?s (?:french )?fries)\b/i.test(main);
-      if (!measured && !/\b(?:kg|kilograms?|lbs?|pounds?)\b/i.test(main) && !counted && !specialty && !explicitMenu && !namedServing && !/^\d+\/\d+ /.test(main)) return null;
+      // "an orange" or "a medium sweet potato" has a USDA household portion on file. When no other single-food path
+      // knows the food, that sourced portion is the answer: asking for "more detail" about a food we can look up isn't.
+      const sourcedWholeFood = Boolean(reference?.source_name?.startsWith('USDA FoodData Central SR Legacy') && !isSupplementalMenuItem(reference!)
+        && !detectBrands(reference!.food_name).length && !/^[A-Z][A-Za-z'.& ]+,/.test(reference!.food_name) && !messageHasRestaurantCue(main)
+        && /^(?:(?:an?|one|1)\s+)?(?:(?:small|medium|large)\s+)?[a-z][a-z ]*$/i.test(main) && !detectKnownFoodEstimates(main).length);
+      if (!measured && !/\b(?:kg|kilograms?|lbs?|pounds?)\b/i.test(main) && !counted && !specialty && !explicitMenu && !namedServing && !sourcedWholeFood && !/^\d+\/\d+ /.test(main)) return null;
     }
     if (!reference && (!main || !sides.length || active)) return null;
     const primary = reference ? [reference] : detectKnownFoodEstimatesWithTrustedRestaurantFallback(main, state.mealType);
