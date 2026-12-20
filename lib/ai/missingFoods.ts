@@ -5,6 +5,7 @@ import { buildPendingReviewReply, syncPendingMealWithCurrentItems } from '@/lib/
 import { sumNutrition } from '@/lib/nutrition';
 import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 import { isCommonFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
+import { isRestaurantPortionAside } from '@/lib/nutrition/menuPortion';
 
 /**
  * A meal that silently drops a food the person listed ("4 oz ground turkey, a Core Power shake,
@@ -107,6 +108,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     // "nutter butters, 2 cookies" or "wings, 6 of them" restate the food before them, which had no amount;
     // "a banana and two cookies" lists a second food.
     const previous = parts[index - 1];
+    if (previous && isRestaurantPortionAside(previous, part)) return false;
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
     if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
     // Covered when any of its food words is in a logged item ("cooked shrimp" -> "Shrimp, cooked").

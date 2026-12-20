@@ -1,6 +1,112 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import menu from '@/data/menu-portions.json';
+import receipts from '@/data/chain-receipts.json';
 import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem } from './catalog';
+
+const restaurantPortions: [RegExp, string][] = [
+  [/^chick fil a (?:(grilled) )?nuggets (8|12) count$/, 'chickfila_nuggets'],
+  [/^chick fil a (small|medium|large) waffle (?:potato )?fries$/, 'chickfila_waffle_fries'],
+  [/^starbucks (tall|grande|venti) (?:caff[eé] )?lattes?$/, 'starbucks_latte'],
+  [/^subway (6 inch|footlong) italian b ?m ?t(?: subs?| sandwiches?)?$/, 'subway_italian_bmt'],
+  [/^subway (6 inch|footlong) meatball marinara(?: subs?| sandwiches?)?$/, 'subway_meatball_marinara'],
+  [/^chipotle (?:roasted chili )?corn salsa$/, 'chipotle_corn_salsa'],
+  [/^chipotle steak$/, 'chipotle_steak'],
+  [/^chipotle chicken$/, 'chipotle_chicken'],
+  [/^chipotle white rice$/, 'chipotle_white_rice'],
+  [/^cava grilled chicken$/, 'cava_grilled_chicken'],
+  [/^panda express orange chicken$/, 'pandaexpress_orange_chicken'],
+  [/^panda express chow mein$/, 'pandaexpress_chow_mein'],
+  [/^panda express beijing beef$/, 'pandaexpress_beijing_beef'],
+];
+const menuChains = 'chick fil a|starbucks|subway|chipotle|cava|panda express';
+const countWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const receiptById: Record<string, { basis: string; publishedServing?: string }> = receipts;
+const portionAside = /, (?:i (?:had|ate) )?(half an? order|one (?:standard )?serving)$/;
+
+export function isRestaurantPortionAside(food: string, aside: string): boolean {
+  const described = `${food}, ${aside}`;
+  return portionAside.test(described.toLowerCase()) && Boolean(exactRestaurantPortion(described));
+}
+
+/** Full menu item only, keeping its size separate from the number of servings. */
+export function exactRestaurantPortion(text: string): ParsedFoodItem | null {
+  let order = text.toLowerCase().trim().replace(/\bchipotle[’']s\b/g, 'chipotle').replace(/[’']/g, '').replace(/[.!]$/, '')
+    .replace(/-/g, ' ').replace(/\b(?:foot long|12 inch)\b/g, 'footlong')
+    .replace(/\bsix inch\b/g, '6 inch').replace(/\s+(?:today|for lunch|for dinner)$/, '')
+    .replace(/^my (?:sandwich|sub|order)(?: today)? was /, '')
+    .replace(/^(?:just the|the whole|the) /, '').replace(/^from (?!.*\bfrom\b)/, '').replace(/\s+/g, ' ');
+  order = order.replace(/^(8|12) (?:count|piece) chick fil a ((?:grilled )?nuggets)$/, 'chick fil a $2 $1 count')
+    .replace(/^chick fil a (8|12) (?:count|piece) ((?:grilled )?nuggets)$/, 'chick fil a $2 $1 count');
+  const statedMass = order.match(/\s*\((\d+(?:\.\d+)? (?:g|oz))\)$/);
+  if (statedMass) order = order.slice(0, statedMass.index);
+  const trailingServing = order.match(portionAside);
+  if (trailingServing) order = order.slice(0, trailingServing.index);
+  let quantity = 1;
+  const amount = order.match(/^(double|half|\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten) (?!inch\b)(?:(?:standard )?(?:orders?|servings?|scoops?|sides?) (?:of )?|of )?/);
+  if (amount) {
+    const value = amount[1];
+    quantity = value === 'double' ? 2 : value === 'half' ? 0.5 : value === 'a' || value === 'an' ? 1
+      : /^\d/.test(value) ? Number(value) : countWords.indexOf(value);
+    order = order.slice(amount[0].length);
+  }
+  if (trailingServing) {
+    if (amount && quantity !== 1) return null;
+    quantity = trailingServing[1].startsWith('half') ? 0.5 : 1;
+  }
+  order = order.replace(new RegExp(`^(.+?) (?:at |from )?(${menuChains})$`), '$2 $1')
+    .replace(/\b(small|medium|large) order of /, '$1 ')
+    .replace(new RegExp(`^((?:medium|large|small|tall|grande|venti|footlong|6 inch)) (${menuChains}) `), '$2 $1 ')
+    .replace(new RegExp(`^(${menuChains}) (.+?) (footlong|6 inch)$`), '$1 $3 $2')
+    .replace(/^chipotle(?: today)?, double (?:portion|serving) of /, 'chipotle double portion of ');
+  if (/^chipotle double portion of /.test(order)) {
+    if (amount || trailingServing) return null;
+    quantity = 2;
+    order = order.replace('double portion of ', '');
+  }
+  if (!(quantity > 0 && quantity <= 20)) return null;
+  for (const [pattern, id] of restaurantPortions) {
+    const match = pattern.exec(order);
+    if (!match) continue;
+    if (id === 'chickfila_nuggets') {
+      if (amount || trailingServing || statedMass) return null;
+      const count = Number(match[2]);
+      const box = findCatalogFoodById(`chickfila_${match[1] ? 'grilled_' : ''}nuggets_${count}`);
+      return box ? { ...scaleCatalogFood(box, count, 'count'), original_user_text: text, userTextSpan: text, matched_query: text } : null;
+    }
+    const size = match[1];
+    const suffix = id.startsWith('subway_') ? (size === '6 inch' ? '_6in' : '_footlong')
+      : id === 'starbucks_latte' ? '_' + size
+      : id === 'chickfila_waffle_fries' && size !== 'medium' ? '_' + size : '';
+    const rowId = id + suffix;
+    const row = findCatalogFoodById(rowId);
+    if (!row) return null;
+    if (statedMass && (quantity !== 1 || receiptById[rowId]?.publishedServing !== statedMass[1])) return null;
+    const item = scaleCatalogFood(row, quantity * row.servingQuantity, row.servingUnit);
+    return { ...item, original_user_text: text, userTextSpan: text, matched_query: text };
+  }
+  return null;
+}
+
+/** Split only when every component independently resolves to an exact menu row. */
+export function exactRestaurantMeal(text: string): ParsedFoodItem[] | null {
+  if (text.length > 300 || /[?;]/.test(text)) return null;
+  const clean = text.toLowerCase().replace(/-/g, ' ').replace(/[’']/g, '').replace(/\s+for (?:dinner|lunch|breakfast)[.!]?$/, '');
+  const chainPattern = new RegExp(`\\b(?:${menuChains})\\b`, 'g');
+  const chains = new Set(clean.match(chainPattern));
+  if (!chains.size) return null;
+  const chain = chains.size === 1 ? [...chains][0] : null;
+  const description = clean.replace(new RegExp(`^(?:from )?(?:${menuChains}):\\s*`), '');
+  const portions = description.split(/\s*(?:,\s*(?:and\s+)?|\+|\band\b|\bwith\b)\s*/);
+  if (portions.length < 2 || portions.length > 10 || portions.some(p => !p)) return null;
+  const items: ParsedFoodItem[] = [];
+  for (const portion of portions) {
+    const hasChain = new RegExp(`\\b(?:${menuChains})\\b`).test(portion);
+    const item = exactRestaurantPortion(hasChain || !chain ? portion : portion + ' from ' + chain);
+    if (!item) return null;
+    items.push(item);
+  }
+  return items;
+}
 
 // Anchored names keep different flavors, menu sizes and preparation requests out.
 const dishes: [RegExp, keyof typeof menu][] = [
