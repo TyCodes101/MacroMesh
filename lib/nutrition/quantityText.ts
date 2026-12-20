@@ -188,3 +188,15 @@ export function normalizeQuantityUnit(unit: string | null | undefined) {
 
   return normalized;
 }
+/** Narrow wrappers around an explicit quantity, shared by parsing and the trust check. */
+export function stripCountedLogFraming(message: string): string {
+  if (message.includes('?')) return message;
+  const amount = String.raw`(?=\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|half|a couple)\b)`;
+  const prefix = new RegExp(
+    String.raw`^(?:my order was |(?:breakfast|lunch|dinner|snack) order:\s*|(?:my )?(?:snack|lunch|dinner|breakfast) portion was |(?:i )?measured(?: out)? |(?:(?:i|we) )?(?:finished|ate) all |put down )${amount}`,
+    'i',
+  );
+  const putDown = new RegExp(String.raw`^put ${amount}(.+?) down(?= for (?:breakfast|lunch|dinner|snack)\b|[.!]?$)`, 'i');
+  return message.replace(prefix, '').replace(putDown, '$1')
+    .replace(/^(?:(?:add|also had) )?a dozen (?!(?:and|or)\b)/i, match => match.replace(/a dozen/i, '12'));
+}

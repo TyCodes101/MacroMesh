@@ -609,6 +609,18 @@ export function explicitPackagedPortion(message: string): ParsedFoodItem | null 
   return null;
 }
 
+/** A measured side named before the main order still belongs to the meal. */
+export function restaurantOrderWithMeasuredSide(message: string): ParsedFoodItem[] | null {
+  if (/[?;+]/.test(message)) return null;
+  const match = message.match(/^with\s+([^,]+),\s+(?:(?:i|we) (?:had|ate|ordered) )(.+)[.!]?$/i);
+  if (!match) return null;
+  const side = measuredItem(match[1], true);
+  if (!side || !side.normalizedGrams || side.confidence_label === 'Needs Review') return null;
+  const entree = exactMenuPortion(match[2]);
+  if (entree?.source_type !== 'OFFICIAL_RESTAURANT') return null;
+  return [side, entree];
+}
+
 export function exactMenuPortion(message: string): ParsedFoodItem | null {
   if (message.length > 300 || /[?;+]/.test(message)) return null;
   const explicit = exactRestaurantPortion(message) ?? exactRestaurantPortion(mealDescription(message));

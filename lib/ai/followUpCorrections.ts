@@ -6,10 +6,16 @@ const numbers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
 const countToken = `(\\d{1,2}|${numbers.join('|')})`;
 const namedPieces = new RegExp(`^(?:it was |that was |i had )?(?:(?:just|only) )?${countToken} ([a-z0-9 '-]+)$`);
 const namedPack = new RegExp(`^(?:the )?([a-z0-9 '-]+?) (?:was|were) (?:the )?${countToken}[- ]count$`);
+const explicitCount = new RegExp(`^(?:keep [a-z0-9 ’'-]+? and )?(?:change|set) (?:the )?([a-z0-9 ’'-]+?) to ${countToken}$`);
 
 export function parseNamedCountCorrection(message: string) {
   const text = message.trim().toLowerCase().replace(/[.!]$/, '');
   const rest = text.replace(/^(?:(?:actually|sorry|oops|wait|correction|i meant)[, ]+)+/, '');
+  const explicit = rest.match(explicitCount);
+  if (explicit && !/\b(?:and|or|with|without|except|instead|not)\b/.test(explicit[1])) {
+    const count = /^\d/.test(explicit[2]) ? Number(explicit[2]) : numbers.indexOf(explicit[2]) + 1;
+    return count > 0 && count <= 24 ? { target: explicit[1], count, pack: false, explicit: true } : null;
+  }
   if (rest === text || /\b(?:and|or|with|without|instead|not|plus|except|for|of)\b/.test(rest)) return null;
   const pack = rest.match(namedPack);
   const pieces = pack ? null : rest.match(namedPieces);
@@ -18,7 +24,7 @@ export function parseNamedCountCorrection(message: string) {
   const target = (pack?.[1] ?? pieces![2]).trim();
   if (!target || /^(?:order|orders|pack|packs|box|boxes|serving|servings|total|count)$/.test(target)) return null;
   const count = /^\d/.test(word) ? Number(word) : numbers.indexOf(word) + 1;
-  return count > 0 && count <= 24 ? { target, count, pack: Boolean(pack) } : null;
+  return count > 0 && count <= 24 ? { target, count, pack: Boolean(pack), explicit: false } : null;
 }
 
 export function replaceCountedMenuSize(item: ParsedFoodItem, count: number, message: string): ParsedFoodItem | null {
