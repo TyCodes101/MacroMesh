@@ -25,6 +25,13 @@ it('does not verify a weight borrowed by a count-only restaurant record', () => 
   expect(finalizeFoodItem(row).confidence_label).toBe('Needs Review');
 });
 
+it('does not borrow a measured side weight for a named order count', () => {
+  const candidate = findCatalogFoodById('subway_meatball_marinara_6in')!;
+  const message = '7 six-inch Subway Meatball Marinara subs plus 52g guacamole';
+  expect(finalizeFoodItem(scaleCatalogFood(candidate, 52, 'g'), message, message).confidence_label)
+    .toBe('Needs Review');
+});
+
 it('updates trust copy after the rows have been demoted', () => {
   const response = {
     assistant_reply:'Ready to review. Restaurant verified.',

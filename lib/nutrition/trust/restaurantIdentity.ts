@@ -417,3 +417,15 @@ export function statedCountMiss(recordName: string, quantity: number | null | un
 }
 
 export const statedCountMissReason = "That's a different count from the one you said. Check it before saving.";
+
+/** A measured side's grams cannot satisfy an explicit count for a named chain item. */
+export function restaurantCountBecameWeight(recordName: string, message: string, catalogId?: string | null) {
+  const raw = cleanMealFrame(message, true);
+  const parts = raw.split(/\s*(?:[,;+]|\band\b|\bwith\b|\bplus\b)\s*/i);
+  if (parts.length < 2) return false;
+  const named = parts.filter(part => partsNaming(recordName, part, catalogId).length);
+  if (named.length !== 1) return false;
+  const phrase = mealDescription(named[0]);
+  const stated = phrase.match(leadingCount)?.[1];
+  return Boolean(stated && !/\b\d+(?:\.\d+)?\s*(?:g|grams?|kg|oz|ounces?|lb|pounds?)\b/i.test(phrase));
+}

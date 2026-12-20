@@ -12,7 +12,7 @@ import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityG
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
 import { unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
-import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
+import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason, restaurantCountBecameWeight } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
@@ -114,11 +114,12 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   }
   const trusted = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
   if (trusted && item.source_type === 'OFFICIAL_RESTAURANT' && source?.food
-      && /^(?:g|oz|lb|kg)$/i.test(item.unit)
+      && /^(?:g|oz|lb|kg)$/i.test(item.unit ?? '')
       && !/^(?:g|oz|lb|kg)$/i.test(source.food.servingUnit)
-      && !('servingGrams' in source.food && Number(source.food.servingGrams) > 0)) {
+      && (!('servingGrams' in source.food && Number(source.food.servingGrams) > 0)
+        || (message && item.food_name && restaurantCountBecameWeight(item.food_name, message, item.catalog_food_id)))) {
     return { ...item, confidence_label:'Needs Review', review_status:'required', is_trusted:false,
-      notes:[item.notes, 'This restaurant record has no published weight for that serving.'].filter(Boolean).join(' ') };
+      notes:[item.notes, 'Check that the portion belongs to this restaurant item.'].filter(Boolean).join(' ') };
   }
   if (trusted && said && item.food_name && !exactServing(item, message ?? said)) {
     const isRestaurant = item.source_type === 'OFFICIAL_RESTAURANT' || item.match_type === 'exact_restaurant' || item.match_type === 'fuzzy_restaurant';
