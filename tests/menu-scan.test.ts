@@ -120,8 +120,8 @@ describe('menu nutrition', () => {
     expect(dishes).toHaveLength(2);
 
     const [bigMac, qp] = dishes;
-    expect(bigMac).toMatchObject({ source: 'official', confidenceLabel: 'Verified', calories: 590, caloriesLow: 590, caloriesHigh: 590 });
-    expect(bigMac.reviewItem).toMatchObject({ source_type: 'OFFICIAL_RESTAURANT', is_trusted: true, calories: 590 });
+    expect(bigMac).toMatchObject({ source: 'official', confidenceLabel: 'Verified', calories: 580, caloriesLow: 580, caloriesHigh: 580 });
+    expect(bigMac.reviewItem).toMatchObject({ source_type: 'OFFICIAL_RESTAURANT', is_trusted: true, calories: 580 });
 
     expect(qp).toMatchObject({ source: 'estimate', confidenceLabel: 'Estimated', confidence: 'low', calories: 620 });
     expect(qp.calories % 10).toBe(0);

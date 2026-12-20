@@ -1,5 +1,5 @@
 import { parsedMealResponseSchema, type ParsedMealResponse } from '@/lib/ai/types';
-import { sanitizeNumber, sumNutrition } from '@/lib/nutrition';
+import { nonnegativeNutritionValue, sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { normalizeNutritionVerificationLabel } from '@/lib/nutrition/verification';
 
 function normalizeItem(item: Record<string, unknown>) {
@@ -52,7 +52,7 @@ function normalizeItem(item: Record<string, unknown>) {
 
   return {
     food_name: String(item.food_name ?? item.foodName ?? 'Unknown item').trim() || 'Unknown item',
-    quantity: sanitizeNumber(item.quantity ?? 1),
+    quantity: nonnegativeNutritionValue(item.quantity ?? 1),
     unit: String(item.unit ?? 'serving').trim() || 'serving',
     calories: sanitizeNumber(item.calories),
     protein: sanitizeNumber(item.protein),
@@ -88,9 +88,9 @@ function normalizeItem(item: Record<string, unknown>) {
       item.catalog_food_id ? String(item.catalog_food_id) : item.catalogFoodId ? String(item.catalogFoodId) : null,
     userQuantity:
       typeof item.userQuantity === 'number'
-        ? sanitizeNumber(item.userQuantity)
+        ? nonnegativeNutritionValue(item.userQuantity)
         : typeof item.user_quantity === 'number'
-          ? sanitizeNumber(item.user_quantity)
+          ? nonnegativeNutritionValue(item.user_quantity)
           : null,
     userUnit: item.userUnit ? String(item.userUnit) : item.user_unit ? String(item.user_unit) : null,
     userTextSpan: item.userTextSpan ? String(item.userTextSpan) : item.user_text_span ? String(item.user_text_span) : null,

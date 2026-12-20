@@ -12,7 +12,7 @@ import {
   type CatalogFoodRecord,
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
-import { usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
+import { measuredLookupText, usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
 import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
@@ -217,7 +217,8 @@ const queryStopTokens = new Set([
 ]);
 
 function cacheKey(text: string) {
-  return normalizeSearchText(text);
+  // Search tokenization discards fractions, decimal points and product punctuation.
+  return text.trim().replace(/\s+/g, ' ');
 }
 
 function tokens(text: string) {
@@ -1261,7 +1262,7 @@ async function rankWithCache(
   cache: FoodSearchCacheState,
 ) {
   const normalizedQuery = resolver?.normalizedQuery ?? originalQuery;
-  const key = rankingSignature(normalizedQuery, candidates);
+  const key = JSON.stringify([cacheKey(originalQuery), rankingSignature(normalizedQuery, candidates)]);
   if (rankingCache.has(key)) {
     cache.rankingHit = true;
     logFoodSearchDebug('ranking cache hit');
@@ -1671,7 +1672,8 @@ export async function buildFoodSearchResponse(
 ): Promise<FoodSearchResponse> {
   const startedAt = Date.now();
   const query = input.query.trim();
-  const deterministicQuery = normalizeFoodQuery(query);
+  const lookupText = measuredLookupText(query);
+  const deterministicQuery = normalizeFoodQuery(lookupText);
   const diagnostics = options?.diagnostics;
   const cache: FoodSearchCacheState = {
     resolverHit: false,
@@ -1691,7 +1693,7 @@ export async function buildFoodSearchResponse(
     };
   }
 
-  const initialQueries = searchQueries(query, null);
+  const initialQueries = searchQueries(lookupText, null);
   // When the bundled USDA table knows the food, a live USDA search only spends quota.
   const configured = options?.providers ?? defaultNutritionProviders;
   const tableAnswers = configured.some(provider => provider.id === 'usda-table')
