@@ -4,6 +4,7 @@ import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { createReadyPendingMeal } from '@/lib/ai/mealPendingState';
 import { sumNutrition } from '@/lib/nutrition';
+import { getCatalogFoods, scaleCatalogFood } from '@/lib/nutrition/catalog';
 
 import { buildQaState, createQaItem } from './utils/assistantQaHarness';
 
@@ -64,6 +65,20 @@ const labels = (body: MealAssistantResponse) => body.meal.items.map((item) => [i
 
 describe('meal-assistant route exit pipeline', () => {
   beforeEach(() => mocks.runMealAssistant.mockReset());
+
+  it('keeps an unrelated food trusted in every review copy after a product choice', async () => {
+    const food = getCatalogFoods().find(food => food.canonicalName === 'Mini Babybel Original')!;
+    const cheese = scaleCatalogFood(food, food.servingQuantity, food.servingUnit);
+    const egg = createQaItem({ food_name: 'Large egg', quantity: 1, unit: 'egg', calories: 70,
+      protein: 6, carbs: 0, fat: 5, original_user_text: 'one egg' });
+    const body = await send('Mini Babybel Original', assistantReply([egg, cheese], { pending: true }));
+    for (const items of [body.meal.items, body.next_state.currentMealItems, body.next_state.pendingMeal?.items]) {
+      expect(items?.[0]).toMatchObject({ food_name: egg.food_name, calories: egg.calories, confidence_label: 'Matched' });
+      expect(items?.[1]).toMatchObject({ food_name: cheese.food_name, calories: cheese.calories });
+    }
+    expect(body.assistant_reply).not.toContain("I'm not sure");
+    expect(body.should_save_meal).toBe(false);
+  });
 
   it.each([[1, 1], [1, 0], [0, 1], [0, 0]])('reads only missing meal lists (favorites %i, recent %i)', async (favorites, recent) => {
     mocks.favorites.mockClear();
