@@ -222,7 +222,9 @@ describe('named toppings', () => {
       item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }),
     ]);
     const syrup = result.items.find((logged) => /syrup/i.test(logged.food_name));
-    expect(syrup?.calories).toBe(104);
+    // USDA FNDDS pancake syrup, 2 tbsp (40 g at 265 kcal/100 g), not the parser's own figure.
+    expect(syrup?.calories).toBe(106);
+    expect(syrup?.notes).toMatch(/USDA FoodData Central FDC/);
     expect(result.items).toHaveLength(3);
   });
 

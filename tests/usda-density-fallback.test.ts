@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { MealAssistantItem, MealAssistantModelOutput } from '@/lib/ai/mealAssistantSchema';
+import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { usdaDensityEstimate } from '@/lib/nutrition/usdaDensity';
+
+import { buildQaContext, buildQaState } from './utils/assistantQaHarness';
+
+vi.mock('@/lib/nutrition/trust/hotfixStore', () => ({ loadFoodHotfixes: vi.fn(async () => []) }));
+
+type Estimate = NonNullable<MealAssistantItem['estimate']>;
+const estimate = (grams: number, calories: number): Estimate => ({ grams, calories, protein: calories * 0.2 / 4, carbs: calories * 0.5 / 4, fat: calories * 0.3 / 9 });
+
+async function logWithoutRecord(message: string, item: MealAssistantItem) {
+  const response = await runMealAssistant({ message, state: buildQaState(), context: buildQaContext() }, {
+    classify: vi.fn(async (): Promise<MealAssistantModelOutput> => ({
+      intent: 'new_food_item', action: 'add_food', assistant_reply: 'Got it.', items: [item], corrections: [],
+      contains_food_to_log: true, should_lookup_nutrition: true, should_save_meal: false,
+      should_ask_clarification: false, clarification_question: null, confidence: 'high',
+    })),
+    resolveItemNutrition: vi.fn(async () => null),
+    generateAssistantReply: vi.fn(async () => null),
+  });
+  return response.meal.items;
+}
+
+describe('a model estimate takes its nutrients from USDA when the food is one USDA row', () => {
+  it('uses USDA per-gram nutrients at the model grams, and stays Estimated', async () => {
+    const [logged] = await logWithoutRecord('a bowl of chicken noodle soup', {
+      name: 'chicken noodle soup', brand: null, quantity: 1, unit: 'bowl', modifiers: [], action: 'add', estimate: estimate(350, 150),
+    });
+    const usda = usdaDensityEstimate({ name: 'chicken noodle soup', quantity: 1, unit: 'bowl', modelGrams: 350 });
+    expect(usda?.gramsFrom).toBe('model');
+    expect(logged.calories).toBe(usda!.calories);
+    expect(logged.calories).not.toBe(150);
+    expect(logged.confidence_label).toBe('Estimated');
+    expect(logged.notes).toMatch(/USDA FoodData Central FDC \d+/);
+  });
+
+  it("prefers USDA's own household portion over the model grams", () => {
+    const usda = usdaDensityEstimate({ name: 'pork sausage', quantity: 2, unit: 'patty', modelGrams: 150 });
+    expect(usda?.gramsFrom).toBe('usda_portion');
+    expect(usda?.grams).toBe(70);
+  });
+
+  it('leaves branded foods and foods with no single USDA row to the estimate', async () => {
+    expect(usdaDensityEstimate({ name: 'chicken noodle soup', brand: 'Campbell\'s', quantity: 1, unit: 'can', modelGrams: 300 })).toBeNull();
+    const [logged] = await logWithoutRecord('a bowl of dragonfruit poke', {
+      name: 'dragonfruit poke', brand: null, quantity: 1, unit: 'bowl', modifiers: [], action: 'add', estimate: estimate(400, 520),
+    });
+    expect(logged.calories).toBe(520);
+    expect(logged.source_type).toBe('AI_ESTIMATE');
+  });
+});

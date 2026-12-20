@@ -87,6 +87,7 @@ import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
+import { usdaDensityEstimate } from '@/lib/nutrition/usdaDensity';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
@@ -9099,6 +9100,37 @@ function buildModelEstimateItem(item: MealAssistantItem, reason: string): Parsed
   const namedWithBrand = brand && !cleanItem.name.toLowerCase().includes(brand.toLowerCase())
     ? `${brand} ${cleanItem.name}`
     : cleanItem.name;
+  const usda = usdaDensityEstimate({ name: cleanItem.name, brand, quantity: cleanItem.quantity, unit: cleanItem.unit, modelGrams: estimate.grams });
+  if (usda) {
+    const amount = usda.gramsFrom === 'usda_portion' ? `USDA portion: ${usda.portionText}, ${usda.grams} g total.` : `About ${usda.grams} g from your description.`;
+    return {
+      food_name: titleCaseFoodLabel(namedWithBrand),
+      quantity: cleanItem.quantity,
+      unit: cleanItem.unit?.trim() || 'serving',
+      calories: usda.calories,
+      protein: usda.protein,
+      carbs: usda.carbs,
+      fat: usda.fat,
+      fiber: usda.fiber,
+      sugar: usda.sugar,
+      sodium: usda.sodium,
+      notes: `${reason} Nutrients from USDA FoodData Central FDC ${usda.fdcId}: ${usda.rowName}. ${amount}`,
+      is_trusted: false,
+      source_type: 'GENERIC_REFERENCE',
+      source_name: 'USDA FoodData Central',
+      confidence_label: 'Estimated',
+      match_type: 'ai_estimate',
+      matched_query: buildItemLookupText(item),
+      original_user_text: null,
+      provider_used: 'usda-fdc',
+      used_ai_fallback: true,
+      catalog_food_id: null,
+      providerCandidateId: `usda:${usda.fdcId}`,
+      sourceId: String(usda.fdcId),
+      normalizedGrams: usda.grams,
+      confidence: 0.6,
+    };
+  }
   return {
     food_name: titleCaseFoodLabel(namedWithBrand),
     quantity: cleanItem.quantity,
