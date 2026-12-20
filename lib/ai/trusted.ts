@@ -523,7 +523,7 @@ function extractPackagedQuantity(segment: string, unit: string) {
   // A digit counts the same way a word does ("2 premier protein shakes" is two, like "two premier protein
   // shakes"), but never a size inside the name ("a 12 oz can", "a 20 count bag").
   const digitQuantityMatch = quantityReadySegment.match(/(?<![\d.])(\d+(?:\.\d+)?)\s+((?:[a-z&'-]+\s+){1,4})(?:servings?|bags?|packs?|bottles?|shakes?|cans?|cups?|cakes?|cookies?|bars?)\b/i);
-  const digitQuantity = digitQuantityMatch && !/\b(?:oz|ounces?|fl|ml|g|grams?|count|ct|pack|calories?|cal|kcal|percent|liters?|l)\b/i.test(digitQuantityMatch[2] ?? '')
+  const digitQuantity = digitQuantityMatch && !/\b(?:oz|ounces?|fl|fluid|ml|millilit(?:er|re)s?|cl|centilit(?:er|re)s?|l|lit(?:er|re)s?|g|grams?|kg|kilograms?|lbs?|pounds?|count|ct|pack|calories?|cal|kcal|percent)\b/i.test(digitQuantityMatch[2] ?? '')
     ? Number(digitQuantityMatch[1]) : null;
   const wordQuantity = (wordQuantityMatch ? countWordMap[wordQuantityMatch[1]?.toLowerCase() ?? ''] : null) ?? digitQuantity;
 
