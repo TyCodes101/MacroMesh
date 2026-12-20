@@ -7,7 +7,7 @@ import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { exactMenuPortion, explicitPackagedPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference } from '@/lib/nutrition/portionReference';
+import { exactMenuPortion, explicitPackagedPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference, restaurantOrderWithMeasuredSide } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -83,7 +83,7 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
-import { measuredLookupText, preparedReference, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
@@ -5785,10 +5785,12 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
   const target = (direct ? named ?? focus ?? lastSelection : message)?.trim().replace(/^the\s+/i, '');
   const words = normalizeText(target ?? '').split(' ').filter(word => word.length >= 3);
+  const singular = (word: string) => word.replace(/(ch|sh|x)es$/, '$1').replace(/([^s])s$/, '$1');
   const matches = currentItems.flatMap((item, index) => {
     if (!target) return [];
     const hints = buildItemTargetHints(item);
-    const hits = words.filter(word => hints.includes(word)).length;
+    const hits = words.filter(word => hints.includes(word)
+      || (namedEdit?.explicit && hints.some(hint => singular(word) === singular(hint)))).length;
     // Allow an extra flavor word in a prior branded addition.
     return (namedEdit ? hits > 0 && hits === words.length
       : findNamedServingTargets(target, [item]).length || (hits && hits === words.length) || (direct && hits >= 2))
@@ -5801,6 +5803,17 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
     : direct && currentItems.length === 1 ? 0 : position >= 0 ? position : uniqueMatch;
   const loggedItem = currentItems[index];
   if (!loggedItem) {
+    if (namedEdit?.explicit) {
+      const question = 'Which item and amount should I change?';
+      const reply = buildDirectResponse({
+        intent: 'meal_review',
+        assistantReply: `${question} I kept ${currentItems.map(item => item.food_name).join(', ')} as logged.`,
+        nextState: state,
+        message,
+        activeQuestion: question,
+      });
+      return { ...reply, should_ask_clarification: true, clarification_question: question };
+    }
     if (namedEdit || (named && !matches.length)) return null;
     if (!direct && /^(?:add|remove|save|discard|start|cancel|instead|actually|change|delete|no|never mind)\b/i.test(message)) return null;
     const reply = buildDirectResponse({
@@ -10174,6 +10187,14 @@ async function runMealAssistantTurn(
     if (unsureQuestion) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, unsureQuestion), workingInput, context);
     }
+    if (!mixedIntent.followUpMessage && !/[?;,+]/.test(text)) {
+      const description = mealDescription(text);
+      const namedContainer = /^(?:\d+|one|two|three|an?) cans? of [a-z ]+$/i.test(description);
+      const choice = namedContainer ? usdaAskItem(description) : null;
+      if (choice) return finalizeResponse(buildDirectFoodEstimateResponse({
+        input: statefulWorkingInput, state, items: [choice], context, intent: 'new_food_item',
+      }), workingInput, context);
+    }
     if (needsBagSize(text)) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams or pieces were in the bag of Warheads?'), workingInput, context);
     }
@@ -10205,7 +10226,8 @@ async function runMealAssistantTurn(
     // Only exact official rows bypass classification. Keep customizations,
     // mixed orders and historical menu estimates on the normal path.
     const packaged = !mixedIntent.followUpMessage && explicitPackagedPortion(text);
-    const exactOrderItems = packaged ? [packaged] : !mixedIntent.followUpMessage && exactRestaurantMeal(text);
+    const exactOrderItems = packaged ? [packaged] : !mixedIntent.followUpMessage
+      && (exactRestaurantMeal(text) ?? restaurantOrderWithMeasuredSide(text));
     if (exactOrderItems) {
       return finalizeResponse(buildDirectFoodEstimateResponse({
         input: statefulWorkingInput, state, items: exactOrderItems, context, intent: 'new_food_item',

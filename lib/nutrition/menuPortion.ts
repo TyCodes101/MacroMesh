@@ -7,6 +7,7 @@ const restaurantPortions: [RegExp, string][] = [
   [/^chick fil a (?:(grilled) )?nuggets (8|12) count$/, 'chickfila_nuggets'],
   [/^chick fil a (small|medium|large) waffle (?:potato )?fries$/, 'chickfila_waffle_fries'],
   [/^starbucks (tall|grande|venti) (?:caff[eé] )?lattes?$/, 'starbucks_latte'],
+  [/^starbucks (grande) caramel macchiatos?$/, 'starbucks_caramel_macchiato'],
   [/^subway (6 inch|footlong) italian b ?m ?t(?: subs?| sandwiches?)?$/, 'subway_italian_bmt'],
   [/^subway (6 inch|footlong) meatball marinara(?: subs?| sandwiches?)?$/, 'subway_meatball_marinara'],
   [/^chipotle (?:roasted chili )?corn salsa$/, 'chipotle_corn_salsa'],
@@ -75,7 +76,7 @@ export function exactRestaurantPortion(text: string): ParsedFoodItem | null {
     }
     const size = match[1];
     const suffix = id.startsWith('subway_') ? (size === '6 inch' ? '_6in' : '_footlong')
-      : id === 'starbucks_latte' ? '_' + size
+      : id.startsWith('starbucks_') ? '_' + size
       : id === 'chickfila_waffle_fries' && size !== 'medium' ? '_' + size : '';
     const rowId = id + suffix;
     const row = findCatalogFoodById(rowId);
