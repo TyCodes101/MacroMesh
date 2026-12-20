@@ -1,5 +1,5 @@
 /** Public production origin. Search engines and the App Store link here, so it must not follow a preview URL. */
-export const siteOrigin = 'https://calorie-compass-chi.vercel.app';
+export const siteOrigin = 'https://macromesh-app.vercel.app';
 
 /** Pages anyone can read without a session. App Store review links the privacy policy, terms and support pages. */
 export const publicPaths = ['/privacy', '/terms', '/support'] as const;

@@ -30,7 +30,7 @@ A short map for people and agents. Contracts live in the linked docs; this page 
 
 ## Names that stay
 
-The product is MacroMesh. These keep their legacy names on purpose because shipped clients, stored data or deploys depend on them: the repository and Vercel project, the `calorie-compass-chi` production URL, the bundle ID `com.tycodes.macromate`, the `X-Calorie-Compass-*` request headers, keychain and `calorie-compass.*` storage keys, the guest email domain, and the `calorie-compass-*` agent and skill IDs. The Xcode target and scheme (`CalorieCompass`) and the `CALORIE_COMPASS_BASE_URL` plist key are deferred to one dedicated rename with a TestFlight build.
+The product is MacroMesh. These keep their legacy names on purpose because shipped clients, stored data or deploys depend on them: the repository and Vercel project, the `calorie-compass-chi.vercel.app` alias (older TestFlight builds still call it; new builds and public links use `macromesh-app.vercel.app`, the same deployment), the bundle ID `com.tycodes.macromate`, the `X-Calorie-Compass-*` request headers, keychain and `calorie-compass.*` storage keys, the guest email domain, and the `calorie-compass-*` agent and skill IDs. The Xcode target and scheme (`CalorieCompass`) and the `CALORIE_COMPASS_BASE_URL` plist key are deferred to one dedicated rename with a TestFlight build.
 
 ## Risky areas
 

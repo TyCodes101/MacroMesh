@@ -6,7 +6,7 @@ Builds are internal TestFlight only. Never submit to external testers or App Sto
 
 - Codemagic workflow `ios-testflight` (`codemagic.yaml`) builds and uploads only from `main` and is started by hand in Codemagic. It fails fast on any other branch.
 - A manual GitHub Actions fallback exists: `.github/workflows/testflight-upload.yml` (workflow_dispatch, type `UPLOAD` to confirm).
-- A TestFlight upload does not deploy the backend. The app calls `https://calorie-compass-chi.vercel.app`.
+- A TestFlight upload does not deploy the backend. The app calls `https://macromesh-app.vercel.app`.
 - `docs/TESTFLIGHT_UPDATE_WORKFLOW.md` describes an older branch-based flow; this page supersedes it.
 
 ## Steps

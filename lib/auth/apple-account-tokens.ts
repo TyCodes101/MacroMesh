@@ -4,6 +4,12 @@ import { verifyAppleIdentityToken } from '@/lib/auth/apple-token-verification';
 
 let warnedAboutConfig = false;
 
+/** True once all four Sign in with Apple server values are set. Without them, account deletion cannot revoke Apple tokens. */
+export function appleTokenRevocationConfigured() {
+  return ['APPLE_TEAM_ID', 'APPLE_SIGNIN_KEY_ID', 'APPLE_SIGNIN_CLIENT_ID', 'APPLE_SIGNIN_PRIVATE_KEY']
+    .every((name) => Boolean(process.env[name]?.trim()));
+}
+
 function appleClientCredentials() {
   const teamId = process.env.APPLE_TEAM_ID?.trim();
   const keyId = process.env.APPLE_SIGNIN_KEY_ID?.trim();
