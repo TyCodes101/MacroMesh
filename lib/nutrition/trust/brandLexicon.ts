@@ -56,6 +56,7 @@ const entries: BrandEntry[] = [
   { canonical: "Chili's", aliases: ['chilis'], kind: 'restaurant' },
   { canonical: "Applebee's", aliases: ['applebees'], kind: 'restaurant' },
   { canonical: 'Olive Garden', aliases: ['olive garden'], kind: 'restaurant' },
+  { canonical: 'The Cheesecake Factory', aliases: ['cheesecake factory', 'the cheesecake factory'], kind: 'restaurant' },
   { canonical: 'Red Lobster', aliases: ['red lobster'], kind: 'restaurant' },
   { canonical: 'Cracker Barrel', aliases: ['cracker barrel'], kind: 'restaurant' },
   { canonical: 'Jack in the Box', aliases: ['jack in the box'], kind: 'restaurant' },

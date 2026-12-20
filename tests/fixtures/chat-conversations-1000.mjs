@@ -168,7 +168,7 @@ const CHAIN = [
   { id: 'sbuxlatte', re: 'latte', sizes: { tall: 150, grande: 190, venti: 250 }, sayFor: (size) => [`${size} latte from starbucks`, `starbucks ${size} latte`, `${size} 2% latte`], slangFor: (size) => [`sbux ${size} latte`], src: 'CHAIN Starbucks Caffè Latte 2% tall/grande/venti = 150/190/250', not: 'mocha|pumpkin|chai|oat' },
   { id: 'caramelmac', re: 'macchiato', sizes: { tall: 180, grande: 250, venti: 320 }, sayFor: (size) => [`${size} caramel macchiato`, `starbucks ${size} caramel macchiato`], src: 'CHAIN Starbucks Caramel Macchiato 2% tall/grande/venti = 180/250/320' },
   { id: 'psl', re: 'pumpkin', says: ['grande pumpkin spice latte', 'starbucks grande psl with whip'], kcal: 390, src: 'CHAIN Starbucks Pumpkin Spice Latte grande 2% with whip = 390' },
-  { id: 'subwayturkey', re: 'turkey', says: ['6 inch turkey sub from subway', 'subway 6 inch oven roasted turkey sub'], kcal: 280, src: 'CHAIN Subway 6" Turkey (standard build) = 250-290', tol: 0.2 },
+  { id: 'subwayturkey', re: 'turkey', says: ['6 inch turkey sub from subway', 'subway 6 inch oven roasted turkey sub'], kcal: 470, src: 'CHAIN Subway 6" Turkey (standard build) = 470, Oven-Roasted Turkey as built, US guide Oct 2026', tol: 0.2 },
   { id: 'orangechicken', re: 'orange chicken', says: ['panda express orange chicken', 'orange chicken from panda'], kcal: 490, src: 'CHAIN Panda Express Orange Chicken entree = 490' },
   { id: 'chowmein', re: 'chow mein', says: ['panda express chow mein', 'side of chow mein from panda express'], kcal: 510, src: 'CHAIN Panda Express Chow Mein side = 510', tol: 0.2 },
   { id: 'shackburger', re: 'shack', says: ['shake shack shackburger', 'single shackburger'], kcal: 500, src: 'CHAIN Shake Shack ShackBurger single = 500', tol: 0.15 },

@@ -44,6 +44,15 @@ describe('bundled USDA table', () => {
     expect(findUsdaRowChoice('hot dog on a bun')?.row.n).toMatch(/bun/i);
   });
 
+  it('maps reviewed dish names to their FNDDS rows', () => {
+    expect(findUsdaRowChoice('pho')?.row.f).toBe(2707124);
+    expect(findUsdaRowChoice('vegetable pho')?.row.f).toBe(2707125);
+    expect(findUsdaRowChoice('beef lo mein')?.row.f).toBe(2708802);
+    expect(findUsdaRowChoice('chicken fried rice')?.row.f).toBe(2708953);
+    expect(findUsdaRowChoice('california roll')?.row.f).toBe(2708961);
+    expect(findUsdaRowChoice('clam chowder')?.row.f).toBe(2707139);
+  });
+
   it('does not answer when rival rows disagree at the stated amount', () => {
     // "egg whites" has fat-added and no-fat rows; "2 large eggs" has many preparations.
     expect(matchUsdaTable('3 egg whites')).toBeNull();

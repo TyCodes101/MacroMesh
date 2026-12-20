@@ -1,5 +1,6 @@
 import { scalePortion } from '@/lib/nutrition/scaling';
 import { permitsSnackMatch } from './snackIdentity';
+import { brandLexicon, normalizeBrandText } from './trust/brandLexicon';
 import catalogData from '@/data/nutrition-catalog.json';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
@@ -182,6 +183,39 @@ export function snackLabel(name: string) {
   return labelByName.get(normalizeSearchText(name));
 }
 
+// Menu sizes and serving temperature are part of a chain item's identity: a large iced
+// coffee is not the small hot one, and a footlong is not the 6-inch sub.
+const sizeGroups = [['small', 'medium', 'large'], ['tall', 'grande', 'venti'], ['6 inch', 'footlong']];
+function menuSizes(text: string) {
+  const padded = ` ${text.replace(/\b(?:12 inch|foot long)\b/g, 'footlong').replace(/\bsix inch\b/g, '6 inch')} `;
+  return sizeGroups.map(group => group.filter(size => padded.includes(` ${size} `)));
+}
+export function conflictsWithMenuSize(query: string, food: CatalogFoodRecord) {
+  query = normalizeSearchText(query);
+  const name = normalizeSearchText(food.canonicalName);
+  const asked = menuSizes(query);
+  const offered = menuSizes(name);
+  if (asked.some((sizes, group) => sizes.length > 0 && offered[group].length > 0 && !sizes.some(size => offered[group].includes(size)))) return true;
+  const iced = (text: string) => /\b(?:iced|cold)\b/.test(text);
+  const hot = (text: string) => /\bhot\b/.test(text);
+  return (iced(query) && hot(name)) || (hot(query) && iced(name));
+}
+
+// A chain's menu row needs the chain: "glazed donut" is not Dunkin's, "cheesecake" is not
+// The Cheesecake Factory's. Exact aliases ("big mac") still name the item on their own.
+const restaurantNames = new Map(brandLexicon.filter(entry => entry.kind === 'restaurant').map(entry =>
+  [normalizeBrandText(entry.canonical).trim(), [entry.canonical, ...entry.aliases].map(name => normalizeBrandText(name).trim())]));
+export function queryNamesChain(query: string, brand: string) {
+  const brandKey = normalizeBrandText(brand).trim();
+  const names = restaurantNames.get(brandKey) ?? [brandKey];
+  const said = normalizeBrandText(query);
+  return names.some(name => name && said.includes(` ${name} `));
+}
+function namesChain(query: string, food: CatalogFoodRecord) {
+  if (getNutritionSourceById(food.sourceId)?.sourceType !== 'OFFICIAL_RESTAURANT' || !food.brand) return true;
+  return queryNamesChain(query, food.brand);
+}
+
 export function findCatalogFoodMatch(text: string, brand?: string | null) {
   const normalized = normalizeSearchText(text);
   if (!normalized) {
@@ -199,6 +233,8 @@ export function findCatalogFoodMatch(text: string, brand?: string | null) {
       .filter(({ food }) => brandMatches(food.brand, brand, normalized))
       .map((food) => scoreCatalogFoodMatch(food, query, brand))
       .filter((candidate): candidate is CatalogFoodMatch => Boolean(candidate))
+      .filter(({ food }) => !conflictsWithMenuSize(normalized, food))
+      .filter(({ food, exactAlias }) => exactAlias || Boolean(brand) || namesChain(text, food))
       .filter(({ food, exactAlias }) => exactAlias || (
         food.id !== 'warheads_extreme_sour' && food.id !== 'snickers_fun_size'
         && permitsSnackMatch(normalized, [food.canonicalName, ...food.aliases])

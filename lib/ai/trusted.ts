@@ -5,6 +5,7 @@ import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
 import {
   type CatalogFoodRecord,
+  conflictsWithMenuSize,
   findCatalogFoodMatch,
   findCatalogFoodByBestMatch,
   findCatalogFoodById,
@@ -868,6 +869,38 @@ function estimateFallbackSegment(segment: string): ParsedFoodItem | null {
   return null;
 }
 
+function sizeConflictsWithMessage(item: { catalog_food_id?: string | null }, message: string) {
+  const food = item.catalog_food_id ? findCatalogFoodById(item.catalog_food_id) : null;
+  return Boolean(food && conflictsWithMenuSize(message, food));
+}
+
+const pluralMenuWords = /\b(donut|doughnut|bagel|munchkin|muffin|croissant|sub|footlong|sandwich|wrap|latte|coffee|slice|cheesecake)(?:e?s)\b/g;
+
+// "2 boston kreme donuts from dunkin" or "medium iced coffee with cream and sugar from dunkin"
+// names one menu item. Try the whole phrase as an exact menu alias before splitting it on
+// "and"/"with", which would turn one item into fragments or duplicate rows.
+const leadingCountPattern = /^\s*(?:i\s+(?:had|ate|got)\s+)?(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+/;
+
+function leadingCount(text: string) {
+  const countMatch = text.match(leadingCountPattern);
+  return countMatch ? countWordMap[countMatch[1]!] ?? (Number(countMatch[1]) || 1) : 1;
+}
+
+function matchWholeRestaurantItem(text: string, brand: Exclude<KnownRestaurantBrand, null>, mealType: MealTypeValue) {
+  const countMatch = text.match(leadingCountPattern);
+  const quantity = leadingCount(text);
+  const rest = countMatch ? text.slice(countMatch[0].length) : text.replace(/^\s*i\s+(?:had|ate|got)\s+/, '');
+  const cleaned = cleanSegment(rest);
+  const candidates = [...new Set([rest, cleaned].flatMap(candidate => [candidate.trim(), candidate.replace(pluralMenuWords, '$1').trim()]))].filter(Boolean);
+  for (const candidate of candidates) {
+    const match = findCatalogFoodMatch(candidate, brand);
+    if (!match?.exactAlias || conflictsWithMenuSize(text, match.food)) continue;
+    const item = scaleCatalogFood(match.food, quantity, match.food.servingUnit);
+    return makeCatalogMealResponse(mealType, [{ ...item, used_ai_fallback: false }], 0.9);
+  }
+  return null;
+}
+
 export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue): ParsedMealResponse | null {
   // "cookies and cream" is one flavor, not two foods to split on "and".
   const normalized = normalizeRestaurantText(text).replace(/\bcookies?\s*(?:and|&|n|'n)\s*cream\b/g, 'cookies n cream');
@@ -881,6 +914,10 @@ export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue)
 
   const restaurantBrand = detectRestaurantBrand(normalized);
   const segments = restaurantBrand ? splitRestaurantSegments(normalized) : splitGenericSegments(normalized);
+  // Only step in where the split would break one item apart or lose its count.
+  const splitLosesItem = segments.length > 1 || (segments.length === 1 && leadingCount(normalized) !== extractRestaurantItemQuantity(segments[0]!));
+  const wholeItem = restaurantBrand && splitLosesItem ? matchWholeRestaurantItem(normalized, restaurantBrand, mealType) : null;
+  if (wholeItem) return wholeItem;
   const items: ParsedFoodItem[] = [];
   const portionFactor = restaurantBrand ? extractMealPortionFactor(normalized) : 1;
 
@@ -888,7 +925,9 @@ export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue)
     let matchedItems = restaurantBrand
       ? matchRestaurantSegment(segment, restaurantBrand, portionFactor).filter(item =>
           // A neighboring side cannot borrow the sandwich name from the full message.
-          segments.length === 1 || !item.catalog_food_id || !restaurantItemMiss(item.food_name, segment, item.catalog_food_id))
+          (segments.length === 1 || !item.catalog_food_id || !restaurantItemMiss(item.food_name, segment, item.catalog_food_id))
+          // A fragment ("subway steak") cannot pick a size the message rules out ("footlong").
+          && !sizeConflictsWithMessage(item, normalized))
       : matchGenericSegment(segment);
     // Handle a separate, plain egg portion without treating an egg sandwich as generic.
     if (restaurantBrand && segments.length > 1 && !matchedItems.length && /^(?:\d+(?:\.\d+)?\s+)?(?:scrambled\s+)?eggs?$/.test(segment.trim())) {
