@@ -6,6 +6,7 @@ import { menuReference, weighedReference } from './srReference';
 import { computeAmount } from './ir/amountMath';
 import { emptyIrItem, field } from './ir/mealIr';
 import { exactRestaurantPortion, menuPortion } from './menuPortion';
+import { measuredSideFrame } from '@/lib/ai/mealFraming';
 import { countedSnackAliases, normalizeSingleSnack } from './snackIdentity';
 import { crunchwrapReference } from './restaurantPortions';
 import { detectKnownFoodEstimates, messageHasPackagedBrandCue, messageHasRestaurantCue, extractCommonServings } from './knownFoodFallback';
@@ -300,7 +301,9 @@ function countedSnack(text: string) {
   const name = text.replace(number,' ').trim().replace(/\s+/g,' ').replace(/^of those /, '').replace(/ protein bars?$/, ' bar');
   const unit = name.match(/ (cookie|waffle|cracker|piece|bar|cake|donut|candy|candie|sandwich)(?:s|es)?$/)?.[1];
   const direct = products.get(productKey(name));
-  const row = direct ?? (unit ? products.get(productKey(name.slice(0,name.lastIndexOf(' ')))) : null);
+  const base = unit ? name.slice(0,name.lastIndexOf(' ')) : null;
+  const row = direct ?? (base ? products.get(productKey(base)) : null)
+    ?? (base && unit === 'bar' && / energy$/.test(base) ? products.get(productKey(base.replace(/ energy$/, ''))) : null);
   if (!row && unit === 'cake') {
     const product = name.replace(/ cakes?$/, '');
     const byName = snackRows.filter(r => r.servingUnit === 'cake' &&
@@ -612,7 +615,7 @@ export function explicitPackagedPortion(message: string): ParsedFoodItem | null 
 /** A measured side named before the main order still belongs to the meal. */
 export function restaurantOrderWithMeasuredSide(message: string): ParsedFoodItem[] | null {
   if (/[?;+]/.test(message)) return null;
-  const match = message.match(/^with\s+([^,]+),\s+(?:(?:i|we) (?:had|ate|ordered) )(.+)[.!]?$/i);
+  const match = measuredSideFrame(message);
   if (!match) return null;
   const side = measuredItem(match[1], true);
   if (!side || !side.normalizedGrams || side.confidence_label === 'Needs Review') return null;

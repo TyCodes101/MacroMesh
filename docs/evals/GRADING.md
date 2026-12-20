@@ -27,3 +27,9 @@ panels separately from an unseen holdout.
 Report denominators as conversations, turns, expected food rows, returned rows,
 trusted rows or unchanged companions as appropriate. Keep the older
 `grade-portions.mjs` strict checks available as a separate diagnostic.
+
+The wording gate measures whether phrasing changes the response. A stable
+response can still be wrong, so the gate cannot replace the frozen source
+comparisons. The generated panels contain synthetic wording. Interpret product
+counts without an explicit unit with care because a count can refer to pieces
+or to packs.

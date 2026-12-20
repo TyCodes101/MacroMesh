@@ -1,5 +1,6 @@
 import { snackChoices } from '@/lib/nutrition/snackIdentity';
 import { usdaChoices } from '@/lib/nutrition/usdaTable';
+import { cleanMealFrame } from './mealFraming';
 import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { brandScopedMatchKey, isPlausibleLearnedFood, learnedFoodMatchKey, shouldRememberUnderLoggedName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -45,7 +46,8 @@ function messagePartFor(item: ParsedFoodItem, message: string) {
 }
 
 export function askedPhrase(item: ParsedFoodItem, message: string, itemCount: number) {
-  const source = itemCount === 1 ? message : messagePartFor(item, message) ?? item.matched_query ?? item.food_name;
+  const clean = cleanMealFrame(message, true);
+  const source = itemCount === 1 ? clean : messagePartFor(item, clean) ?? item.matched_query ?? item.food_name;
   return source.replace(leadIn, '').replace(amountWords, '').replace(/[.!?]+$/, '').trim().slice(0, 80) || item.food_name;
 }
 
@@ -68,7 +70,9 @@ export function askAboutUncertainFood(response: MealAssistantResponse, message: 
   if (!target) return response;
   const askedFor = askedPhrase(target, message, items.length);
   const current = target.food_name.toLowerCase();
-  const options = snackChoices(askedFor) ?? (target.alternates ?? []).filter((name) => name.toLowerCase() !== current).slice(0, 3);
+  const reviewed = usdaChoices(askedFor);
+  const options = reviewed.length ? reviewed.map(choice => choice.label).slice(0, 3)
+    : snackChoices(askedFor) ?? (target.alternates ?? []).filter((name) => name.toLowerCase() !== current).slice(0, 3);
   const question = `${questionLead}${askedFor}. ${options.length ? listOptions(options) : `Which ${askedFor} was it?`} I'll remember your answer for next time.`;
   return {
     ...response,

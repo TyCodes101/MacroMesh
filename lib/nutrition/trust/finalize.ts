@@ -12,7 +12,7 @@ import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityG
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
 import { unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
-import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
+import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason, restaurantCountBecameWeight } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
@@ -113,6 +113,14 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     };
   }
   const trusted = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
+  if (trusted && item.source_type === 'OFFICIAL_RESTAURANT' && source?.food
+      && /^(?:g|oz|lb|kg)$/i.test(item.unit ?? '')
+      && !/^(?:g|oz|lb|kg)$/i.test(source.food.servingUnit)
+      && (!('servingGrams' in source.food && Number(source.food.servingGrams) > 0)
+        || (message && item.food_name && restaurantCountBecameWeight(item.food_name, message, item.catalog_food_id)))) {
+    return { ...item, confidence_label:'Needs Review', review_status:'required', is_trusted:false,
+      notes:[item.notes, 'Check that the portion belongs to this restaurant item.'].filter(Boolean).join(' ') };
+  }
   if (trusted && said && item.food_name && !exactServing(item, message ?? said)) {
     const isRestaurant = item.source_type === 'OFFICIAL_RESTAURANT' || item.match_type === 'exact_restaurant' || item.match_type === 'fuzzy_restaurant';
     const wrongDish = isRestaurant && (
@@ -413,7 +421,17 @@ export function askToCheckLargeAmounts(response: MealAssistantResponse): MealAss
 
 /** The whole exit check for a meal-assistant reply: labels on every copy of the items, then the large-amount reply. */
 export function finalizeAssistantResponse(response: MealAssistantResponse, said?: string | null, message?: string | null): MealAssistantResponse {
-  return askToCheckLargeAmounts(guardAssistantAmounts(response, said, message));
+  return alignAssistantTrustCopy(askToCheckLargeAmounts(guardAssistantAmounts(response, said, message)));
+}
+
+export function alignAssistantTrustCopy<T extends MealAssistantResponse>(response: T): T {
+  const items = response.meal?.items ?? [];
+  if (!items.length || items.every(item => item.confidence_label === 'Verified')) return response;
+  const summary = items.some(item => item.confidence_label === 'Needs Review' || item.review_status === 'required')
+    ? 'Check the flagged items' : items.some(item => item.confidence_label === 'Estimated') ? 'Includes estimates' : 'Review source details';
+  const reply = response.assistant_reply.replace(/\b(?:Mixed sources with restaurant verified items|Restaurant verified|Verified (?:meal|items|nutrition)|Everything is verified)\b/gi, summary);
+  if (reply === response.assistant_reply) return response;
+  return { ...response, assistant_reply:reply, next_state:{...response.next_state,lastAssistantReply:reply} };
 }
 
 export function finalizeReview<T extends { items: ParsedFoodItem[]; needsReview: boolean }>(review: T) {

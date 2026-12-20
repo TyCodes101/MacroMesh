@@ -1,6 +1,7 @@
 import { dishWords, isFoodNoun } from './foodVocabulary';
 import { mealDescription } from '../weighedFood';
 import { stripCountedLogFraming } from '../quantityText';
+import { cleanMealFrame } from '@/lib/ai/mealFraming';
 import catalogData from '@/data/nutrition-catalog.json';
 import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
@@ -396,7 +397,7 @@ export function statedCountMiss(recordName: string, quantity: number | null | un
   const loggedUnit = (unit ?? '').toLowerCase().trim();
   const pieces = pieceUnits.test(loggedUnit);
   if (!pieces && !servingUnits.test(loggedUnit) && !/^(?:sliders?|(?:6-inch|footlong) subs?)$/.test(loggedUnit)) return false;
-  const parts = partsNaming(recordName, stripCountedLogFraming(message.trim()), catalogId);
+  const parts = partsNaming(recordName, stripCountedLogFraming(cleanMealFrame(message, true)), catalogId);
   if (parts.length !== 1) return false;
   const part = parts[0]!.replace(/^\s+/, '').replace(/^(?:for |at )?(?:breakfast|lunch|dinner|brunch|snack)\s+(?:was |is |i had |i ate )?/, '');
   const match = mealDescription(part).match(leadingCount);
@@ -416,3 +417,15 @@ export function statedCountMiss(recordName: string, quantity: number | null | un
 }
 
 export const statedCountMissReason = "That's a different count from the one you said. Check it before saving.";
+
+/** A measured side's grams cannot satisfy an explicit count for a named chain item. */
+export function restaurantCountBecameWeight(recordName: string, message: string, catalogId?: string | null) {
+  const raw = cleanMealFrame(message, true);
+  const parts = raw.split(/\s*(?:[,;+]|\band\b|\bwith\b|\bplus\b)\s*/i);
+  if (parts.length < 2) return false;
+  const named = parts.filter(part => partsNaming(recordName, part, catalogId).length);
+  if (named.length !== 1) return false;
+  const phrase = mealDescription(named[0]);
+  const stated = phrase.match(leadingCount)?.[1];
+  return Boolean(stated && !/\b\d+(?:\.\d+)?\s*(?:g|grams?|kg|oz|ounces?|lb|pounds?)\b/i.test(phrase));
+}

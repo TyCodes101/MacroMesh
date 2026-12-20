@@ -14,6 +14,7 @@ import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
 import { apiFailure } from '@/lib/observability/log';
+import { cleanMealFrame } from '@/lib/ai/mealFraming';
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
@@ -58,18 +59,19 @@ export async function GET(request: Request) {
       getReusableMealLibrary(),
     ]));
 
-    const weighed = exactWeight(query);
+    const lookup = cleanMealFrame(query, true);
+    const weighed = exactWeight(lookup);
     const response = weighed ? {
       query, normalizedQuery: query, results: [weightedResult(weighed)], clarificationQuestion: null,
       usedResolver: false, usedRanking: false, cache: { resolverHit: false, rankingHit: false, selectedResultHit: false },
     } : await searchFoodIntelligence({
-      query,
+      query: lookup,
       origin: 'search',
       customFoods,
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
     }, { search: { diagnostics, ai } });
-    const finalized = { ...response, results: applyHotfixesToSearch(finalizeSearchResults(response.results, query), await loadFoodHotfixes(), query) };
+    const finalized = { ...response, ...(lookup === query ? {} : { query }), results: applyHotfixesToSearch(finalizeSearchResults(response.results, lookup), await loadFoodHotfixes(), query) };
     if (finalized.results[0]?.reason === identityReason) {
       const alternatives = finalized.results.filter(result => result.reason !== identityReason);
       const choices = [...new Set(alternatives.map(result => result.name))].slice(0, 3);
