@@ -10,7 +10,7 @@ import { finalizeFoodItem, finalizeSearchResults } from '@/lib/nutrition/trust/f
  * food from search, the chat logger, lookups, barcode or menu scan without it fails here.
  */
 const foodSources = /@\/lib\/(?:food-search|ai\/runMealAssistant|ai\/openai'|food-intelligence|menu-scan|nutrition\/[A-Za-z]*Lookup)/;
-const exitCheck = /@\/lib\/nutrition\/trust\/(?:finalize|macroCheck)/;
+const exitCheck = /\bfinalize(?:MealResponse|AssistantResponse|FoodItem|SearchResults)\s*\(/;
 /** Routes that only return the person's own foods, which keep the numbers they entered. */
 const ownFoodRoutes = new Set([
   'app/api/custom-foods/route.ts',
@@ -34,7 +34,7 @@ describe('exit check coverage', () => {
 
   it.each(routes('app/api').filter((path) => foodSources.test(readFileSync(path, 'utf8'))))('%s runs the exit check', (path) => {
     const source = readFileSync(path, 'utf8');
-    // Routes that only revalidate caches return no food.
+    // Revalidation returns items too. Its missing exit check is tracked below.
     if (/revalidate/.test(path) || ownFoodRoutes.has(path.replace(/\\/g, '/'))) return;
     expect(source).toMatch(exitCheck);
   });
@@ -68,4 +68,23 @@ describe('finalizeFoodItem', () => {
     }]);
     expect(result!.needsReview).toBe(true);
   });
+});
+
+// Keep new response paths from silently escaping coverage through a different import.
+// Stored meals and dashboard data also have a round-trip check in zero-wrong-storage.
+it('inventories item-bearing API responses even when they use another resolver', () => {
+  const stored = new Set([
+    'custom-foods', 'dashboard', 'meals', 'meals/[mealId]', 'meals/copy-yesterday',
+    'reusable-meals', 'reusable-meals/[reusableMealId]/repeat',
+  ]);
+  const missing: string[] = [];
+  for (const path of routes('app/api')) {
+    const source = readFileSync(path, 'utf8');
+    const name = path.replace(/\\/g, '/').slice('app/api/'.length, -'/route.ts'.length);
+    const food = foodSources.test(source) ||
+      /(?:NextResponse|Response)\.json\(\s*\{[^{}]*\b(?:items|foods|food|meal|meals|dishes|customFoods|favoriteMeals)\s*[:,}]/.test(source);
+    if (food && !stored.has(name) && !exitCheck.test(source)) missing.push(name);
+  }
+  // Baseline before the production fix. Remove the entry when its route is covered.
+  expect(missing).toEqual(['food-intelligence/revalidate']);
 });
