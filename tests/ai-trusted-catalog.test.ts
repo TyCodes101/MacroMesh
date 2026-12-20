@@ -238,3 +238,31 @@ describe('trusted catalog integration', () => {
     expect(response.items[0]?.food_name).not.toMatch(/estimated mixed meal/i);
   });
 });
+it.each([
+  ['White Castle original sliders x 5 for lunch', 5],
+  ['I had 2 White Castle original sliders and 1 CLIF crunchy peanut butter bar', 2],
+  ['White Castle original sliders, I had three of them', 3],
+  ['White Castle original sliders and 2 eggs', 1],
+  ['White Castle original sliders, 2 eggs', 1],
+  ['2 eggs and White Castle original sliders', 1],
+  ['White Castle original sliders, I had three of them and 2 eggs', 3],
+])('preserves slider quantity: %s', (meal, quantity) => {
+  const response = getTrustedCatalogEstimate(meal, 'lunch');
+  const slider = response?.items.find((item) => item.catalog_food_id === 'whitecastle_original_slider');
+  expect(slider?.quantity).toBe(quantity);
+  expect(slider?.calories).toBe(quantity * 140);
+});
+it('keeps the neighboring egg quantity distinct', () => {
+  const response = getTrustedCatalogEstimate('White Castle original sliders, I had three of them and 2 eggs', 'lunch');
+  expect(response?.items.find((item) => /egg/i.test(item.food_name))?.quantity).toBe(2);
+});
+
+it('does not reduce an egg sandwich to a generic egg', () => {
+  const response = getTrustedCatalogEstimate('White Castle original sliders and 2 egg sandwiches', 'lunch');
+  expect(response?.items.some((item) => item.catalog_food_id === 'generic_large_egg')).toBe(false);
+});
+
+it('keeps a generic egg portion before the restaurant food', () => {
+  const response = getTrustedCatalogEstimate('2 eggs and White Castle original sliders', 'lunch');
+  expect(response?.items.find((item) => item.catalog_food_id === 'generic_large_egg')?.quantity).toBe(2);
+});

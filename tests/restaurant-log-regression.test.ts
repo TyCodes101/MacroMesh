@@ -157,4 +157,27 @@ describe('restaurant log screenshot regressions', () => {
       expect(foodNames(response)).not.toMatch(/^Chicken$/i);
     }
   });
+
+  it('keeps slider and egg quantities separate in a mixed log', async () => {
+    const response = await runPrompt('White Castle original sliders, I had three of them and 2 eggs');
+    const slider = response.meal.items.find((item) => /white castle.*slider/i.test(item.food_name));
+    const egg = response.meal.items.find((item) => /egg/i.test(item.food_name));
+    expect(slider?.quantity).toBe(3);
+    expect(slider?.calories).toBe(420);
+    expect(egg?.quantity).toBe(2);
+  });
+
+  it('preserves a suffix slider count in a meal log', async () => {
+    const response = await runPrompt('White Castle original sliders x 5 for lunch');
+    const slider = response.meal.items.find((item) => /white castle.*slider/i.test(item.food_name));
+    expect(slider?.quantity).toBe(5);
+    expect(slider?.calories).toBe(700);
+  });
+
+  it('preserves a branded slider count in a mixed meal', async () => {
+    const response = await runPrompt('I had 2 White Castle original sliders and 1 CLIF crunchy peanut butter bar');
+    const slider = response.meal.items.find((item) => /white castle.*slider/i.test(item.food_name));
+    expect(slider?.quantity).toBe(2);
+    expect(slider?.calories).toBe(280);
+  });
 });

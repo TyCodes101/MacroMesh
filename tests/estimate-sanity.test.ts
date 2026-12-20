@@ -74,3 +74,5 @@ describe('estimate sanity', () => {
     expect(logged.calories).toBeGreaterThanOrEqual(4 * logged.protein + 4 * logged.carbs + 9 * logged.fat - 1);
   });
 });
+
+it('does not replace a resolver clarification with an unverified model estimate', async () => { const entry = item('mysteryfruit puree', 1, 'serving', { grams: 100, calories: 100, protein: 4, carbs: 20, fat: 1 }); const question = 'The nutrition total did not match the items. Can you confirm the foods and portions?'; const resolver = vi.fn(async () => ({ ...buildQaMealResponse([]), needs_clarification: true, clarifying_question: question })); const response = await runMealAssistant({ message: 'I ate 1 serving mysteryfruit puree', state: buildQaState(), context: buildQaContext() }, { classify: vi.fn(async () => decisionFor([entry])), resolveItemNutrition: resolver, generateAssistantReply: vi.fn(async () => null) }); expect(resolver).toHaveBeenCalled(); expect(response.meal.items).toEqual([]); expect(response.assistant_reply).toContain(question); });

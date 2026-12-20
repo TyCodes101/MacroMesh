@@ -164,6 +164,7 @@ function cleanSegment(segment: string) {
 
 function splitRestaurantSegments(text: string) {
   const normalized = normalizeRestaurantText(text)
+    .replace(/\b(sliders?)\s*,\s*(?:(?:i\s+)?(?:had|ate)\s+)?(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+of\s+them\b/gi, '$1 x $2')
     .replace(/\b(arby'?s?|arbys|white castle|subway|chipotle|chic?k fil a|mcdonald'?s?|mcdonalds|taco bell|wendy'?s?|wendys|panera|starbucks|burger king)\s*,\s*/g, '$1 ');
   const modifierProtectedText = normalized
     .replace(/\b(extra\s+(?:grilled\s+)?onions?)\s+and\s+((?:extra\s+)?(?:grilled\s+)?mushrooms?)\b/g, '$1 $2')
@@ -206,6 +207,8 @@ const countWordMap: Record<string, number> = {
 };
 
 function extractRestaurantItemQuantity(segment: string) {
+  const sliderMatch = segment.match(/\bsliders?\s+x\s*(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\b/i) ?? segment.match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b\s+(?:(?:white\s+castle|original)\s+)*sliders?\b/i);
+  if (sliderMatch) return countWordMap[sliderMatch[1].toLowerCase()] ?? (Number(sliderMatch[1]) || 1);
   const match = segment.match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b\s+(?:soft\s+|spicy\s+|crunchy\s+|chicken\s+|potato\s+|pepperoni\s+|turkey\s+|orange\s+|mac\s+and\s+cheese\s+|big\s+mac\s+|mcchicken\s+|caniac\s+){0,6}(?:tacos?|sandwich(?:es)?|burgers?|nuggets?|lattes?|subs?|footlongs?|bowls?|combos?|slices?|pizzas?|servings?|orders?)\b/i);
   if (!match) return 1;
   const raw = (match[1] ?? '1').toLowerCase();
@@ -877,12 +880,15 @@ export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue)
   const portionFactor = restaurantBrand ? extractMealPortionFactor(normalized) : 1;
 
   for (const segment of segments) {
-    const matchedItems = restaurantBrand
+    let matchedItems = restaurantBrand
       ? matchRestaurantSegment(segment, restaurantBrand, portionFactor).filter(item =>
           // A neighboring side cannot borrow the sandwich name from the full message.
           segments.length === 1 || !item.catalog_food_id || !restaurantItemMiss(item.food_name, segment, item.catalog_food_id))
       : matchGenericSegment(segment);
-
+    // Handle a separate, plain egg portion without treating an egg sandwich as generic.
+    if (restaurantBrand && segments.length > 1 && !matchedItems.length && /^(?:\d+(?:\.\d+)?\s+)?(?:scrambled\s+)?eggs?$/.test(segment.trim())) {
+      matchedItems = matchGenericSegment(segment);
+    }
     if (matchedItems.length) {
       items.push(...matchedItems.map((item) => ({
         ...item,

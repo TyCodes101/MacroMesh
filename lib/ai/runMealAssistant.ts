@@ -9428,20 +9428,7 @@ async function resolveAssistantItemsWithClarification(
     pendingNote = itemNote ? { note: itemNote, start: resolved.length } : null;
     const response = responses[index];
     if (response?.needs_clarification) {
-      // The parser already estimated this portion, so log that estimate instead of stopping to ask.
-      const modelEstimate = buildModelEstimateItem(item, 'Estimated from your description because the database needed more detail.');
-      if (modelEstimate) {
-        resolved.push(modelEstimate);
-        continue;
-      }
-      if (options.fallbackOnItemClarification) {
-        const fallback = buildGuardrailFallbackEstimate(item);
-        if (fallback) {
-          resolved.push(fallback);
-          continue;
-        }
-      }
-
+      // A resolver clarification is a validation decision, not permission to substitute an estimate.
       return {
         items: [],
         clarificationQuestion: response.clarifying_question ?? 'Which exact item and serving size should I use?',
