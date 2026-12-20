@@ -1,3 +1,4 @@
+import { exactWeight, weightedResult } from '@/lib/nutrition/exactWeight';
 import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
@@ -6,7 +7,7 @@ import { createFoodSearchDiagnostics } from '@/lib/food-search';
 // Same resolver and ranker, answers shared across server instances.
 import { cachedRankCandidates as defaultRankCandidates, cachedResolveQuery as defaultResolveQuery } from '@/lib/ai/cachedFoodSearchAi';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
-import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { finalizeSearchResults, identityReason } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToSearch } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { guardRoute } from '@/lib/rate-limit/route';
@@ -57,7 +58,11 @@ export async function GET(request: Request) {
       getReusableMealLibrary(),
     ]));
 
-    const response = await searchFoodIntelligence({
+    const weighed = exactWeight(query);
+    const response = weighed ? {
+      query, normalizedQuery: query, results: [weightedResult(weighed)], clarificationQuestion: null,
+      usedResolver: false, usedRanking: false, cache: { resolverHit: false, rankingHit: false, selectedResultHit: false },
+    } : await searchFoodIntelligence({
       query,
       origin: 'search',
       customFoods,
@@ -65,6 +70,14 @@ export async function GET(request: Request) {
       recentMeals: reusableMeals.recentMeals,
     }, { search: { diagnostics, ai } });
     const finalized = { ...response, results: applyHotfixesToSearch(finalizeSearchResults(response.results, query), await loadFoodHotfixes(), query) };
+    if (finalized.results[0]?.reason === identityReason) {
+      const alternatives = finalized.results.filter(result => result.reason !== identityReason);
+      const choices = [...new Set(alternatives.map(result => result.name))].slice(0, 3);
+      finalized.clarificationQuestion = choices.length
+        ? 'For “' + query + '”, did you mean ' + choices.join(', ') + ' or something else?'
+        : 'Which brand and flavor did you mean for “' + query + '”?';
+      finalized.results = alternatives;
+    }
     return NextResponse.json(diagnostics ? { ...finalized, pipeline_debug: diagnostics } : finalized);
   } catch {
     return apiFailure('/api/food-search');

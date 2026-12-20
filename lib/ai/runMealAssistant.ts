@@ -1,5 +1,8 @@
+import { householdPortions } from '@/lib/nutrition/householdPortions';
+import { exactWeight } from '@/lib/nutrition/exactWeight';
+import { scalePortion } from '@/lib/nutrition/scaling';
 import { readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
-import { parsePortionCorrection } from '@/lib/ai/mealContract';
+import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
@@ -5015,24 +5018,7 @@ function buildCasualReply(message: string, state: MealAssistantState) {
 }
 
 function scaleMealAtIndex(items: ParsedFoodItem[], index: number, factor: number) {
-  return items.map((item, itemIndex) => {
-    if (itemIndex !== index) {
-      return item;
-    }
-
-    return {
-      ...item,
-      quantity: Number((item.quantity * factor).toFixed(2)),
-      calories: Number((item.calories * factor).toFixed(1)),
-      protein: Number((item.protein * factor).toFixed(1)),
-      carbs: Number((item.carbs * factor).toFixed(1)),
-      fat: Number((item.fat * factor).toFixed(1)),
-      fiber: Number((item.fiber * factor).toFixed(1)),
-      sugar: Number((item.sugar * factor).toFixed(1)),
-      sodium: Number((item.sodium * factor).toFixed(1)),
-      notes: item.notes ?? 'Adjusted from conversational sizing cue.',
-    };
-  });
+  return items.map((item, i) => i === index ? scalePortion(item, factor) : item);
 }
 
 const portionWordRegex = /\b(?:plate|playe|plat|portion|serving|helping)s?\b/;
@@ -5085,21 +5071,8 @@ function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { facto
 }
 
 function scaleItemForPortionCue(item: ParsedFoodItem, factor: number): ParsedFoodItem {
-  const round = (value: number) => Number((value * factor).toFixed(1));
-  // The portion grows with its nutrition, so a later serving edit scales from the same food.
   return {
-    ...item,
-    quantity: Number((item.quantity * factor).toFixed(2)),
-    userQuantity: item.userQuantity != null ? Number((item.userQuantity * factor).toFixed(2)) : item.userQuantity,
-    normalizedGrams: item.normalizedGrams != null ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
-    normalizedOunces: item.normalizedOunces != null ? Number((item.normalizedOunces * factor).toFixed(2)) : item.normalizedOunces,
-    calories: Math.round(item.calories * factor),
-    protein: round(item.protein),
-    carbs: round(item.carbs),
-    fat: round(item.fat),
-    fiber: round(item.fiber ?? 0),
-    sugar: round(item.sugar ?? 0),
-    sodium: Math.round((item.sodium ?? 0) * factor),
+    ...scalePortion(item, factor),
     notes: [item.notes, `Sized up about ${Math.round((factor - 1) * 100)}% for a bigger portion.`].filter(Boolean).join(' '),
   };
 }
@@ -5761,7 +5734,8 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const { state, message } = input;
   const question = 'Which food should I change?';
   const answering = state.activeQuestion === question && state.previousIntent === 'meal_review';
-  const direct = parsePortionCorrection(message);
+  const fraction = mealFraction(message);
+  const direct = fraction ? { factor: fraction } : parsePortionCorrection(message);
   const correction = direct ?? (answering ? parsePortionCorrection(state.previousUserMessage ?? '') : null);
   if (!correction) return null;
 
@@ -6412,7 +6386,7 @@ async function buildAdaptiveMealMutationReply(
   if (explicitQuantityMatch) {
     const nextQuantity = parseCount(explicitQuantityMatch[1] ?? '');
     if (nextQuantity > 0) {
-      const nextItems = scaleMealAtIndex(currentItems, targetIndex >= 0 ? targetIndex : currentItems.length - 1, nextQuantity / Math.max(targetItem.quantity, 1));
+      const nextItems = scaleMealAtIndex(currentItems, targetIndex >= 0 ? targetIndex : currentItems.length - 1, nextQuantity / (targetItem.quantity > 0 ? targetItem.quantity : 1));
       const nextState: MealAssistantState = {
         ...input.state,
         currentMealItems: nextItems,
@@ -10104,6 +10078,19 @@ async function runMealAssistantTurn(
     return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, invalidAmount), workingInput, context);
   }
 
+  const weighed = !state.currentMealItems.length && !state.pendingClarification && !state.editingMealId
+    && !mixedIntent.followUpMessage && exactWeight(rawInput.message);
+  if (weighed) return finalizeResponse(buildDirectFoodEstimateResponse({
+    input: statefulWorkingInput, state, items: [weighed], context,
+  }), workingInput, context);
+
+  const household = !state.pendingClarification && !state.saved && !mixedIntent.followUpMessage
+    && householdPortions(rawInput.message, state.currentMealItems);
+  if (household) return finalizeResponse(buildDirectFoodEstimateResponse({
+    input: statefulWorkingInput, state, items: household, context,
+    intent: state.currentMealItems.length ? 'quantity_change' : 'new_food_item',
+  }), workingInput, context);
+
   // "140 calories" answering "I don't have nutrition for X yet": log X with the calories the person gave.
   const openQuestion = state.pendingClarification ?? (state.currentMealItems.length ? null : state.lastAssistantQuestion ?? state.lastAssistantReply);
   const unknownFoodAnswer = openQuestion ? statedCaloriesAnswer(openQuestion, workingInput.message) : null;
@@ -10243,9 +10230,9 @@ async function runMealAssistantTurn(
   }
 
   // Resolve relative servings before reading half as an absolute quantity.
-  const relativeEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification
-    ? parsePortionCorrection(rawInput.message) : null;
-  if (relativeEdit && 'factor' in relativeEdit) {
+  const canEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification;
+  const relativeEdit = canEdit ? parsePortionCorrection(rawInput.message) : null;
+  if (canEdit && mealFraction(rawInput.message) || relativeEdit && 'factor' in relativeEdit) {
     const relative = buildCountOnlyCorrectionReply({ ...statefulWorkingInput, message: rawInput.message }, state.currentMealItems);
     if (relative) return relative;
   }

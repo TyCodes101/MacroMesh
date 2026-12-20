@@ -1,8 +1,9 @@
+import { finalizeForStorage } from '@/lib/nutrition/trust/finalize';
 import { MealType, Prisma } from '@prisma/client';
 
 import { draftPayload } from '@/lib/mealDraft';
 import { mealDecision } from '@/lib/mealDecision';
-import { withoutTrace } from '@/lib/mealTrace';
+import { buildStoredItemNotes } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -59,36 +60,12 @@ function normalizeIdempotencyKey(value: string | null | undefined) {
   return trimmed ? trimmed : null;
 }
 
-function buildStoredItemNotes(item: ParsedFoodItem) {
-  const baseNotes = withoutTrace(item.notes);
-  const traceParts = [
-    item.match_type ? `matchType=${item.match_type}` : null,
-    typeof item.is_trusted === 'boolean' ? `trusted=${item.is_trusted ? 'yes' : 'no'}` : null,
-    item.original_user_text ? `input=${item.original_user_text}` : null,
-    item.matched_query ? `matched=${item.matched_query}` : null,
-    item.provider_used ? `provider=${item.provider_used}` : null,
-    item.providerCandidateId ? `candidate=${item.providerCandidateId}` : null,
-    item.confidence_label ? `confidence=${item.confidence_label}` : null,
-    item.requested_modifiers?.length ? `modifiers=${item.requested_modifiers.join(';')}` : null,
-    item.modifier_resolution ? `modifierResolution=${item.modifier_resolution}` : null,
-    item.review_status ? `reviewStatus=${item.review_status}` : null,
-    typeof item.used_ai_fallback === 'boolean' ? `aiFallback=${item.used_ai_fallback ? 'yes' : 'no'}` : null,
-  ].filter((part): part is string => Boolean(part)).map(part => part.replace(/[|\r\n]+/g, ' '));
-
-  if (!traceParts.length) {
-    return baseNotes || null;
-  }
-
-  const traceText = `Trace: ${traceParts.join(' | ')}`;
-  return baseNotes ? `${baseNotes}\n\n${traceText}` : traceText;
-}
-
 async function normalizeMealPayload(payload: SaveMealPayload) {
   // Every save path (logger, assistant, edits) files the meal under the caller's own calendar day.
   const date = startOfDayUtc(payload.date ?? await getRequestToday());
   const mealType = toMealType(payload.meal_type);
   const persistableCatalogFoodIds = await getPersistableCatalogFoodIds(payload.items.map((item) => item.catalog_food_id ?? null));
-  const normalizedItems = payload.items.map((item) => ({
+  const normalizedItems = payload.items.map(finalizeForStorage).map((item) => ({
     foodName: stripNul(item.food_name),
     quantity: sanitizeNumber(item.quantity || 1),
     unit: stripNul(item.unit) || 'serving',

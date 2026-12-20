@@ -83,7 +83,7 @@ export function barcodeFromCustomFoodNotes(notes?: string | null) {
   if (!cleaned) return null;
   const index = cleaned.indexOf(customFoodBarcodePrefix);
   if (index < 0) return null;
-  return normalizeCustomFoodBarcode(cleaned.slice(index + customFoodBarcodePrefix.length));
+  return normalizeCustomFoodBarcode(cleaned.slice(index + customFoodBarcodePrefix.length).split(/\r?\n/)[0]);
 }
 
 function sourceNameForBrand(brand?: string | null) {
@@ -118,7 +118,7 @@ export function buildCustomFoodCreatePayload(input: CustomFoodInput) {
     is_trusted: true,
     source_type: 'GENERIC_REFERENCE',
     source_name: sourceNameForBrand(input.brand),
-    confidence_label: 'Verified',
+    confidence_label: 'Matched',
     catalog_food_id: null,
   };
 
@@ -146,7 +146,7 @@ export function buildCustomFoodSummaryFromReusableMealRecord(record: CustomFoodR
     notes: item?.notes ?? 'Custom food',
     source_type: 'GENERIC_REFERENCE',
     source_name: item?.sourceName ?? customFoodPrefix,
-    confidence_label: 'Verified',
+    confidence_label: 'Matched',
     is_trusted: true,
     catalog_food_id: null,
   };
@@ -158,13 +158,13 @@ export function buildCustomFoodSummaryFromReusableMealRecord(record: CustomFoodR
     barcode: barcodeFromCustomFoodNotes(item?.notes),
     servingQuantity: parsedItem.quantity,
     servingUnit: parsedItem.unit,
-    calories: Math.round(parsedItem.calories),
-    protein: Math.round(parsedItem.protein),
-    carbs: Math.round(parsedItem.carbs),
-    fat: Math.round(parsedItem.fat),
-    fiber: Math.round(parsedItem.fiber),
-    sugar: Math.round(parsedItem.sugar),
-    sodium: Math.round(parsedItem.sodium),
+    calories: parsedItem.calories,
+    protein: parsedItem.protein,
+    carbs: parsedItem.carbs,
+    fat: parsedItem.fat,
+    fiber: parsedItem.fiber,
+    sugar: parsedItem.sugar,
+    sodium: parsedItem.sodium,
     createdAt: record.createdAt?.toISOString() ?? null,
     updatedAt: record.updatedAt?.toISOString() ?? null,
     items: [parsedItem],

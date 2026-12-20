@@ -1,4 +1,5 @@
-import { currentTrace, savedEvidence } from '@/lib/mealTrace';
+import { finalizeForStorage } from '@/lib/nutrition/trust/finalize';
+import { buildStoredItemNotes, currentTrace, savedEvidence } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
@@ -142,7 +143,7 @@ export function buildReusableMealTemplateInput(payload: TemplateInput) {
     mealType: toStoredMealType(payload.meal_type),
     rawText: payload.raw_text?.trim() ?? null,
     confidenceScore: payload.confidence_score,
-    items: payload.items.map((item) => ({
+    items: payload.items.map(finalizeForStorage).map((item) => ({
       foodName: item.food_name,
       quantity: item.quantity / servings,
       unit: item.unit,
@@ -153,7 +154,7 @@ export function buildReusableMealTemplateInput(payload: TemplateInput) {
       fiber: item.fiber / servings,
       sugar: item.sugar / servings,
       sodium: item.sodium / servings,
-      notes: item.notes ?? null,
+      notes: buildStoredItemNotes(item),
       isTrusted: Boolean(item.is_trusted),
       sourceType: item.source_type ?? null,
       sourceName: item.source_name ?? null,

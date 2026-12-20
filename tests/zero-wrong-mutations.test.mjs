@@ -4,8 +4,10 @@ import { offline, chat, search } from './utils/zeroWrongOffline.mjs';
 import { getCatalogFoods, scaleCatalogFood } from '@/lib/nutrition/catalog';
 import { catalogFoodToSearchResult } from '@/lib/food-search';
 import { buildQaState } from './utils/assistantQaHarness';
+import { absurdReason } from '@/lib/nutrition/trust/absurdityGuard';
 import { sumNutrition } from '@/lib/nutrition';
 import {
+  statedAmountReason,
   finalizeFoodItem,
   finalizeMealResponse,
   finalizeSearchResults,
@@ -108,7 +110,7 @@ function setSeed(f, item, kind) {
   Object.assign(seed, { text, item, meal, result, reply });
 }
 
-async function throughRoutes() {
+async function throughRoutes(accepts, barcodeAccepts) {
   const { POST: parse } = await import('@/app/api/ai/parse-meal/route');
   const { POST: menu } = await import('@/app/api/menu-scan/route');
   const { GET: barcode } = await import('@/app/api/barcode-lookup/route');
@@ -130,11 +132,11 @@ async function throughRoutes() {
   );
   const fromSearch = await search(seed.text);
   return {
-    chat: fromChat.items.some(trusted),
-    parse: fromParse.items.some(trusted),
-    search: fromSearch.items.some(trusted),
-    barcode: fromBarcode.result.items.some(trusted),
-    menu: fromMenu.dishes.some((d) => trusted(d.reviewItem)),
+    chat: fromChat.items.some(accepts),
+    parse: fromParse.items.some(accepts),
+    search: fromSearch.items.some(accepts),
+    barcode: fromBarcode.result.items.some(barcodeAccepts),
+    menu: fromMenu.dishes.some((d) => accepts(d.reviewItem)),
   };
 }
 
@@ -151,16 +153,35 @@ it('measures trusted mutations against clean catalog controls', async () => {
       if (kind !== 'original' && !kind.startsWith('three')) expect(item).not.toEqual(itemFor(f));
       setSeed(f, item, kind);
       const { meal, result, reply, text } = seed;
+      // A stated triple over 2,500 kcal must keep its numbers and carry the review warning on every route.
+      const warning = kind === 'threeControl' && item.calories > 2500;
+      const reviewed = (expected, reason) => (row) => row?.confidence_label === 'Needs Review'
+        && row.notes?.includes(reason)
+        && ['catalog_food_id', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat'].every(key => row[key] === expected[key]);
+      const accepts = warning ? reviewed(item, statedAmountReason) : trusted;
+      // A barcode supplies no typed amount. Above 3,000 kcal it must reset to one source serving.
+      const barcodeAccepts = warning && item.calories > 3000 ? reviewed(itemFor(f), absurdReason) : accepts;
       const retained = {
-        item: trusted(finalizeFoodItem(item, text)),
-        meal: finalizeMealResponse(meal, text).items.some(trusted),
-        candidate: finalizeSearchResults([result], text)[0].items.some(trusted),
-        assistant: finalizeAssistantResponse(reply, text).meal.items.some(trusted),
+        item: accepts(finalizeFoodItem(item, text)),
+        meal: finalizeMealResponse(meal, text).items.some(accepts),
+        candidate: finalizeSearchResults([result], text)[0].items.some(accepts),
+        assistant: finalizeAssistantResponse(reply, text).meal.items.some(accepts),
       };
-      if (mode) Object.assign(retained, await throughRoutes());
-      rows.push({ id: f.id, kind, retained });
+      if (mode) Object.assign(retained, await throughRoutes(accepts, barcodeAccepts));
+      if (warning) expect(Object.values(retained).every(Boolean), f.id + JSON.stringify(retained)).toBe(true);
+      rows.push({ id: f.id, kind, retained, warning });
     }
   }
-  if (mode) writeFileSync('tmp/hunt-' + mode + '.jsonl', rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  if (mode === 'gate') {
+    const stage = process.env.MM_AUDIT_STAGE;
+    if (stage && /^[a-z0-9-]+$/.test(stage)) {
+      writeFileSync('tmp/hunt-' + stage + '-mutation.jsonl', rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+    }
+    const controls = rows.filter(r => ['original', 'threeControl'].includes(r.kind));
+    const missed = rows.filter(r => !controls.includes(r) && Object.values(r.retained).some(Boolean));
+    const rejected = controls.filter(r => !Object.values(r.retained).every(Boolean));
+    expect.soft(missed.length).toBe(0);
+    expect(rejected.length / controls.length).toBeLessThanOrEqual(0.01);
+  } else if (mode) writeFileSync('tmp/hunt-' + mode + '.jsonl', rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   expect(rows.length).toBeGreaterThan(20);
 }, 600000);

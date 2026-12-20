@@ -106,14 +106,14 @@ describe('exit check uses the reference ranges', () => {
 
   it('keeps numbers the person entered or scanned', () => {
     const custom = { ...record, provider_used: 'custom-food', food_name: 'Butter', calories: 30, normalizedGrams: 100 };
-    expect(finalizeFoodItem(custom)).toBe(custom);
+    expect(finalizeFoodItem(custom)).toMatchObject({ calories: 30, confidence_label: 'Needs Review' });
     const label = { ...record, provider_used: 'nutrition-label', food_name: 'Butter', calories: 30, normalizedGrams: 100 };
-    expect(finalizeFoodItem(label)).toBe(label);
+    expect(finalizeFoodItem(label)).toMatchObject({ calories: 30, confidence_label: 'Needs Review' });
   });
 
-  it('leaves in-range records and estimates alone', () => {
+  it('requires source evidence even for plausible amounts and preserves estimates', () => {
     const banana = { ...record, food_name: 'Banana', quantity: 1, unit: 'medium', calories: 105, normalizedGrams: 118 };
-    expect(finalizeFoodItem(banana)).toBe(banana);
+    expect(finalizeFoodItem(banana)).toMatchObject({ calories: 105, confidence_label: 'Needs Review' });
     const estimate = { ...record, confidence_label: 'Estimated' as const, food_name: 'Bread', quantity: 2, unit: 'slices', calories: 5 };
     expect(finalizeFoodItem(estimate).confidence_label).toBe('Estimated');
   });
@@ -127,7 +127,8 @@ describe('exit check uses the reference ranges', () => {
   it('scopes homemade to the dish the person called homemade', () => {
     const coke = { ...record, food_name: 'Coca-Cola', calories: 140, normalizedGrams: 368, userTextSpan: 'a can of coke' };
     const meal = finalizeMealResponse({ items: [coke] }, 'a can of coke, homemade bread', 'a can of coke');
-    expect(meal.items[0]!.confidence_label).toBe('Verified');
+    expect(meal.items[0]!.confidence_label).toBe('Needs Review');
+    expect(meal.items[0]!.notes).not.toContain('Homemade');
     const bread = { ...record, food_name: 'Bread, white', quantity: 2, unit: 'slices', calories: 150, userTextSpan: 'homemade bread' };
     const butter = { ...record, food_name: 'Butter', quantity: 1, unit: 'tbsp', calories: 102, normalizedGrams: 14, userTextSpan: 'butter' };
     const both = finalizeMealResponse({ items: [bread, butter] }, 'homemade sourdough with butter', 'homemade sourdough with butter');

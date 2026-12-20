@@ -1,3 +1,4 @@
+import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { NextResponse } from 'next/server';
 
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     const date = requested || await getRequestToday();
     const dashboard = await timing.data(() => getDashboardData(date));
     if (!dashboard) return NextResponse.json({ error: 'No user profile found.' }, { status: 404 });
-    return NextResponse.json(dashboard);
+    return NextResponse.json(finalizeStoredFoods(dashboard));
   } catch {
     return apiFailure('/api/dashboard');
   } finally {

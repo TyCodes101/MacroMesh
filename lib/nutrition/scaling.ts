@@ -1,3 +1,5 @@
+import portions from '@/data/portion-references.json';
+import catalog from '@/data/nutrition-catalog.json';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 
 export type ServingScaleRequest = {
@@ -212,4 +214,81 @@ export function scaleNutritionItemOnce(item: ParsedFoodItem, request: ServingSca
       },
     },
   } satisfies ParsedFoodItem;
+}
+
+const records = new Map(catalog.foods.filter(food => food.active).map(food => [food.id, food]));
+
+// Some projections carry only the nutrient panel for one named serving.
+export function matchesDefaultPanel(item: Partial<ParsedFoodItem>) {
+  if (item.quantity != null || item.unit != null || item.catalog_food_id || item.nutrition_basis) return false;
+  const rows = catalog.foods.filter(row => row.active && row.canonicalName === item.food_name);
+  return rows.length === 1 && rows[0].calories === item.calories
+    && (['protein', 'carbs', 'fat'] as const).every(key => Math.abs(rows[0][key] - Number(item[key])) <= 1);
+}
+
+export function matchesReferencePortion(item: Partial<ParsedFoodItem>) {
+  if (!item.unit || !item.quantity || item.catalog_food_id || item.nutrition_basis) return false;
+  const reference = portions.find(row => row.name === item.food_name);
+  const grams = (reference?.grams as Record<string, number> | undefined)?.[item.unit];
+  if (!reference || !grams) return false;
+  const factor = grams * item.quantity / 100;
+  return (['calories', 'protein', 'carbs', 'fat'] as const).every(key => {
+    const expected = reference.per100g[key] * factor;
+    return Math.abs(expected - Number(item[key])) <= Math.max(1, expected * 0.10);
+  });
+}
+
+export function sourcePortion(item: Partial<ParsedFoodItem>) {
+  const food = records.get(item.catalog_food_id ?? '');
+  const basis = item.nutrition_basis;
+  if (!item.quantity || !item.unit || (!food && !basis)) return null;
+  const grams = food ? Number(food.servingGrams) : basis?.provider_weight_grams;
+  const unit = normalizeServingUnit(item.unit);
+  const weight = food && grams && (unit === 'g' || unit === 'oz');
+  const scale = computeServingScaleFactor({
+    requestedQuantity: item.quantity,
+    requestedUnit: item.unit,
+    providerServingQuantity: weight ? grams : food?.servingQuantity ?? basis!.provider_quantity,
+    providerServingUnit: weight ? 'g' : food?.servingUnit ?? basis!.provider_unit,
+    providerServingWeightGrams: grams,
+  });
+  if (!scale) return null;
+  const base = food ?? basis!.base_nutrition;
+  const factor = scale.scaleFactor;
+  return { food, base, factor, grams: grams ? grams * factor : null };
+}
+
+export function consistentPortion(item: Partial<ParsedFoodItem>) {
+  const source = sourcePortion(item);
+  if (!source) return false;
+  const { base, factor, grams } = source;
+  return (['calories', 'protein', 'carbs', 'fat'] as const).every(key =>
+    Math.abs(Number(item[key]) - base[key] * factor) <= (key === 'calories' ? 1 : 0.55))
+    && (!grams || item.normalizedGrams == null || Math.abs(grams - item.normalizedGrams) <= 1);
+}
+
+/** A relative edit always scales the logged portion, including its recorded basis. */
+export function scalePortion<T extends ParsedFoodItem>(item: T, factor: number): T {
+  if (!Number.isFinite(factor) || factor <= 0) throw new RangeError('Invalid serving multiplier');
+  const scaled = (n: number) => Math.round(n * factor * 100) / 100;
+  const basis = item.nutrition_basis;
+  const next = {
+    ...item,
+    quantity: scaled(item.quantity),
+    calories: scaled(item.calories),
+    protein: scaled(item.protein),
+    carbs: scaled(item.carbs),
+    fat: scaled(item.fat),
+    fiber: scaled(item.fiber ?? 0),
+    sugar: scaled(item.sugar ?? 0),
+    sodium: scaled(item.sodium ?? 0),
+    userQuantity: item.userQuantity == null ? item.userQuantity : scaled(item.userQuantity),
+    normalizedGrams: item.normalizedGrams == null ? item.normalizedGrams : scaled(item.normalizedGrams),
+    normalizedOunces: item.normalizedOunces == null ? item.normalizedOunces : scaled(item.normalizedOunces),
+    nutrition_basis: basis ? { ...basis, scale_factor: basis.scale_factor * factor } : basis,
+  };
+  if (next.confidence_label === 'Verified' && !consistentPortion(next)) {
+    return { ...next, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false };
+  }
+  return next;
 }

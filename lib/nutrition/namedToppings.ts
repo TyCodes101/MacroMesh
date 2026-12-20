@@ -89,3 +89,7 @@ export function standardizeNamedToppingPortions(message: string, items: MealAssi
   });
   return changed ? result : items;
 }
+
+export function namedTopping(name: string) {
+  return toppings.find(topping => new RegExp('^(?:' + topping.word.source + ')$').test(name));
+}

@@ -1,3 +1,4 @@
+import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
@@ -19,10 +20,10 @@ const requestSchema = z.object({
 
 export async function GET() {
   try {
-    return NextResponse.json(await getReusableMealLibrary());
+    return NextResponse.json(finalizeStoredFoods(await getReusableMealLibrary()));
   } catch (error) {
     logWriteFailure('favorite.route.get', error);
-    return NextResponse.json({ favoriteMeals: [], recentMeals: [] });
+    return NextResponse.json(finalizeStoredFoods({ favoriteMeals: [], recentMeals: [] }));
   }
 }
 
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     const payload = requestSchema.parse(body);
     const favoriteMeal = buildReusableMealSummaryFromRecord(await createFavoriteMealTemplate(payload));
 
-    return NextResponse.json({ favoriteMeal });
+    return NextResponse.json(finalizeStoredFoods({ favoriteMeal }));
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
