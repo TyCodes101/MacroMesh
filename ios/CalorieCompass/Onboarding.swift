@@ -278,6 +278,8 @@ struct FirstRunSetup: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var keyboardField: GoalSetupField?
+    /// Same flag the launch age check writes. An under-13 age typed in setup withdraws it.
+    @AppStorage(MacroMeshApp.ageEligibilityKey) private var ageEligible = false
 
     init(profile: ProfileData, save: @escaping (GoalSetupResult, @escaping (Result<ProfileData, Error>) -> Void) -> Void,
          onComplete: @escaping (GoalSetupResult, Bool) -> Void, onSkip: @escaping (OnboardingStep) -> Void) {
@@ -356,6 +358,10 @@ struct FirstRunSetup: View {
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
+        // Check the finished entry, not each keystroke: typing 15 passes through 1.
+        .onChange(of: keyboardField) { previous, _ in
+            if previous == .age { withdrawEligibilityIfUnderage() }
+        }
     }
 
     private var setupFooter: some View {
@@ -448,7 +454,15 @@ struct FirstRunSetup: View {
         }
     }
 
+    /// An under-13 age sends the person back to the age check instead of letting
+    /// them clear the field and tap "Set up later".
+    private func withdrawEligibilityIfUnderage() {
+        guard draft.isUnderage else { return }
+        ageEligible = false
+    }
+
     private func goBack() {
+        withdrawEligibilityIfUnderage()
         keyboardField = nil
         saveError = nil
         switch step {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyCandidates, buildCandidates, checkRow, diffRows, genericNameRisk, parseNutritionTable, robotsAllows, sourceMayBeFetched } from '@/scripts/restaurant-ingest/core.mjs';
 
-const UA = 'MacroMeshNutritionBot/1.0 (+https://calorie-compass-chi.vercel.app/support)';
+const UA = 'MacroMeshNutritionBot/1.0 (+https://macromesh-app.vercel.app/support)';
 
 describe('robots.txt', () => {
   it('allows when there are no rules', () => {

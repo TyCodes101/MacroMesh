@@ -12,14 +12,14 @@ describe('robots.txt and sitemap', () => {
     for (const path of ['/privacy', '/terms', '/support']) {
       expect((rule.disallow as string[]).some((blocked) => path.startsWith(blocked))).toBe(false);
     }
-    expect(sitemapUrl).toBe('https://calorie-compass-chi.vercel.app/sitemap.xml');
+    expect(sitemapUrl).toBe('https://macromesh-app.vercel.app/sitemap.xml');
   });
 
   it('lists only the public pages, with absolute URLs', () => {
     expect(sitemap().map((entry) => entry.url)).toEqual([
-      'https://calorie-compass-chi.vercel.app/privacy',
-      'https://calorie-compass-chi.vercel.app/terms',
-      'https://calorie-compass-chi.vercel.app/support',
+      'https://macromesh-app.vercel.app/privacy',
+      'https://macromesh-app.vercel.app/terms',
+      'https://macromesh-app.vercel.app/support',
     ]);
   });
 });

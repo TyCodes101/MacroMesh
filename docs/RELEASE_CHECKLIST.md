@@ -9,7 +9,7 @@ Codemagic/TestFlight uploads the native iOS app only. **A Codemagic/TestFlight u
 The current iOS TestFlight app calls the production backend URL:
 
 ```text
-https://calorie-compass-chi.vercel.app
+https://macromesh-app.vercel.app
 ```
 
 Before calling any TestFlight build ready, confirm the Vercel production backend is deployed from the same commit as the iOS build, or from a newer commit that contains the required backend fixes.
@@ -52,4 +52,4 @@ After Vercel production is promoted, test the TestFlight app against production 
 - `Quest BBQ protein chips`
 - Save meal → confirm it appears in Today and History.
 
-Do not mark the TestFlight build ready until these pass against `https://calorie-compass-chi.vercel.app`.
+Do not mark the TestFlight build ready until these pass against `https://macromesh-app.vercel.app`.

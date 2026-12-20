@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const DEFAULT_PRODUCTION_URL = 'https://calorie-compass-chi.vercel.app';
+const DEFAULT_PRODUCTION_URL = 'https://macromesh-app.vercel.app';
 
 function parseArgs(argv) {
   const args = new Map();
@@ -74,6 +74,9 @@ console.log(`Backend provider: ${payload?.provider ?? 'unknown'}`);
 console.log(`Backend branch/ref: ${payload?.git?.branch ?? 'unknown'}`);
 console.log(`Backend commit: ${actualCommit ?? 'unknown'}`);
 console.log(`Deployment URL: ${payload?.deployment?.url ?? 'unknown'}`);
+if (payload?.launchChecks?.appleTokenRevocation === false) {
+  console.warn('Launch check: Sign in with Apple token revocation is not configured (APPLE_* env vars), so account deletion cannot revoke Apple tokens.');
+}
 
 if (expectedCommit && !commitMatches(actualCommit, expectedCommit)) {
   console.error(`Production backend commit mismatch. Expected ${expectedCommit}, got ${actualCommit ?? 'unknown'}.`);

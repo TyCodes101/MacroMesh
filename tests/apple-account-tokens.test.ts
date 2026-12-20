@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { revokeAppleRefreshToken } from '@/lib/auth/apple-account-tokens';
+import { appleTokenRevocationConfigured, revokeAppleRefreshToken } from '@/lib/auth/apple-account-tokens';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -36,4 +36,11 @@ it('skips revocation when Apple credentials are missing', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   await expect(revokeAppleRefreshToken('mock-refresh-token')).resolves.toBeUndefined();
   expect(request).not.toHaveBeenCalled();
+});
+
+it('reports whether token revocation is configured', () => {
+  for (const name of ['APPLE_TEAM_ID', 'APPLE_SIGNIN_KEY_ID', 'APPLE_SIGNIN_CLIENT_ID', 'APPLE_SIGNIN_PRIVATE_KEY']) vi.stubEnv(name, 'set');
+  expect(appleTokenRevocationConfigured()).toBe(true);
+  vi.stubEnv('APPLE_SIGNIN_PRIVATE_KEY', ' ');
+  expect(appleTokenRevocationConfigured()).toBe(false);
 });
