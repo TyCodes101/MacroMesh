@@ -67,7 +67,9 @@ describe('food search route diagnostics', () => {
   it('charges the AI budget only when search actually calls the resolver', async () => {
     const guard = vi.mocked(guardRoute);
     guard.mockClear();
-    await GET(new Request('http://localhost/api/food-search?q=Kit'));
+    await GET(new Request('http://localhost/api/food-search?q=Kit', {
+      headers: { 'x-macromesh-ai-consent': 'granted' },
+    }));
     expect(guard.mock.calls.filter(([, policy]) => policy === 'ai')).toHaveLength(0);
 
     const options = mocks.searchFoodIntelligence.mock.calls.at(-1)?.[1] as { search: { ai: { resolveQuery: (input: { rawQuery: string }) => Promise<unknown> } } };

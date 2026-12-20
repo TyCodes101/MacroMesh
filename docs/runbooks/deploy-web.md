@@ -27,3 +27,8 @@ Promote the previous READY production deployment in Vercel (instant rollback). A
 - **Hard daily cap.** `OPENAI_DAILY_SPEND_CAP_USD` (default 60, at most 2,000) is the estimated spend per UTC day. Once it is crossed, AI chat and menu scan return the usual "busy" 429 until midnight UTC, and one `openai.daily_spend_cap_reached` error is logged. Calls already in flight still finish, so the real total can run slightly over.
 - **Alert.** `OPENAI_DAILY_SPEND_ALERT_USD` (default 20) only logs an alert. `AI_DAILY_REQUEST_BUDGET` (default 10,000) caps request units per day.
 - Spend is estimated from token counts and the price table in `lib/observability/openai-usage.ts`. Keep a monthly budget limit in the OpenAI dashboard as the last line of defence.
+
+## Support contact and guest cleanup
+
+- Set `MACROMESH_SUPPORT_EMAIL` to the approved support mailbox in Vercel and as an iOS build setting. The app keeps the existing contact until this is populated. Update the App Store support contact separately.
+- `node scripts/prune-empty-guests.mjs` reports a count only. The filter requires at least 90 days of inactivity and preserves profiles with meal history, drafts, weigh-ins, saved meals, connected sign-in or recent native sessions. `--apply` is restricted to disposable local PostgreSQL. There is no scheduled production job or change to production retention.

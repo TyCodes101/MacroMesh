@@ -132,6 +132,21 @@ final class FoodIntelligenceUITests: XCTestCase {
 
 final class OnboardingUITests: XCTestCase {
     @MainActor
+    func testAgeEligibilityBlocksUnderageBeforeSetup() {
+        let app = freshApp(requireAgeEligibility: true).app
+        let decline = app.buttons["No, I’m under 13"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 5))
+        decline.tap()
+        XCTAssertTrue(app.staticTexts["You must be at least 13 to use MacroMesh. You can close the app now."].exists)
+        XCTAssertFalse(app.buttons["Set up later"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Log"].exists)
+        attach(app, "Age eligibility blocked")
+        app.buttons["Back"].tap()
+        app.buttons["Yes, I’m 13 or older"].tap()
+        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testSetupThenFirstMealUpdatesToday() async throws {
         let fixture = freshApp(shareUsageStats: true)
         let app = fixture.app
@@ -207,10 +222,11 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    private func freshApp(large: Bool = false, shareUsageStats: Bool = false) -> (app: XCUIApplication, baseURL: String) {
+    private func freshApp(large: Bool = false, shareUsageStats: Bool = false, requireAgeEligibility: Bool = false) -> (app: XCUIApplication, baseURL: String) {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--macromesh-onboarding-testing", "-AppleLocale", "en_US"]
+        if requireAgeEligibility { app.launchArguments.append("--test-age-eligibility") }
         if shareUsageStats { app.launchArguments.append("--test-usage-opt-in") }
         if large {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]

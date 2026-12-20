@@ -342,7 +342,9 @@ struct FirstRunSetup: View {
                     ToolbarItem(placement: .topBarLeading) { Button("Back", action: goBack).disabled(saving) }
                 }
                 if keyboardField != nil {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Set up later") { onSkip(step) } }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if !draft.isUnderage { Button("Set up later") { onSkip(step) } }
+                    }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -380,9 +382,11 @@ struct FirstRunSetup: View {
                 .frame(minHeight: 44)
                 .disabled(saving)
             }
-            Button("Set up later") { onSkip(step) }
-                .frame(minHeight: 44)
-                .disabled(saving)
+            if !draft.isUnderage {
+                Button("Set up later") { onSkip(step) }
+                    .frame(minHeight: 44)
+                    .disabled(saving)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)

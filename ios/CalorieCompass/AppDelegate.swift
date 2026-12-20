@@ -80,8 +80,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         PreparedAccountExport.removeAll()
-        AppErrorReporter.shared.start()
-        CrashReporting.configure(consent: UserDefaults.standard.bool(forKey: AppErrorReporter.preferenceKey))
+        if UserDefaults.standard.bool(forKey: MacroMeshApp.ageEligibilityKey) {
+            AppErrorReporter.shared.start()
+            CrashReporting.configure(consent: UserDefaults.standard.bool(forKey: AppErrorReporter.preferenceKey))
+        }
         UNUserNotificationCenter.current().delegate = self
         return true
     }

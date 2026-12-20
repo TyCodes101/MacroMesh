@@ -48,7 +48,7 @@ export function subscribeAiConsent(onChange: () => void) {
   };
 }
 
-/** The header the AI routes read; they refuse when it says denied. */
+/** Only a recorded grant enables external AI processing on the server. */
 export function aiConsentHeader(consent: AiConsent): Record<string, string> {
   return consent === 'undecided' ? {} : { 'x-macromesh-ai-consent': consent };
 }

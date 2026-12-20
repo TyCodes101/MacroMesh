@@ -1,8 +1,14 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getCalorieApiConfiguration, getFatSecretConfiguration } from '@/lib/nutrition/providers/providerConfig';
 
 type RuntimeEnv = Record<string, string | undefined>;
 
 const DEFAULT_MEAL_MODEL = 'gpt-4.1-mini';
+const structuredOnly = new AsyncLocalStorage<true>();
+
+export function withoutExternalAI<T>(run: () => T): T {
+  return structuredOnly.run(true, run);
+}
 
 function readNonEmpty(env: RuntimeEnv, key: string) {
   const value = env[key]?.trim();
@@ -23,7 +29,7 @@ export function isAiDisabled(env: RuntimeEnv = process.env) {
 }
 
 export function getServerOpenAIApiKey(env: RuntimeEnv = process.env) {
-  return isAiDisabled(env) ? null : readNonEmpty(env, 'OPENAI_API_KEY');
+  return structuredOnly.getStore() || isAiDisabled(env) ? null : readNonEmpty(env, 'OPENAI_API_KEY');
 }
 
 export function getOpenAIMealModel(env: RuntimeEnv = process.env) {

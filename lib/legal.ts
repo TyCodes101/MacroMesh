@@ -1,7 +1,7 @@
 /**
  * Public policy details shared by the web pages linked from iOS.
  */
-export const SUPPORT_EMAIL = 'tylercoxoh@gmail.com';
+export const SUPPORT_EMAIL = process.env.MACROMESH_SUPPORT_EMAIL?.trim() || 'tylercoxoh@gmail.com';
 export const PRIVACY_POLICY_PATH = '/privacy';
 export const SUPPORT_PATH = '/support';
 export const TERMS_PATH = '/terms';
