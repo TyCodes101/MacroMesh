@@ -1,3 +1,6 @@
+import { sumNutrition } from '@/lib/nutrition';
+import { computeServingScaleFactor } from '@/lib/nutrition/scaling';
+import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { NormalizedFoodQuery, NutritionLookupInput } from '@/lib/nutrition/types';
@@ -6,6 +9,7 @@ import { normalizeNutritionVerificationLabel } from '@/lib/nutrition/verificatio
 export type NutritionIntent = {
   brandIntent: string | null;
   restaurantIntent: string | null;
+  rawText?: string;
   searchText: string;
   quantity: number;
   servingUnit: string | null;
@@ -89,6 +93,22 @@ function tokens(text: string | null | undefined) {
     .filter((token) => token.length > 1);
 }
 
+const identityStopWords = new Set(['and', 'with', 'without', 'the', 'of', 'in', 'plain', 'fresh', 'raw', 'cooked', 'roasted', 'grilled', 'baked', 'fried', 'steamed', 'boiled', 'frozen', 'dry', 'dried', 'whole', 'low', 'fat', 'nonfat', 'organic', 'small', 'medium', 'large', 'regular', 'original', 'serving', 'gram', 'cup', 'ounce', 'slice', 'piece', 'bowl']);
+// Token overlap is only a negative screen, not proof of food identity.
+function identityTokenForms(token: string): string[] {
+  const forms = [token];
+  if (token.length > 4 && /ies$/.test(token)) forms.push(token.slice(0, -3) + 'y');
+  if (token.length > 4 && /(?:ches|shes|xes|zes|oes)$/.test(token)) forms.push(token.slice(0, -2));
+  if (token.length > 3 && /s$/.test(token) && !/(?:ss|us|is)$/.test(token)) forms.push(token.slice(0, -1));
+  return forms;
+}
+
+
+function hasGenericIdentityOverlap(items: ParsedFoodItem[], intent: NutritionIntent) {
+  const queryTokens = tokens(intent.searchText).filter((token) => !identityStopWords.has(token));
+  const nameTokens = new Set(items.flatMap((item) => tokens(normalizeFoodQuery(item.food_name).searchText)).filter((token) => !identityStopWords.has(token)).flatMap(identityTokenForms));
+  return queryTokens.length === 0 || nameTokens.size === 0 || queryTokens.every((token) => identityTokenForms(token).some((form) => nameTokens.has(form)));
+}
 function itemHaystack(item: ParsedFoodItem) {
   return normalizeComparableText([
     item.food_name,
@@ -173,6 +193,7 @@ export function buildNutritionIntent(input: NutritionLookupInput, normalizedQuer
   return {
     brandIntent,
     restaurantIntent,
+    rawText: input.text,
     searchText: normalizedQuery.searchText,
     quantity: normalizedQuery.quantity,
     servingUnit: normalizedQuery.quantityUnit ?? normalizedQuery.unitHint,
@@ -297,6 +318,8 @@ function validateItem(item: ParsedFoodItem, intent: NutritionIntent) {
   const reasons: string[] = [];
 
   if (!servingLooksPossible(item)) reasons.push('missing_serving');
+  if (item.nutrition_basis && !(['calories', 'protein', 'carbs', 'fat'] as const).every((key) => Math.abs(item[key] - item.nutrition_basis!.base_nutrition[key] * item.nutrition_basis!.scale_factor) <= (key === 'calories' ? 1 : 0.55))) reasons.push('basis_nutrient_mismatch');
+  if (item.nutrition_basis) { const basis = item.nutrition_basis; const scale = computeServingScaleFactor({ requestedQuantity: item.quantity, requestedUnit: item.unit, providerServingQuantity: basis.provider_quantity, providerServingUnit: basis.provider_unit, providerServingWeightGrams: basis.provider_weight_grams ?? null }); if (scale && Math.abs(scale.scaleFactor - basis.scale_factor) > Math.max(1e-9, scale.scaleFactor * 0.01)) reasons.push('basis_scale_mismatch'); }
   if (!caloriesAlignWithMacros(item)) reasons.push('macro_calorie_mismatch');
   if (!itemMatchesBrandOrRestaurant(item, intent)) reasons.push('brand_or_restaurant_mismatch');
   if (!itemMatchesDietSodaIntent(item, intent)) reasons.push('diet_soda_mismatch');
@@ -337,6 +360,17 @@ function validateCandidate(candidate: CandidateResult, intent: NutritionIntent):
   }
 
   const reasons = candidate.response.items.flatMap((item) => validateItem(item, intent));
+  const summed = sumNutrition(candidate.response.items);
+  if ((['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'] as const).some((key) => Math.abs(candidate.response.totals[key] - summed[key]) > (key === 'calories' || key === 'sodium' ? 0.51 : 0.06) + candidate.response.items.length * 0.005)) reasons.push('meal_total_mismatch');
+  if (!intent.brandIntent && !intent.restaurantIntent && !hasGenericIdentityOverlap(candidate.response.items, intent)) reasons.push('food_identity_mismatch');
+  // Multi-item portions are not bound to individual names here; fail closed on explicit amounts.
+  if (!intent.brandIntent && !intent.restaurantIntent && candidate.response.items.length > 1 && /\b(?:\d+(?:[.,/]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred|dozen|couple|cups?|tablespoons?|teaspoons?|tbsp|tsp|grams?|kilograms?|ounces?|pounds?|slices?|pieces?|servings?|bowls?|packages?|containers?|bottles?|cans?\s+of|handfuls?)\b/i.test(intent.rawText ?? '')) reasons.push('multi_item_quantity_unverified');
+  // Separately quantified components cannot be verified as one portion.
+  const amountMentions = (intent.rawText ?? '').match(/(?<![\w./])(?:\d+(?:\.\d+)?(?:\s+\d+\/\d+|\/\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter)\s+(?=[a-z])/gi) ?? [];
+  if (!intent.brandIntent && !intent.restaurantIntent && candidate.response.items.length === 1 && amountMentions.length > 1) reasons.push('multi_item_quantity_unverified');
+  // A bare count needs the same count and a food-specific unit, not an unspecified serving.
+  if (!intent.brandIntent && !intent.restaurantIntent && candidate.response.items.length === 1 && !intent.servingUnit && intent.quantity > 1 && /\b(?:\d+(?:\.\d+)?|two|three|four|five|six)\s+/i.test(intent.rawText ?? '') && (candidate.response.items[0].quantity !== intent.quantity || !tokens(candidate.response.items[0].unit).some((unit) => tokens(intent.searchText).filter((name) => !identityStopWords.has(name)).slice(-1).some((name) => identityTokenForms(name).some((form) => identityTokenForms(unit).includes(form))))) )reasons.push('count_quantity_unverified');
+
   return {
     valid: reasons.length === 0,
     score: validationScore(candidate.response, intent, candidate.providerId),
@@ -442,7 +476,7 @@ export function resolveBestNutritionCandidate(intent: NutritionIntent, candidate
   const sawInvalidCandidate = validations.some((entry) => entry.validation.reasons.length > 0);
   if (sawInvalidCandidate || intent.brandIntent || intent.restaurantIntent || intent.ambiguousTerm) {
     const reasons = validations.flatMap((entry) => entry.validation.reasons);
-    const fallback = reasons.some((reason) => reason.includes('macro') || reason.includes('protein'))
+    const fallback = reasons.includes('multi_item_quantity_unverified') ? 'I could not verify the amount for each food. Can you log each item separately with its amount?' : reasons.includes('count_quantity_unverified') ? 'I could not verify the count in that match. What amount and serving should I use?' : reasons.includes('meal_total_mismatch') ? 'The nutrition total did not match the items. Can you confirm the foods and portions?' : reasons.includes('food_identity_mismatch') ? 'I could not validate a match for that food. Can you give another name or a nutrition label?' : reasons.some((reason) => reason.includes('macro') || reason.includes('protein'))
       ? 'I found possible nutrition data, but the serving or macros do not look right. Which exact item and serving should I use?'
       : undefined;
 
