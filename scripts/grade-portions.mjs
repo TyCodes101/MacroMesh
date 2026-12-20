@@ -23,6 +23,9 @@ export function gradeConversation(row) {
           // A menu sold by the item has a count, not a published gram weight.
           if (i.unit !== expected.unit || i.qty !== expected.quantity) errors.push('count');
           if (i.source !== 'OFFICIAL_RESTAURANT' || i.label !== 'Verified') errors.push('menuSource');
+        } else if (expected.source.startsWith('snack_') && expected.measure && expected.q != null) {
+          if (i.unit !== expected.measure || i.qty !== expected.q) errors.push('count');
+          if (i.grams != null && !(Math.abs(i.grams - expected.grams) <= 0.51)) errors.push('weight');
         } else if (!(Math.abs(grams - expected.grams) <= 0.51) ||
             (i.grams != null && Math.abs(i.grams - expected.grams) > 0.51)) errors.push('weight');
         if (!(Math.abs(i.kcal - expected.calories) <= Math.max(2, expected.calories * 0.025))) errors.push('calories');

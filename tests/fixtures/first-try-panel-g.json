@@ -1,0 +1,4418 @@
+[
+  {
+    "id": "G1",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "for the diary put a tin of light tuna lol",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G2",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my coworker brought me a hotdog at the table 🙂",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "on a bun",
+          "without a bun"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G3",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my notebook reads a can of tuna after our walk",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G4",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the tray held a bag of Warheads before the bus came lol",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "grams",
+          "pieces"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G5",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the only bit i ate was tinned tuna during my shift",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G6",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "during the match i had a hot dog between errands",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "on a bun",
+          "without a bun"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G7",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i picked up at the station 5.375 oz of blueberries and nothing else lol",
+        "items": [
+          {
+            "source": "171711",
+            "basis": "Blueberries",
+            "grams": 152.378686796875,
+            "q": 5.375,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/171711/nutrients",
+            "calories": 86.85585147421874,
+            "protein": 1.127602282296875,
+            "carbs": 22.07967171686719,
+            "fat": 0.5028496664296875
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G8",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the part i finished was 93g oatmeal cooked in water on the way back",
+        "items": [
+          {
+            "source": "173905",
+            "basis": "Oatmeal cooked in water",
+            "grams": 93,
+            "q": 93,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173905/nutrients",
+            "calories": 66.03,
+            "protein": 2.3622,
+            "carbs": 11.16,
+            "fat": 1.4136000000000002
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G9",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i came back and ate 59g baked butternut squash while on break 🙂",
+        "items": [
+          {
+            "source": "169296",
+            "basis": "Baked butternut squash",
+            "grams": 59,
+            "q": 59,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169296/nutrients",
+            "calories": 23.6,
+            "protein": 0.531,
+            "carbs": 6.1891,
+            "fat": 0.053099999999999994
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G10",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "while waiting on my ride i had 263g raw red tomatoes from my plate lol",
+        "items": [
+          {
+            "source": "170457",
+            "basis": "Raw red tomatoes",
+            "grams": 263,
+            "q": 263,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+            "calories": 47.34,
+            "protein": 2.3144,
+            "carbs": 10.2307,
+            "fat": 0.526
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G11",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the scale read 4.625 oz of raw red tomatoes right before the meeting",
+        "items": [
+          {
+            "source": "170457",
+            "basis": "Raw red tomatoes",
+            "grams": 131.11654445312502,
+            "q": 4.625,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+            "calories": 23.600978001562503,
+            "protein": 1.1538255911875002,
+            "carbs": 5.100433579226563,
+            "fat": 0.2622330889062501
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G12",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my friend gave me 34g blueberries",
+        "items": [
+          {
+            "source": "171711",
+            "basis": "Blueberries",
+            "grams": 34,
+            "q": 34,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171711/nutrients",
+            "calories": 19.38,
+            "protein": 0.2516,
+            "carbs": 4.9266000000000005,
+            "fat": 0.11220000000000001
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G13",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "at the picnic i took 225g smooth peanut butter at the table lol",
+        "items": [
+          {
+            "source": "174266",
+            "basis": "Smooth peanut butter",
+            "grams": 225,
+            "q": 225,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/174266/nutrients",
+            "calories": 1345.5,
+            "protein": 49.9725,
+            "carbs": 50.1975,
+            "fat": 115.56
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G14",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "heres my entry for noon 8.5 oz of cooked wild rice after our walk",
+        "items": [
+          {
+            "source": "168897",
+            "basis": "Cooked wild rice",
+            "grams": 240.97094656250002,
+            "q": 8.5,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/168897/nutrients",
+            "calories": 243.380656028125,
+            "protein": 9.61474076784375,
+            "carbs": 51.4231999964375,
+            "fat": 0.8193012183125
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G15",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "for the tally include 86g smooth peanut butter before the bus came",
+        "items": [
+          {
+            "source": "174266",
+            "basis": "Smooth peanut butter",
+            "grams": 86,
+            "q": 86,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/174266/nutrients",
+            "calories": 514.28,
+            "protein": 19.1006,
+            "carbs": 19.1866,
+            "fat": 44.1696
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G16",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i got through 248g cooked rice noodles during my shift lol",
+        "items": [
+          {
+            "source": "168914",
+            "basis": "Cooked rice noodles",
+            "grams": 248,
+            "q": 248,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168914/nutrients",
+            "calories": 267.84,
+            "protein": 4.4392000000000005,
+            "carbs": 59.5448,
+            "fat": 0.496
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G17",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i can confirm i ate 41g cooked brown rice between errands",
+        "items": [
+          {
+            "source": "169704",
+            "basis": "Cooked brown rice",
+            "grams": 41,
+            "q": 41,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169704/nutrients",
+            "calories": 50.43,
+            "protein": 1.1234,
+            "carbs": 10.4878,
+            "fat": 0.39769999999999994
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G18",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my portion off the tray was 109g cooked black beans and nothing else",
+        "items": [
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 109,
+            "q": 109,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 143.88,
+            "protein": 9.657399999999999,
+            "carbs": 25.843899999999998,
+            "fat": 0.5886
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G19",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the food from the cooler was 4.75 oz of smoked salmon on the way back lol",
+        "items": [
+          {
+            "source": "173687",
+            "basis": "Smoked salmon",
+            "grams": 134.66023484375,
+            "q": 4.75,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173687/nutrients",
+            "calories": 157.5524747671875,
+            "protein": 24.6158909294375,
+            "carbs": 0,
+            "fat": 5.81732214525
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G20",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my intake at the break was 106g pitted sweet cherries while on break",
+        "items": [
+          {
+            "source": "171719",
+            "basis": "Pitted sweet cherries",
+            "grams": 106,
+            "q": 106,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171719/nutrients",
+            "calories": 66.78,
+            "protein": 1.1236,
+            "carbs": 16.9706,
+            "fat": 0.21200000000000002
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G21",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i grabbed from the canteen 6.5 oz of cooked tempeh from my plate",
+        "items": [
+          {
+            "source": "172467",
+            "basis": "Cooked tempeh",
+            "grams": 184.2719003125,
+            "q": 6.5,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/172467/nutrients",
+            "calories": 359.33020560937507,
+            "protein": 36.68853535221875,
+            "carbs": 14.041518803812501,
+            "fat": 20.9701422555625
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G22",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i kept this on my plate 4 oz of cooked black beans right before the meeting lol",
+        "items": [
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 113.3980925,
+            "q": 4,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 149.6854821,
+            "protein": 10.0470709955,
+            "carbs": 26.88668773175,
+            "fat": 0.6123496995000001
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G23",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "these were my leftovers 4.5 cups of plain nonfat greek yogurt 🙂",
+        "items": [
+          {
+            "source": "170894",
+            "basis": "Plain nonfat Greek yogurt",
+            "grams": 1021.5,
+            "q": 4.5,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/170894/nutrients",
+            "calories": 602.685,
+            "protein": 104.09084999999999,
+            "carbs": 36.774,
+            "fat": 3.98385
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G24",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the trolley had 29g cooked broccoli at the table",
+        "items": [
+          {
+            "source": "169967",
+            "basis": "Cooked broccoli",
+            "grams": 29,
+            "q": 29,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+            "calories": 10.15,
+            "protein": 0.6901999999999999,
+            "carbs": 2.0822,
+            "fat": 0.11889999999999999
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G25",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my lunchbox had 42g cooked tempeh after our walk lol",
+        "items": [
+          {
+            "source": "172467",
+            "basis": "Cooked tempeh",
+            "grams": 42,
+            "q": 42,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/172467/nutrients",
+            "calories": 81.9,
+            "protein": 8.3622,
+            "carbs": 3.2004,
+            "fat": 4.7796
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G26",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "putting in what i forgot 5.25 cups of cooked chickpeas before the bus came",
+        "items": [
+          {
+            "source": "173757",
+            "basis": "Cooked chickpeas",
+            "grams": 861,
+            "q": 5.25,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/173757/nutrients",
+            "calories": 1412.04,
+            "protein": 76.2846,
+            "carbs": 236.08620000000002,
+            "fat": 22.299899999999997
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G27",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my notes from home say 2.375 cups of cooked broccoli during my shift",
+        "items": [
+          {
+            "source": "169967",
+            "basis": "Cooked broccoli",
+            "grams": 370.5,
+            "q": 2.375,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+            "calories": 129.675,
+            "protein": 8.8179,
+            "carbs": 26.6019,
+            "fat": 1.51905
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G28",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my intake just before work was 184g cooked black beans between errands lol",
+        "items": [
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 184,
+            "q": 184,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 242.88,
+            "protein": 16.3024,
+            "carbs": 43.626400000000004,
+            "fat": 0.9936000000000001
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G29",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "for the diary put 108g cooked brown rice on the way back",
+        "items": [
+          {
+            "source": "169704",
+            "basis": "Cooked brown rice",
+            "grams": 108,
+            "q": 108,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169704/nutrients",
+            "calories": 132.84,
+            "protein": 2.9592,
+            "carbs": 27.6264,
+            "fat": 1.0475999999999999
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G30",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my coworker brought me 195g cooked black beans while on break 🙂",
+        "items": [
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 195,
+            "q": 195,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 257.4,
+            "protein": 17.276999999999997,
+            "carbs": 46.2345,
+            "fat": 1.0530000000000002
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G31",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "my notebook reads 1.375 oz of cooked black beans from my plate lol",
+        "items": [
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 38.980594296875005,
+            "q": 1.375,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 51.45438447187501,
+            "protein": 3.453680654703125,
+            "carbs": 9.242298907789063,
+            "fat": 0.21049520920312503
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G32",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the tray held 5.875 oz of blueberries right before the meeting",
+        "items": [
+          {
+            "source": "171711",
+            "basis": "Blueberries",
+            "grams": 166.553448359375,
+            "q": 5.875,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/171711/nutrients",
+            "calories": 94.93546556484377,
+            "protein": 1.232495517859375,
+            "carbs": 24.133594667273442,
+            "fat": 0.5496263795859375
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G33",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the only bit i ate was 55g raw red tomatoes",
+        "items": [
+          {
+            "source": "170457",
+            "basis": "Raw red tomatoes",
+            "grams": 55,
+            "q": 55,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+            "calories": 9.9,
+            "protein": 0.484,
+            "carbs": 2.1395,
+            "fat": 0.11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G34",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "during the match i had 1.625 oz of cooked broccoli at the table lol",
+        "items": [
+          {
+            "source": "169967",
+            "basis": "Cooked broccoli",
+            "grams": 46.067975078125,
+            "q": 1.625,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+            "calories": 16.123791277343752,
+            "protein": 1.096417806859375,
+            "carbs": 3.307680610609375,
+            "fat": 0.1888786978203125
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G35",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i picked up at the station 7.75 oz of cooked atlantic salmon after our walk",
+        "items": [
+          {
+            "source": "175168",
+            "basis": "Cooked Atlantic salmon",
+            "grams": 219.70880421875,
+            "q": 7.75,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/175168/nutrients",
+            "calories": 452.600136690625,
+            "protein": 48.555645732343756,
+            "carbs": 0,
+            "fat": 27.134037321015626
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G36",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "the part i finished was 1.875 oz of apple with skin before the bus came",
+        "items": [
+          {
+            "source": "171688",
+            "basis": "Apple with skin",
+            "grams": 53.155355859375,
+            "q": 1.875,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/171688/nutrients",
+            "calories": 27.640785046875,
+            "protein": 0.138203925234375,
+            "carbs": 7.340754644179688,
+            "fat": 0.09036410496093751
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G37",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "i came back and ate 86g whole milk during my shift lol",
+        "items": [
+          {
+            "source": "171265",
+            "basis": "Whole milk",
+            "grams": 86,
+            "q": 86,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171265/nutrients",
+            "calories": 52.46,
+            "protein": 2.7089999999999996,
+            "carbs": 4.128,
+            "fat": 2.795
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G38",
+    "group": "whole",
+    "turns": [
+      {
+        "text": "while waiting on my ride i had 287g navel orange between errands",
+        "items": [
+          {
+            "source": "169917",
+            "basis": "Navel orange",
+            "grams": 287,
+            "q": 287,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169917/nutrients",
+            "calories": 140.63,
+            "protein": 2.6117000000000004,
+            "carbs": 35.989799999999995,
+            "fat": 0.4305
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G39",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the scale read a hotdog and nothing else",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "on a bun",
+          "without a bun"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G40",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my friend gave me a can of tuna on the way back lol",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G41",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "at the picnic i took a bag of Warheads while on break",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "grams",
+          "pieces"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G42",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "heres my entry for noon tinned tuna from my plate",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G43",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "for the tally include a hot dog right before the meeting lol",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "on a bun",
+          "without a bun"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G44",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "i got through a tin of light tuna 🙂",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G45",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "i can confirm i ate 3 Little Debbie Nutty Buddy at the table",
+        "items": [
+          {
+            "source": "snack_little_debbie_nutty_buddy",
+            "basis": "Little Debbie Nutty Buddy",
+            "q": 3,
+            "measure": "cookie",
+            "ref": "label_snack_little_debbie_nutty_buddy",
+            "calories": 720,
+            "protein": 9,
+            "carbs": 75,
+            "fat": 42,
+            "grams": 132
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G46",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my portion off the tray was 8 Cheetos Crunchy after our walk lol",
+        "items": [
+          {
+            "source": "snack_cheetos_crunchy",
+            "basis": "Cheetos Crunchy",
+            "q": 8,
+            "measure": "piece",
+            "ref": "label_snack_cheetos_crunchy",
+            "calories": 60.95238095238095,
+            "protein": 0.7619047619047619,
+            "carbs": 5.714285714285714,
+            "fat": 3.8095238095238093,
+            "grams": 10.666666666666666
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G47",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the food from the cooler was 1 Milano Milk Chocolate before the bus came",
+        "items": [
+          {
+            "source": "snack_milano_milk_chocolate",
+            "basis": "Milano Milk Chocolate",
+            "q": 1,
+            "measure": "cookie",
+            "ref": "label_snack_milano_milk_chocolate",
+            "calories": 56.666666666666664,
+            "protein": 0.6666666666666666,
+            "carbs": 7.333333333333333,
+            "fat": 3,
+            "grams": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G48",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my intake at the break was 4 Quest Cookies and Cream Protein Bar during my shift",
+        "items": [
+          {
+            "source": "snack_quest_cookies_and_cream",
+            "basis": "Quest Cookies and Cream Protein Bar",
+            "q": 4,
+            "measure": "bar",
+            "ref": "label_snack_quest_cookies_and_cream",
+            "calories": 720,
+            "protein": 84,
+            "carbs": 88,
+            "fat": 28.08,
+            "grams": 240
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G49",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "i grabbed from the canteen 12 Haribo Goldbears between errands lol",
+        "items": [
+          {
+            "source": "snack_haribo_goldbears",
+            "basis": "Haribo Goldbears",
+            "q": 12,
+            "measure": "piece",
+            "ref": "label_snack_haribo_goldbears",
+            "calories": 92.21538461538464,
+            "protein": 1.8461538461538463,
+            "carbs": 21.23076923076923,
+            "fat": 0,
+            "grams": 27.692307692307693
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G50",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "i kept this on my plate 7 Nature Valley Oats and Honey and nothing else",
+        "items": [
+          {
+            "source": "snack_nature_valley_oats_and_honey",
+            "basis": "Nature Valley Oats and Honey",
+            "q": 7,
+            "measure": "bar",
+            "ref": "label_snack_nature_valley_oats_and_honey",
+            "calories": 665,
+            "protein": 10.5,
+            "carbs": 101.5,
+            "fat": 24.535,
+            "grams": 147
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G51",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "these were my leftovers 6 Milky Way Midnight on the way back 🙂",
+        "items": [
+          {
+            "source": "snack_milky_way_midnight",
+            "basis": "Milky Way Midnight",
+            "q": 6,
+            "measure": "bar",
+            "ref": "label_snack_milky_way_midnight",
+            "calories": 1320,
+            "protein": 6,
+            "carbs": 222,
+            "fat": 48,
+            "grams": 299.4
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G52",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the trolley had 4 Reese's Miniatures while on break lol",
+        "items": [
+          {
+            "source": "snack_reese_s_miniatures",
+            "basis": "Reese's Miniatures",
+            "q": 4,
+            "measure": "piece",
+            "ref": "label_snack_reese_s_miniatures",
+            "calories": 176,
+            "protein": 3.2,
+            "carbs": 20.8,
+            "fat": 10.4,
+            "grams": 35.2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G53",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my lunchbox had 2 Reese's Pieces from my plate",
+        "items": [
+          {
+            "source": "snack_reese_s_pieces",
+            "basis": "Reese's Pieces",
+            "q": 2,
+            "measure": "piece",
+            "ref": "label_snack_reese_s_pieces",
+            "calories": 7.8431372549019605,
+            "protein": 0.19607843137254902,
+            "carbs": 0.9803921568627451,
+            "fat": 0.35294117647058826,
+            "grams": 1.5686274509803921
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G54",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "putting in what i forgot 9 Milky Way Midnight right before the meeting",
+        "items": [
+          {
+            "source": "snack_milky_way_midnight",
+            "basis": "Milky Way Midnight",
+            "q": 9,
+            "measure": "bar",
+            "ref": "label_snack_milky_way_midnight",
+            "calories": 1980,
+            "protein": 9,
+            "carbs": 333,
+            "fat": 72,
+            "grams": 449.09999999999997
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G55",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my notes from home say 10 Mini Babybel Original lol",
+        "items": [
+          {
+            "source": "snack_babybel_original",
+            "basis": "Mini Babybel Original",
+            "q": 10,
+            "measure": "piece",
+            "ref": "label_snack_babybel_original",
+            "calories": 700,
+            "protein": 40,
+            "carbs": 0,
+            "fat": 50,
+            "grams": 200
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G56",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my intake just before work was 7 Goldfish Colors Cheddar at the table",
+        "items": [
+          {
+            "source": "snack_goldfish_colors",
+            "basis": "Goldfish Colors Cheddar",
+            "q": 7,
+            "measure": "piece",
+            "ref": "label_snack_goldfish_colors",
+            "calories": 17.818181818181817,
+            "protein": 0.38181818181818183,
+            "carbs": 2.5454545454545454,
+            "fat": 0.6363636363636364,
+            "grams": 3.8181818181818183
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G57",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "for the diary put 2 Milky Way before the bus came",
+        "items": [
+          {
+            "source": "snack_milky_way",
+            "basis": "Milky Way",
+            "q": 2,
+            "measure": "bar",
+            "ref": "label_snack_milky_way",
+            "calories": 480,
+            "protein": 4,
+            "carbs": 74,
+            "fat": 18,
+            "grams": 104.32
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G58",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my coworker brought me 1 Barebells Salty Peanut Protein Bar during my shift lol",
+        "items": [
+          {
+            "source": "snack_barebells_salty_peanut",
+            "basis": "Barebells Salty Peanut Protein Bar",
+            "q": 1,
+            "measure": "bar",
+            "ref": "label_snack_barebells_salty_peanut",
+            "calories": 200,
+            "protein": 20,
+            "carbs": 18,
+            "fat": 8,
+            "grams": 55
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G59",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my notebook reads 8 Warheads Sour Jelly Beans between errands",
+        "items": [
+          {
+            "source": "snack_warheads_sour_jelly_beans",
+            "basis": "Warheads Sour Jelly Beans",
+            "q": 8,
+            "measure": "piece",
+            "ref": "label_snack_warheads_sour_jelly_beans",
+            "calories": 34.74782608695652,
+            "protein": 0,
+            "carbs": 9.043478260869565,
+            "fat": 0,
+            "grams": 10.434782608695652
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G60",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the tray held 1 Pure Protein Chocolate Deluxe and nothing else",
+        "items": [
+          {
+            "source": "snack_pure_protein_chocolate_deluxe",
+            "basis": "Pure Protein Chocolate Deluxe",
+            "q": 1,
+            "measure": "bar",
+            "ref": "label_snack_pure_protein_chocolate_deluxe",
+            "calories": 180,
+            "protein": 21,
+            "carbs": 17,
+            "fat": 4.5,
+            "grams": 50
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G61",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the only bit i ate was 1 Warheads Sour Chewy Cubes on the way back lol",
+        "items": [
+          {
+            "source": "snack_warheads_sour_chewy_cubes",
+            "basis": "Warheads Sour Chewy Cubes",
+            "q": 1,
+            "measure": "piece",
+            "ref": "label_snack_warheads_sour_chewy_cubes",
+            "calories": 10.76923076923077,
+            "protein": 0,
+            "carbs": 2.6153846153846154,
+            "fat": 0,
+            "grams": 3.076923076923077
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G62",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "during the match i had 12 Drake's Devil Dogs while on break",
+        "items": [
+          {
+            "source": "snack_drake_s_devil_dogs",
+            "basis": "Drake's Devil Dogs",
+            "q": 12,
+            "measure": "cake",
+            "ref": "label_snack_drake_s_devil_dogs",
+            "calories": 2160,
+            "protein": 24,
+            "carbs": 324,
+            "fat": 84.12,
+            "grams": 576
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G63",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "i picked up at the station 3 Barebells Cookies and Cream Protein Bar from my plate",
+        "items": [
+          {
+            "source": "snack_barebells_cookies_and_cream",
+            "basis": "Barebells Cookies and Cream Protein Bar",
+            "q": 3,
+            "measure": "bar",
+            "ref": "label_snack_barebells_cookies_and_cream",
+            "calories": 600,
+            "protein": 60,
+            "carbs": 60,
+            "fat": 21,
+            "grams": 165
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G64",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the part i finished was 10 Hostess Donettes Powdered right before the meeting lol",
+        "items": [
+          {
+            "source": "snack_hostess_donettes_powdered",
+            "basis": "Hostess Donettes Powdered",
+            "q": 10,
+            "measure": "donut",
+            "ref": "label_snack_hostess_donettes_powdered",
+            "calories": 800,
+            "protein": 6.666666666666667,
+            "carbs": 100,
+            "fat": 40,
+            "grams": 176.66666666666666
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G65",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "i came back and ate 2 3 Musketeers 🙂",
+        "items": [
+          {
+            "source": "snack_3_musketeers",
+            "basis": "3 Musketeers",
+            "q": 2,
+            "measure": "bar",
+            "ref": "label_snack_3_musketeers",
+            "calories": 480,
+            "protein": 2,
+            "carbs": 84,
+            "fat": 14,
+            "grams": 108.86
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G66",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "while waiting on my ride i had 10 Mounds at the table",
+        "items": [
+          {
+            "source": "snack_mounds",
+            "basis": "Mounds",
+            "q": 10,
+            "measure": "piece",
+            "ref": "label_snack_mounds",
+            "calories": 800,
+            "protein": 5,
+            "carbs": 100,
+            "fat": 45.05,
+            "grams": 170
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G67",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "the scale read 5 Oreo Double Stuf after our walk lol",
+        "items": [
+          {
+            "source": "snack_oreo_double_stuf",
+            "basis": "Oreo Double Stuf",
+            "q": 5,
+            "measure": "cookie",
+            "ref": "label_snack_oreo_double_stuf",
+            "calories": 375,
+            "protein": 2.5,
+            "carbs": 52.5,
+            "fat": 17.475,
+            "grams": 72.5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G68",
+    "group": "branded",
+    "turns": [
+      {
+        "text": "my friend gave me 10 Cheetos Baked before the bus came",
+        "items": [
+          {
+            "source": "snack_cheetos_baked",
+            "basis": "Cheetos Baked",
+            "q": 10,
+            "measure": "piece",
+            "ref": "label_snack_cheetos_baked",
+            "calories": 41.1764705882353,
+            "protein": 0.5882352941176471,
+            "carbs": 5.882352941176471,
+            "fat": 1.4735294117647058,
+            "grams": 8.235294117647058
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G69",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "at the picnic i took a can of tuna during my shift",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G70",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "heres my entry for noon a bag of Warheads between errands lol",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "grams",
+          "pieces"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G71",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "for the tally include tinned tuna and nothing else",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G72",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "i got through a hot dog on the way back 🙂",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "on a bun",
+          "without a bun"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G73",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "i can confirm i ate a tin of light tuna while on break lol",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "water",
+          "oil"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G74",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my portion off the tray was a hotdog from my plate",
+        "items": [],
+        "accept": [
+          "ask"
+        ],
+        "options": [
+          "on a bun",
+          "without a bun"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G75",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "the food from the cooler was 6 Subway Italian B.M.T. 6-Inch right before the meeting",
+        "items": [
+          {
+            "source": "subway_italian_bmt_6in",
+            "basis": "Subway Italian B.M.T. 6-Inch",
+            "q": 6,
+            "measure": "6-inch sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 2160,
+            "protein": 114,
+            "carbs": 234,
+            "fat": 96,
+            "quantity": 6,
+            "unit": "6-inch sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G76",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my intake at the break was 8 orders of Chick-fil-A Waffle Fries lol",
+        "items": [
+          {
+            "source": "chickfila_waffle_fries",
+            "basis": "Chick-fil-A Waffle Fries",
+            "q": 8,
+            "measure": "medium order",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 3360,
+            "protein": 40,
+            "carbs": 360,
+            "fat": 192,
+            "quantity": 8,
+            "unit": "medium order"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G77",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "i grabbed from the canteen 4 Subway Meatball Marinara Footlong at the table",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_footlong",
+            "basis": "Subway Meatball Marinara Footlong",
+            "q": 4,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 3200,
+            "protein": 160,
+            "carbs": 368,
+            "fat": 136,
+            "quantity": 4,
+            "unit": "footlong sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G78",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "i kept this on my plate 11 servings of CAVA Grilled Chicken after our walk",
+        "items": [
+          {
+            "source": "cava_grilled_chicken",
+            "basis": "CAVA Grilled Chicken",
+            "q": 11,
+            "measure": "serving",
+            "ref": "https://assets.ctfassets.net/kugm9fp9ib18/7KrOGNUFZjBddOWezWLWwm/a20b10d71b9b0496f96b8e38bd8e0211/CAVA-REC-GID-0326-AllergReg.pdf#page=1",
+            "calories": 2750,
+            "protein": 308,
+            "carbs": 33,
+            "fat": 143,
+            "quantity": 11,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G79",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "these were my leftovers 12 servings of Chipotle tomatillo green salsa before the bus came lol",
+        "items": [
+          {
+            "source": "chipotle_green_salsa",
+            "basis": "Chipotle tomatillo green salsa",
+            "q": 12,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 180,
+            "protein": 0,
+            "carbs": 48,
+            "fat": 0,
+            "quantity": 12,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G80",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "the trolley had 11 Subway Italian B.M.T. 6-Inch during my shift",
+        "items": [
+          {
+            "source": "subway_italian_bmt_6in",
+            "basis": "Subway Italian B.M.T. 6-Inch",
+            "q": 11,
+            "measure": "6-inch sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 3960,
+            "protein": 209,
+            "carbs": 429,
+            "fat": 176,
+            "quantity": 11,
+            "unit": "6-inch sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G81",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my lunchbox had 12 servings of Chipotle steak between errands",
+        "items": [
+          {
+            "source": "chipotle_steak",
+            "basis": "Chipotle steak",
+            "q": 12,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1800,
+            "protein": 252,
+            "carbs": 12,
+            "fat": 72,
+            "quantity": 12,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G82",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "putting in what i forgot 9 orders of Chick-fil-A Waffle Fries and nothing else lol",
+        "items": [
+          {
+            "source": "chickfila_waffle_fries",
+            "basis": "Chick-fil-A Waffle Fries",
+            "q": 9,
+            "measure": "medium order",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 3780,
+            "protein": 45,
+            "carbs": 405,
+            "fat": 216,
+            "quantity": 9,
+            "unit": "medium order"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G83",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my notes from home say 1 Subway Meatball Marinara 6-Inch on the way back",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_6in",
+            "basis": "Subway Meatball Marinara 6-Inch",
+            "q": 1,
+            "measure": "6-inch sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 400,
+            "protein": 20,
+            "carbs": 46,
+            "fat": 17,
+            "quantity": 1,
+            "unit": "6-inch sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G84",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my intake just before work was 10 Subway Italian B.M.T. Footlong while on break",
+        "items": [
+          {
+            "source": "subway_italian_bmt_footlong",
+            "basis": "Subway Italian B.M.T. Footlong",
+            "q": 10,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 7200,
+            "protein": 380,
+            "carbs": 780,
+            "fat": 320,
+            "quantity": 10,
+            "unit": "footlong sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G85",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "for the diary put 10 servings of Chipotle corn salsa right before the meeting lol",
+        "items": [
+          {
+            "source": "chipotle_corn_salsa",
+            "basis": "Chipotle corn salsa",
+            "q": 10,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 800,
+            "protein": 30,
+            "carbs": 160,
+            "fat": 15,
+            "quantity": 10,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G86",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my coworker brought me 6 servings of Chipotle chicken 🙂",
+        "items": [
+          {
+            "source": "chipotle_chicken",
+            "basis": "Chipotle chicken",
+            "q": 6,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1080,
+            "protein": 192,
+            "carbs": 0,
+            "fat": 42,
+            "quantity": 6,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G87",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my notebook reads 10 Subway Meatball Marinara Footlong at the table",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_footlong",
+            "basis": "Subway Meatball Marinara Footlong",
+            "q": 10,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 8000,
+            "protein": 400,
+            "carbs": 920,
+            "fat": 340,
+            "quantity": 10,
+            "unit": "footlong sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G88",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "the tray held 5 Subway Turkey Footlong after our walk lol",
+        "items": [
+          {
+            "source": "subway_turkey_footlong",
+            "basis": "Subway Turkey Footlong",
+            "q": 5,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 2600,
+            "protein": 190,
+            "carbs": 390,
+            "fat": 30,
+            "quantity": 5,
+            "unit": "sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G89",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "the only bit i ate was 6 sides of Panda Express Chow Mein before the bus came",
+        "items": [
+          {
+            "source": "pandaexpress_chow_mein",
+            "basis": "Panda Express Chow Mein",
+            "q": 6,
+            "measure": "side",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 3120,
+            "protein": 84,
+            "carbs": 534,
+            "fat": 72,
+            "quantity": 6,
+            "unit": "side"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G90",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "during the match i had 3 Chick-fil-A Chicken Sandwich during my shift",
+        "items": [
+          {
+            "source": "chickfila_sandwich",
+            "basis": "Chick-fil-A Chicken Sandwich",
+            "q": 3,
+            "measure": "sandwich",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 1260,
+            "protein": 87,
+            "carbs": 123,
+            "fat": 48,
+            "quantity": 3,
+            "unit": "sandwich"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G91",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "i picked up at the station 5 Subway Turkey 6-Inch between errands lol",
+        "items": [
+          {
+            "source": "subway_turkey_6in",
+            "basis": "Subway Turkey 6-Inch",
+            "q": 5,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 1300,
+            "protein": 95,
+            "carbs": 195,
+            "fat": 15,
+            "quantity": 5,
+            "unit": "sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G92",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "the part i finished was 5 Panera Mac and Cheese and nothing else",
+        "items": [
+          {
+            "source": "panera_mac_cheese",
+            "basis": "Panera Mac and Cheese",
+            "q": 5,
+            "measure": "bowl",
+            "ref": "https://www.panerabread.com/content/dam/panerabread/documents/c10-26-nutrition-guide.pdf#page=31",
+            "calories": 4900,
+            "protein": 160,
+            "carbs": 340,
+            "fat": 320,
+            "quantity": 5,
+            "unit": "bowl"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G93",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "i came back and ate 4 Subway Meatball Marinara 6-Inch on the way back 🙂",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_6in",
+            "basis": "Subway Meatball Marinara 6-Inch",
+            "q": 4,
+            "measure": "6-inch sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 1600,
+            "protein": 80,
+            "carbs": 184,
+            "fat": 68,
+            "quantity": 4,
+            "unit": "6-inch sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G94",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "while waiting on my ride i had 5 Burger King Whopper while on break lol",
+        "items": [
+          {
+            "source": "burgerking_whopper",
+            "basis": "Burger King Whopper",
+            "q": 5,
+            "measure": "burger",
+            "ref": "https://origin.bk.com/pdfs/nutrition.pdf#page=1",
+            "calories": 3300,
+            "protein": 140,
+            "carbs": 245,
+            "fat": 200,
+            "quantity": 5,
+            "unit": "burger"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G95",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "the scale read 9 Subway Italian B.M.T. 6-Inch from my plate",
+        "items": [
+          {
+            "source": "subway_italian_bmt_6in",
+            "basis": "Subway Italian B.M.T. 6-Inch",
+            "q": 9,
+            "measure": "6-inch sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 3240,
+            "protein": 171,
+            "carbs": 351,
+            "fat": 144,
+            "quantity": 9,
+            "unit": "6-inch sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G96",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "my friend gave me 9 servings of Chipotle white rice right before the meeting",
+        "items": [
+          {
+            "source": "chipotle_white_rice",
+            "basis": "Chipotle white rice",
+            "q": 9,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1890,
+            "protein": 36,
+            "carbs": 360,
+            "fat": 36,
+            "quantity": 9,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G97",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "at the picnic i took 11 Subway Meatball Marinara Footlong lol",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_footlong",
+            "basis": "Subway Meatball Marinara Footlong",
+            "q": 11,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 8800,
+            "protein": 440,
+            "carbs": 1012,
+            "fat": 374,
+            "quantity": 11,
+            "unit": "footlong sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G98",
+    "group": "restaurant",
+    "turns": [
+      {
+        "text": "heres my entry for noon 9 Subway Turkey 6-Inch at the table",
+        "items": [
+          {
+            "source": "subway_turkey_6in",
+            "basis": "Subway Turkey 6-Inch",
+            "q": 9,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 2340,
+            "protein": 171,
+            "carbs": 351,
+            "fat": 27,
+            "quantity": 9,
+            "unit": "sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G99",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "started with 5 sides of Panda Express Chow Mein and later had 134g whole milk and nothing else",
+        "items": [
+          {
+            "source": "pandaexpress_chow_mein",
+            "basis": "Panda Express Chow Mein",
+            "q": 5,
+            "measure": "side",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 2600,
+            "protein": 70,
+            "carbs": 445,
+            "fat": 60,
+            "quantity": 5,
+            "unit": "side"
+          },
+          {
+            "source": "171265",
+            "basis": "Whole milk",
+            "grams": 134,
+            "q": 134,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171265/nutrients",
+            "calories": 81.74,
+            "protein": 4.221,
+            "carbs": 6.4319999999999995,
+            "fat": 4.355
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G100",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "on the tray was 2 servings of Chipotle cheese\nnext to it 52g oatmeal cooked in water and nothing else lol",
+        "items": [
+          {
+            "source": "chipotle_cheese",
+            "basis": "Chipotle cheese",
+            "q": 2,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 220,
+            "protein": 12,
+            "carbs": 2,
+            "fat": 16,
+            "quantity": 2,
+            "unit": "serving"
+          },
+          {
+            "source": "173905",
+            "basis": "Oatmeal cooked in water",
+            "grams": 52,
+            "q": 52,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173905/nutrients",
+            "calories": 36.92,
+            "protein": 1.3208000000000002,
+            "carbs": 6.24,
+            "fat": 0.7904000000000001
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G101",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i brought 7 servings of Chipotle lettuce n also 6.25 cups of cooked rice noodles and nothing else",
+        "items": [
+          {
+            "source": "chipotle_lettuce",
+            "basis": "Chipotle lettuce",
+            "q": 7,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 35,
+            "protein": 0,
+            "carbs": 7,
+            "fat": 0,
+            "quantity": 7,
+            "unit": "serving"
+          },
+          {
+            "source": "168914",
+            "basis": "Cooked rice noodles",
+            "grams": 1100,
+            "q": 6.25,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/168914/nutrients",
+            "calories": 1188,
+            "protein": 19.69,
+            "carbs": 264.11,
+            "fat": 2.2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G102",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "first was 8 servings of CAVA Grilled Chicken\nsecond was 279g cooked couscous and nothing else",
+        "items": [
+          {
+            "source": "cava_grilled_chicken",
+            "basis": "CAVA Grilled Chicken",
+            "q": 8,
+            "measure": "serving",
+            "ref": "https://assets.ctfassets.net/kugm9fp9ib18/7KrOGNUFZjBddOWezWLWwm/a20b10d71b9b0496f96b8e38bd8e0211/CAVA-REC-GID-0326-AllergReg.pdf#page=1",
+            "calories": 2000,
+            "protein": 224,
+            "carbs": 24,
+            "fat": 104,
+            "quantity": 8,
+            "unit": "serving"
+          },
+          {
+            "source": "169700",
+            "basis": "Cooked couscous",
+            "grams": 279,
+            "q": 279,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169700/nutrients",
+            "calories": 312.48,
+            "protein": 10.574100000000001,
+            "carbs": 64.7838,
+            "fat": 0.4464
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G103",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "on the side i had 8 Subway Meatball Marinara 6-Inch plus my main 54g smooth peanut butter and nothing else lol",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_6in",
+            "basis": "Subway Meatball Marinara 6-Inch",
+            "q": 8,
+            "measure": "6-inch sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 3200,
+            "protein": 160,
+            "carbs": 368,
+            "fat": 136,
+            "quantity": 8,
+            "unit": "6-inch sub"
+          },
+          {
+            "source": "174266",
+            "basis": "Smooth peanut butter",
+            "grams": 54,
+            "q": 54,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/174266/nutrients",
+            "calories": 322.92,
+            "protein": 11.993400000000001,
+            "carbs": 12.0474,
+            "fat": 27.7344
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G104",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i split lunchtime into 11 servings of Chipotle steak and 93g cooked wild rice and nothing else",
+        "items": [
+          {
+            "source": "chipotle_steak",
+            "basis": "Chipotle steak",
+            "q": 11,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1650,
+            "protein": 231,
+            "carbs": 11,
+            "fat": 66,
+            "quantity": 11,
+            "unit": "serving"
+          },
+          {
+            "source": "168897",
+            "basis": "Cooked wild rice",
+            "grams": 93,
+            "q": 93,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168897/nutrients",
+            "calories": 93.93,
+            "protein": 3.7107,
+            "carbs": 19.8462,
+            "fat": 0.31620000000000004
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G105",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "the box held 8 servings of Chipotle tomatillo green salsa w/ 2.375 oz of cooked atlantic salmon and nothing else",
+        "items": [
+          {
+            "source": "chipotle_green_salsa",
+            "basis": "Chipotle tomatillo green salsa",
+            "q": 8,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 120,
+            "protein": 0,
+            "carbs": 32,
+            "fat": 0,
+            "quantity": 8,
+            "unit": "serving"
+          },
+          {
+            "source": "175168",
+            "basis": "Cooked Atlantic salmon",
+            "grams": 67.330117421875,
+            "q": 2.375,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/175168/nutrients",
+            "calories": 138.7000418890625,
+            "protein": 14.879955950234375,
+            "carbs": 0,
+            "fat": 8.315269501601563
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G106",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "we ordered 8 servings of Chipotle steak and i finished 259g baked atlantic cod and nothing else lol",
+        "items": [
+          {
+            "source": "chipotle_steak",
+            "basis": "Chipotle steak",
+            "q": 8,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1200,
+            "protein": 168,
+            "carbs": 8,
+            "fat": 48,
+            "quantity": 8,
+            "unit": "serving"
+          },
+          {
+            "source": "171956",
+            "basis": "Baked Atlantic cod",
+            "grams": 259,
+            "q": 259,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171956/nutrients",
+            "calories": 271.95,
+            "protein": 59.12969999999999,
+            "carbs": 0,
+            "fat": 2.2274000000000003
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G107",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i tracked 1 Subway Turkey Footlong separately from 91g apple with skin and nothing else 🙂",
+        "items": [
+          {
+            "source": "subway_turkey_footlong",
+            "basis": "Subway Turkey Footlong",
+            "q": 1,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 520,
+            "protein": 38,
+            "carbs": 78,
+            "fat": 6,
+            "quantity": 1,
+            "unit": "sub"
+          },
+          {
+            "source": "171688",
+            "basis": "Apple with skin",
+            "grams": 91,
+            "q": 91,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171688/nutrients",
+            "calories": 47.32,
+            "protein": 0.2366,
+            "carbs": 12.5671,
+            "fat": 0.1547
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G108",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "food list: 5 servings of Chipotle tomatillo green salsa + 263g pitted sweet cherries and nothing else",
+        "items": [
+          {
+            "source": "chipotle_green_salsa",
+            "basis": "Chipotle tomatillo green salsa",
+            "q": 5,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 75,
+            "protein": 0,
+            "carbs": 20,
+            "fat": 0,
+            "quantity": 5,
+            "unit": "serving"
+          },
+          {
+            "source": "171719",
+            "basis": "Pitted sweet cherries",
+            "grams": 263,
+            "q": 263,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171719/nutrients",
+            "calories": 165.69,
+            "protein": 2.7878000000000003,
+            "carbs": 42.106300000000005,
+            "fat": 0.526
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G109",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "on my plate 2 servings of Chipotle lettuce; then 198g sliced cucumber and nothing else lol",
+        "items": [
+          {
+            "source": "chipotle_lettuce",
+            "basis": "Chipotle lettuce",
+            "q": 2,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 10,
+            "protein": 0,
+            "carbs": 2,
+            "fat": 0,
+            "quantity": 2,
+            "unit": "serving"
+          },
+          {
+            "source": "168409",
+            "basis": "Sliced cucumber",
+            "grams": 198,
+            "q": 198,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168409/nutrients",
+            "calories": 29.7,
+            "protein": 1.2870000000000001,
+            "carbs": 7.1874,
+            "fat": 0.21780000000000002
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G110",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i had 7 servings of Chipotle cheese and went back for 83g cooked atlantic salmon and nothing else",
+        "items": [
+          {
+            "source": "chipotle_cheese",
+            "basis": "Chipotle cheese",
+            "q": 7,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 770,
+            "protein": 42,
+            "carbs": 7,
+            "fat": 56,
+            "quantity": 7,
+            "unit": "serving"
+          },
+          {
+            "source": "175168",
+            "basis": "Cooked Atlantic salmon",
+            "grams": 83,
+            "q": 83,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/175168/nutrients",
+            "calories": 170.98,
+            "protein": 18.343000000000004,
+            "carbs": 0,
+            "fat": 10.250499999999999
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G111",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i can list the side first 6 servings of Panda Express Orange Chicken, then the main 2.125 cups of cooked broccoli and nothing else",
+        "items": [
+          {
+            "source": "pandaexpress_orange_chicken",
+            "basis": "Panda Express Orange Chicken",
+            "q": 6,
+            "measure": "serving",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 3360,
+            "protein": 114,
+            "carbs": 378,
+            "fat": 150,
+            "quantity": 6,
+            "unit": "serving"
+          },
+          {
+            "source": "169967",
+            "basis": "Cooked broccoli",
+            "grams": 331.5,
+            "q": 2.125,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+            "calories": 116.025,
+            "protein": 7.8896999999999995,
+            "carbs": 23.8017,
+            "fat": 1.3591499999999999
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G112",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "at the table i had 12 orders of Chick-fil-A Waffle Potato Fries Large alongside 81g cooked atlantic salmon and nothing else lol",
+        "items": [
+          {
+            "source": "chickfila_waffle_fries_large",
+            "basis": "Chick-fil-A Waffle Potato Fries Large",
+            "q": 12,
+            "measure": "large order",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 7200,
+            "protein": 84,
+            "carbs": 780,
+            "fat": 420,
+            "quantity": 12,
+            "unit": "large order"
+          },
+          {
+            "source": "175168",
+            "basis": "Cooked Atlantic salmon",
+            "grams": 81,
+            "q": 81,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/175168/nutrients",
+            "calories": 166.86,
+            "protein": 17.901,
+            "carbs": 0,
+            "fat": 10.0035
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G113",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "from the first plate 7 Subway Turkey Footlong\nfrom the second plate 8.5 oz of cooked black beans and nothing else",
+        "items": [
+          {
+            "source": "subway_turkey_footlong",
+            "basis": "Subway Turkey Footlong",
+            "q": 7,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 3640,
+            "protein": 266,
+            "carbs": 546,
+            "fat": 42,
+            "quantity": 7,
+            "unit": "sub"
+          },
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 240.97094656250002,
+            "q": 8.5,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 318.0816494625,
+            "protein": 21.3500258654375,
+            "carbs": 57.13421142996876,
+            "fat": 1.3012431114375003
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G114",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "between us i ate 6 Starbucks Caffe Latte Grande, plus 143g pitted sweet cherries and nothing else 🙂",
+        "items": [
+          {
+            "source": "starbucks_latte_grande",
+            "basis": "Starbucks Caffe Latte Grande",
+            "q": 6,
+            "measure": "grande",
+            "ref": "https://www.starbucks.com/menu/product/407/hot/nutrition",
+            "calories": 1140,
+            "protein": 78,
+            "carbs": 114,
+            "fat": 42,
+            "quantity": 6,
+            "unit": "grande"
+          },
+          {
+            "source": "171719",
+            "basis": "Pitted sweet cherries",
+            "grams": 143,
+            "q": 143,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171719/nutrients",
+            "calories": 90.09,
+            "protein": 1.5158,
+            "carbs": 22.8943,
+            "fat": 0.28600000000000003
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G115",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "started with 9 orders of Chick-fil-A Waffle Potato Fries Large and later had 197g cooked chickpeas on the way back lol",
+        "items": [
+          {
+            "source": "chickfila_waffle_fries_large",
+            "basis": "Chick-fil-A Waffle Potato Fries Large",
+            "q": 9,
+            "measure": "large order",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 5400,
+            "protein": 63,
+            "carbs": 585,
+            "fat": 315,
+            "quantity": 9,
+            "unit": "large order"
+          },
+          {
+            "source": "173757",
+            "basis": "Cooked chickpeas",
+            "grams": 197,
+            "q": 197,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173757/nutrients",
+            "calories": 323.08,
+            "protein": 17.4542,
+            "carbs": 54.01740000000001,
+            "fat": 5.1023
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G116",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "on the tray was 6 Burger King Whopper\nnext to it 1.625 cups of whole milk on the way back",
+        "items": [
+          {
+            "source": "burgerking_whopper",
+            "basis": "Burger King Whopper",
+            "q": 6,
+            "measure": "burger",
+            "ref": "https://origin.bk.com/pdfs/nutrition.pdf#page=1",
+            "calories": 3960,
+            "protein": 168,
+            "carbs": 294,
+            "fat": 240,
+            "quantity": 6,
+            "unit": "burger"
+          },
+          {
+            "source": "171265",
+            "basis": "Whole milk",
+            "grams": 396.5,
+            "q": 1.625,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/171265/nutrients",
+            "calories": 241.865,
+            "protein": 12.489749999999999,
+            "carbs": 19.031999999999996,
+            "fat": 12.88625
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G117",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i brought 7 orders of Chick-fil-A Waffle Fries n also 168g cooked broccoli on the way back",
+        "items": [
+          {
+            "source": "chickfila_waffle_fries",
+            "basis": "Chick-fil-A Waffle Fries",
+            "q": 7,
+            "measure": "medium order",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 2940,
+            "protein": 35,
+            "carbs": 315,
+            "fat": 168,
+            "quantity": 7,
+            "unit": "medium order"
+          },
+          {
+            "source": "169967",
+            "basis": "Cooked broccoli",
+            "grams": 168,
+            "q": 168,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+            "calories": 58.8,
+            "protein": 3.9983999999999997,
+            "carbs": 12.0624,
+            "fat": 0.6888
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G118",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "first was 8 Burger King Whopper\nsecond was 1.375 oz of cooked skinless chicken breast on the way back lol",
+        "items": [
+          {
+            "source": "burgerking_whopper",
+            "basis": "Burger King Whopper",
+            "q": 8,
+            "measure": "burger",
+            "ref": "https://origin.bk.com/pdfs/nutrition.pdf#page=1",
+            "calories": 5280,
+            "protein": 224,
+            "carbs": 392,
+            "fat": 320,
+            "quantity": 8,
+            "unit": "burger"
+          },
+          {
+            "source": "171477",
+            "basis": "Cooked skinless chicken breast",
+            "grams": 38.980594296875005,
+            "q": 1.375,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/171477/nutrients",
+            "calories": 64.31798058984376,
+            "protein": 12.091780350890627,
+            "carbs": 0,
+            "fat": 1.3916072163984377
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G119",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "on the side i had 9 servings of Chipotle chicken plus my main 1.625 oz of cooked black beans on the way back",
+        "items": [
+          {
+            "source": "chipotle_chicken",
+            "basis": "Chipotle chicken",
+            "q": 9,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1620,
+            "protein": 288,
+            "carbs": 0,
+            "fat": 63,
+            "quantity": 9,
+            "unit": "serving"
+          },
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 46.067975078125,
+            "q": 1.625,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 60.809727103125006,
+            "protein": 4.0816225919218745,
+            "carbs": 10.922716891023438,
+            "fat": 0.24876706542187502
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G120",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i split lunchtime into 2 servings of Panda Express Beijing Beef and 4.5 oz of cooked atlantic salmon on the way back",
+        "items": [
+          {
+            "source": "pandaexpress_beijing_beef",
+            "basis": "Panda Express Beijing Beef",
+            "q": 2,
+            "measure": "serving",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 960,
+            "protein": 28,
+            "carbs": 92,
+            "fat": 54,
+            "quantity": 2,
+            "unit": "serving"
+          },
+          {
+            "source": "175168",
+            "basis": "Cooked Atlantic salmon",
+            "grams": 127.5728540625,
+            "q": 4.5,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/175168/nutrients",
+            "calories": 262.80007936875,
+            "protein": 28.193600747812503,
+            "carbs": 0,
+            "fat": 15.75524747671875
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G121",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "the box held 5 servings of Chipotle cheese w/ 252g baked atlantic cod on the way back lol",
+        "items": [
+          {
+            "source": "chipotle_cheese",
+            "basis": "Chipotle cheese",
+            "q": 5,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 550,
+            "protein": 30,
+            "carbs": 5,
+            "fat": 40,
+            "quantity": 5,
+            "unit": "serving"
+          },
+          {
+            "source": "171956",
+            "basis": "Baked Atlantic cod",
+            "grams": 252,
+            "q": 252,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171956/nutrients",
+            "calories": 264.6,
+            "protein": 57.5316,
+            "carbs": 0,
+            "fat": 2.1672
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G122",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "we ordered 2 sides of Panda Express Chow Mein and i finished 185g cooked chickpeas on the way back",
+        "items": [
+          {
+            "source": "pandaexpress_chow_mein",
+            "basis": "Panda Express Chow Mein",
+            "q": 2,
+            "measure": "side",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 1040,
+            "protein": 28,
+            "carbs": 178,
+            "fat": 24,
+            "quantity": 2,
+            "unit": "side"
+          },
+          {
+            "source": "173757",
+            "basis": "Cooked chickpeas",
+            "grams": 185,
+            "q": 185,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173757/nutrients",
+            "calories": 303.4,
+            "protein": 16.391,
+            "carbs": 50.727000000000004,
+            "fat": 4.7915
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G123",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i tracked 7 White Castle Original Slider separately from 265g cooked spinach on the way back",
+        "items": [
+          {
+            "source": "whitecastle_original_slider",
+            "basis": "White Castle Original Slider",
+            "q": 7,
+            "measure": "slider",
+            "ref": "https://www.whitecastle.com/pdfs/nutrition/White-Castle-Nutrition-Info.pdf#page=1",
+            "calories": 980,
+            "protein": 42,
+            "carbs": 105,
+            "fat": 49,
+            "quantity": 7,
+            "unit": "slider"
+          },
+          {
+            "source": "168463",
+            "basis": "Cooked spinach",
+            "grams": 265,
+            "q": 265,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168463/nutrients",
+            "calories": 60.95,
+            "protein": 7.870500000000001,
+            "carbs": 9.9375,
+            "fat": 0.6890000000000001
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G124",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "food list: 6 servings of CAVA Grilled Chicken + 263g cooked rice noodles on the way back lol",
+        "items": [
+          {
+            "source": "cava_grilled_chicken",
+            "basis": "CAVA Grilled Chicken",
+            "q": 6,
+            "measure": "serving",
+            "ref": "https://assets.ctfassets.net/kugm9fp9ib18/7KrOGNUFZjBddOWezWLWwm/a20b10d71b9b0496f96b8e38bd8e0211/CAVA-REC-GID-0326-AllergReg.pdf#page=1",
+            "calories": 1500,
+            "protein": 168,
+            "carbs": 18,
+            "fat": 78,
+            "quantity": 6,
+            "unit": "serving"
+          },
+          {
+            "source": "168914",
+            "basis": "Cooked rice noodles",
+            "grams": 263,
+            "q": 263,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168914/nutrients",
+            "calories": 284.04,
+            "protein": 4.7077,
+            "carbs": 63.146300000000004,
+            "fat": 0.526
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G125",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "on my plate 4 servings of Chipotle lettuce; then 8.875 cups of cooked shelled edamame on the way back",
+        "items": [
+          {
+            "source": "chipotle_lettuce",
+            "basis": "Chipotle lettuce",
+            "q": 4,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 20,
+            "protein": 0,
+            "carbs": 4,
+            "fat": 0,
+            "quantity": 4,
+            "unit": "serving"
+          },
+          {
+            "source": "168411",
+            "basis": "Cooked shelled edamame",
+            "grams": 1375.625,
+            "q": 8.875,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/168411/nutrients",
+            "calories": 1664.50625,
+            "protein": 163.8369375,
+            "carbs": 122.56818750000001,
+            "fat": 71.5325
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G126",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i had 9 Burger King Whopper and went back for 6.25 oz of cooked chickpeas on the way back",
+        "items": [
+          {
+            "source": "burgerking_whopper",
+            "basis": "Burger King Whopper",
+            "q": 9,
+            "measure": "burger",
+            "ref": "https://origin.bk.com/pdfs/nutrition.pdf#page=1",
+            "calories": 5940,
+            "protein": 252,
+            "carbs": 441,
+            "fat": 360,
+            "quantity": 9,
+            "unit": "burger"
+          },
+          {
+            "source": "173757",
+            "basis": "Cooked chickpeas",
+            "grams": 177.18451953125,
+            "q": 6.25,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173757/nutrients",
+            "calories": 290.58261203125,
+            "protein": 15.69854843046875,
+            "carbs": 48.58399525546875,
+            "fat": 4.589079055859375
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G127",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "i can list the side first 3 servings of Chipotle white rice, then the main 209g raw red tomatoes on the way back lol",
+        "items": [
+          {
+            "source": "chipotle_white_rice",
+            "basis": "Chipotle white rice",
+            "q": 3,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 630,
+            "protein": 12,
+            "carbs": 120,
+            "fat": 12,
+            "quantity": 3,
+            "unit": "serving"
+          },
+          {
+            "source": "170457",
+            "basis": "Raw red tomatoes",
+            "grams": 209,
+            "q": 209,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+            "calories": 37.62,
+            "protein": 1.8392,
+            "carbs": 8.1301,
+            "fat": 0.41800000000000004
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G128",
+    "group": "mixed",
+    "turns": [
+      {
+        "text": "at the table i had 9 Starbucks Caffe Latte Grande alongside 197g apple with skin on the way back 🙂",
+        "items": [
+          {
+            "source": "starbucks_latte_grande",
+            "basis": "Starbucks Caffe Latte Grande",
+            "q": 9,
+            "measure": "grande",
+            "ref": "https://www.starbucks.com/menu/product/407/hot/nutrition",
+            "calories": 1710,
+            "protein": 117,
+            "carbs": 171,
+            "fat": 63,
+            "quantity": 9,
+            "unit": "grande"
+          },
+          {
+            "source": "171688",
+            "basis": "Apple with skin",
+            "grams": 197,
+            "q": 197,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171688/nutrients",
+            "calories": 102.44,
+            "protein": 0.5122,
+            "carbs": 27.2057,
+            "fat": 0.33490000000000003
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G129",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "started with 5 Starbucks Caffe Latte Grande and later had 234g cooked rice noodles while on break",
+        "items": [
+          {
+            "source": "starbucks_latte_grande",
+            "basis": "Starbucks Caffe Latte Grande",
+            "q": 5,
+            "measure": "grande",
+            "ref": "https://www.starbucks.com/menu/product/407/hot/nutrition",
+            "calories": 950,
+            "protein": 65,
+            "carbs": 95,
+            "fat": 35,
+            "quantity": 5,
+            "unit": "grande"
+          },
+          {
+            "source": "168914",
+            "basis": "Cooked rice noodles",
+            "grams": 234,
+            "q": 234,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168914/nutrients",
+            "calories": 252.72,
+            "protein": 4.1886,
+            "carbs": 56.1834,
+            "fat": 0.468
+          }
+        ]
+      },
+      {
+        "text": "take out the cooked rice noodles",
+        "items": [
+          {
+            "source": "starbucks_latte_grande",
+            "basis": "Starbucks Caffe Latte Grande",
+            "q": 5,
+            "measure": "grande",
+            "ref": "https://www.starbucks.com/menu/product/407/hot/nutrition",
+            "calories": 950,
+            "protein": 65,
+            "carbs": 95,
+            "fat": 35,
+            "quantity": 5,
+            "unit": "grande"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G130",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "on the tray was 3 Milky Way\nnext to it 120g blueberries while on break lol",
+        "items": [
+          {
+            "source": "snack_milky_way",
+            "basis": "Milky Way",
+            "q": 3,
+            "measure": "bar",
+            "ref": "label_snack_milky_way",
+            "calories": 720,
+            "protein": 6,
+            "carbs": 111,
+            "fat": 27,
+            "grams": 156.48
+          },
+          {
+            "source": "171711",
+            "basis": "Blueberries",
+            "grams": 120,
+            "q": 120,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171711/nutrients",
+            "calories": 68.4,
+            "protein": 0.888,
+            "carbs": 17.387999999999998,
+            "fat": 0.396
+          }
+        ]
+      },
+      {
+        "text": "the entry should omit blueberries",
+        "items": [
+          {
+            "source": "snack_milky_way",
+            "basis": "Milky Way",
+            "q": 3,
+            "measure": "bar",
+            "ref": "label_snack_milky_way",
+            "calories": 720,
+            "protein": 6,
+            "carbs": 111,
+            "fat": 27,
+            "grams": 156.48
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G131",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i brought 6 Chick-fil-A Chicken Sandwich n also 2.375 cups of cooked lentils while on break",
+        "items": [
+          {
+            "source": "chickfila_sandwich",
+            "basis": "Chick-fil-A Chicken Sandwich",
+            "q": 6,
+            "measure": "sandwich",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 2520,
+            "protein": 174,
+            "carbs": 246,
+            "fat": 96,
+            "quantity": 6,
+            "unit": "sandwich"
+          },
+          {
+            "source": "172421",
+            "basis": "Cooked lentils",
+            "grams": 470.25,
+            "q": 2.375,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/172421/nutrients",
+            "calories": 545.49,
+            "protein": 42.41655,
+            "carbs": 94.66132499999999,
+            "fat": 1.78695
+          }
+        ]
+      },
+      {
+        "text": "leave off the cooked lentils",
+        "items": [
+          {
+            "source": "chickfila_sandwich",
+            "basis": "Chick-fil-A Chicken Sandwich",
+            "q": 6,
+            "measure": "sandwich",
+            "ref": "https://www.chick-fil-a.com/nutrition-allergens",
+            "calories": 2520,
+            "protein": 174,
+            "carbs": 246,
+            "fat": 96,
+            "quantity": 6,
+            "unit": "sandwich"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G132",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "first was 10 Kit Kat Big Kat\nsecond was 4.75 cups of baked butternut squash while on break",
+        "items": [
+          {
+            "source": "snack_kit_kat_big_kat",
+            "basis": "Kit Kat Big Kat",
+            "q": 10,
+            "measure": "bar",
+            "ref": "label_snack_kit_kat_big_kat",
+            "calories": 2100,
+            "protein": 20,
+            "carbs": 280,
+            "fat": 110,
+            "grams": 425.20000000000005
+          },
+          {
+            "source": "169296",
+            "basis": "Baked butternut squash",
+            "grams": 973.75,
+            "q": 4.75,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/169296/nutrients",
+            "calories": 389.5,
+            "protein": 8.76375,
+            "carbs": 102.146375,
+            "fat": 0.876375
+          }
+        ]
+      },
+      {
+        "text": "i did not finish the baked butternut squash",
+        "items": [
+          {
+            "source": "snack_kit_kat_big_kat",
+            "basis": "Kit Kat Big Kat",
+            "q": 10,
+            "measure": "bar",
+            "ref": "label_snack_kit_kat_big_kat",
+            "calories": 2100,
+            "protein": 20,
+            "carbs": 280,
+            "fat": 110,
+            "grams": 425.20000000000005
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G133",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "on the side i had 9 Subway Meatball Marinara Footlong plus my main 5.625 oz of smoked salmon while on break lol",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_footlong",
+            "basis": "Subway Meatball Marinara Footlong",
+            "q": 9,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 7200,
+            "protein": 360,
+            "carbs": 828,
+            "fat": 306,
+            "quantity": 9,
+            "unit": "footlong sub"
+          },
+          {
+            "source": "173687",
+            "basis": "Smoked salmon",
+            "grams": 159.466067578125,
+            "q": 5.625,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/173687/nutrients",
+            "calories": 186.57529906640627,
+            "protein": 29.15039715328125,
+            "carbs": 0,
+            "fat": 6.888934119375001
+          }
+        ]
+      },
+      {
+        "text": "scratch the smoked salmon",
+        "items": [
+          {
+            "source": "subway_meatball_marinara_footlong",
+            "basis": "Subway Meatball Marinara Footlong",
+            "q": 9,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 7200,
+            "protein": 360,
+            "carbs": 828,
+            "fat": 306,
+            "quantity": 9,
+            "unit": "footlong sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G134",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i split lunchtime into 5 Cheetos Crunchy and 134g oatmeal cooked in water while on break",
+        "items": [
+          {
+            "source": "snack_cheetos_crunchy",
+            "basis": "Cheetos Crunchy",
+            "q": 5,
+            "measure": "piece",
+            "ref": "label_snack_cheetos_crunchy",
+            "calories": 38.095238095238095,
+            "protein": 0.47619047619047616,
+            "carbs": 3.5714285714285716,
+            "fat": 2.380952380952381,
+            "grams": 6.666666666666667
+          },
+          {
+            "source": "173905",
+            "basis": "Oatmeal cooked in water",
+            "grams": 134,
+            "q": 134,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173905/nutrients",
+            "calories": 95.14,
+            "protein": 3.4036,
+            "carbs": 16.08,
+            "fat": 2.0368
+          }
+        ]
+      },
+      {
+        "text": "remove the oatmeal cooked in water",
+        "items": [
+          {
+            "source": "snack_cheetos_crunchy",
+            "basis": "Cheetos Crunchy",
+            "q": 5,
+            "measure": "piece",
+            "ref": "label_snack_cheetos_crunchy",
+            "calories": 38.095238095238095,
+            "protein": 0.47619047619047616,
+            "carbs": 3.5714285714285716,
+            "fat": 2.380952380952381,
+            "grams": 6.666666666666667
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G135",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "the box held 11 Subway Turkey Footlong w/ 24g cooked couscous while on break 🙂",
+        "items": [
+          {
+            "source": "subway_turkey_footlong",
+            "basis": "Subway Turkey Footlong",
+            "q": 11,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 5720,
+            "protein": 418,
+            "carbs": 858,
+            "fat": 66,
+            "quantity": 11,
+            "unit": "sub"
+          },
+          {
+            "source": "169700",
+            "basis": "Cooked couscous",
+            "grams": 24,
+            "q": 24,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169700/nutrients",
+            "calories": 26.88,
+            "protein": 0.9096000000000001,
+            "carbs": 5.5728,
+            "fat": 0.0384
+          }
+        ]
+      },
+      {
+        "text": "take out the cooked couscous",
+        "items": [
+          {
+            "source": "subway_turkey_footlong",
+            "basis": "Subway Turkey Footlong",
+            "q": 11,
+            "measure": "sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 5720,
+            "protein": 418,
+            "carbs": 858,
+            "fat": 66,
+            "quantity": 11,
+            "unit": "sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G136",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "we ordered 6 Quest Cookies and Cream Protein Bar and i finished 3.25 cups of whole milk while on break lol",
+        "items": [
+          {
+            "source": "snack_quest_cookies_and_cream",
+            "basis": "Quest Cookies and Cream Protein Bar",
+            "q": 6,
+            "measure": "bar",
+            "ref": "label_snack_quest_cookies_and_cream",
+            "calories": 1080,
+            "protein": 126,
+            "carbs": 132,
+            "fat": 42.12,
+            "grams": 360
+          },
+          {
+            "source": "171265",
+            "basis": "Whole milk",
+            "grams": 793,
+            "q": 3.25,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/171265/nutrients",
+            "calories": 483.73,
+            "protein": 24.979499999999998,
+            "carbs": 38.06399999999999,
+            "fat": 25.7725
+          }
+        ]
+      },
+      {
+        "text": "the entry should omit whole milk",
+        "items": [
+          {
+            "source": "snack_quest_cookies_and_cream",
+            "basis": "Quest Cookies and Cream Protein Bar",
+            "q": 6,
+            "measure": "bar",
+            "ref": "label_snack_quest_cookies_and_cream",
+            "calories": 1080,
+            "protein": 126,
+            "carbs": 132,
+            "fat": 42.12,
+            "grams": 360
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G137",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i tracked 10 servings of Chipotle cheese separately from 286g raw raspberries while on break",
+        "items": [
+          {
+            "source": "chipotle_cheese",
+            "basis": "Chipotle cheese",
+            "q": 10,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1100,
+            "protein": 60,
+            "carbs": 10,
+            "fat": 80,
+            "quantity": 10,
+            "unit": "serving"
+          },
+          {
+            "source": "167755",
+            "basis": "Raw raspberries",
+            "grams": 286,
+            "q": 286,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/167755/nutrients",
+            "calories": 148.72,
+            "protein": 3.432,
+            "carbs": 34.148399999999995,
+            "fat": 1.859
+          }
+        ]
+      },
+      {
+        "text": "leave off the raw raspberries",
+        "items": [
+          {
+            "source": "chipotle_cheese",
+            "basis": "Chipotle cheese",
+            "q": 10,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 1100,
+            "protein": 60,
+            "carbs": 10,
+            "fat": 80,
+            "quantity": 10,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G138",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "food list: 9 KIND Dark Chocolate Nuts and Sea Salt Protein Bar + 152g cooked broccoli while on break",
+        "items": [
+          {
+            "source": "snack_kind_dark_chocolate_nuts_and_sea_salt",
+            "basis": "KIND Dark Chocolate Nuts and Sea Salt Protein Bar",
+            "q": 9,
+            "measure": "bar",
+            "ref": "label_snack_kind_dark_chocolate_nuts_and_sea_salt",
+            "calories": 1800,
+            "protein": 54,
+            "carbs": 144,
+            "fat": 135,
+            "grams": 360
+          },
+          {
+            "source": "169967",
+            "basis": "Cooked broccoli",
+            "grams": 152,
+            "q": 152,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+            "calories": 53.2,
+            "protein": 3.6176,
+            "carbs": 10.913599999999999,
+            "fat": 0.6232
+          }
+        ]
+      },
+      {
+        "text": "i did not finish the cooked broccoli",
+        "items": [
+          {
+            "source": "snack_kind_dark_chocolate_nuts_and_sea_salt",
+            "basis": "KIND Dark Chocolate Nuts and Sea Salt Protein Bar",
+            "q": 9,
+            "measure": "bar",
+            "ref": "label_snack_kind_dark_chocolate_nuts_and_sea_salt",
+            "calories": 1800,
+            "protein": 54,
+            "carbs": 144,
+            "fat": 135,
+            "grams": 360
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G139",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "on my plate 7 Burger King Whopper; then 163g cooked rice noodles while on break lol",
+        "items": [
+          {
+            "source": "burgerking_whopper",
+            "basis": "Burger King Whopper",
+            "q": 7,
+            "measure": "burger",
+            "ref": "https://origin.bk.com/pdfs/nutrition.pdf#page=1",
+            "calories": 4620,
+            "protein": 196,
+            "carbs": 343,
+            "fat": 280,
+            "quantity": 7,
+            "unit": "burger"
+          },
+          {
+            "source": "168914",
+            "basis": "Cooked rice noodles",
+            "grams": 163,
+            "q": 163,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168914/nutrients",
+            "calories": 176.04,
+            "protein": 2.9177,
+            "carbs": 39.1363,
+            "fat": 0.326
+          }
+        ]
+      },
+      {
+        "text": "scratch the cooked rice noodles",
+        "items": [
+          {
+            "source": "burgerking_whopper",
+            "basis": "Burger King Whopper",
+            "q": 7,
+            "measure": "burger",
+            "ref": "https://origin.bk.com/pdfs/nutrition.pdf#page=1",
+            "calories": 4620,
+            "protein": 196,
+            "carbs": 343,
+            "fat": 280,
+            "quantity": 7,
+            "unit": "burger"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G140",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i had 8 Drake's Devil Dogs and went back for 55g sliced strawberries while on break",
+        "items": [
+          {
+            "source": "snack_drake_s_devil_dogs",
+            "basis": "Drake's Devil Dogs",
+            "q": 8,
+            "measure": "cake",
+            "ref": "label_snack_drake_s_devil_dogs",
+            "calories": 1440,
+            "protein": 16,
+            "carbs": 216,
+            "fat": 56.08,
+            "grams": 384
+          },
+          {
+            "source": "167762",
+            "basis": "Sliced strawberries",
+            "grams": 55,
+            "q": 55,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/167762/nutrients",
+            "calories": 17.6,
+            "protein": 0.3685,
+            "carbs": 4.224,
+            "fat": 0.165
+          }
+        ]
+      },
+      {
+        "text": "remove the sliced strawberries",
+        "items": [
+          {
+            "source": "snack_drake_s_devil_dogs",
+            "basis": "Drake's Devil Dogs",
+            "q": 8,
+            "measure": "cake",
+            "ref": "label_snack_drake_s_devil_dogs",
+            "calories": 1440,
+            "protein": 16,
+            "carbs": 216,
+            "fat": 56.08,
+            "grams": 384
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G141",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i can list the side first 9 Subway Italian B.M.T. Footlong, then the main 3.375 cups of cooked chickpeas while on break",
+        "items": [
+          {
+            "source": "subway_italian_bmt_footlong",
+            "basis": "Subway Italian B.M.T. Footlong",
+            "q": 9,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 6480,
+            "protein": 342,
+            "carbs": 702,
+            "fat": 288,
+            "quantity": 9,
+            "unit": "footlong sub"
+          },
+          {
+            "source": "173757",
+            "basis": "Cooked chickpeas",
+            "grams": 553.5,
+            "q": 3.375,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/173757/nutrients",
+            "calories": 907.74,
+            "protein": 49.040099999999995,
+            "carbs": 151.7697,
+            "fat": 14.335649999999998
+          }
+        ]
+      },
+      {
+        "text": "take out the cooked chickpeas",
+        "items": [
+          {
+            "source": "subway_italian_bmt_footlong",
+            "basis": "Subway Italian B.M.T. Footlong",
+            "q": 9,
+            "measure": "footlong sub",
+            "ref": "https://swcms-w.subway.com/-/media/USA/Documents/Nutrition/US_Nutrition_Values.PDF#page=1",
+            "calories": 6480,
+            "protein": 342,
+            "carbs": 702,
+            "fat": 288,
+            "quantity": 9,
+            "unit": "footlong sub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G142",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "at the table i had 11 Twix alongside 6.75 oz of sliced strawberries while on break lol",
+        "items": [
+          {
+            "source": "snack_twix",
+            "basis": "Twix",
+            "q": 11,
+            "measure": "cookie",
+            "ref": "label_snack_twix",
+            "calories": 1210,
+            "protein": 11,
+            "carbs": 165,
+            "fat": 54.89,
+            "grams": 242
+          },
+          {
+            "source": "167762",
+            "basis": "Sliced strawberries",
+            "grams": 191.35928109375,
+            "q": 6.75,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/167762/nutrients",
+            "calories": 61.23496995000001,
+            "protein": 1.2821071833281252,
+            "carbs": 14.696392788,
+            "fat": 0.57407784328125
+          }
+        ]
+      },
+      {
+        "text": "the entry should omit sliced strawberries",
+        "items": [
+          {
+            "source": "snack_twix",
+            "basis": "Twix",
+            "q": 11,
+            "measure": "cookie",
+            "ref": "label_snack_twix",
+            "calories": 1210,
+            "protein": 11,
+            "carbs": 165,
+            "fat": 54.89,
+            "grams": 242
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G143",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "from the first plate 9 servings of Panda Express Beijing Beef\nfrom the second plate 8.75 cups of baked butternut squash while on break",
+        "items": [
+          {
+            "source": "pandaexpress_beijing_beef",
+            "basis": "Panda Express Beijing Beef",
+            "q": 9,
+            "measure": "serving",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 4320,
+            "protein": 126,
+            "carbs": 414,
+            "fat": 243,
+            "quantity": 9,
+            "unit": "serving"
+          },
+          {
+            "source": "169296",
+            "basis": "Baked butternut squash",
+            "grams": 1793.75,
+            "q": 8.75,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/169296/nutrients",
+            "calories": 717.5,
+            "protein": 16.14375,
+            "carbs": 188.164375,
+            "fat": 1.614375
+          }
+        ]
+      },
+      {
+        "text": "leave off the baked butternut squash",
+        "items": [
+          {
+            "source": "pandaexpress_beijing_beef",
+            "basis": "Panda Express Beijing Beef",
+            "q": 9,
+            "measure": "serving",
+            "ref": "https://www.pandaexpress.com/nutritioninformation",
+            "calories": 4320,
+            "protein": 126,
+            "carbs": 414,
+            "fat": 243,
+            "quantity": 9,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G144",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "between us i ate 11 Swedish Fish, plus 163g sliced cucumber while on break",
+        "items": [
+          {
+            "source": "snack_swedish_fish",
+            "basis": "Swedish Fish",
+            "q": 11,
+            "measure": "piece",
+            "ref": "label_snack_swedish_fish",
+            "calories": 235.71428571428572,
+            "protein": 0,
+            "carbs": 59.714285714285715,
+            "fat": 0,
+            "grams": 66
+          },
+          {
+            "source": "168409",
+            "basis": "Sliced cucumber",
+            "grams": 163,
+            "q": 163,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168409/nutrients",
+            "calories": 24.45,
+            "protein": 1.0595,
+            "carbs": 5.916899999999999,
+            "fat": 0.1793
+          }
+        ]
+      },
+      {
+        "text": "i did not finish the sliced cucumber",
+        "items": [
+          {
+            "source": "snack_swedish_fish",
+            "basis": "Swedish Fish",
+            "q": 11,
+            "measure": "piece",
+            "ref": "label_snack_swedish_fish",
+            "calories": 235.71428571428572,
+            "protein": 0,
+            "carbs": 59.714285714285715,
+            "fat": 0,
+            "grams": 66
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G145",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "started with 6 Panera Mac and Cheese and later had 3.5 oz of raw raspberries from my plate lol",
+        "items": [
+          {
+            "source": "panera_mac_cheese",
+            "basis": "Panera Mac and Cheese",
+            "q": 6,
+            "measure": "bowl",
+            "ref": "https://www.panerabread.com/content/dam/panerabread/documents/c10-26-nutrition-guide.pdf#page=31",
+            "calories": 5880,
+            "protein": 192,
+            "carbs": 408,
+            "fat": 384,
+            "quantity": 6,
+            "unit": "bowl"
+          },
+          {
+            "source": "167755",
+            "basis": "Raw raspberries",
+            "grams": 99.22333093750001,
+            "q": 3.5,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/167755/nutrients",
+            "calories": 51.59613208750001,
+            "protein": 1.19067997125,
+            "carbs": 11.8472657139375,
+            "fat": 0.6449516510937501
+          }
+        ]
+      },
+      {
+        "text": "scratch the raw raspberries",
+        "items": [
+          {
+            "source": "panera_mac_cheese",
+            "basis": "Panera Mac and Cheese",
+            "q": 6,
+            "measure": "bowl",
+            "ref": "https://www.panerabread.com/content/dam/panerabread/documents/c10-26-nutrition-guide.pdf#page=31",
+            "calories": 5880,
+            "protein": 192,
+            "carbs": 408,
+            "fat": 384,
+            "quantity": 6,
+            "unit": "bowl"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G146",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "on the tray was 9 Starburst Original\nnext to it 151g cooked wild rice from my plate",
+        "items": [
+          {
+            "source": "snack_starburst_original",
+            "basis": "Starburst Original",
+            "q": 9,
+            "measure": "piece",
+            "ref": "label_snack_starburst_original",
+            "calories": 180,
+            "protein": 0,
+            "carbs": 38.25,
+            "fat": 3.375,
+            "grams": 45
+          },
+          {
+            "source": "168897",
+            "basis": "Cooked wild rice",
+            "grams": 151,
+            "q": 151,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/168897/nutrients",
+            "calories": 152.51,
+            "protein": 6.0249,
+            "carbs": 32.2234,
+            "fat": 0.5134000000000001
+          }
+        ]
+      },
+      {
+        "text": "remove the cooked wild rice",
+        "items": [
+          {
+            "source": "snack_starburst_original",
+            "basis": "Starburst Original",
+            "q": 9,
+            "measure": "piece",
+            "ref": "label_snack_starburst_original",
+            "calories": 180,
+            "protein": 0,
+            "carbs": 38.25,
+            "fat": 3.375,
+            "grams": 45
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G147",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i brought 6 servings of Chipotle steak n also 5.75 cups of raw raspberries from my plate",
+        "items": [
+          {
+            "source": "chipotle_steak",
+            "basis": "Chipotle steak",
+            "q": 6,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 900,
+            "protein": 126,
+            "carbs": 6,
+            "fat": 36,
+            "quantity": 6,
+            "unit": "serving"
+          },
+          {
+            "source": "167755",
+            "basis": "Raw raspberries",
+            "grams": 707.25,
+            "q": 5.75,
+            "measure": "cup",
+            "ref": "https://fdc.nal.usda.gov/food-details/167755/nutrients",
+            "calories": 367.77,
+            "protein": 8.487,
+            "carbs": 84.44565,
+            "fat": 4.597125
+          }
+        ]
+      },
+      {
+        "text": "take out the raw raspberries",
+        "items": [
+          {
+            "source": "chipotle_steak",
+            "basis": "Chipotle steak",
+            "q": 6,
+            "measure": "serving",
+            "ref": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf?lv=true#page=2",
+            "calories": 900,
+            "protein": 126,
+            "carbs": 6,
+            "fat": 36,
+            "quantity": 6,
+            "unit": "serving"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G148",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "first was 9 Nature Valley Oats and Honey\nsecond was 51g apple with skin from my plate lol",
+        "items": [
+          {
+            "source": "snack_nature_valley_oats_and_honey",
+            "basis": "Nature Valley Oats and Honey",
+            "q": 9,
+            "measure": "bar",
+            "ref": "label_snack_nature_valley_oats_and_honey",
+            "calories": 855,
+            "protein": 13.5,
+            "carbs": 130.5,
+            "fat": 31.544999999999998,
+            "grams": 189
+          },
+          {
+            "source": "171688",
+            "basis": "Apple with skin",
+            "grams": 51,
+            "q": 51,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/171688/nutrients",
+            "calories": 26.52,
+            "protein": 0.1326,
+            "carbs": 7.043100000000001,
+            "fat": 0.0867
+          }
+        ]
+      },
+      {
+        "text": "the entry should omit apple with skin",
+        "items": [
+          {
+            "source": "snack_nature_valley_oats_and_honey",
+            "basis": "Nature Valley Oats and Honey",
+            "q": 9,
+            "measure": "bar",
+            "ref": "label_snack_nature_valley_oats_and_honey",
+            "calories": 855,
+            "protein": 13.5,
+            "carbs": 130.5,
+            "fat": 31.544999999999998,
+            "grams": 189
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G149",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "on the side i had 4 Starbucks Caffe Latte Grande plus my main 5.375 oz of cooked rice noodles from my plate 🙂",
+        "items": [
+          {
+            "source": "starbucks_latte_grande",
+            "basis": "Starbucks Caffe Latte Grande",
+            "q": 4,
+            "measure": "grande",
+            "ref": "https://www.starbucks.com/menu/product/407/hot/nutrition",
+            "calories": 760,
+            "protein": 52,
+            "carbs": 76,
+            "fat": 28,
+            "quantity": 4,
+            "unit": "grande"
+          },
+          {
+            "source": "168914",
+            "basis": "Cooked rice noodles",
+            "grams": 152.378686796875,
+            "q": 5.375,
+            "measure": "oz",
+            "ref": "https://fdc.nal.usda.gov/food-details/168914/nutrients",
+            "calories": 164.568981740625,
+            "protein": 2.727578493664063,
+            "carbs": 36.58612269992969,
+            "fat": 0.30475737359375005
+          }
+        ]
+      },
+      {
+        "text": "leave off the cooked rice noodles",
+        "items": [
+          {
+            "source": "starbucks_latte_grande",
+            "basis": "Starbucks Caffe Latte Grande",
+            "q": 4,
+            "measure": "grande",
+            "ref": "https://www.starbucks.com/menu/product/407/hot/nutrition",
+            "calories": 760,
+            "protein": 52,
+            "carbs": 76,
+            "fat": 28,
+            "quantity": 4,
+            "unit": "grande"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G150",
+    "group": "correction",
+    "turns": [
+      {
+        "text": "i split lunchtime into 9 Oreo Mega Stuf and 88g cooked black beans from my plate",
+        "items": [
+          {
+            "source": "snack_oreo_mega_stuf",
+            "basis": "Oreo Mega Stuf",
+            "q": 9,
+            "measure": "cookie",
+            "ref": "label_snack_oreo_mega_stuf",
+            "calories": 810,
+            "protein": 4.5,
+            "carbs": 112.5,
+            "fat": 40.5,
+            "grams": 162
+          },
+          {
+            "source": "173735",
+            "basis": "Cooked black beans",
+            "grams": 88,
+            "q": 88,
+            "measure": "g",
+            "ref": "https://fdc.nal.usda.gov/food-details/173735/nutrients",
+            "calories": 116.16,
+            "protein": 7.796799999999999,
+            "carbs": 20.8648,
+            "fat": 0.4752
+          }
+        ]
+      },
+      {
+        "text": "i did not finish the cooked black beans",
+        "items": [
+          {
+            "source": "snack_oreo_mega_stuf",
+            "basis": "Oreo Mega Stuf",
+            "q": 9,
+            "measure": "cookie",
+            "ref": "label_snack_oreo_mega_stuf",
+            "calories": 810,
+            "protein": 4.5,
+            "carbs": 112.5,
+            "fat": 40.5,
+            "grams": 162
+          }
+        ]
+      }
+    ]
+  }
+]
