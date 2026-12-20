@@ -81,7 +81,7 @@ import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
-import { measuredLookupText, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { measuredLookupText, preparedReference, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
@@ -10143,10 +10143,11 @@ async function runMealAssistantTurn(
         && /\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text)) {
       const lookup = measuredLookupText(text);
       const measured = usdaTableItemFor(lookup, lookup, text);
+      const reference = measured && preparedReference(lookup);
       if (measured?.confidence_label === 'Matched' && !findCatalogFoodMatch(measured.food_name)
-          && !portionReference(lookup) && !weighedFoods(text)) {
+          && (reference || (!portionReference(lookup) && !weighedFoods(text)))) {
         return finalizeResponse(buildDirectFoodEstimateResponse({
-          input: statefulWorkingInput, state, items: [measured], context, intent: 'new_food_item',
+          input: statefulWorkingInput, state, items: [reference || measured], context, intent: 'new_food_item',
         }), workingInput, context);
       }
     }

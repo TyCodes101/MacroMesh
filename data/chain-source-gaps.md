@@ -6,7 +6,7 @@ The Domino’s guide from March 2025 matched all eight crust and size combinatio
 
 Burger King’s available US guide dates to April 2020. A newer US panel is still needed. Wendy’s spicy chicken sandwich now has the published 560 kcal, but its previous macros only explain 497 kcal. The discrepancy remains visible in the baseline until a complete US panel is available.
 
-The frozen quality baseline records missing and partial receipts and deviations from 4/4/9, including individually rounded pizza toppings. Official numbers take precedence over computed calories.
+The frozen quality baseline records missing and partial receipts and energy discrepancies, including individually rounded pizza toppings. The audit uses 4/4/9 and the same 10% threshold throughout. When the receipt gives fiber, its grams must match the catalog and count at the runtime estimate of 2 kcal/g within total carbohydrate. Any larger raw discrepancy must also fit the published fiber amount. Official calories and total carbs remain the displayed values.
 
 | Food ID | Evidence | Remaining gap |
 |---|---|---|

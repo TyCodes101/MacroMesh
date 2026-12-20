@@ -18,9 +18,9 @@ const produce = [
   ['4 ounces raw papaya', 2709246, 113.398, 43, 0.47, 10.82, 0.26],
 ];
 
-// Existing SR Legacy references take precedence in chat. The two cup sizes are
-// 144 g and 123 g, respectively. Search uses the FNDDS references above.
-const chatReferences = new Map([
+// SR Legacy supplies the existing portion for both surfaces when the preparation
+// and measure agree. Check the underlying FNDDS rows separately as well.
+const sharedReferences = new Map([
   [2709273, [173946, 108, 43, 1.39, 9.61, 0.49]],
   [2709281, [167755, 184.5, 52, 1.2, 11.94, 0.65]],
   [2709260, [168193, 143, 45, 0.55, 11.82, 0.13]],
@@ -60,10 +60,10 @@ for (const [surface, resolve] of [
         expect(Math.abs(row[key] - values[i] * weight / 100)).toBeLessThan(i ? 0.06 : 0.51);
       }
     }
-    if (surface === 'chat' && chatReferences.has(id)) {
+    if (sharedReferences.has(id)) {
       const lookup = measuredLookupText(text);
       check(usdaTableItemFor(lookup, lookup, text), id, grams, ...per100);
-      check(item, ...chatReferences.get(id));
+      check(item, ...sharedReferences.get(id));
       expect(item.confidence_label).toBe('Estimated');
     } else {
       check(item, id, grams, ...per100);
