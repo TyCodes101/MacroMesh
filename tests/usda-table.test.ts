@@ -40,7 +40,8 @@ describe('bundled USDA table', () => {
     expect(findUsdaRowChoice('cereal')).toBeNull();
     expect(findUsdaRowChoice('rice cake')).toBeNull();
     expect(findUsdaRowChoice('hot dog')).toBeNull();
-    expect(usdaChoices('hot dog').length).toBeGreaterThan(1);
+    expect(usdaChoices('hot dog').map(choice => choice.label)).toEqual(['Hot dog on a bun', 'Hot dog without a bun']);
+    expect(findUsdaRowChoice('hot dog on a bun')?.row.n).toMatch(/bun/i);
   });
 
   it('does not answer when rival rows disagree at the stated amount', () => {

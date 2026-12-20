@@ -115,6 +115,8 @@ export async function resolveFoodIntelligenceItem(
   if (result) {
     const meal = foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType);
     const alternates = alternateFoodNames(result, ordered.slice(1));
+    // A source's own choices (a name with two meanings) beat the ranking's runners-up.
+    if (meal.items[0]?.alternates?.length) return meal;
     if (!alternates.length || meal.items.length !== 1) return meal;
     return { ...meal, items: [{ ...meal.items[0]!, alternates }] };
   }

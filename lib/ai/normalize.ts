@@ -120,6 +120,10 @@ function normalizeItem(item: Record<string, unknown>) {
     modifier_resolution: modifierResolution,
     review_status: reviewStatus,
     nutrition_basis: nutritionBasis,
+    // Review-time choices a source offered ("Hot dog on a bun"); never stored.
+    ...(Array.isArray(item.alternates) && item.alternates.length
+      ? { alternates: item.alternates.filter((name): name is string => typeof name === 'string' && name.length > 0 && name.length <= 100).slice(0, 3) }
+      : {}),
   };
 }
 

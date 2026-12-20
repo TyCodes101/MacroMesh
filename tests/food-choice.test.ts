@@ -172,3 +172,23 @@ it('does not turn an edit into a food name or erase the original warning', () =>
   expect(askAboutUncertainFood(meal, 'change the blueberries to 100g')).toBe(meal);
   expect(meal.meal.items[0].review_status).toBe('required');
 });
+
+describe('a name with two common meanings (USDA table)', () => {
+  it('asks "hot dog on a bun or without", applies the pick to that food only, and remembers it', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    vi.stubEnv('USDA_FDC_API_KEY', '');
+    const first = await runMealAssistant({ message: '2 hot dogs', state: buildQaState() }, { saveMeal: async () => undefined });
+    const asked = askAboutUncertainFood(first, '2 hot dogs');
+    expect(asked.food_choice?.options).toEqual(['Hot dog on a bun', 'Hot dog without a bun']);
+    expect(asked.assistant_reply).toMatch(/I'll remember your answer/);
+
+    const answered = await runMealAssistant({ message: 'Hot dog on a bun', state: asked.next_state }, { saveMeal: async () => undefined });
+    expect(answered.meal.items).toHaveLength(1);
+    expect(answered.meal.items[0]).toMatchObject({ food_name: 'Hot dog on a bun', quantity: 2, confidence_label: 'Estimated' });
+    expect(answered.meal.items[0]!.notes).toMatch(/USDA FoodData Central/);
+
+    const remembered = chosenFoodToRemember(pendingChoicePhrase(asked.next_state)!, asked.next_state.currentMealItems, answered.meal.items);
+    expect(remembered).toMatchObject({ matchKey: 'hot dog', foodName: 'Hot dog on a bun' });
+    vi.unstubAllEnvs();
+  });
+});

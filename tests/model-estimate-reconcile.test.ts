@@ -596,3 +596,15 @@ it.each(['At brunch I finished 85 grams of plain nonfat Greek yogurt plus 70 gra
   expect(resolveItemNutrition).not.toHaveBeenCalled();
   expect(result.meal.items.map(row => row.sourceId)).toEqual(['170894','171711']);
 });
+
+describe('a USDA household portion beats the model guess', () => {
+  it('keeps USDA bacon slices when the model guessed thick slices', async () => {
+    const [bacon] = await runMealAssistant({ message: '4 slices of bacon', state: buildQaState(), context: buildQaContext() }, {
+      classify: vi.fn(async () => decisionFor([item('bacon', 4, 'slice', { grams: 112, calories: 451, protein: 30, carbs: 1, fat: 35 })])),
+      generateAssistantReply: vi.fn(async () => null),
+    }).then(response => response.meal.items);
+    expect(bacon?.notes).toMatch(/USDA portion/);
+    expect(bacon?.calories).toBeGreaterThan(120);
+    expect(bacon?.calories).toBeLessThan(200);
+  });
+});

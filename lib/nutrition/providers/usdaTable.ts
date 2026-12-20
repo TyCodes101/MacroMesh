@@ -3,7 +3,7 @@ import { weighedFood } from '@/lib/nutrition/weighedFood';
 import { portionReference } from '@/lib/nutrition/portionReference';
 import { normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
-import { findUsdaRow, matchUsdaTable, readAmount, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
+import { findUsdaRow, matchUsdaTable, readAmount, usdaChoices, usdaPortion, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
 
 const round = (value: number, places = 1) => Math.round(value * 10 ** places) / 10 ** places;
 
@@ -96,6 +96,30 @@ export function usdaTableItemFor(name: string, amountText: string, rawText: stri
   return match ? usdaTableItem(match, rawText, findUsdaRow(readAmount(name).name)?.f === match.row.f ? readAmount(name).name : '') : null;
 }
 
+/**
+ * A name with more than one common meaning ("hot dog": with or without the bun). The first reviewed
+ * answer fills the row so the meal still adds up, but it is Needs Review with the answers as choices,
+ * so the app asks once and remembers what the person picks.
+ */
+export function usdaAskItem(asked: string) {
+  const { amount, name } = readAmount(asked);
+  const choices = usdaChoices(name);
+  const first = choices[0];
+  if (!first) return null;
+  const portion = usdaPortion(first.row, { ...amount, name });
+  if (!portion) return null;
+  const spoken = amount.quantity > 1 ? `${first.asked}s` : first.asked;
+  const item = usdaTableItem({ row: first.row, ...portion }, asked, spoken);
+  return {
+    ...item,
+    is_trusted: false,
+    confidence_label: 'Needs Review' as const,
+    review_status: 'required' as const,
+    alternates: choices.map(choice => choice.label).slice(0, 3),
+    notes: `This record may not be the food you named: "${first.asked}" can mean ${choices.map(choice => choice.label.toLowerCase()).join(' or ')}. Showing ${first.label.toLowerCase()} until you pick. ${item.notes}`,
+  };
+}
+
 /** True when the bundled table answers this lookup, so the live USDA search adds nothing. */
 export function usdaTableAnswers(text: string, normalizedQuery: NormalizedFoodQuery) {
   return !normalizedQuery.brandHint && !normalizedQuery.requestedModifiers.length
@@ -110,7 +134,10 @@ export const usdaTableProvider: NutritionLookupProvider = {
     if (normalizedQuery.brandHint || normalizedQuery.requestedModifiers.length) return null;
     const asked = normalizedQuery.rawText || text;
     const match = matchUsdaTable(text, asked);
-    if (!match) return null;
+    if (!match) {
+      const ask = usdaAskItem(asked);
+      return ask ? normalizeParsedMealResponse({ needs_clarification: false, clarifying_question: null, meal_type: mealType, confidence_score: 0.4, items: [ask] }) : null;
+    }
     // Show the person's words only when they name this same row; otherwise USDA's name.
     const spoken = readAmount(asked).name;
     const spokenName = findUsdaRow(spoken)?.f === match.row.f ? spoken : '';
