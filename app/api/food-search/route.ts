@@ -41,7 +41,7 @@ export async function GET(request: Request) {
   try {
     // Search runs on every pause in typing, and most queries never need AI. Charge the AI budget only
     // when the resolver or ranker is actually about to run, once per request.
-    const consentDenied = request.headers.get('x-macromesh-ai-consent') === 'denied';
+    const consentDenied = request.headers.get('x-macromesh-ai-consent') !== 'granted';
     let aiAllowed: Promise<boolean> | null = null;
     const allowAi = () => {
       aiAllowed ??= consentDenied ? Promise.resolve(false) : guardRoute(request, 'ai', 2).then((limited) => !limited);

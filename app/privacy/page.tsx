@@ -231,6 +231,10 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
         open question so you can correct a meal. Drafts expire 24 hours after the last update. Saving or discarding
         clears the active draft when the request succeeds. Expired records can remain until your next draft request
         or account deletion. We use saved corrections to recognize your usual foods.
+        If you submit a food accuracy report, we store the reason, the food or source details needed to investigate
+        and any note you choose to send. A report from a saved meal may include a snapshot of that item’s portion,
+        nutrition and how it was matched. Reports are used by the operator to review and improve food accuracy.
+        Saved-meal reports are stored separately from the meal record. Contact us to request removal of a report.
         Removing the app or resetting meal history does not delete your account. Copies in backups and technical
         logs may remain until they expire. Records already written to Apple Health are managed separately in Health.
         Contact us to request access, correction or deletion. We may need to verify your request.

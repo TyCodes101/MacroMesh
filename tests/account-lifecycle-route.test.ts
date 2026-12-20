@@ -82,6 +82,9 @@ const prismaMocks = vi.hoisted(() => {
 
   return { prisma, tx };
 });
+const webSession = vi.hoisted(() => ({ cookie: vi.fn(), user: vi.fn() }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: webSession.cookie }) }));
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: webSession.user }));
 
 vi.mock('@/lib/prisma', () => ({
   prisma: prismaMocks.prisma,
@@ -153,6 +156,27 @@ describe('native account lifecycle routes', () => {
     expect(prismaMocks.tx.meal.deleteMany).toHaveBeenCalledWith({ where: { userId: 'guest-a' } });
     expect(prismaMocks.tx.user.deleteMany).toHaveBeenCalledWith({ where: guest });
     expect(apple.revokeRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('deletes only the same-origin guest whose profile matches the browser cookie', async () => {
+    const guest = { id: 'web-guest', email: 'cookie-id@guest.caloriecompass.local', demo: true };
+    webSession.cookie.mockReturnValue({ value: 'cookie-id' });
+    webSession.user.mockResolvedValue(guest);
+    prismaMocks.tx.user.findUnique.mockResolvedValue(guest);
+    for (const model of [prismaMocks.tx.reusableMeal, prismaMocks.tx.meal, prismaMocks.tx.dailyLog,
+      prismaMocks.tx.weightEntry, prismaMocks.tx.userProfile, prismaMocks.tx.userAuthProvider,
+      prismaMocks.tx.nativeSession, prismaMocks.tx.user]) {
+      if ('deleteMany' in model) model.deleteMany.mockResolvedValue({ count: 1 });
+    }
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValue({ count: 1 });
+    const url = 'https://macromesh.example/api/account/guest?userId=someone-else';
+    const crossOrigin = await deleteGuestData(new Request(url, { method: 'DELETE', headers: { origin: 'https://other.example' } }));
+    expect(crossOrigin.status).toBe(403);
+    expect(prismaMocks.tx.user.deleteMany).not.toHaveBeenCalled();
+    const response = await deleteGuestData(new Request(url, { method: 'DELETE', headers: { origin: new URL(url).origin } }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toMatch(/cc_guest_session=;/);
+    expect(prismaMocks.tx.user.deleteMany).toHaveBeenCalledWith({ where: guest });
   });
 
   it('deletes an app guest, which has no email', async () => {

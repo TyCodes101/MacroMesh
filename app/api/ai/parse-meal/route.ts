@@ -44,7 +44,7 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const consentDenied = request.headers.get('x-macromesh-ai-consent') === 'denied';
+  const consentDenied = request.headers.get('x-macromesh-ai-consent') !== 'granted';
   try {
     const body = await boundedJson(request, limits.assistantBody);
     capFoodMatchText(body);
