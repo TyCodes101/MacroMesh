@@ -11,6 +11,7 @@ import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
+import { unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
 import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
@@ -213,14 +214,21 @@ function isHomemadeItem(item: LabeledItem, message?: string | null) {
  */
 function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null | undefined, siblings: LabeledItem[]): T {
   if (item.confidence_label === 'Needs Review') return item;
-  if (exactServing(item, text) || !statedAmountMiss(item, text, siblings)) return item;
-  return {
+  if (exactServing(item, text)) return item;
+  const demote = (reason: string) => ({
     ...item,
-    confidence_label: 'Needs Review',
-    review_status: 'required',
+    confidence_label: 'Needs Review' as const,
+    review_status: 'required' as const,
     ...(item.is_trusted ? { is_trusted: false } : {}),
-    notes: [item.notes, statedAmountMissReason].filter(Boolean).join(' '),
-  };
+    notes: [item.notes, reason].filter(Boolean).join(' '),
+  });
+  if (statedAmountMiss(item, text, siblings)) return demote(statedAmountMissReason);
+  // Trust needs evidence for the amount too: an amount the person typed that no row uses means
+  // this row's number isn't proven, however sure the food match is.
+  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && unusedAmountMiss(item, text, siblings)) {
+    return demote(unusedAmountReason);
+  }
+  return item;
 }
 
 // A food mentioned only as part of a different product is not a standalone serving.
