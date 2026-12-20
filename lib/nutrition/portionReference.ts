@@ -300,7 +300,9 @@ function countedSnack(text: string) {
   const name = text.replace(number,' ').trim().replace(/\s+/g,' ').replace(/^of those /, '').replace(/ protein bars?$/, ' bar');
   const unit = name.match(/ (cookie|waffle|cracker|piece|bar|cake|donut|candy|candie|sandwich)(?:s|es)?$/)?.[1];
   const direct = products.get(productKey(name));
-  const row = direct ?? (unit ? products.get(productKey(name.slice(0,name.lastIndexOf(' ')))) : null);
+  const base = unit ? name.slice(0,name.lastIndexOf(' ')) : null;
+  const row = direct ?? (base ? products.get(productKey(base)) : null)
+    ?? (base && unit === 'bar' && / energy$/.test(base) ? products.get(productKey(base.replace(/ energy$/, ''))) : null);
   if (!row && unit === 'cake') {
     const product = name.replace(/ cakes?$/, '');
     const byName = snackRows.filter(r => r.servingUnit === 'cake' &&

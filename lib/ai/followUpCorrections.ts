@@ -6,15 +6,23 @@ const numbers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
 const countToken = `(\\d{1,2}|${numbers.join('|')})`;
 const namedPieces = new RegExp(`^(?:it was |that was |i had )?(?:(?:just|only) )?${countToken} ([a-z0-9 '-]+)$`);
 const namedPack = new RegExp(`^(?:the )?([a-z0-9 '-]+?) (?:was|were) (?:the )?${countToken}[- ]count$`);
-const explicitCount = new RegExp(`^(?:keep [a-z0-9 ’'-]+? and )?(?:change|set) (?:the )?([a-z0-9 ’'-]+?) to ${countToken}$`);
+const explicitCount = new RegExp(`^(?:keep [a-z0-9 ’'-]+? and )?(?:change|set|make) (?:the )?([a-z0-9 ’'-]+?) (?:to )?${countToken}$`);
+const containerPrefix = /^(?:orders?|servings?|portions?|pieces?|slices?) of\s+/;
+
+export function countCorrectionWordMatches(word: string, hint: string, explicit: boolean) {
+  const singular = (token: string) => token.replace(/(ch|sh|x)es$/, '$1').replace(/([^s])s$/, '$1');
+  return word === hint || (explicit && singular(word) === singular(hint));
+}
 
 export function parseNamedCountCorrection(message: string) {
   const text = message.trim().toLowerCase().replace(/[.!]$/, '');
   const rest = text.replace(/^(?:(?:actually|sorry|oops|wait|correction|i meant)[, ]+)+/, '');
   const explicit = rest.match(explicitCount);
   if (explicit && !/\b(?:and|or|with|without|except|instead|not)\b/.test(explicit[1])) {
+    const target = explicit[1].replace(containerPrefix, '');
+    if (/^(?:that|those|this|them|these|it|the same)$/i.test(target)) return null;
     const count = /^\d/.test(explicit[2]) ? Number(explicit[2]) : numbers.indexOf(explicit[2]) + 1;
-    return count > 0 && count <= 24 ? { target: explicit[1], count, pack: false, explicit: true } : null;
+    return count > 0 && count <= 24 ? { target, count, pack: false, explicit: true } : null;
   }
   if (rest === text || /\b(?:and|or|with|without|instead|not|plus|except|for|of)\b/.test(rest)) return null;
   const pack = rest.match(namedPack);

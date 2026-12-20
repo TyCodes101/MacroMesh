@@ -1,0 +1,28 @@
+import { expandFoodNicknames, normalizeMealPhrasing } from './messageAmounts';
+import { tidyMessyMeal } from './messyInput';
+import { stripCountedLogFraming } from '@/lib/nutrition/quantityText';
+
+const amount = String.raw`(?:\d|[¼½¾⅓⅔]|(?:one|two|three|four|five|six|seven|eight|nine|ten|half|a couple|a dozen)\b)`;
+const measured = String.raw`(?:\d+(?:\.\d+)?|[¼½¾⅓⅔])\s*(?:g|kg|grams?|oz|ounces?|cups?|tbsp|tsp|fl oz)\b`;
+const lead = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?(?:ate|had|ordered|finished|packed|grabbed|bought|logged)\s+(?:all\s+)?(?=${amount})`, 'i');
+const purpose = /\s+(?:(?:to|for) (?:my )?(?:snack|breakfast|lunch|dinner) log|to (?:my )?(?:snack|breakfast|lunch|dinner)|on the way (?:back|home)|during my (?:shift|break)|between (?:meals|errands)|before (?:work|the meeting)|after (?:my|our) (?:walk|run))\s*[.!]?$/i;
+const sideFirst = new RegExp(String.raw`^with\s+(${measured}[^,]+),\s*(?:(?:i|we)\s+)?(?:had|ate|ordered|finished)\s+((?:${amount}).+)$`, 'i');
+const sideAdd = new RegExp(String.raw`(?<=\s)n(?=\s+${amount})`, 'gi');
+const foodContext = new RegExp(String.raw`^(?:on (?:the|my) (?:side|plate) (?:i|we) (?:had|ate)|the (?:food|meal|portion) from (?:the|my) [a-z]+ (?:was|is))\s+(?=${amount})`, 'i');
+const separateRole = new RegExp(String.raw`(\b(?:and|plus|with)\s+)(?:my|the) (?:main|side)\s+(?:was\s+)?(?=${amount})`, 'gi');
+
+/** Keep the entire clause unless the wording explicitly introduces a logged portion. */
+export function cleanMealFrame(message: string, lookup = false) {
+  const text = message.trim();
+  if (text.includes('?')) return text;
+  const source = text.replace(foodContext, '').replace(purpose, '').replace(sideAdd, 'and').replace(separateRole, '$1');
+  const sides = source.match(sideFirst);
+  if (sides) return `${sides[2]} and ${sides[1]}`;
+  if (lookup) return stripCountedLogFraming(source.replace(/^(?:add|log)\s+(?=\d)/i, '').replace(lead, ''));
+  return source.replace(lead, '');
+}
+
+/** The route retains the original user message for evidence and draft history. */
+export function frameMealMessage(message: string): string {
+  return normalizeMealPhrasing(expandFoodNicknames(tidyMessyMeal(cleanMealFrame(message))));
+}

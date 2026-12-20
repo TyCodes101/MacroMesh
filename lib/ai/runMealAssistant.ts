@@ -41,8 +41,8 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfi
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
-import { tidyMessyMeal } from '@/lib/ai/messyInput';
-import { expandFoodEmoji, expandFoodShorthand, expandFoodNicknames, invalidAmountQuestion, normalizeMealPhrasing } from '@/lib/ai/messageAmounts';
+import { expandFoodEmoji, expandFoodShorthand, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
+import { frameMealMessage } from '@/lib/ai/mealFraming';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -108,7 +108,7 @@ import { exactRestaurantMeal, exactRestaurantPortion } from '@/lib/nutrition/men
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
-import { fatAddingPrep, parseBrandReveal, parseNamedCountCorrection, parsePrepCorrection, replaceCountedMenuSize, withPrep } from '@/lib/ai/followUpCorrections';
+import { countCorrectionWordMatches, fatAddingPrep, parseBrandReveal, parseNamedCountCorrection, parsePrepCorrection, replaceCountedMenuSize, withPrep } from '@/lib/ai/followUpCorrections';
 import { canonicalFollowUp } from '@/lib/ai/followUpPhrasing';
 import { uncertaintyQuestion } from '@/lib/ai/uncertainFood';
 import { tidyMealChatter } from '@/lib/ai/mealChatter';
@@ -5786,12 +5786,10 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const lastSelection = !remembered && state.previousIntent === 'quantity_change' && !parseCountOnlyCorrection(previous) ? previous : null;
   const target = (direct ? named ?? focus ?? lastSelection : message)?.trim().replace(/^the\s+/i, '');
   const words = normalizeText(target ?? '').split(' ').filter(word => word.length >= 3);
-  const singular = (word: string) => word.replace(/(ch|sh|x)es$/, '$1').replace(/([^s])s$/, '$1');
   const matches = currentItems.flatMap((item, index) => {
     if (!target) return [];
     const hints = buildItemTargetHints(item);
-    const hits = words.filter(word => hints.includes(word)
-      || (namedEdit?.explicit && hints.some(hint => singular(word) === singular(hint)))).length;
+    const hits = words.filter(word => hints.some(hint => countCorrectionWordMatches(word, hint, Boolean(namedEdit?.explicit)))).length;
     // Allow an extra flavor word in a prior branded addition.
     return (namedEdit ? hits > 0 && hits === words.length
       : findNamedServingTargets(target, [item]).length || (hits && hits === words.length) || (direct && hits >= 2))
@@ -10019,7 +10017,7 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  rawInput = { ...rawInput, message: normalizeMealPhrasing(expandFoodNicknames(tidyMessyMeal(rawInput.message))) };
+  rawInput = { ...rawInput, message: frameMealMessage(rawInput.message) };
   const response = await runMealAssistantTurn(rawInput, dependencies);
   const unresolved = unresolvedFoodParts(rawInput, response);
   if (!unresolved) return response;

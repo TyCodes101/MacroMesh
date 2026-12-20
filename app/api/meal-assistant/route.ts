@@ -16,7 +16,7 @@ import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { createHash } from 'node:crypto';
 import { applyMealContract, parsePortionCorrection } from '@/lib/ai/mealContract';
-import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
+import { alignAssistantTrustCopy, finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
@@ -219,7 +219,7 @@ async function handleTurn(request: Request) {
     const finalized = flagIgnoredCorrection(noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message), message), message, state);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
     const rules = await loadFoodHotfixes();
-    const finalizedResponse = applyHotfixesToAssistant(finalized, rules, said);
+    const finalizedResponse = alignAssistantTrustCopy(applyHotfixesToAssistant(finalized, rules, said));
     // Answering "which one was it?": remember the food they picked under the words they first used.
     const choicePhrase = draft ? (priorQuestion?.kind === 'choice' ? priorQuestion.phrase : null) : pendingChoicePhrase(state);
     const chosen = choicePhrase ? chosenFoodToRemember(choicePhrase, previousItems(state), finalizedResponse.meal.items) : null;
