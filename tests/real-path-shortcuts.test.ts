@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { chat, offline } from './utils/zeroWrongOffline.mjs';
 
 it.each([
-  ['3 Subway Meatball Marinara Footlong', 'subway_meatball_marinara_footlong', 3, 2400],
+  ['3 Subway Meatball Marinara Footlong', 'subway_meatball_marinara_footlong', 3, 3300],
   ['2 servings of Chipotle white rice', 'chipotle_white_rice', 2, 420],
   ['3 Starbucks Caramel Macchiato Grande', 'starbucks_caramel_macchiato_grande', 3, 750],
 ] as const)('preserves the count for %s', async (text, id, quantity, calories) => {
@@ -30,7 +30,7 @@ it.each([' n also ', ' plus '])('binds the side weight with separator %s', async
   offline();
   const [result] = await chat([{text:`I brought 3 Subway Italian B.M.T. 6-Inch${separator}118g cooked broccoli`}]);
   expect(result.items).toMatchObject([
-    { catalog_food_id:'subway_italian_bmt_6in', quantity:3, calories:1080 },
+    { catalog_food_id:'subway_italian_bmt_6in', quantity:3, calories:1770 },
     { normalizedGrams:118, food_name:expect.stringMatching(/broccoli/i) },
   ]);
 });

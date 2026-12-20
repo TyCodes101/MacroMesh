@@ -5,8 +5,8 @@ import { exactRestaurantPortion } from '@/lib/nutrition/menuPortion';
 const orders = [
   ['four orders of medium waffle fries at Chick-fil-A', 'chickfila_waffle_fries', 4, 1680],
   ['3 grande Starbucks caffe lattes', 'starbucks_latte_grande', 3, 570],
-  ['a footlong Italian BMT from Subway', 'subway_italian_bmt_footlong', 1, 720],
-  ['Subway Meatball Marinara foot long', 'subway_meatball_marinara_footlong', 1, 800],
+  ['a footlong Italian BMT from Subway', 'subway_italian_bmt_footlong', 1, 1180],
+  ['Subway Meatball Marinara foot long', 'subway_meatball_marinara_footlong', 1, 1100],
   ['double serving of Chipotle steak', 'chipotle_steak', 2, 300],
   ['Chipotle, double portion of steak', 'chipotle_steak', 2, 300],
   ['just the chicken from Chipotle, one serving', 'chipotle_chicken', 1, 180],

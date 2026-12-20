@@ -10,6 +10,7 @@ import {
   getNutritionSourceById,
   scaleCatalogFood,
   type CatalogFoodRecord,
+  queryNamesChain,
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { measuredLookupText, usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
@@ -633,6 +634,7 @@ export function rankFoodSearchResultsByUserHistory({
       return {
         result, index, identityScore,
         tier: identityTier(identityScore),
+        unnamedChain: result.sourceType === 'OFFICIAL_RESTAURANT' && Boolean(result.brand) && !queryNamesChain(query, result.brand!),
         servingScore: servingCompatibilityScore(requested, result),
         servingQualityScore: implicitServingQualityScore(requested, result),
         preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
@@ -640,6 +642,8 @@ export function rankFoodSearchResultsByUserHistory({
     })
     .sort((left, right) =>
       right.tier - left.tier
+      // A chain's menu row still lists for "plain bagel", but after the plain food unless the chain was named.
+      || Number(left.unnamedChain) - Number(right.unnamedChain)
       || right.servingScore - left.servingScore
       || right.servingQualityScore - left.servingQualityScore
       || right.identityScore - left.identityScore

@@ -14,14 +14,17 @@ it('preserves local search ranking across exact, partial, typo and missing queri
     winners.push(results.map(result => result.id));
   }
   expect(winners).toEqual([
-    ['catalog:chipotle_chicken', 'catalog:chickfila_sandwich', 'catalog:mcdonalds_nuggets_10',
-      'catalog:mcdonalds_mcchicken', 'catalog:popeyes_chicken_sandwich', 'catalog:generic_grilled_chicken_breast'],
+    // A chain row lists after the plain food unless the chain is named.
+    ['catalog:generic_grilled_chicken_breast', 'catalog:chipotle_chicken', 'catalog:chickfila_sandwich',
+      'catalog:mcdonalds_nuggets_10', 'catalog:mcdonalds_mcchicken', 'catalog:popeyes_chicken_sandwich'],
     ['catalog:chipotle_chicken'],
     ['catalog:generic_grilled_chicken_breast'],
     ['catalog:snack_kit_kat', 'catalog:snack_kit_kat_big_kat'],
-    ['catalog:generic_cooked_white_rice', 'catalog:chipotle_white_rice', 'catalog:generic_rice_cake',
-      'catalog:quaker_rice_cakes', 'catalog:quaker_white_cheddar_rice_cakes'],
-    ['catalog:generic_large_egg'],
+    ['catalog:generic_cooked_white_rice', 'catalog:generic_rice_cake', 'catalog:quaker_rice_cakes',
+      'catalog:quaker_white_cheddar_rice_cakes', 'catalog:chipotle_white_rice'],
+    // Chain egg sandwiches list after the plain egg, the same way chain chicken items list for "chicken".
+    ['catalog:generic_large_egg', 'catalog:dunkin_bacon_egg_cheese_croissant', 'catalog:dunkin_bacon_egg_cheese_wake_up_wrap',
+      'catalog:dunkin_sausage_egg_cheese_english_muffin'],
     ['catalog:generic_greek_yogurt', 'catalog:chobani_strawberry_greek_yogurt', 'catalog:oikos_triple_zero_yogurt'],
     [],
   ]);
