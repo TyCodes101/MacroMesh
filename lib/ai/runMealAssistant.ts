@@ -6,7 +6,7 @@ import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { exactMenuPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
+import { exactMenuPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -2214,7 +2214,8 @@ function estimateGramsPerUnit(item: ParsedFoodItem, normalizedUnit: string | nul
 function inferNormalizedGrams(item: ParsedFoodItem) {
   // A USDA household portion carries the food's density. A generic cup is not its weight.
   if (item.source_type === 'GENERIC_REFERENCE' && item.sourceId && item.normalizedGrams && item.normalizedGrams > 0
-      && item.source_name?.startsWith('USDA FoodData Central')) return item.normalizedGrams;
+      && item.source_name?.startsWith('USDA FoodData Central')
+      && (item.userQuantity == null || item.userQuantity === item.quantity)) return item.normalizedGrams;
   const normalizedUnit = normalizeQuantityUnit(item.unit);
   // SR menu records carry a product-specific weight per piece. A generic
   // slice estimate would contradict the nutrition calculated from that record.
@@ -3044,7 +3045,9 @@ function scaleParsedItems(items: ParsedFoodItem[], nextQuantity: number) {
 
   return items.map((item) => ({
     ...item,
-    quantity: Number((item.quantity * factor).toFixed(2)),
+    quantity: item.quantity * factor,
+    normalizedGrams: item.normalizedGrams == null ? item.normalizedGrams : item.normalizedGrams * factor,
+    normalizedOunces: item.normalizedOunces == null ? item.normalizedOunces : item.normalizedOunces * factor,
     calories: Number((item.calories * factor).toFixed(1)),
     protein: Number((item.protein * factor).toFixed(1)),
     carbs: Number((item.carbs * factor).toFixed(1)),
@@ -10140,7 +10143,8 @@ async function runMealAssistantTurn(
         && /\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text)) {
       const lookup = measuredLookupText(text);
       const measured = usdaTableItemFor(lookup, lookup, text);
-      if (measured?.confidence_label === 'Matched' && !findCatalogFoodMatch(measured.food_name)) {
+      if (measured?.confidence_label === 'Matched' && !findCatalogFoodMatch(measured.food_name)
+          && !portionReference(lookup) && !weighedFoods(text)) {
         return finalizeResponse(buildDirectFoodEstimateResponse({
           input: statefulWorkingInput, state, items: [measured], context, intent: 'new_food_item',
         }), workingInput, context);

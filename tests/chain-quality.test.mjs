@@ -9,6 +9,17 @@ const ledger = read('data/chain-receipts.json');
 const catalog = read('data/nutrition-catalog.json');
 const pizzas = read('data/dominos-us.json');
 
+it('uses every published menu value at the stated serving', () => {
+  for (const food of catalog.foods) {
+    const receipt = ledger[food.id];
+    if (!receipt) continue;
+    for (const key of ['calories', 'protein', 'carbs', 'fat']) {
+      const value = receipt.published[key];
+      if (value != null) expect.soft(food[key], food.id + ' ' + key).toBe(value);
+    }
+  }
+});
+
 it('keeps US chain sources, serving sizes and macro agreement within the shrinking baseline', () => {
   const failures = [];
   function check(id, calories, protein, carbs, fat) {
