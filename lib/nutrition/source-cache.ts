@@ -75,8 +75,12 @@ export async function getCachedFoodByBarcode(barcode: string) {
     // serving. The guarded provider now uses a bounded in-memory cache instead.
     where: { barcode: normalized, provider: { not: 'OPEN_FOOD_FACTS' } },
     orderBy: { updatedAt: 'desc' },
-    take: 5,
+    take: 1,
   });
-  // A legacy row that fails the plausibility checks is skipped, so a live lookup or "not found" wins.
-  return rows.find(isUsableCachedFood) ?? null;
+  // Never resurrect a superseded label when the latest record fails validation.
+  const latest = rows[0];
+  if (!latest || latest.barcode !== normalized) return null;
+  const age = Date.now() - latest.updatedAt.getTime();
+  if (!Number.isFinite(age) || age < 0 || age >= 24 * 60 * 60 * 1000) return null;
+  return isUsableCachedFood(latest) ? latest : null;
 }

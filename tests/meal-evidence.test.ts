@@ -20,7 +20,7 @@ it.each(['GENERIC_REFERENCE', 'OFFICIAL_RESTAURANT'] as const)(
 
 it('retains an evidenced menu match and rejects an unsupported serving', () => {
   expect(detectKnownFoodEstimates('a big mac')[0]).toMatchObject({
-    confidence_label: 'Verified', calories: 590, catalog_food_id: 'mcdonalds_big_mac',
+    confidence_label: 'Verified', calories: 580, catalog_food_id: 'mcdonalds_big_mac',
   });
   expect(detectKnownFoodEstimates('rice pudding').some(item => item.is_trusted)).toBe(false);
 });

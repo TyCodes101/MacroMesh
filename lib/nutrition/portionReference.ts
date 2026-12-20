@@ -581,7 +581,8 @@ export function uncertainOrder(text: string) {
 // Match the full chain order before a generic fallback can claim an ingredient.
 // Keep ambiguous sizes and any unmatched modifiers out of this path.
 export function exactMenuPortion(message: string): ParsedFoodItem | null {
-  if (message.length > 300 || /[?;+]/.test(message) || !/\b(?:mcdonald'?s|mcds|bk|burger king|wendy'?s|kfc|popeyes|subway|taco bell|pizza hut|domino'?s)\b/i.test(message)) return null;
+  if (message.length > 300 || /[?;+]/.test(message)) return null;
+  const historicalMenu = /\b(?:mcdonald'?s|mcds|bk|burger king|wendy'?s|kfc|popeyes|subway|taco bell|pizza hut|domino'?s)\b/i.test(message);
   const text = mealDescription(message)
     .replace(/\b(?:mcds|mickey ds)\b/g, 'mcdonalds').replace(/\bbk\b/g, 'burger king')
     .replace(/\bon the way (?:back|home) from /, 'from ')
@@ -602,13 +603,19 @@ export function exactMenuPortion(message: string): ParsedFoodItem | null {
   if (!(quantity > 0 && quantity <= 20)) return null;
   const product = food.replace(/^(.+) from (.+)$/, '$2 $1')
     .replace(/\bsandwiches$/, 'sandwich').replace(/(burger|taco|wrap|bowl|burrito|donut|mac)s$/, '$1');
-  const official = findCatalogFoodByAlias(product);
+  const canonical = count && getCatalogFoods().find(row => {
+    const name = row.canonicalName.toLowerCase();
+    return name === product || name + 's' === product;
+  });
+  if (!canonical && !historicalMenu) return null;
+  const official = canonical || findCatalogFoodByAlias(product);
   // Count only complete single-serving products. Never multiply a named pack size.
   if (official && count && official.servingQuantity === 1 && /^(burger|sandwich|taco|burrito|wrap|bowl|donut)$/.test(official.servingUnit)
       && !findCatalogFoodByAlias(text)) {
     const item = scaleCatalogFood(official, quantity, official.servingUnit);
     if (item.source_type === 'OFFICIAL_RESTAURANT') return { ...item, original_user_text: message, userTextSpan: message };
   }
+  if (!historicalMenu) return null;
   const row = menuReference(food);
   if (!row || official || findCatalogFoodByAlias(text)) return null;
   if (row.grams.piece && !count) return null;

@@ -7,7 +7,7 @@ import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { exactMenuPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem } from '@/lib/nutrition/portionReference';
+import { exactMenuPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -83,7 +83,8 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
-import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { measuredLookupText, preparedReference, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
@@ -606,7 +607,8 @@ function shouldAppendToCurrentMeal(message: string, state: MealAssistantState) {
     return false;
   }
 
-  const normalized = stripCorrectionLeadIn(stripEmotionalPreface(message)).toLowerCase().trim();
+  const normalized = stripCorrectionLeadIn(stripEmotionalPreface(message)).toLowerCase().trim()
+    .replace(/^(?:(?:please|(?:can|could|would) you)\s+)+/, '');
   const savedMealAppend = state.saved && /^(?:wait|actually|oh|oops|also|and|plus|with|anyway)\b.*\b(?:add|also|with|plus|too|as well)\b/i.test(normalized);
   return (
     savedMealAppend
@@ -2212,6 +2214,10 @@ function estimateGramsPerUnit(item: ParsedFoodItem, normalizedUnit: string | nul
 }
 
 function inferNormalizedGrams(item: ParsedFoodItem) {
+  // A USDA household portion carries the food's density. A generic cup is not its weight.
+  if (item.source_type === 'GENERIC_REFERENCE' && item.sourceId && item.normalizedGrams && item.normalizedGrams > 0
+      && item.source_name?.startsWith('USDA FoodData Central')
+      && (item.userQuantity == null || item.userQuantity === item.quantity)) return item.normalizedGrams;
   const normalizedUnit = normalizeQuantityUnit(item.unit);
   // SR menu records carry a product-specific weight per piece. A generic
   // slice estimate would contradict the nutrition calculated from that record.
@@ -3061,7 +3067,9 @@ function scaleParsedItems(items: ParsedFoodItem[], nextQuantity: number) {
 
   return items.map((item) => ({
     ...item,
-    quantity: Number((item.quantity * factor).toFixed(2)),
+    quantity: item.quantity * factor,
+    normalizedGrams: item.normalizedGrams == null ? item.normalizedGrams : item.normalizedGrams * factor,
+    normalizedOunces: item.normalizedOunces == null ? item.normalizedOunces : item.normalizedOunces * factor,
     calories: Number((item.calories * factor).toFixed(1)),
     protein: Number((item.protein * factor).toFixed(1)),
     carbs: Number((item.carbs * factor).toFixed(1)),
@@ -10129,11 +10137,12 @@ async function runMealAssistantTurn(
     input: statefulWorkingInput, state, items: [weighed], context,
   }), workingInput, context);
 
+  const appendHousehold = shouldAppendToCurrentMeal(rawInput.message, state);
   const household = !state.pendingClarification && !state.saved && !mixedIntent.followUpMessage
-    && householdPortions(rawInput.message, state.currentMealItems);
+    && householdPortions(rawInput.message, appendHousehold ? [] : state.currentMealItems);
   if (household) return finalizeResponse(buildDirectFoodEstimateResponse({
     input: statefulWorkingInput, state, items: household, context,
-    intent: state.currentMealItems.length ? 'quantity_change' : 'new_food_item',
+    intent: appendHousehold ? 'add_to_current_meal' : state.currentMealItems.length ? 'quantity_change' : 'new_food_item',
   }), workingInput, context);
 
   // "140 calories" answering "I don't have nutrition for X yet": log X with the calories the person gave.
@@ -10172,6 +10181,19 @@ async function runMealAssistantTurn(
         const food = saved[0];
         const item = buildLearnedFoodItem({ name: usual[2], brand: null, quantity: food.quantity * parseCount(usual[1] ?? 'one'), unit: food.unit }, saved);
         if (item) return finalizeResponse(buildDirectFoodEstimateResponse({ input: statefulWorkingInput, state, items: [item], context }), workingInput, context);
+      }
+    }
+    // Prefer an exact, measured USDA preparation over a generic fallback portion.
+    if (!mixedIntent.followUpMessage && !/[?+,;]|\b(?:and|with|plus)\b/i.test(text)
+        && /\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text)) {
+      const lookup = measuredLookupText(text);
+      const measured = usdaTableItemFor(lookup, lookup, text);
+      const reference = measured && preparedReference(lookup);
+      if (measured?.confidence_label === 'Matched' && !findCatalogFoodMatch(measured.food_name)
+          && (reference || (!portionReference(lookup) && !weighedFoods(text)))) {
+        return finalizeResponse(buildDirectFoodEstimateResponse({
+          input: statefulWorkingInput, state, items: [reference || measured], context, intent: 'new_food_item',
+        }), workingInput, context);
       }
     }
     // A complete counted order has an authoritative serving already.

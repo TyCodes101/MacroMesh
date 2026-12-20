@@ -113,7 +113,8 @@ function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: Retur
     if (alias.text === normalized) {
       exactAlias = true;
       best = Math.max(best, 130);
-    } else if (normalized.includes(alias.text) || alias.text.includes(normalized)) {
+    } else if ((' ' + normalized + ' ').includes(' ' + alias.text + ' ') ||
+        (' ' + alias.text + ' ').includes(' ' + normalized + ' ')) {
       best = Math.max(best, 82);
     } else {
       best = Math.max(best, countOverlap(tokens, alias.tokens) * 9);

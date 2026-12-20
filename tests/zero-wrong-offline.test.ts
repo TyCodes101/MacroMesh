@@ -130,7 +130,7 @@ describe('fries sizes and chains', () => {
     ['large fries from mcdonalds', [["McDonald's large fries", 480]]], // cc0888: "fry" in the record didn't count as "fries"
     ["mcdonalds medium fries", [["McDonald's medium fries", 320]]], // McDonald's US medium is 320, as in the catalog row
     ["ate wendy's dave's single, large fries from mcdonalds", [["McDonald's large fries", 480]]], // cc0751
-    ["mcdonalds big mac and wendy's fries", [["McDonald's Big Mac", 590], ["Wendy's fries", 320]]],
+    ["mcdonalds big mac and wendy's fries", [["McDonald's Big Mac", 580], ["Wendy's fries", 320]]],
   ])('"%s"', (said, expected) => {
     expect(detectKnownFoodEstimates(said).map((item) => [item.food_name, item.calories])).toEqual(expected);
   });

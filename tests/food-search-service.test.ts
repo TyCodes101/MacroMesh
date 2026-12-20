@@ -218,6 +218,15 @@ describe('LLM-assisted food search service', () => {
     expect(limited).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps fractional amounts distinct when reusing a resolver answer', async () => {
+    const resolveQuery = vi.fn(async () => resolverOutput({ normalizedQuery: 'Takis' }));
+    for (const query of ['½ cup takis', '¼ cup takis']) {
+      await buildFoodSearchResponse({ query, customFoods: [], favoriteMeals: [], recentMeals: [] },
+        { ai: { resolveQuery, rankCandidates: vi.fn() }, providers: [], catalogFoods: [] });
+    }
+    expect(resolveQuery).toHaveBeenCalledTimes(2);
+  });
+
   it('uses cached resolver and ranking outputs for repeated identical searches', async () => {
     const resolveQuery = vi.fn(async () => resolverOutput({
       normalizedQuery: 'Takis',

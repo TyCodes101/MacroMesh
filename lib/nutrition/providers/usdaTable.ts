@@ -1,8 +1,19 @@
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
+import { weighedFood } from '@/lib/nutrition/weighedFood';
+import { portionReference } from '@/lib/nutrition/portionReference';
+import { normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
 import { findUsdaRow, matchUsdaTable, readAmount, usdaChoices, usdaPortion, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
 
 const round = (value: number, places = 1) => Math.round(value * 10 ** places) / 10 ** places;
+
+// Move a single trailing weight into lookup position only for an exact USDA name.
+export function measuredLookupText(text: string) {
+  if (!/\d\s*(?:kg|g|grams?|oz|ounces?|lbs?|pounds?)$/i.test(text.trim())) return text;
+  const part = weighedFood(text);
+  if (!part || !findUsdaRow(part.name)) return text;
+  return [part.quantity, part.unit, part.name].join(' ');
+}
 
 /** "Cheeseburger, NFS" -> "Cheeseburger"; "Egg, whole, cooked, NS as to cooking method" -> "Egg, whole, cooked". */
 export function usdaDisplayName(description: string) {
@@ -14,6 +25,22 @@ function stateNote(match: UsdaTableMatch) {
 }
 
 const MEASURED_UNIT = /^(?:g|grams?|kg|oz|ounces?|lbs?|pounds?|ml|l|liters?|fl oz|cups?|tbsp|tsp)$/i;
+
+// Chat already uses SR Legacy for explicitly prepared foods with a known
+// measure. Its cup weights and nutrient panels must travel together.
+export function preparedReference(text: string) {
+  if (/[?+,;]|\b(?:and|with|plus)\b/i.test(text)
+      || !/\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text)) return null;
+  const weight = weighedFood(text);
+  const { name, amount } = readAmount(text);
+  const quantity = weight?.quantity ?? amount.quantity;
+  const unit = weight?.unit ?? normalizeQuantityUnit(amount.unit);
+  if (!unit || !MEASURED_UNIT.test(unit) || !amount.stated || amount.size) return null;
+  const reference = portionReference([quantity, unit, name].join(' '));
+  if (!reference || reference.food_name.toLowerCase() !== name || reference.quantity !== quantity
+      || reference.unit !== unit || !reference.source_name?.startsWith('USDA FoodData Central SR Legacy ')) return null;
+  return { ...reference, original_user_text: text, userTextSpan: text };
+}
 
 export function usdaTableItem(match: UsdaTableMatch, rawText: string, spokenName: string) {
   const { row, grams } = match;
@@ -119,7 +146,7 @@ export const usdaTableProvider: NutritionLookupProvider = {
       clarifying_question: null,
       meal_type: mealType,
       confidence_score: 0.86,
-      items: [usdaTableItem(match, asked, spokenName)],
+      items: [preparedReference(asked) ?? usdaTableItem(match, asked, spokenName)],
     });
   },
   searchCandidates(context) {

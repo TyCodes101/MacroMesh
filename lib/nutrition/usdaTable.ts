@@ -1,5 +1,6 @@
 import table from '@/data/usda-table.json';
 import spoken from '@/data/usda-spoken.json';
+import { normalizeLeadingDecimalText, normalizeQuantityNotation } from './quantityText';
 
 /**
  * The bundled USDA table: FNDDS (what Americans eat, with household portions) and SR Legacy,
@@ -60,7 +61,7 @@ export function singular(word: string) {
 
 export function foodWords(text: string) {
   return text.toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[()]/g, ' ')
     .replace(/&/g, ' and ')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
@@ -291,13 +292,14 @@ const UNIT_WORDS = 'servings?|portions?|cups?|c|tbsp|tablespoons?|tsp|teaspoons?
 
 /** Count, unit and size from lookup text such as "2 hot dogs", "1 scoop vanilla ice cream". */
 export function readAmount(text: string): { amount: UsdaAmount; name: string } {
-  let rest = text.toLowerCase().trim();
+  let rest = normalizeQuantityNotation(normalizeLeadingDecimalText(text.toLowerCase()))
+    .replace(new RegExp(`(\\d)(${UNIT_WORDS})\\b`, 'g'), '$1 $2').trim();
   let quantity = 1;
   let stated = false;
   const number = rest.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\b\s*/);
   if (number) {
     const word = number[1]!;
-    quantity = NUMBER_WORDS[word] ?? (parseAmount(`${word} x`)?.amount ?? 1);
+    quantity = NUMBER_WORDS[word] ?? (parseAmount(`${word} x`)?.amount ?? Number.NaN);
     stated = true;
     rest = rest.slice(number[0].length).replace(/^(?:an?|the)\s+/, '');
   }
@@ -320,8 +322,12 @@ export function readAmount(text: string): { amount: UsdaAmount; name: string } {
 /** The USDA row and grams for a lookup text, or null when the table can't say for sure. */
 export function matchUsdaTable(text: string, amountText = text): UsdaTableMatch | null {
   const { name } = readAmount(text);
-  const { amount } = readAmount(amountText);
+  const { amount, name: amountName } = readAmount(amountText);
   if (!name) return null;
+  // An unparsed amount or qualifier must not become a typical serving of a simpler food.
+  // The provider can pass a normalized identity separately, but the raw request still constrains it.
+  if (!Number.isFinite(amount.quantity) || amount.quantity <= 0) return null;
+  if (amountName && bagKey(foodWords(amountName)) !== bagKey(foodWords(name))) return null;
   // "tacos" with no number: how many is the question, not USDA's typical one.
   const last = name.trim().split(/\s+/).at(-1) ?? '';
   if (!amount.stated && !amount.unit && singular(last) !== last && !KEEP_S.has(last)) return null;
