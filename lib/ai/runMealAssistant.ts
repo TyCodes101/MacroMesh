@@ -7,7 +7,7 @@ import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { exactMenuPortion, explicitPackagedPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference, restaurantOrderWithMeasuredSide } from '@/lib/nutrition/portionReference';
+import { countedMenuWithMeasuredSides, exactMenuPortion, explicitPackagedPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference, restaurantOrderWithMeasuredSide } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -43,6 +43,7 @@ import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } f
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
 import { expandFoodEmoji, expandFoodShorthand, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { frameMealMessage } from '@/lib/ai/mealFraming';
+import { statedCaloriePack, statedCaloriesAnswer, titleCaseFoodLabel } from '@/lib/ai/userCalories';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -8137,6 +8138,7 @@ async function classifyWithModel(input: MealAssistantRunInput, trace?: FoodPipel
   const startedAt = Date.now();
   const intelligence = await runChunkedFoodIntelligence(input) ?? await runOpenAIFoodIntelligence(input);
   if (trace) {
+    trace.decisionPath = intelligence.ok ? 'model' : 'fallback';
     recordOpenAIIntent(trace, {
       succeeded: intelligence.ok,
       model: intelligence.ok ? intelligence.model : getOpenAIMealModel().name,
@@ -8266,14 +8268,6 @@ function tidyFallbackLabel(label: string) {
   if (start >= end) start = 0;
   while (end > start && isChatter(words[end - 1]!, end - 1)) end -= 1;
   return words.slice(start, end).join(' ');
-}
-
-function titleCaseFoodLabel(value: string) {
-  return value
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part.length <= 3 && part === part.toUpperCase() ? part : `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
-    .join(' ');
 }
 
 function inferFallbackNutrition(normalized: string) {
@@ -8756,41 +8750,6 @@ function buildStatedCaloriesEdit(input: MealAssistantRunInput, currentItems: Par
     nextState,
     message: input.message,
   });
-}
-
-/** Reads "140 calories" or "about 300" as the answer to unknownFoodQuestion. Anything else falls through. */
-function statedCaloriesAnswer(question: string, message: string): ParsedFoodItem | null {
-  const name = (question.match(/^I don't have nutrition for (.+?) yet\. What is it most like/)
-    ?? question.match(/^I can log (.+?), but I need a little more detail/))?.[1];
-  if (!name || /\b(?:k?cals?|calories|kcal)\b|^\d+$/i.test(name)) return null;
-  const text = message.toLowerCase().replace(/[^a-z0-9.~\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
-  const match = text.match(/^(?:(?:it s|it was|its|about|around|roughly|maybe|like|~|the label says|label says|says)\s*)*(\d{1,4})\s*(?:k?cals?|calories|kcal)?(?:\s+(?:total|in total|for all of it|for the whole thing))?$/);
-  const calories = match ? Number(match[1]) : NaN;
-  if (!Number.isFinite(calories) || calories < 1 || calories > 3000) return null;
-  return {
-    food_name: titleCaseFoodLabel(name),
-    quantity: 1,
-    unit: 'serving',
-    calories,
-    protein: 0,
-    carbs: 0,
-    fat: 0,
-    fiber: 0,
-    sugar: 0,
-    sodium: 0,
-    notes: `Calories you gave for the whole entry. I don't know its protein, carbs or fat, so those show as 0. Edit them if you have the label.`,
-    is_trusted: false,
-    source_type: 'AI_ESTIMATE',
-    source_name: 'Your calories',
-    confidence_label: 'Estimated',
-    match_type: 'ai_estimate',
-    matched_query: name,
-    original_user_text: `${name} (${calories} kcal)`,
-    provider_used: null,
-    used_ai_fallback: false,
-    catalog_food_id: null,
-    confidence: 0.6,
-  };
 }
 
 function shouldCreateReviewableFallbackForMessage(message: string, state: MealAssistantState) {
@@ -10019,25 +9978,35 @@ export async function runMealAssistant(
 ): Promise<MealAssistantResponse> {
   rawInput = { ...rawInput, message: frameMealMessage(rawInput.message) };
   const response = await runMealAssistantTurn(rawInput, dependencies);
+  const originalPath = dependencies.trace?.decisionPath ?? `shortcut:${response.intent}` as const;
+  if (dependencies.trace) dependencies.trace.decisionPath = originalPath;
   const unresolved = unresolvedFoodParts(rawInput, response);
   if (!unresolved) return response;
   const { parts, dropped } = unresolved;
   const before = rawInput.state.saved ? 0 : rawInput.state.currentMealItems.length;
-  // A plain food nothing could look up ("carrots" in "carrots and hummus") is left out here and named as
-  // Not counted by the route's missing-food check, instead of sharing the other food's numbers in one row.
   let split: MealAssistantResponse | null = null;
+  const original = () => {
+    if (dependencies.trace) dependencies.trace.decisionPath = originalPath;
+    return response;
+  };
+  let splitPath: FoodPipelineTrace['decisionPath'] = 'shortcut:resolved_clauses';
   let skipped = 0;
   for (const part of parts) {
     const next = await runMealAssistantTurn(split ? { ...rawInput, message: `add ${part}`, state: split.next_state } : { ...rawInput, message: part }, dependencies);
     const grew = next.next_state.currentMealItems.length > (split ? split.next_state.currentMealItems.length : before);
-    if (grew) split = next;
+    if (grew) {
+      split = next;
+      const path = dependencies.trace?.decisionPath;
+      if (path === 'model' || (path === 'fallback' && splitPath !== 'model')) splitPath = path;
+    }
     else if (part.split(' ').every(word => isCommonFoodWord(word))) skipped += 1;
-    else return response;
+    else return original();
   }
-  if (!split) return response;
+  if (!split) return original();
   const added = split.next_state.currentMealItems.slice(before);
   // A placeholder row for a named food beats a food that silently went missing or shared one made-up row.
-  if (added.length < parts.length - skipped || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return response;
+  if (added.length < parts.length - skipped || added.some(item => joinedName(item) || (!dropped && placeholderNamed(item)))) return original();
+  if (dependencies.trace) dependencies.trace.decisionPath = splitPath;
   // The person sent one message, so the reply reads as one: "Reviewing A and B", not "Added B".
   const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=(?:Reviewing|Ready to review)\b)/, '');
   return reply === split.assistant_reply ? split : { ...split, assistant_reply: reply };
@@ -10085,6 +10054,7 @@ async function runMealAssistantTurn(
   const input: MealAssistantRunInput = { ...rawInput, message: asAdditionToLiveMeal(canonicalFollowUp(expandFoodShorthand(expandedEmoji), rawInput.state), rawInput.state) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
+  trace.decisionPath = undefined;
   const context = input.context ?? emptyContext;
   const memoryMealToSearchMeal = (meal: MealAssistantMemoryMeal) => ({
     id: meal.id,
@@ -10224,10 +10194,11 @@ async function runMealAssistantTurn(
     // A complete counted order has an authoritative serving already.
     // Only exact official rows bypass classification. Keep customizations,
     // mixed orders and historical menu estimates on the normal path.
-    const packaged = !mixedIntent.followUpMessage && explicitPackagedPortion(text);
+    const packaged = !mixedIntent.followUpMessage && (statedCaloriePack(text) ?? explicitPackagedPortion(text));
     const exactOrderItems = packaged ? [packaged] : !mixedIntent.followUpMessage
-      && (exactRestaurantMeal(text) ?? restaurantOrderWithMeasuredSide(text));
+      && (countedMenuWithMeasuredSides(text) ?? exactRestaurantMeal(text) ?? restaurantOrderWithMeasuredSide(text));
     if (exactOrderItems) {
+      trace.decisionPath = 'shortcut:exact_order';
       return finalizeResponse(buildDirectFoodEstimateResponse({
         input: statefulWorkingInput, state, items: exactOrderItems, context, intent: 'new_food_item',
       }), workingInput, context);

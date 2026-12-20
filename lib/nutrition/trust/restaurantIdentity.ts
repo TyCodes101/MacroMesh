@@ -2,6 +2,7 @@ import { dishWords, isFoodNoun } from './foodVocabulary';
 import { mealDescription } from '../weighedFood';
 import { stripCountedLogFraming } from '../quantityText';
 import { cleanMealFrame } from '@/lib/ai/mealFraming';
+import { splitFoodMentionClauses } from '@/lib/ai/foodMentions';
 import catalogData from '@/data/nutrition-catalog.json';
 import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
@@ -421,7 +422,7 @@ export const statedCountMissReason = "That's a different count from the one you 
 /** A measured side's grams cannot satisfy an explicit count for a named chain item. */
 export function restaurantCountBecameWeight(recordName: string, message: string, catalogId?: string | null) {
   const raw = cleanMealFrame(message, true);
-  const parts = raw.split(/\s*(?:[,;+]|\band\b|\bwith\b|\bplus\b)\s*/i);
+  const parts = splitFoodMentionClauses(raw);
   if (parts.length < 2) return false;
   const named = parts.filter(part => partsNaming(recordName, part, catalogId).length);
   if (named.length !== 1) return false;
