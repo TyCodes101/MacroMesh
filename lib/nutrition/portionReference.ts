@@ -5,7 +5,8 @@ import { normalizeKnownFoodTypos } from './trust/foodVocabulary';
 import { menuReference, weighedReference } from './srReference';
 import { computeAmount } from './ir/amountMath';
 import { emptyIrItem, field } from './ir/mealIr';
-import { menuPortion } from './menuPortion';
+import { exactRestaurantPortion, menuPortion } from './menuPortion';
+import { countedSnackAliases, normalizeSingleSnack } from './snackIdentity';
 import { crunchwrapReference } from './restaurantPortions';
 import { detectKnownFoodEstimates, messageHasPackagedBrandCue, messageHasRestaurantCue, extractCommonServings } from './knownFoodFallback';
 import references from '@/data/portion-references.json';
@@ -255,7 +256,7 @@ const productKey = (s: string) => s.toLowerCase().replace(/\bsun chips\b/g, 'sun
 const products = new Map<string, typeof snackRows[number] | null>();
 for (const row of snackRows) {
   // Only the estimate path uses a shortened flavor. A collision still fails closed.
-  const aliases = new Set(row.aliases);
+  const aliases = new Set([...row.aliases, ...(countedSnackAliases[row.id] ?? [])]);
   for (const name of row.aliases) {
     if (row.servingUnit === 'bar' && /chocolate chip cookie dough/i.test(name)) {
       aliases.add(name.replace(/chocolate chip cookie dough/i, 'cookie dough'));
@@ -270,7 +271,7 @@ for (const row of snackRows) {
 function countedSnack(text: string) {
   // Keep number words that belong to a brand. Only consume an explicit
   // count if the remaining product has a unique full alias.
-  text = text.replace(/^one (.+) brand one$/, '1 one $1')
+  text = normalizeSingleSnack(text).replace(/^one (.+) brand one$/, '1 one $1')
     .replace(/ (?:toasted|little ones)$/, '')
     .replace(/ wheels?$/, '')
     .replace(/^one pack (.+) one serving$/, '$1 one serving')
@@ -297,7 +298,7 @@ function countedSnack(text: string) {
   const count = parseCount(matches[0][0]);
   if (count < 1 || count > 100) return null;
   const name = text.replace(number,' ').trim().replace(/\s+/g,' ').replace(/^of those /, '').replace(/ protein bars?$/, ' bar');
-  const unit = name.match(/ (cookie|waffle|cracker|piece|bar|cake|donut|candy|candie)s?$/)?.[1];
+  const unit = name.match(/ (cookie|waffle|cracker|piece|bar|cake|donut|candy|candie|sandwich)(?:s|es)?$/)?.[1];
   const direct = products.get(productKey(name));
   const row = direct ?? (unit ? products.get(productKey(name.slice(0,name.lastIndexOf(' ')))) : null);
   if (!row && unit === 'cake') {
@@ -315,6 +316,11 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
   const clean = text.toLowerCase().trim()
     .replace(/^(?:i (?:weighed(?: out)?|snacked on|just ate)|weighed(?: out)?|snack was|about) /, '')
     .replace(/ (?:as a snack|for breakfast|for lunch|for dinner)$/, '');
+  const restaurant = exactRestaurantPortion(clean);
+  if (restaurant) return {
+    ...restaurant, original_user_text: text, userTextSpan: text,
+    ...(restaurant.unit === 'count' ? { confidence_label: 'Estimated' as const, is_trusted: false } : {}),
+  };
   const each = clean.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (.+?),? (\d+(?:\.\d+)?) ?(?:g|grams?) each$/);
   if (each) {
     const count = parseCount(each[1]);
@@ -589,8 +595,26 @@ export function uncertainOrder(text: string) {
 
 // Match the full chain order before a generic fallback can claim an ingredient.
 // Keep ambiguous sizes and any unmatched modifiers out of this path.
+export function explicitPackagedPortion(message: string): ParsedFoodItem | null {
+  if (message.length > 300 || /[?;+]/.test(message)) return null;
+  const unframed = message.toLowerCase().trim().replace(/[.!]$/, '');
+  const plain = mealDescription(unframed).replace(/^movie snack was /, '').replace(/ after training$/, '');
+  const single = normalizeSingleSnack(plain);
+  const trailingCount = plain.match(/^([^,]+),\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (pieces?|cakes?|cookies?|waffles?|crackers?|bars?|sandwich(?:es)?)$/);
+  if (single !== plain || trailingCount || (plain !== unframed && /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) /.test(plain))) {
+    const snack = countedSnack(trailingCount ? `${trailingCount[2]} ${trailingCount[1]} ${trailingCount[3]}` : single);
+    if (snack) return { ...scaleCatalogFood(snack.row, snack.count, snack.row.servingUnit),
+      original_user_text: message, userTextSpan: message };
+  }
+  return null;
+}
+
 export function exactMenuPortion(message: string): ParsedFoodItem | null {
   if (message.length > 300 || /[?;+]/.test(message)) return null;
+  const explicit = exactRestaurantPortion(message) ?? exactRestaurantPortion(mealDescription(message));
+  if (explicit) return { ...explicit, original_user_text: message, userTextSpan: message };
+  const packaged = explicitPackagedPortion(message);
+  if (packaged) return packaged;
   const historicalMenu = /\b(?:mcdonald'?s|mcds|bk|burger king|wendy'?s|kfc|popeyes|subway|taco bell|pizza hut|domino'?s)\b/i.test(message);
   const text = mealDescription(message)
     .replace(/\b(?:mcds|mickey ds)\b/g, 'mcdonalds').replace(/\bbk\b/g, 'burger king')
