@@ -7,7 +7,7 @@ import Foundation
 
 struct AppConfig {
     static let baseURLInfoKey = "CALORIE_COMPASS_BASE_URL"
-    static let defaultBackendBaseURLString = "https://calorie-compass-chi.vercel.app"
+    static let defaultBackendBaseURLString = "https://macromesh-app.vercel.app"
     static let supportEmail = (Bundle.main.object(forInfoDictionaryKey: "MACROMESH_SUPPORT_EMAIL") as? String)
         .flatMap { $0.contains("@") ? $0 : nil } ?? "tylercoxoh@gmail.com"
     /// Public policy pages. Always the production site so App Review and users see the same page.

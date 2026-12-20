@@ -28,7 +28,7 @@ The iOS app calls only MacroMesh routes. Raw provider payloads and provider cred
 
 ## Release behavior
 
-The native Release build currently sets `CALORIE_COMPASS_BASE_URL` to `https://calorie-compass-chi.vercel.app`. A TestFlight build therefore exercises the production deployment, not a pull-request preview. Preview smoke tests should call the preview URL directly. TestFlight behavior changes only after the intended backend commit is deployed to production, or a separately configured QA build is compiled against a preview URL.
+The native Release build currently sets `CALORIE_COMPASS_BASE_URL` to `https://macromesh-app.vercel.app`. A TestFlight build therefore exercises the production deployment, not a pull-request preview. Preview smoke tests should call the preview URL directly. TestFlight behavior changes only after the intended backend commit is deployed to production, or a separately configured QA build is compiled against a preview URL.
 
 ## Trust invariants
 

@@ -1,6 +1,6 @@
 {
   "_readme": "Allowlist for scripts/restaurant-ingest. Only official chain domains. The tool fetches a source only when termsReviewed and automatedAccessAllowed are both true and robots.txt allows the path; it never logs in. Columns list, left to right, the numbers printed after each item name in the nutrition table; a row with any other count of numbers is skipped, never guessed. Store numbers and the source URL only, never copies of the document.",
-  "userAgent": "MacroMeshNutritionBot/1.0 (+https://calorie-compass-chi.vercel.app/support)",
+  "userAgent": "MacroMeshNutritionBot/1.0 (+https://macromesh-app.vercel.app/support)",
   "delayMs": 5000,
   "sources": [
     {

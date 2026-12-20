@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { appleTokenRevocationConfigured } from '@/lib/auth/apple-account-tokens';
 import { databaseIdentity } from '@/lib/deployment/databaseIdentity';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,10 @@ export async function GET() {
     git: {
       commit: process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT_SHA ?? null,
       branch: process.env.VERCEL_GIT_COMMIT_REF ?? process.env.GIT_BRANCH ?? null,
+    },
+    // Launch readiness, no secret values: App Store account deletion must revoke Sign in with Apple tokens.
+    launchChecks: {
+      appleTokenRevocation: appleTokenRevocationConfigured(),
     },
     deployment: {
       url: vercelUrl ? `https://${vercelUrl}` : null,
