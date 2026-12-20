@@ -289,8 +289,9 @@ function preparedSearchScore(query: SearchText, value: SearchText) {
   if (normalizedQuery === normalizedValue) return 120;
   if (normalizedValue.startsWith(normalizedQuery) || valueTokens[0]?.startsWith(normalizedQuery)) return 104;
   if (normalizedValue.includes(normalizedQuery)) return 92;
+  // Glued text may match, but not across a word it starts inside: "salmon" is not in "snickers almond".
   if (compactQuery.length >= 3 && compactValue === compactQuery) return 116;
-  if (compactQuery.length >= 3 && compactValue.includes(compactQuery)) return 90;
+  if (compactQuery.length >= 3 && compactIncludesAtWord(compactValue, valueTokens, compactQuery)) return 90;
 
   // Each word of the record can match only one word of the query, exact matches first, so "mike ikes"
   // can't count "Jersey Mike's" twice (once exactly, once as a near-spelling of "ikes").
@@ -465,10 +466,32 @@ function conflictsWithExplicitBrand(query: string, result: FoodSearchResult, res
  */
 function matchesFoodIdentity(identityText: string, candidate: string) {
   const candidateCompact = compactSearchText(candidate);
+  const candidateWords = normalizeSearchText(candidate).split(' ').filter(Boolean);
   const tokens = normalizeSearchText(identityText).split(' ').filter(Boolean);
   if (tokens.length === 0) return true;
-  return tokens.every((token) =>
-    candidateCompact.includes(token) || (token.length > 3 && token.endsWith('s') && candidateCompact.includes(token.slice(0, -1))));
+  // Glued words still count ("chickfila"), but a word must start where a candidate word starts:
+  // "salmon" is not inside "snickers almond".
+  const has = (token: string) => compactIncludesAtWord(candidateCompact, candidateWords, token);
+  return tokens.every((token) => has(token) || (token.length > 3 && token.endsWith('s') && has(token.slice(0, -1))));
+}
+
+function compactIncludesAtWord(compact: string, words: string[], needle: string) {
+  // Valid when the match starts at a word ("chickfila" in "chick fil a") or stays inside one word
+  // ("chicken" in "mcchicken"); invalid when it starts inside a word and runs into the next.
+  const spans: [number, number][] = [];
+  let cursor = 0;
+  for (const word of words) {
+    const at = compact.indexOf(word, cursor);
+    if (at < 0) continue;
+    spans.push([at, at + word.length]);
+    cursor = at + word.length;
+  }
+  if (!spans.length) return compact.includes(needle);
+  for (let at = compact.indexOf(needle); at >= 0; at = compact.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    if (at === 0 || spans.some(([start, stop]) => at === start || (at >= start && end <= stop))) return true;
+  }
+  return false;
 }
 
 function conflictsWithPreparationOrContext(query: string, result: FoodSearchResult) {
@@ -1369,15 +1392,26 @@ export function enforceFoodIdentity(query: string, results: FoodSearchResult[]) 
 /** Calories that can't come from the record's own macros (Funyuns: 68 kcal with 14 g carbs and 5 g fat). */
 export { hasImpossibleMacros };
 
-function fuzzyContains(haystack: string, needle: string) {
+function fuzzyContains(haystack: string, needle: string, tokens?: string[]) {
   // Short needles hide inside unrelated words ("ikes" in "jerseymikes"), so only long ones count.
   if (needle.length < 6) return false;
-  if (haystack.includes(needle)) return true;
+  if (tokens?.length ? compactIncludesAtWord(haystack, tokens, needle) : haystack.includes(needle)) return true;
+  // A near-spelling must also start at a word or stay inside one: "salmon" is not in "snickers almond".
+  const spans: [number, number][] = [];
+  let cursor = 0;
+  for (const token of tokens ?? []) {
+    const at = haystack.indexOf(token, cursor);
+    if (at < 0) continue;
+    spans.push([at, at + token.length]);
+    cursor = at + token.length;
+  }
+  const spanOk = (start: number, end: number) => !spans.length || start === 0
+    || spans.some(([from, to]) => start === from || (start >= from && end <= to));
   // Two edits (a swapped pair: "mcdonlads") only for long needles.
   const allowed = needle.length >= 8 ? 2 : 1;
   for (let length = needle.length - 1; length <= needle.length + 1; length += 1) {
     for (let start = 0; start + length <= haystack.length; start += 1) {
-      if (editDistance(haystack.slice(start, start + length), needle) <= allowed) return true;
+      if (spanOk(start, start + length) && editDistance(haystack.slice(start, start + length), needle) <= allowed) return true;
     }
   }
   return false;
@@ -1391,7 +1425,7 @@ function looselyCovers(queryToken: string, candidateTokens: string[], candidateC
     || (token.length >= 3 && queryToken.startsWith(token) && queryToken.length - token.length <= 2)
     || fuzzyTokenMatches(queryToken, token)
     || (queryToken.length >= 7 && Math.abs(queryToken.length - token.length) <= 1 && editDistance(queryToken, token) <= 2))
-    || fuzzyContains(candidateCompact, queryToken);
+    || fuzzyContains(candidateCompact, queryToken, candidateTokens);
 }
 
 /** Query words that only describe size, amount or a generic food class. */
@@ -1528,7 +1562,7 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       }
       // "Kit kat" is "KitKat"; "mcdonlads" is a typo of one word.
       const compactWords = words.join('');
-      const hits = compactWords.length >= 4 && (candidateCompact.includes(compactWords) || (words.length === 1 && fuzzyContains(candidateCompact, compactWords)))
+      const hits = compactWords.length >= 4 && (candidateCompact.includes(compactWords) || (words.length === 1 && fuzzyContains(candidateCompact, compactWords, candidateTokens)))
         ? words
         : words.filter((word, index) => looselyCovers(word, candidateTokens, candidateCompact)
           || (index === words.length - 1 && word.length >= 2 && candidateTokens.some((token) => token.startsWith(word)))

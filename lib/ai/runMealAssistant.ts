@@ -1,3 +1,4 @@
+import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
 import { exactWeight } from '@/lib/nutrition/exactWeight';
 import { scalePortion } from '@/lib/nutrition/scaling';
@@ -81,6 +82,7 @@ import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
+import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
@@ -2446,13 +2448,33 @@ async function mapInOrderWithConcurrency<T, R>(items: readonly T[], limit: numbe
   return results;
 }
 
-async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType']) {
+// The table may replace a built-in item only when its words stand as their own food in what the
+// person typed. "1 cup rice" rebuilt from "a cup of cauliflower rice" is not in the message, and
+// "rice" after "cauliflower" names a different food.
+const OWN_FOOD_BEFORE = /^(?:and|with|plus|or|of|a|an|the|some|had|ate|i|just|also|then|for|\d[\d.\/]*|cups?|oz|ounces?|g|grams?|tbsp|tsp|slices?|pieces?|bowls?|glass(?:es)?|cans?|bottles?|large|medium|small)$/;
+const OWN_FOOD_AFTER = /^(?:and|with|plus|or|then|for|today|tonight|this)$/;
+function saidAsOwnFood(said: string, message: string) {
+  const norm = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9.%/\s]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  const phrase = norm(said);
+  const text = norm(message);
+  if (phrase.trim() === '') return false;
+  let at = text.indexOf(phrase);
+  while (at >= 0) {
+    const before = text.slice(0, at).trim().split(' ').pop() ?? '';
+    const after = text.slice(at + phrase.length).trim().split(' ')[0] ?? '';
+    if ((!before || OWN_FOOD_BEFORE.test(before)) && (!after || OWN_FOOD_AFTER.test(after))) return true;
+    at = text.indexOf(phrase, at + 1);
+  }
+  return false;
+}
+
+async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType'], message?: string) {
   return mapInOrderWithConcurrency(items, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     // USDA data beats a built-in number: when the bundled table knows this exact food, use it.
     // Only the person's own words count: a built-in item's amount may be a default, so the
     // amount is read from what they said, and only when those words name this same food.
     const said = item.original_user_text?.trim() ?? '';
-    if (said && !item.brand && (item.source_type === 'AI_ESTIMATE' || (item.source_type === 'GENERIC_REFERENCE' && !/usda/i.test(item.source_name ?? '')))) {
+    if (said && message && saidAsOwnFood(said, message) && !item.brand && (item.source_type === 'AI_ESTIMATE' || (item.source_type === 'GENERIC_REFERENCE' && !/usda/i.test(item.source_name ?? '')))) {
       const table = usdaTableItemFor(said, said, said);
       if (table) return normalizeParsedMealResponse({ needs_clarification: false, clarifying_question: null, meal_type: mealType, confidence_score: 0.86, items: [table] }).items[0]!;
     }
@@ -6609,7 +6631,7 @@ async function buildDeterministicDialogueResponse(
   if (explicitFoodLogText) {
     const directItems = detectKnownFoodEstimatesWithTrustedRestaurantFallback(explicitFoodLogText, state.mealType);
     if (directItems.length) {
-      const hydratedItems = await hydrateKnownEstimatesWithProviders(directItems, state.mealType);
+      const hydratedItems = await hydrateKnownEstimatesWithProviders(directItems, state.mealType, input.message);
       return buildDirectFoodEstimateResponse({
         input: { ...input, message: explicitFoodLogText },
         state,
@@ -7503,6 +7525,25 @@ function buildFallbackIdentityModifiers(args: {
   return modifiers;
 }
 
+/** The uncertain food the last reply asked about, when this message is one of its offered choices. */
+function pickedChoice(state: MealAssistantState, message: string) {
+  if (!pendingChoicePhrase(state)) return null;
+  const said = message.toLowerCase().replace(/[.!]+$/, '').replace(/^(?:it was|the|a|an)\s+/, '').trim();
+  const index = state.currentMealItems.findIndex(isUncertainIdentity);
+  const item = state.currentMealItems[index];
+  const label = item?.alternates?.find(option => option.toLowerCase().replace(/^(?:a|an)\s+/, '') === said);
+  return item && label ? { index, item, label } : null;
+}
+
+// "cauliflower rice" is not rice: a food noun right before the matched words makes it another food.
+// The missing-food check then names it as Not counted instead of logging the wrong food.
+function namesAnotherFood(text: string, pattern: RegExp) {
+  const match = text.match(pattern);
+  if (!match || match.index === undefined) return false;
+  const before = text.slice(0, match.index).trim().split(/\s+/).pop() ?? '';
+  return /^[a-z]+$/.test(before) && isFoodNoun(before) && isCommonFoodWord(before);
+}
+
 function buildKnownFallbackListItems(normalized: string, state: MealAssistantState): MealAssistantItem[] {
   const specs: FallbackListSpec[] = [
     { pattern: /\borange chicken\b/, name: 'Orange Chicken', brand: 'Panda Express', unit: 'serving' },
@@ -7583,7 +7624,7 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
 
   const seen = new Set<string>();
   return specs
-    .filter((spec) => spec.pattern.test(normalized))
+    .filter((spec) => spec.pattern.test(normalized) && !namesAnotherFood(normalized, spec.pattern))
     .map((spec) => {
       const name = valueFromSpec(spec.name, normalized, 'food');
       const brand = valueFromSpec(spec.brand, normalized, null);
@@ -9218,6 +9259,10 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
+  // A USDA household portion for the amount the person stated ("4 slices of bacon", "6 oz ground
+  // turkey") is data; the model's own calorie guess is not (decision 0001). Keep the USDA numbers.
+  if (/\bUSDA portion:/.test(resolved.notes ?? '') && resolved.providerCandidateId?.startsWith('usda:')) return resolvedItems;
+
   const strict = isGenericReferenceRecord(resolved);
   // "the 42 gram fairlife shake": 42 g is the protein line, so the amount is one serving.
   const proteinLine = (cleanItem.unit ?? '').trim().toLowerCase().match(/^(?:g|grams?)$/) && gramsNameProteinLine(cleanItem.quantity, resolved)
@@ -10229,6 +10274,22 @@ async function runMealAssistantTurn(
     }), workingInput, context);
   }
 
+  // The answer to "Was it A, B, or something else?": the person picked one of the offered choices.
+  // Swap only the questioned food, keep its amount, and leave every other food as it was.
+  const picked = !state.saved && !state.editingMealId ? pickedChoice(state, rawInput.message) : null;
+  if (picked) {
+    const { index, item: questioned, label } = picked;
+    const amount = [formatDisplayQuantity(questioned.quantity), questioned.unit && questioned.unit !== 'serving' && !questioned.food_name.toLowerCase().includes(questioned.unit.toLowerCase().replace(/s$/, '')) ? questioned.unit : ''].filter(Boolean).join(' ');
+    const resolved = (await resolveNutritionEstimate({ text: `${amount} ${label}`.trim(), mealType: state.mealType }))?.items;
+    const answer = resolved?.length === 1 && !isUncertainIdentity(resolved[0]!) && resolved[0]!.source_type !== 'AI_ESTIMATE' ? resolved[0]! : null;
+    if (answer) {
+      const items = state.currentMealItems.map((item, position) => position === index ? { ...answer, food_name: label, unit: questioned.unit, original_user_text: questioned.original_user_text } : item);
+      return finalizeResponse(buildDirectFoodEstimateResponse({
+        input: statefulWorkingInput, state: { ...state, pendingClarification: null }, items, context, intent: 'clarification_answer',
+      }), workingInput, context);
+    }
+  }
+
   // Resolve relative servings before reading half as an absolute quantity.
   const canEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification;
   const relativeEdit = canEdit ? parsePortionCorrection(rawInput.message) : null;
@@ -10533,7 +10594,7 @@ async function runMealAssistantTurn(
       ? detectKnownFoodEstimatesWithTrustedRestaurantFallback(workingInput.message, state.mealType)
       : [];
     if (trustedClarificationItems.length && trustedClarificationItems.some((item) => item.is_trusted && item.source_type !== 'AI_ESTIMATE')) {
-      const hydratedItems = await hydrateKnownEstimatesWithProviders(trustedClarificationItems, state.mealType);
+      const hydratedItems = await hydrateKnownEstimatesWithProviders(trustedClarificationItems, state.mealType, rawInput.message);
       return finalizeResponse(buildDirectFoodEstimateResponse({
         input: workingInput,
         state,
@@ -10878,7 +10939,7 @@ async function runMealAssistantTurn(
   if (trustedInitialRestaurantItems.some(isSourceBackedRestaurantItem)) {
     const hydratedItems = applyUserModifiersToResolvedItems(
       workingInput.message,
-      await hydrateKnownEstimatesWithProviders(trustedInitialRestaurantItems, state.mealType),
+      await hydrateKnownEstimatesWithProviders(trustedInitialRestaurantItems, state.mealType, rawInput.message),
     );
     return finalizeResponse(buildDirectFoodEstimateResponse({
       input: workingInput,
@@ -10965,7 +11026,7 @@ async function runMealAssistantTurn(
     if (!hasAffirmativeSaveCommand(workingInput.message) && !correctionCueRegex.test(workingInput.message) && shouldAppendToCurrentMeal(workingInput.message, state)) {
       const appendItems = shouldResolveByDecomposition ? [] : detectKnownFoodEstimatesWithTrustedRestaurantFallback(workingInput.message, state.mealType);
       if (appendItems.length) {
-        const hydratedItems = await hydrateKnownEstimatesWithProviders(appendItems, state.mealType);
+        const hydratedItems = await hydrateKnownEstimatesWithProviders(appendItems, state.mealType, rawInput.message);
         return finalizeResponse(buildDirectFoodEstimateResponse({
           input: workingInput,
           state,
@@ -10995,7 +11056,7 @@ async function runMealAssistantTurn(
       );
     const directKnownItems = canUseDirectKnownFood ? detectKnownFoodEstimatesWithTrustedRestaurantFallback(workingInput.message, state.mealType) : [];
     if (directKnownItems.length) {
-      const hydratedItems = await hydrateKnownEstimatesWithProviders(directKnownItems, state.mealType);
+      const hydratedItems = await hydrateKnownEstimatesWithProviders(directKnownItems, state.mealType, rawInput.message);
       return finalizeResponse(buildDirectFoodEstimateResponse({
         input: workingInput,
         state,
@@ -11253,7 +11314,7 @@ async function runMealAssistantTurn(
     )
     && (decision.should_ask_clarification || !decision.items.length || !decision.should_lookup_nutrition)
   ) {
-    const hydratedItems = await hydrateKnownEstimatesWithProviders(classifiedKnownItems, state.mealType);
+    const hydratedItems = await hydrateKnownEstimatesWithProviders(classifiedKnownItems, state.mealType, rawInput.message);
     return finalizeResponse(buildDirectFoodEstimateResponse({
       input: workingInput,
       state,

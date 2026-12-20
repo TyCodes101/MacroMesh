@@ -116,7 +116,11 @@ function buildIndex() {
 }
 
 const denied = new Set(spoken.deny.map(name => bagKey(foodWords(name))));
-const askFor = new Map(Object.entries(spoken.ask as Record<string, number[]>).map(([name, ids]) => [bagKey(foodWords(name)), ids]));
+const askFor = new Map(Object.entries(spoken.ask as Record<string, Record<string, number>>).map(([name, labels]) =>
+  [bagKey(foodWords(name)), Object.entries(labels).map(([label, id]) => ({ label, id }))] as const));
+const askNames = new Map(Object.keys(spoken.ask).map(name => [bagKey(foodWords(name)), name]));
+// An answer label ("Hot dog on a bun") names its row directly.
+const answerLabels = new Map([...askFor.values()].flat().map(choice => [bagKey(foodWords(choice.label)), choice.id]));
 
 export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words the person left out ("raw", "cooked"). */ unsaid: string[] };
 
@@ -128,6 +132,9 @@ export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words th
 export function findUsdaRowChoice(name: string): UsdaRowChoice | null {
   index ??= buildIndex();
   const key = bagKey(foodWords(name));
+  const answered = answerLabels.get(key);
+  const answeredRow = answered ? rows.find(row => row.f === answered) : null;
+  if (answeredRow) return { row: answeredRow, rivals: [], unsaid: [] };
   if (denied.has(key) || askFor.has(key)) return null;
   const entries = index.get(key);
   if (!entries?.length) return null;
@@ -144,11 +151,14 @@ export function findUsdaRow(name: string): UsdaRow | null {
   return findUsdaRowChoice(name)?.row ?? null;
 }
 
-/** Rows a spoken name could mean when the table needs the person to pick, else []. */
-export function usdaChoices(name: string): UsdaRow[] {
+/** The reviewed answers for a name the person must pick once ("hot dog"), else []. */
+export function usdaChoices(name: string): { label: string; row: UsdaRow; asked: string }[] {
   index ??= buildIndex();
-  const ids = askFor.get(bagKey(foodWords(name)));
-  return ids ? ids.map(id => rows.find(row => row.f === id)).filter((row): row is UsdaRow => Boolean(row)) : [];
+  const choices = askFor.get(bagKey(foodWords(name))) ?? [];
+  return choices.flatMap(choice => {
+    const row = rows.find(candidate => candidate.f === choice.id);
+    return row ? [{ label: choice.label, row, asked: askNames.get(bagKey(foodWords(name))) ?? name }] : [];
+  });
 }
 
 type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string };

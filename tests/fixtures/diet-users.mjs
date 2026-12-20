@@ -30,7 +30,7 @@ export const dietUsers = [
     { text: 'an apple with 2 tbsp peanut butter', items: [f('apple', 50, 130), f('peanut butter', 160, 220)] },
   ] },
   { id: 'd007', who: 'vegetarian, eggs ok', meals: [
-    { text: 'veggie omelet with 2 eggs, peppers and onions', items: [f('omelet|omelette|egg', 140, 320)] },
+    { text: 'veggie omelet with 2 eggs, peppers and onions', items: [f('omelet|omelette|egg', 140, 320), f('pepper', 0, 40), f('onion', 0, 50)], total: [150, 380] },
   ] },
   { id: 'd008', who: 'vegetarian, chipotle', meals: [
     { text: 'chipotle sofritas bowl with brown rice, pinto beans and fajita veggies', items: [f('sofritas', 120, 190), f('rice', 180, 250), f('pinto|beans', 110, 160), f('fajita|veg', 10, 40)], total: [440, 640] },
@@ -58,7 +58,7 @@ export const dietUsers = [
     { text: '6 oz baked salmon and a cup of cauliflower rice', items: [f('salmon', 250, 450), f('cauliflower', 10, 60)] },
   ] },
   { id: 'd015', who: 'keto, pork rinds', meals: [
-    { text: '1 oz pork rinds', items: [f('pork rind|chicharr', 120, 190)] },
+    { text: '1 oz pork rinds', items: [f('pork (?:skin )?rind|chicharr', 120, 190)] },
   ] },
   { id: 'd016', who: 'low carb, olive oil', meals: [
     { text: 'side salad with 1 tbsp olive oil', items: [f('salad', 10, 80), f('olive oil', 100, 135)] },
@@ -146,7 +146,7 @@ export const dietUsers = [
     { text: '6 chicken nuggets', items: [f('nugget', 200, 380)] },
   ] },
   { id: 'd041', who: 'parent, school lunch', meals: [
-    { text: 'pb and j on white bread', items: [f('peanut butter|pb|sandwich', 280, 500)] },
+    { text: 'pb and j on white bread', items: [f('peanut butter|pb', 160, 220), f('jelly|jam', 30, 110), f('bread', 120, 200)], total: [300, 500] },
   ] },
   { id: 'd042', who: 'parent, cereal', meals: [
     { text: 'a cup of cheerios with half cup of 2% milk', items: [f('cheerio', 90, 140), f('milk', 50, 80)] },

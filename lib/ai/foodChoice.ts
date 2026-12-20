@@ -1,4 +1,5 @@
 import { snackChoices } from '@/lib/nutrition/snackIdentity';
+import { usdaChoices } from '@/lib/nutrition/usdaTable';
 import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { brandScopedMatchKey, isPlausibleLearnedFood, learnedFoodMatchKey, shouldRememberUnderLoggedName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -113,10 +114,14 @@ export function chosenFoodToRemember(phrase: string, previous: ParsedFoodItem[],
   const name = (item: ParsedFoodItem | undefined) => item?.food_name.trim().toLowerCase() ?? '';
   if (!candidate || name(candidate) === name(previous[before])) return null;
   if (next.some((item, index) => index !== before && name(item) !== name(previous[index]))) return null;
-  if (!trustedLabels.has(candidate.confidence_label ?? '') || candidate.source_type === 'AI_ESTIMATE') return null;
+  // A USDA row is a database record even when its count uses USDA's item size (labelled Estimated).
+  const usdaRecord = candidate.source_type === 'GENERIC_REFERENCE' && candidate.providerCandidateId?.startsWith('usda:') && candidate.confidence_label === 'Estimated';
+  if ((!trustedLabels.has(candidate.confidence_label ?? '') && !usdaRecord) || candidate.source_type === 'AI_ESTIMATE') return null;
   if (candidate.used_ai_fallback || isUncertainIdentity(candidate)) return null;
   const key = choiceKey(phrase);
-  if (!key || !shouldRememberUnderLoggedName(foodWordsKey(phrase), foodWordsKey(candidate.food_name))) return null;
+  // A reviewed answer label for these words ("hot dog" -> "Hot dog on a bun") is the same food by review.
+  const reviewedAnswer = usdaChoices(phrase).some(choice => choice.label.toLowerCase() === name(candidate));
+  if (!key || (!reviewedAnswer && !shouldRememberUnderLoggedName(foodWordsKey(phrase), foodWordsKey(candidate.food_name)))) return null;
   const food: LearnedFood = {
     matchKey: key,
     foodName: candidate.food_name.trim(),
