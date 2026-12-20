@@ -41,6 +41,7 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfi
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
+import { tidyMessyMeal } from '@/lib/ai/messyInput';
 import { expandFoodEmoji, expandFoodShorthand, expandFoodNicknames, invalidAmountQuestion, normalizeMealPhrasing } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
@@ -10005,7 +10006,7 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  rawInput = { ...rawInput, message: normalizeMealPhrasing(expandFoodNicknames(rawInput.message)) };
+  rawInput = { ...rawInput, message: normalizeMealPhrasing(expandFoodNicknames(tidyMessyMeal(rawInput.message))) };
   const response = await runMealAssistantTurn(rawInput, dependencies);
   const unresolved = unresolvedFoodParts(rawInput, response);
   if (!unresolved) return response;
