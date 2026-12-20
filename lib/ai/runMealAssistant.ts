@@ -2,12 +2,12 @@ import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
 import { exactWeight } from '@/lib/nutrition/exactWeight';
 import { scalePortion } from '@/lib/nutrition/scaling';
-import { readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
+import { mealDescription, readWeight, weighedFood } from '@/lib/nutrition/weighedFood';
 import { mealFraction, parsePortionCorrection } from '@/lib/ai/mealContract';
 import catalogData from '@/data/nutrition-catalog.json';
 import { customizeOrder, editPortions, replaceWeight, revisePortion, portionSwap, specificPortion } from '@/lib/nutrition/portionFollowUp';
 import { correctedPortion } from '@/lib/nutrition/correctedPortion';
-import { exactMenuPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference } from '@/lib/nutrition/portionReference';
+import { exactMenuPortion, explicitPackagedPortion, isSupplementalMenuItem, mealFragments, uncertainOrder, weighedFoods, measuredSides, measuredItem, portionReference } from '@/lib/nutrition/portionReference';
 import { normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { parseCount, normalizeLeadingDecimalText, normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import OpenAI from 'openai';
@@ -102,10 +102,11 @@ import { isMissedFoodRow, notCountedRow, oneFood } from '@/lib/ai/missingFoods';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
+import { exactRestaurantMeal, exactRestaurantPortion } from '@/lib/nutrition/menuPortion';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
-import { fatAddingPrep, parseBrandReveal, parsePrepCorrection, withPrep } from '@/lib/ai/followUpCorrections';
+import { fatAddingPrep, parseBrandReveal, parseNamedCountCorrection, parsePrepCorrection, replaceCountedMenuSize, withPrep } from '@/lib/ai/followUpCorrections';
 import { canonicalFollowUp } from '@/lib/ai/followUpPhrasing';
 import { uncertaintyQuestion } from '@/lib/ai/uncertainFood';
 import { tidyMealChatter } from '@/lib/ai/mealChatter';
@@ -5765,11 +5766,13 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const question = 'Which food should I change?';
   const answering = state.activeQuestion === question && state.previousIntent === 'meal_review';
   const fraction = mealFraction(message);
-  const direct = fraction ? { factor: fraction } : parsePortionCorrection(message);
-  const correction = direct ?? (answering ? parsePortionCorrection(state.previousUserMessage ?? '') : null);
+  const namedEdit = parseNamedCountCorrection(message);
+  const direct = fraction ? { factor: fraction } : namedEdit ? { count: namedEdit.count } : parsePortionCorrection(message);
+  const priorNamed = answering ? parseNamedCountCorrection(state.previousUserMessage ?? '') : null;
+  const correction = direct ?? (priorNamed ? { count: priorNamed.count } : answering ? parsePortionCorrection(state.previousUserMessage ?? '') : null);
   if (!correction) return null;
 
-  const named = direct && 'add' in direct ? direct.target : null;
+  const named = namedEdit?.target ?? (direct && 'add' in direct ? direct.target : null);
   // "i only ate half" with several foods: ask which one rather than guess from the last addition.
   const unscopedFraction = Boolean(direct && 'factor' in direct && direct.factor < 1 && currentItems.length > 1);
   const previous = state.previousUserMessage ?? '';
@@ -5787,7 +5790,8 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
     const hints = buildItemTargetHints(item);
     const hits = words.filter(word => hints.includes(word)).length;
     // Allow an extra flavor word in a prior branded addition.
-    return findNamedServingTargets(target, [item]).length || (hits && hits === words.length) || (direct && hits >= 2)
+    return (namedEdit || priorNamed ? hits > 0 && hits === words.length
+      : findNamedServingTargets(target, [item]).length || (hits && hits === words.length) || (direct && hits >= 2))
       ? [index] : [];
   });
   const ordinal = target?.match(/^(first|second|third|last)(?: one)?[.!]?$/i)?.[1].toLowerCase();
@@ -5812,7 +5816,21 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const targetItem = currentItems.length > 1 || loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
   // With one food logged, the earlier messages are about it: "a 6 piece" then "two of those".
   const itemContext = currentItems.length === 1 ? [state.currentMealText, previous, lastUserText].filter(Boolean).join(' ') : '';
-  const updated = applyCountCorrection(targetItem, correction, itemContext);
+  const packEdit = namedEdit ?? priorNamed;
+  const updated = packEdit?.pack
+    ? replaceCountedMenuSize(targetItem, packEdit.count, direct ? message : state.previousUserMessage ?? message)
+    : applyCountCorrection(targetItem, correction, itemContext);
+  if (!updated && packEdit?.pack) {
+    const question = 'Which menu size did you have?';
+    const reply = buildDirectResponse({
+      intent: 'meal_review',
+      assistantReply: `I kept ${loggedItem.food_name} at ${loggedItem.quantity}. I couldn't verify that ${packEdit.count}-count size. ${question}`,
+      nextState: state,
+      message,
+      activeQuestion: question,
+    });
+    return { ...reply, should_ask_clarification: true, clarification_question: question };
+  }
   if (!updated) return null;
   const nextItems = currentItems.map((item, position) => (position === index ? updated : item));
   const nextState: MealAssistantState = {
@@ -10186,8 +10204,16 @@ async function runMealAssistantTurn(
     // A complete counted order has an authoritative serving already.
     // Only exact official rows bypass classification. Keep customizations,
     // mixed orders and historical menu estimates on the normal path.
-    const countedOrder = !mixedIntent.followUpMessage && exactMenuPortion(text);
-    if (countedOrder && countedOrder.source_type === 'OFFICIAL_RESTAURANT' && countedOrder.quantity > 1) {
+    const packaged = !mixedIntent.followUpMessage && explicitPackagedPortion(text);
+    const exactOrderItems = packaged ? [packaged] : !mixedIntent.followUpMessage && exactRestaurantMeal(text);
+    if (exactOrderItems) {
+      return finalizeResponse(buildDirectFoodEstimateResponse({
+        input: statefulWorkingInput, state, items: exactOrderItems, context, intent: 'new_food_item',
+      }), workingInput, context);
+    }
+    const exactPortion = !mixedIntent.followUpMessage && (exactRestaurantPortion(text) || exactRestaurantPortion(mealDescription(text)));
+    const countedOrder = exactPortion || (!mixedIntent.followUpMessage && exactMenuPortion(text));
+    if (countedOrder && countedOrder.source_type === 'OFFICIAL_RESTAURANT' && (exactPortion || countedOrder.quantity > 1)) {
       return finalizeResponse(buildDirectFoodEstimateResponse({
         input: statefulWorkingInput, state, items: [countedOrder], context, intent: 'new_food_item',
       }), workingInput, context);
@@ -10302,7 +10328,7 @@ async function runMealAssistantTurn(
   // Resolve relative servings before reading half as an absolute quantity.
   const canEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification;
   const relativeEdit = canEdit ? parsePortionCorrection(rawInput.message) : null;
-  if (canEdit && mealFraction(rawInput.message) || relativeEdit && 'factor' in relativeEdit) {
+  if (canEdit && (mealFraction(rawInput.message) || parseNamedCountCorrection(rawInput.message)) || relativeEdit && 'factor' in relativeEdit) {
     const relative = buildCountOnlyCorrectionReply({ ...statefulWorkingInput, message: rawInput.message }, state.currentMealItems);
     if (relative) return relative;
   }

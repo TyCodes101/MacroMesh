@@ -583,20 +583,26 @@ export function uncertainOrder(text: string) {
 
 // Match the full chain order before a generic fallback can claim an ingredient.
 // Keep ambiguous sizes and any unmatched modifiers out of this path.
-export function exactMenuPortion(message: string): ParsedFoodItem | null {
+export function explicitPackagedPortion(message: string): ParsedFoodItem | null {
   if (message.length > 300 || /[?;+]/.test(message)) return null;
-  const explicit = exactRestaurantPortion(message) ?? exactRestaurantPortion(mealDescription(message));
-  if (explicit) return { ...explicit, original_user_text: message, userTextSpan: message };
-  // Only bypass the general negation guard when a full, counted package label
-  // matches and the negation explicitly rules out eating the whole pack.
-  const plain = message.toLowerCase().trim().replace(/[.!]$/, '');
+  const unframed = message.toLowerCase().trim().replace(/[.!]$/, '');
+  const plain = mealDescription(unframed).replace(/^movie snack was /, '').replace(/ after training$/, '');
   const single = normalizeSingleSnack(plain);
   const trailingCount = plain.match(/^([^,]+),\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (pieces?|cakes?|cookies?|waffles?|crackers?|bars?|sandwich(?:es)?)$/);
-  if (single !== plain || trailingCount) {
+  if (single !== plain || trailingCount || (plain !== unframed && /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) /.test(plain))) {
     const snack = countedSnack(trailingCount ? `${trailingCount[2]} ${trailingCount[1]} ${trailingCount[3]}` : single);
     if (snack) return { ...scaleCatalogFood(snack.row, snack.count, snack.row.servingUnit),
       original_user_text: message, userTextSpan: message };
   }
+  return null;
+}
+
+export function exactMenuPortion(message: string): ParsedFoodItem | null {
+  if (message.length > 300 || /[?;+]/.test(message)) return null;
+  const explicit = exactRestaurantPortion(message) ?? exactRestaurantPortion(mealDescription(message));
+  if (explicit) return { ...explicit, original_user_text: message, userTextSpan: message };
+  const packaged = explicitPackagedPortion(message);
+  if (packaged) return packaged;
   const historicalMenu = /\b(?:mcdonald'?s|mcds|bk|burger king|wendy'?s|kfc|popeyes|subway|taco bell|pizza hut|domino'?s)\b/i.test(message);
   const text = mealDescription(message)
     .replace(/\b(?:mcds|mickey ds)\b/g, 'mcdonalds').replace(/\bbk\b/g, 'burger king')

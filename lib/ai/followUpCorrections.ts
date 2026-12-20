@@ -1,4 +1,44 @@
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { getCatalogFoods, scaleCatalogFood } from '@/lib/nutrition/catalog';
+import type { ParsedFoodItem } from '@/lib/ai/types';
+
+const numbers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const countToken = `(\\d{1,2}|${numbers.join('|')})`;
+const namedPieces = new RegExp(`^(?:it was |that was |i had )?(?:(?:just|only) )?${countToken} ([a-z0-9 '-]+)$`);
+const namedPack = new RegExp(`^(?:the )?([a-z0-9 '-]+?) (?:was|were) (?:the )?${countToken}[- ]count$`);
+
+export function parseNamedCountCorrection(message: string) {
+  const text = message.trim().toLowerCase().replace(/[.!]$/, '');
+  const rest = text.replace(/^(?:(?:actually|sorry|oops|wait|correction|i meant)[, ]+)+/, '');
+  if (rest === text || /\b(?:and|or|with|without|instead|not|plus|except|for|of)\b/.test(rest)) return null;
+  const pack = rest.match(namedPack);
+  const pieces = pack ? null : rest.match(namedPieces);
+  if (!pack && !pieces) return null;
+  const word = pack?.[2] ?? pieces![1];
+  const target = (pack?.[1] ?? pieces![2]).trim();
+  if (!target || /^(?:order|orders|pack|packs|box|boxes|serving|servings|total|count)$/.test(target)) return null;
+  const count = /^\d/.test(word) ? Number(word) : numbers.indexOf(word) + 1;
+  return count > 0 && count <= 24 ? { target, count, pack: Boolean(pack) } : null;
+}
+
+export function replaceCountedMenuSize(item: ParsedFoodItem, count: number, message: string): ParsedFoodItem | null {
+  if (item.source_type !== 'OFFICIAL_RESTAURANT' || item.unit !== 'count' || !item.catalog_food_id
+      || (item.confidence_label !== 'Verified' && item.confidence_label !== 'Matched')
+      || item.modifiers?.length || item.requested_modifiers?.length) return null;
+  const packageName = /\s+\d+\s+count$/i;
+  const rows = getCatalogFoods();
+  const current = rows.find(row => row.id === item.catalog_food_id);
+  if (!current || !packageName.test(current.canonicalName)) return null;
+  const family = current.canonicalName.replace(packageName, '');
+  const matches = rows.filter(row => row.active && row.sourceId === current.sourceId && row.servingUnit === 'count'
+    && row.servingQuantity === count && packageName.test(row.canonicalName)
+    && row.canonicalName.replace(packageName, '') === family);
+  if (matches.length !== 1) return null;
+  return {
+    ...scaleCatalogFood(matches[0], count, 'count'),
+    original_user_text: message, userTextSpan: message, matched_query: message,
+  };
+}
 
 /**
  * Two follow-ups that change what the logged food is without naming a new food:
