@@ -6,6 +6,7 @@ import { menuReference, weighedReference } from './srReference';
 import { computeAmount } from './ir/amountMath';
 import { emptyIrItem, field } from './ir/mealIr';
 import { exactRestaurantPortion, menuPortion } from './menuPortion';
+import { measuredSideFrame } from '@/lib/ai/mealFraming';
 import { countedSnackAliases, normalizeSingleSnack } from './snackIdentity';
 import { crunchwrapReference } from './restaurantPortions';
 import { detectKnownFoodEstimates, messageHasPackagedBrandCue, messageHasRestaurantCue, extractCommonServings } from './knownFoodFallback';
@@ -614,7 +615,7 @@ export function explicitPackagedPortion(message: string): ParsedFoodItem | null 
 /** A measured side named before the main order still belongs to the meal. */
 export function restaurantOrderWithMeasuredSide(message: string): ParsedFoodItem[] | null {
   if (/[?;+]/.test(message)) return null;
-  const match = message.match(/^with\s+([^,]+),\s+(?:(?:i|we) (?:had|ate|ordered) )(.+)[.!]?$/i);
+  const match = measuredSideFrame(message);
   if (!match) return null;
   const side = measuredItem(match[1], true);
   if (!side || !side.normalizedGrams || side.confidence_label === 'Needs Review') return null;

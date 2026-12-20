@@ -71,7 +71,7 @@ export async function GET(request: Request) {
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
     }, { search: { diagnostics, ai } });
-    const finalized = { ...response, query, results: applyHotfixesToSearch(finalizeSearchResults(response.results, lookup), await loadFoodHotfixes(), query) };
+    const finalized = { ...response, ...(lookup === query ? {} : { query }), results: applyHotfixesToSearch(finalizeSearchResults(response.results, lookup), await loadFoodHotfixes(), query) };
     if (finalized.results[0]?.reason === identityReason) {
       const alternatives = finalized.results.filter(result => result.reason !== identityReason);
       const choices = [...new Set(alternatives.map(result => result.name))].slice(0, 3);
