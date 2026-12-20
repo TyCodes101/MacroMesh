@@ -1,8 +1,17 @@
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
+import { weighedFood } from '@/lib/nutrition/weighedFood';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
 import { findUsdaRow, matchUsdaTable, readAmount, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
 
 const round = (value: number, places = 1) => Math.round(value * 10 ** places) / 10 ** places;
+
+// Move a single trailing weight into lookup position only for an exact USDA name.
+export function measuredLookupText(text: string) {
+  if (!/\d\s*(?:kg|g|grams?|oz|ounces?|lbs?|pounds?)$/i.test(text.trim())) return text;
+  const part = weighedFood(text);
+  if (!part || !findUsdaRow(part.name)) return text;
+  return [part.quantity, part.unit, part.name].join(' ');
+}
 
 /** "Cheeseburger, NFS" -> "Cheeseburger"; "Egg, whole, cooked, NS as to cooking method" -> "Egg, whole, cooked". */
 export function usdaDisplayName(description: string) {

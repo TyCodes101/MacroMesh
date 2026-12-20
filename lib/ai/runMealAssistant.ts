@@ -81,7 +81,8 @@ import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
-import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { measuredLookupText, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
@@ -2211,6 +2212,9 @@ function estimateGramsPerUnit(item: ParsedFoodItem, normalizedUnit: string | nul
 }
 
 function inferNormalizedGrams(item: ParsedFoodItem) {
+  // A USDA household portion carries the food's density. A generic cup is not its weight.
+  if (item.source_type === 'GENERIC_REFERENCE' && item.sourceId && item.normalizedGrams && item.normalizedGrams > 0
+      && item.source_name?.startsWith('USDA FoodData Central')) return item.normalizedGrams;
   const normalizedUnit = normalizeQuantityUnit(item.unit);
   // SR menu records carry a product-specific weight per piece. A generic
   // slice estimate would contradict the nutrition calculated from that record.
@@ -10129,6 +10133,17 @@ async function runMealAssistantTurn(
         const food = saved[0];
         const item = buildLearnedFoodItem({ name: usual[2], brand: null, quantity: food.quantity * parseCount(usual[1] ?? 'one'), unit: food.unit }, saved);
         if (item) return finalizeResponse(buildDirectFoodEstimateResponse({ input: statefulWorkingInput, state, items: [item], context }), workingInput, context);
+      }
+    }
+    // Prefer an exact, measured USDA preparation over a generic fallback portion.
+    if (!mixedIntent.followUpMessage && !/[?+,;]|\b(?:and|with|plus)\b/i.test(text)
+        && /\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text)) {
+      const lookup = measuredLookupText(text);
+      const measured = usdaTableItemFor(lookup, lookup, text);
+      if (measured?.confidence_label === 'Matched' && !findCatalogFoodMatch(measured.food_name)) {
+        return finalizeResponse(buildDirectFoodEstimateResponse({
+          input: statefulWorkingInput, state, items: [measured], context, intent: 'new_food_item',
+        }), workingInput, context);
       }
     }
     // A complete counted order has an authoritative serving already.
