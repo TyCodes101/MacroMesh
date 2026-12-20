@@ -1,6 +1,13 @@
 {
   "_about": "Brand and variant vocabulary that keeps a fuzzy catalog hit from changing the snack the person named. Each family lists the brand words, the variant words that tell products apart, and the two likely choices to ask between. Every choice must name a catalog row or a common product; tests/snack-variants.test.ts checks the shape. Add products here, not in code.",
   "guardedBrands": ["butterfinger", "twix", "jolly rancher", "warheads?", "snickers", "reese s", "reeses", "m m s", "doritos", "lay s", "lays", "fritos", "cheetos", "popcorners", "smartfood", "kettle brand", "oreo", "nutter butter", "famous amos", "tate s", "grandma s", "ritz", "cheez it", "quest", "barebells", "clif", "rxbar", "kind dark", "pure protein", "david", "nature valley", "little debbie"],
+  "countedAliases": {
+    "snack_uncrustables_grape": ["smuckers grape uncrustables", "grape uncrustables"],
+    "snack_babybel_original": ["mini babybel original cheese", "babybel original cheese"],
+    "snack_eggo_homestyle": ["kelloggs eggo homestyle"],
+    "snack_hostess_twinkies": ["hostess twinkie", "twinkies", "twinkie"],
+    "snack_milano_milk_chocolate": ["pepperidge farm milano milk chocolate"]
+  },
   "labelQuestions": {
     "warheads sour soda": "Which flavor and can size did you have?",
     "kit kat duos": "Which Duos flavor and bar size did you have?",

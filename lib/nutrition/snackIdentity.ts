@@ -1,5 +1,13 @@
 import variants from '@/data/snack-variants.json';
 
+export const countedSnackAliases: Readonly<Record<string, readonly string[]>> = variants.countedAliases;
+
+/** Keep the single-piece amount when the user explicitly rules out the package. */
+export function normalizeSingleSnack(text: string): string {
+  return text.replace(/^(?:a |one )?single ([^,]+),? not (?:the )?(?:whole|entire) (?:pack|package)$/, '1 $1')
+    .replace(/^(?:a |one )?single ([^,]+)$/, '1 $1');
+}
+
 // Keep a fuzzy catalog hit from silently changing the package, flavor or product.
 // The vocabulary lives in data/snack-variants.json so new products need no code change.
 const words = (list: string[]) => list.join('|');
