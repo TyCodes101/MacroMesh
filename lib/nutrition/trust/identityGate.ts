@@ -126,7 +126,7 @@ const variantSatisfiedBy: Record<string, string[]> = {
 const lightIsNotAVariant = /\b(?:tuna|syrup|sugar|rum|meat|cream|brown|corn|red|kidney|rye|roast)\b/;
 
 /** Foods whose calories depend on whether they are cooked. Raw/dry records need the user to say so. */
-const preparationSensitive = new Set([
+export const preparationSensitive = new Set([
   'rice', 'oat', 'oats', 'oatmeal', 'quinoa', 'pasta', 'spaghetti', 'macaroni', 'noodle', 'noodles', 'penne',
   'bean', 'beans', 'lentil', 'lentils', 'chickpea', 'chickpeas', 'barley', 'couscous', 'bulgur', 'farro',
   'beef', 'chicken', 'bacon', 'turkey', 'pork', 'sausage', 'egg', 'eggs', 'shrimp', 'salmon', 'fish', 'steak',

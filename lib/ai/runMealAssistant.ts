@@ -87,7 +87,7 @@ import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
-import { usdaDensityEstimate } from '@/lib/nutrition/usdaDensity';
+import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
@@ -1465,6 +1465,17 @@ async function applyDecisionOperations(args: {
   };
 }
 
+/** Foods the parser added that are not the item whose amount the message sets, when the message names more than an amount. */
+function newFoodsBesideAmount(decision: MealAssistantModelOutput, target: ParsedFoodItem, current: ParsedFoodItem[], message: string): MealAssistantItem[] {
+  if (!/\b(?:with|and|plus|also)\b|[,+&]/i.test(message)) return [];
+  const foodWords = (text: string) => normalizeText(text).split(' ').filter((word) => word.length >= 3).map((word) => word.replace(/(?:es|s)$/, ''));
+  const known = new Set(current.flatMap((item) => foodWords(`${item.food_name} ${item.userTextSpan ?? ''}`)));
+  const said = new Set(foodWords(message));
+  return decision.items.filter((item) => item.action !== 'remove' && item.action !== 'update'
+    && normalizeText(item.name) !== normalizeText(target.food_name)
+    && foodWords(item.name).some((word) => !known.has(word) && said.has(word)));
+}
+
 function normalizeAssistantDecision(decision: MealAssistantModelOutput, input: MealAssistantRunInput): MealAssistantModelOutput {
   const state = input.state;
   const hasActiveMeal = state.currentMealItems.length > 0 && !state.saved;
@@ -1500,6 +1511,35 @@ function normalizeAssistantDecision(decision: MealAssistantModelOutput, input: M
     const targetIndex = resolveDecisionTargetIndex(nextDecision, state, input.message);
     const targetItem = targetIndex >= 0 ? state.currentMealItems[targetIndex] : state.currentMealItems.at(-1) ?? null;
 
+    // "1 cup cooked, with a sliced banana": the amount answers the last food, and the rest of the
+    // message adds a new one. Keep the parser's new foods next to the amount change instead of dropping them.
+    const addedFoods = targetItem ? newFoodsBesideAmount(decision, targetItem, state.currentMealItems, input.message) : [];
+    if (targetItem && addedFoods.length) {
+      const index = targetIndex >= 0 ? targetIndex : state.currentMealItems.length - 1;
+      const update = {
+        action: 'update_item_quantity' as const,
+        target_item: targetItem.food_name,
+        target_item_id: buildActiveItemId(targetItem, index),
+        target_item_index: index,
+        items: [{ name: targetItem.food_name, brand: null, quantity: correctedServing.quantity, unit: correctedServing.unit ?? targetItem.unit ?? null, modifiers: [], action: 'update' as const }],
+        should_lookup_nutrition: false,
+      };
+      return {
+        ...nextDecision,
+        intent: 'correction',
+        action: 'update_item_quantity',
+        contains_food_to_log: true,
+        contains_quantity_update: true,
+        should_mutate_pending_meal: true,
+        should_lookup_nutrition: true,
+        should_ask_clarification: false,
+        clarification_question: null,
+        target_item: targetItem.food_name,
+        target_item_index: index,
+        items: [...update.items, ...addedFoods],
+        operations: [update, { action: 'add_food', target_item: null, items: addedFoods, should_lookup_nutrition: true }],
+      };
+    }
     if (targetItem) {
       nextDecision = {
         ...nextDecision,
@@ -9095,12 +9135,13 @@ function asOneServing(resolved: ParsedFoodItem): ParsedFoodItem | null {
 function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
   const estimate = withPlausibleCount(withConsistentEstimate(item)).estimate;
   if (!estimate) return null;
-  const cleanItem = removeInternalGuardrailModifiers(item);
+  const parsed = removeInternalGuardrailModifiers(item);
+  const cleanItem = { ...parsed, name: withoutUnsaidRaw(parsed.name, item.modifiers) };
   const brand = cleanItem.brand?.trim();
   const namedWithBrand = brand && !cleanItem.name.toLowerCase().includes(brand.toLowerCase())
     ? `${brand} ${cleanItem.name}`
     : cleanItem.name;
-  const usda = usdaDensityEstimate({ name: cleanItem.name, brand, quantity: cleanItem.quantity, unit: cleanItem.unit, modelGrams: estimate.grams });
+  const usda = usdaDensityEstimate({ name: cleanItem.name, brand, quantity: cleanItem.quantity, unit: cleanItem.unit, modelGrams: estimate.grams, modifiers: item.modifiers });
   if (usda) {
     const amount = usda.gramsFrom === 'usda_portion' ? `USDA portion: ${usda.portionText}, ${usda.grams} g total.` : `About ${usda.grams} g from your description.`;
     return {

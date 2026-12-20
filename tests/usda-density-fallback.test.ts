@@ -51,4 +51,21 @@ describe('a model estimate takes its nutrients from USDA when the food is one US
     expect(logged.calories).toBe(520);
     expect(logged.source_type).toBe('AI_ESTIMATE');
   });
+
+  it('never uses a raw row for food the person cooked', async () => {
+    // Live: "3 eggs scrambled" was parsed as "Egg, whole, raw" and logged at the raw row's 215 kcal.
+    expect(usdaDensityEstimate({ name: 'Egg, whole, raw', quantity: 3, unit: 'large', modelGrams: 150, modifiers: ['preparation: scrambled'] })).toBeNull();
+    expect(usdaDensityEstimate({ name: 'Egg, whole, raw', quantity: 2, unit: 'large', modelGrams: 100 })).toBeNull();
+    expect(usdaDensityEstimate({ name: 'chicken breast, raw', quantity: 1, unit: 'breast', modelGrams: 170 })).toBeNull();
+    const [logged] = await logWithoutRecord('2 eggs over easy', {
+      name: 'Egg, whole, raw', brand: null, quantity: 2, unit: 'large', modifiers: ['preparation: fried'], action: 'add', estimate: estimate(92, 180),
+    });
+    expect(logged.food_name).toBe('Egg, Whole, Fried');
+    expect(logged.notes ?? '').not.toMatch(/raw/i);
+  });
+
+  it('still uses a raw row when the person said raw, or for produce eaten raw', () => {
+    expect(usdaDensityEstimate({ name: 'Egg, whole, raw', quantity: 1, unit: 'large', modelGrams: 50, modifiers: ['preparation: raw'] })).not.toBeNull();
+    expect(usdaDensityEstimate({ name: 'pear', quantity: 1, unit: 'large', modelGrams: 230 })).not.toBeNull();
+  });
 });

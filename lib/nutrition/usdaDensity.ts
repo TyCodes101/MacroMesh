@@ -1,5 +1,6 @@
 import { findUsdaRowChoice, usdaPortion, type UsdaRow } from '@/lib/nutrition/usdaTable';
 import { usdaDisplayName } from '@/lib/nutrition/providers/usdaTable';
+import { preparationSensitive } from '@/lib/nutrition/trust/identityGate';
 
 /**
  * When no record fits and the app falls back to the model's estimate, the model has still named the
@@ -28,12 +29,43 @@ const round = (value: number) => Math.round(value * 10) / 10;
 // Readings of the same words that disagree by more than this per 100 g are a different food, not a rounding difference.
 const RIVAL_RATIO = 1.15;
 
+const uncookedWords = /\b(?:raw|dry|uncooked|unprepared)\b/i;
+const cookingWords = /\b(?:cooked|scrambled|fried|boiled|hard[- ]boiled|poached|grilled|baked|roasted|steamed|sauteed|sautéed|broiled|toasted|omelet(?:te)?)\b/i;
+
+/**
+ * "3 eggs scrambled" came back from the parser named "Egg, whole, raw", and the raw row's numbers were
+ * logged for cooked eggs. A raw or dry row only stands when the person said so: never against a
+ * cooking word, and never for a food that is normally eaten cooked (eggs, meat, rice, pasta).
+ */
+function uncookedRowForCookedFood(rowName: string, name: string, modifiers: string[]) {
+  if (!uncookedWords.test(rowName)) return false;
+  const notes = modifiers.join(' ');
+  if (uncookedWords.test(notes)) return false;
+  if (cookingWords.test(`${name} ${notes}`)) return true;
+  const words = name.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  return words.some((word) => preparationSensitive.has(word) || preparationSensitive.has(word.replace(/s$/, '')));
+}
+
+/**
+ * The display name without a "raw" the person never said ("Egg, whole, raw" for scrambled eggs),
+ * with the cooking method from the parser's notes when it gave one.
+ */
+export function withoutUnsaidRaw(name: string, modifiers: string[] = []) {
+  if (!/\b(?:raw|uncooked)\b/i.test(name) || /\b(?:raw|uncooked)\b/i.test(modifiers.join(' '))) return name;
+  if (!uncookedRowForCookedFood(name, name.replace(/\b(?:raw|uncooked)\b/gi, ' '), modifiers)) return name;
+  const method = modifiers.join(' ').match(cookingWords)?.[0]?.toLowerCase();
+  const bare = name.replace(/,?\s*\b(?:raw|uncooked)\b/gi, '').replace(/\s+,/g, ',').replace(/,\s*$/, '').trim();
+  return method && !new RegExp(`\\b${method}\\b`, 'i').test(bare) ? `${bare}, ${method}` : bare;
+}
+
 export function usdaDensityEstimate(input: {
   name: string;
   brand?: string | null;
   quantity: number;
   unit?: string | null;
   modelGrams?: number | null;
+  /** The parser's notes on the item ("preparation: scrambled"). */
+  modifiers?: string[] | null;
 }): UsdaDensityEstimate | null {
   if (input.brand?.trim()) return null;
   if (!(input.quantity > 0) || !Number.isFinite(input.quantity)) return null;
@@ -45,6 +77,7 @@ export function usdaDensityEstimate(input: {
   // USDA's default rows ("Sweet potato, NFS", "NS as to fat") assume a preparation, often added fat,
   // that the person never said. They are not a safer number than the model's own.
   if (/(?:^|,\s*)(?:nfs|ns as to [^,]+|fat added)(?:,|$)/i.test(choice.row.n)) return null;
+  if (uncookedRowForCookedFood(choice.row.n, input.name, input.modifiers ?? [])) return null;
   const kcalPer100 = (row: UsdaRow) => row.p[0];
   const mine = kcalPer100(choice.row);
   if (choice.rivals.some(rival => Math.max(kcalPer100(rival), mine) > RIVAL_RATIO * Math.min(kcalPer100(rival), mine) + 10)) return null;
