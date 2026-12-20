@@ -67,7 +67,7 @@ function exactServing(item: LabeledItem, text?: string | null) {
     || typed === [item.quantity, item.unit, name].join(' ').toLowerCase();
 }
 
-export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null, message?: string | null): T {
+export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null, message?: string | null, identityText?: string | null): T {
   const item = guardAbsurdAmount(input, said);
   if (item !== input) return item;
   if (item.confidence_label !== 'Needs Review' && countBecameSpoons(item, said, message)) {
@@ -147,14 +147,15 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   if (trusted && item.food_name) {
     const food = source?.food;
     const sameFood = food && food.canonicalName.toLowerCase() === item.food_name.trim().toLowerCase();
-    const phrase = message ?? said;
+    const phrase = identityText === undefined ? message ?? said : identityText;
     const named = phrase && namedProduct(phrase);
     const wrongProduct = phrase && named ? productConflict(phrase, item.food_name) :
       phrase && !food?.brand && ingredientOnlyMatch(phrase, item.food_name);
     if (wrongProduct || (phrase && food?.brand && omittedVariant(phrase, item.food_name, food.brand))) return { ...item, confidence_label: 'Needs Review', review_status: 'required',
       is_trusted: false, notes: [item.notes, identityReason].filter(Boolean).join(' ') };
-    if (said && food && productConflict(said, item.food_name, food.brand)
-        && !said.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(said)) {
+    const identitySaid = identityText === undefined ? said : identityText;
+    if (identitySaid && food && productConflict(identitySaid, item.food_name, food.brand)
+        && !identitySaid.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(identitySaid)) {
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, identityReason].filter(Boolean).join(' ') };
     }
@@ -257,7 +258,13 @@ function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null
       }
     }
   }
-  const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said, thisMessage);
+  // A full product-name answer addresses its replacement, not every other food in the meal.
+  // Only scope away when a sibling actually satisfies it; a wrong lone replacement still fails.
+  const requested = thisMessage ? namedProduct(thisMessage) : undefined;
+  const isRequested = (candidate: LabeledItem) => candidate.food_name?.toLowerCase() === requested?.canonicalName.toLowerCase();
+  const identityText = requested && !isRequested(item) && siblings.some(isRequested)
+    ? item.userTextSpan ?? item.original_user_text ?? null : undefined;
+  const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said, thisMessage, identityText);
   return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item));
 }
 
@@ -403,15 +410,20 @@ export function finalizeAssistantResponse(response: MealAssistantResponse, said?
 
 export function finalizeReview<T extends { items: ParsedFoodItem[]; needsReview: boolean }>(review: T) {
   const checked = finalizeMealResponse(review);
-  return { ...checked, needsReview: review.needsReview || checked.items.some(i => i.review_status === 'required') };
+  const items = review.items.map((item, index) => preserveReviewedAmount(item, checked.items[index]!));
+  return { ...review, items, needsReview: review.needsReview || items.some(i => i.review_status === 'required') };
 }
 
-// Validate the label before persisting it. A save must never resize a reviewed meal.
-export function finalizeForStorage(item: ParsedFoodItem): ParsedFoodItem {
-  const checked = finalizeFoodItem(item);
+// Revalidation and saving may demote trust, but may not rewrite reviewed portions or totals.
+function preserveReviewedAmount<T extends LabeledItem>(item: T, checked: T): T {
   if (checked === item) return item;
-  return { ...item, confidence_label: checked.confidence_label, review_status: checked.review_status,
-    notes: checked.notes, is_trusted: false };
+  const resized = checked.quantity !== item.quantity || checked.calories !== item.calories;
+  return { ...item, confidence_label: resized ? 'Needs Review' : checked.confidence_label, review_status: resized ? 'required' : checked.review_status,
+    notes: resized ? (item.notes?.includes(statedAmountReason) ? item.notes : [item.notes, statedAmountReason].filter(Boolean).join(' ')) : checked.notes, is_trusted: false };
+}
+
+export function finalizeForStorage(item: ParsedFoodItem): ParsedFoodItem {
+  return preserveReviewedAmount(item, finalizeFoodItem(item));
 }
 
 export function hasSavedDecision(item: ParsedFoodItem) {
