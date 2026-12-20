@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
 import { buildQaState } from './utils/assistantQaHarness';
 import { resolveCorpusNutrition } from './utils/corpusNutrition';
+import { ReplayStore, withReplay } from '@/lib/testing/replay-fetch';
 const resolver = resolveCorpusNutrition;
 
 vi.mock('@/lib/ai/runMealAssistant', async (orig) => {
@@ -11,7 +12,8 @@ vi.mock('@/lib/ai/runMealAssistant', async (orig) => {
   return {
     ...real,
     runMealAssistant: (input: Parameters<typeof real.runMealAssistant>[0], deps: Parameters<typeof real.runMealAssistant>[1] = {}) =>
-      real.runMealAssistant(input, { ...deps, resolveItemNutrition: resolver, saveMeal: async () => undefined }),
+      real.runMealAssistant(input, { ...deps, saveMeal: async () => undefined,
+        ...(process.env.MM_FROZEN_REPLAY_STORE ? {} : { resolveItemNutrition: resolver }) }),
   };
 });
 vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: vi.fn(async () => null), hasDatabaseConnectionString: () => false }));
@@ -29,11 +31,20 @@ type Target = { unit?:string; quantity?:number; basis:string; source:string; gra
 type Turn = { text:string; items:Target[]; accept?:string[] };
 type Panel = { id:string; turns:Turn[] }[];
 it('checks frozen source, portion, nutrition and review state on every turn', async () => {
-  vi.stubEnv('OPENAI_API_KEY', '');
-  vi.stubGlobal('fetch', async () => { throw new Error('Offline evaluation'); });
+  const output = process.env.MM_FROZEN_OUT;
+  const replayDir = process.env.MM_FROZEN_REPLAY_STORE;
+  if (replayDir && (!output || !process.env.MM_FROZEN_INPUT)) {
+    throw new Error('Panel replay needs explicit MM_FROZEN_INPUT and MM_FROZEN_OUT paths.');
+  }
+  const replay = replayDir ? new ReplayStore(replayDir, 'replay', { maxLiveCalls:0, maxLiveUsd:0 }) : null;
+  if (replay && !replay.stats.storeEntriesAtStart) throw new Error('The panel replay store is empty.');
+  vi.stubEnv('OPENAI_API_KEY', replay ? 'offline-panel-placeholder' : '');
+  if (replay) vi.stubEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1');
+  vi.stubEnv('FOOD_PIPELINE_DEBUG', '1');
+  const blockNetwork = async () => { throw new Error('Offline evaluation'); };
+  vi.stubGlobal('fetch', replay ? withReplay(blockNetwork, replay, 'replay', { offlineOnly:true }) : blockNetwork);
   try {
     const { POST } = await import('@/app/api/meal-assistant/route');
-    const output = process.env.MM_FROZEN_OUT;
     const panel: Panel = output
       ? JSON.parse(readFileSync(process.env.MM_FROZEN_INPUT ?? 'tests/fixtures/unseen-panel-2026-12-14.json','utf8'))
       : readFileSync('tests/fixtures/structured-portions.jsonl','utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
@@ -49,12 +60,14 @@ it('checks frozen source, portion, nutrition and review state on every turn', as
       const turns = [];
       for (const t of c.turns) {
         const res = await POST(new Request('http://localhost/api/meal-assistant', {
-          method:'POST', headers:{'content-type':'application/json'},
+          method:'POST', headers:{'content-type':'application/json',
+            ...(replay ? { 'x-macromesh-ai-consent':'granted' } : {}) },
           body: JSON.stringify({ message:t.text, state, context:{}, conversationHistory }),
         }));
         expect(res.status).toBe(200);
         const b = await res.json();
-        turns.push({ ...t, save:b.should_save_meal, stateItems:b.next_state.currentMealItems.map((i: Item) =>
+        if (replay?.stats.missSamples.length) throw new Error(`Replay miss on ${c.id}: ${replay.stats.missSamples[0]}`);
+        turns.push({ ...t, decisionPath:b.pipeline_debug?.decisionPath ?? null, save:b.should_save_meal, stateItems:b.next_state.currentMealItems.map((i: Item) =>
           [i.food_name,i.quantity,i.unit,i.calories,i.protein,i.carbs,i.fat]),
           asked:Boolean(b.should_ask_clarification || b.clarification_question),
           reply:b.assistant_reply, actual: ((b.meal?.items ?? []) as Item[]).map(i => ({
@@ -67,6 +80,7 @@ it('checks frozen source, portion, nutrition and review state on every turn', as
       }
       results.push({ id:c.id, turns });
     }
+    if (replay) expect(results.some(row => row.turns.some(turn => turn.decisionPath === 'model'))).toBe(true);
     if (output) writeFileSync(output, JSON.stringify(results), { flag:'wx' });
     else {
       const failures = results.flatMap(row => {

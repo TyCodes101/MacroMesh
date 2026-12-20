@@ -8,6 +8,7 @@ export type FoodPipelineTrace = {
   routeVersion: string;
   startedAt: string;
   totalDurationMs: number | null;
+  decisionPath?: 'model' | 'fallback' | `shortcut:${string}`;
   openaiIntent: {
     attempted: boolean;
     succeeded: boolean;

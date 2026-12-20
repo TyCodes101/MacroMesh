@@ -1,4 +1,5 @@
 import { traceValue } from '@/lib/mealTrace';
+import { exactCountedMenuMention } from '@/lib/ai/foodMentions';
 import { readWeight } from '../weighedFood';
 import { confirmedReference, explicitWeight } from '../exactWeight';
 import { normalizeFoodQuery } from '../normalizeFoodQuery';
@@ -157,13 +158,16 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     const food = source?.food;
     const sameFood = food && food.canonicalName.toLowerCase() === item.food_name.trim().toLowerCase();
     const phrase = identityText === undefined ? message ?? said : identityText;
-    const named = phrase && namedProduct(phrase);
+    // A complete, exact menu name proves identity more specifically than the packaged-food matcher.
+    const exactMenuIdentity = sameFood && item.source_type === 'OFFICIAL_RESTAURANT' && phrase
+      && exactCountedMenuMention(phrase)?.catalog_food_id === item.catalog_food_id;
+    const named = !exactMenuIdentity && phrase && namedProduct(phrase);
     const wrongProduct = phrase && named ? productConflict(phrase, item.food_name) :
       phrase && !food?.brand && ingredientOnlyMatch(phrase, item.food_name);
-    if (wrongProduct || (phrase && food?.brand && omittedVariant(phrase, item.food_name, food.brand))) return { ...item, confidence_label: 'Needs Review', review_status: 'required',
+    if (wrongProduct || (!exactMenuIdentity && phrase && food?.brand && omittedVariant(phrase, item.food_name, food.brand))) return { ...item, confidence_label: 'Needs Review', review_status: 'required',
       is_trusted: false, notes: [item.notes, identityReason].filter(Boolean).join(' ') };
     const identitySaid = identityText === undefined ? said : identityText;
-    if (identitySaid && food && productConflict(identitySaid, item.food_name, food.brand)
+    if (!exactMenuIdentity && identitySaid && food && productConflict(identitySaid, item.food_name, food.brand)
         && !identitySaid.toLowerCase().includes(item.food_name.toLowerCase()) && !/[,+;]|\band\b/i.test(identitySaid)) {
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, identityReason].filter(Boolean).join(' ') };

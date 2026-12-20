@@ -186,7 +186,8 @@ function shouldStore(status: number) {
   return (status >= 200 && status < 300) || status === 404;
 }
 
-export function withReplay(original: FetchLike, store: ReplayStore, mode: ReplayMode): FetchLike {
+export function withReplay(original: FetchLike, store: ReplayStore, mode: ReplayMode, options: { offlineOnly?: boolean } = {}): FetchLike {
+  if (options.offlineOnly && mode !== 'replay') throw new Error('Offline-only mode requires replay.');
   return async (input, init) => {
     const { url, method, body } = await readRequest(input, init);
     const host = url.hostname;
@@ -203,7 +204,14 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
     }
 
     const paid = PAID_HOSTS.has(host);
-    if (!paid && !FREE_HOSTS.has(host)) return original(input, init);
+    if (!paid && !FREE_HOSTS.has(host)) {
+      if (options.offlineOnly) {
+        if (store.stats.missSamples.length < 50) store.stats.missSamples.push(`${method} ${host} (untracked host)`);
+        store.flushStats();
+        throw new ReplayBudgetError('Offline replay blocked an untracked host.');
+      }
+      return original(input, init);
+    }
 
     const key = replayKey(method, url, body);
     const stored = mode === 'replay' ? store.get(key) : null;
@@ -216,6 +224,11 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
 
     const sample = `${method} ${host}${sanitizedPath(url).slice(0, 120)} ${key.slice(0, 12)}`;
     if (store.stats.missSamples.length < 50) store.stats.missSamples.push(sample);
+    if (options.offlineOnly) {
+      if (paid) { store.stats.openaiBlocked++; countReplayUsage(''); }
+      store.flushStats();
+      throw new ReplayBudgetError(`Offline replay miss: ${sample}`);
+    }
     if (paid) {
       const { stats } = store;
       if (stats.openaiLiveCalls >= stats.maxLiveCalls || stats.openaiLiveUsd >= stats.maxLiveUsd) {
@@ -275,7 +288,9 @@ export function installReplayFetch(env: Record<string, string | undefined> = pro
     maxLiveUsd: capFromEnv(env.MACROMESH_REPLAY_MAX_LIVE_USD),
   });
   installed = store;
-  globalThis.fetch = withReplay(globalThis.fetch.bind(globalThis), store, mode) as typeof fetch;
+  globalThis.fetch = withReplay(globalThis.fetch.bind(globalThis), store, mode, {
+    offlineOnly: env.MACROMESH_REPLAY_OFFLINE_ONLY === '1',
+  }) as typeof fetch;
   console.info(JSON.stringify({ event: 'replay.installed', mode, entries: store.stats.storeEntriesAtStart,
     maxLiveCalls: store.stats.maxLiveCalls, maxLiveUsd: store.stats.maxLiveUsd }));
   return store;

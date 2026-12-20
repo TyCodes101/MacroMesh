@@ -15,6 +15,9 @@ import {
   withReplay,
 } from '@/lib/testing/replay-fetch';
 import { limitRequest } from '@/lib/rate-limit/policy';
+import { runOpenAIFoodIntelligence } from '@/lib/ai/openaiFoodIntelligence';
+import { buildQaState } from './utils/assistantQaHarness';
+import './utils/zeroWrongOffline.mjs';
 
 const dirs: string[] = [];
 function tempDir() {
@@ -37,6 +40,83 @@ const openaiCall = (content: string, user = 'guest-a') => [
   'https://api.openai.com/v1/chat/completions',
   { method: 'POST', body: JSON.stringify({ model: 'gpt-4.1-mini', user, messages: [{ role: 'user', content }] }) },
 ] as const;
+
+it('replays the real model request from a synthetic recording with no outbound fetch', async () => {
+  const dir = tempDir();
+  const model = {
+    action: 'create_pending_meal', confidence: 0.91,
+    ambiguity: { isAmbiguous:false, reason:null, clarificationQuestion:null },
+    items: [{
+      rawText:'a bowl of oats', normalizedName:'Cooked oatmeal', foodType:'generic',
+      brandOrRestaurant:null, quantity:{amount:1,unit:'bowl',servingText:'one bowl'},
+      modifiers:[], candidateQueries:['cooked oatmeal'],
+      expectedIdentity:{restaurant:null,brand:null,canonicalItem:'Cooked oatmeal',mustNotMatch:[]},
+      nutritionExpectation:{shouldBeZeroCalorieDrink:false,shouldScaleWithQuantity:false,
+        shouldBeFootlong:false,shouldBeNoCheese:false,shouldBeEstimateOnly:true},
+    }],
+    userFacingMessage:'I can look up your oatmeal.',
+  };
+  const fixture = vi.fn(async () => json({ ...completion, choices:[{message:{content:JSON.stringify(model)}}] }));
+  const request = { message:'a bowl of oats', state:buildQaState() };
+  vi.stubGlobal('fetch', withReplay(fixture, new ReplayStore(dir, 'record', {maxLiveCalls:2,maxLiveUsd:1}), 'record'));
+  try {
+    const synthetic = await runOpenAIFoodIntelligence(request,{apiKey:'synthetic-model-key'});
+    expect(synthetic.ok).toBe(true);
+    expect(fixture).toHaveBeenCalledOnce();
+    const outbound = vi.fn(async () => { throw new Error('Unexpected outbound request'); });
+    const store = new ReplayStore(dir, 'replay', {maxLiveCalls:0,maxLiveUsd:0});
+    const offline = withReplay(outbound, store, 'replay', {offlineOnly:true});
+    vi.stubGlobal('fetch', offline);
+    expect(await runOpenAIFoodIntelligence(request,{apiKey:'synthetic-model-key'})).toEqual(synthetic);
+    expect(store.stats).toMatchObject({hits:1,openaiLiveCalls:0,openaiLiveUsd:0,freeLiveCalls:0});
+    await expect(offline('https://api.nal.usda.gov/fdc/v1/foods/search')).rejects.toThrow(/offline replay miss/i);
+    await expect(offline('https://untracked.example')).rejects.toThrow(/untracked host/i);
+    const changed = await runOpenAIFoodIntelligence({...request,message:'an apple'},{apiKey:'synthetic-model-key'});
+    expect(changed.ok).toBe(false);
+    expect(store.stats.openaiBlocked).toBe(1);
+    expect(outbound).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('labels the real route as model on a synthetic hit and fallback on a strict miss', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'synthetic-model-key');
+  vi.stubEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1');
+  vi.stubEnv('FOOD_PIPELINE_DEBUG', '1');
+  const dir = tempDir();
+  const fixture = vi.fn(async () => json({ ...completion, choices:[{message:{content:JSON.stringify({
+    action:'ask_clarification', confidence:0.8,
+    ambiguity:{isAmbiguous:true,reason:'Missing identity',clarificationQuestion:'What kind of stew was it?'},
+    items:[], userFacingMessage:'What kind of stew was it?',
+  })}}] }));
+  const { POST } = await import('@/app/api/meal-assistant/route');
+  const send = async (message: string) => {
+    const response = await POST(new Request('http://localhost/api/meal-assistant', {
+      method:'POST', headers:{'content-type':'application/json','x-macromesh-ai-consent':'granted'},
+      body:JSON.stringify({message,state:buildQaState(),context:{}}),
+    }));
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const outbound = vi.fn(async () => { throw new Error('Unexpected outbound request'); });
+  try {
+    vi.stubGlobal('fetch', withReplay(fixture, new ReplayStore(dir,'record',{maxLiveCalls:2,maxLiveUsd:1}), 'record'));
+    const captured = await send('There was some stew in the bowl');
+    expect(captured.pipeline_debug?.decisionPath).toBe('model');
+    const store = new ReplayStore(dir,'replay',{maxLiveCalls:0,maxLiveUsd:0});
+    vi.stubGlobal('fetch', withReplay(outbound,store,'replay',{offlineOnly:true}));
+    const matched = await send('There was some stew in the bowl');
+    expect(matched.pipeline_debug?.decisionPath).toBe('model');
+    expect(matched.meal.items).toEqual(captured.meal.items);
+    expect(store.stats.hits).toBeGreaterThan(0);
+    expect(store.stats.missSamples).toHaveLength(0);
+    expect((await send('There was some soup in the bowl')).pipeline_debug?.decisionPath).toBe('fallback');
+    expect(store.stats).toMatchObject({openaiLiveCalls:0,openaiLiveUsd:0,freeLiveCalls:0});
+    expect(store.stats.missSamples).toHaveLength(1);
+    expect(outbound).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
 
 describe('replay mode switch', () => {
   it('is off by default and can never turn on inside a Vercel deployment', () => {

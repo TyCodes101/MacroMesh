@@ -7,6 +7,7 @@ import { computeAmount } from './ir/amountMath';
 import { emptyIrItem, field } from './ir/mealIr';
 import { exactRestaurantPortion, menuPortion } from './menuPortion';
 import { measuredSideFrame } from '@/lib/ai/mealFraming';
+import { exactCountedMenuMention, splitFoodMentionClauses } from '@/lib/ai/foodMentions';
 import { countedSnackAliases, normalizeSingleSnack } from './snackIdentity';
 import { crunchwrapReference } from './restaurantPortions';
 import { detectKnownFoodEstimates, messageHasPackagedBrandCue, messageHasRestaurantCue, extractCommonServings } from './knownFoodFallback';
@@ -626,7 +627,7 @@ export function restaurantOrderWithMeasuredSide(message: string): ParsedFoodItem
 
 export function exactMenuPortion(message: string): ParsedFoodItem | null {
   if (message.length > 300 || /[?;+]/.test(message)) return null;
-  const explicit = exactRestaurantPortion(message) ?? exactRestaurantPortion(mealDescription(message));
+  const explicit = exactCountedMenuMention(message) ?? exactRestaurantPortion(message) ?? exactRestaurantPortion(mealDescription(message));
   if (explicit) return { ...explicit, original_user_text: message, userTextSpan: message };
   const packaged = explicitPackagedPortion(message);
   if (packaged) return packaged;
@@ -670,6 +671,24 @@ export function exactMenuPortion(message: string): ParsedFoodItem | null {
   const item = portionReference(quantity + ' ' + food);
   if (!item || item.sourceId !== String(row.fdcId)) return null;
   return { ...item, original_user_text: message, userTextSpan: message };
+}
+
+/** Fast path only when a counted restaurant main and each measured companion are independently sourced. */
+export function countedMenuWithMeasuredSides(message: string): ParsedFoodItem[] | null {
+  if (message.length > 300 || /[?]/.test(message)) return null;
+  const spans = splitFoodMentionClauses(message);
+  if (spans.length < 2 || spans.length > 5) return null;
+  let counted = 0;
+  const items: ParsedFoodItem[] = [];
+  for (const span of spans) {
+    const chain = exactCountedMenuMention(span);
+    const measured = !chain && weighedFoods(span);
+    const item = chain ?? (measured && measured.length === 1 ? measured[0] : null);
+    if (!item || !item.catalog_food_id && !item.source_name?.startsWith('USDA FoodData Central')) return null;
+    if (chain) counted++;
+    items.push({ ...item, original_user_text:span, userTextSpan:span });
+  }
+  return counted && counted < items.length ? items : null;
 }
 
 // The same amount binder serves packaged and generic foods. Resolve each
