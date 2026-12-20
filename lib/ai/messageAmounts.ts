@@ -153,3 +153,61 @@ export function expandFoodShorthand(message: string) {
   for (const [pattern, phrase] of foodShorthand) expanded = expanded.replace(pattern, phrase);
   return expandBareProductName(expanded);
 }
+
+// A food log said the way people talk ("my portion of cooked tempeh was 112g", "had six corn tortillas with
+// dinner", "2¾ ounces of tuna") reaches the parser in the order it reads best: amount, then food. Only
+// wording around the food changes; the food words and every amount stay as written.
+const fractionGlyphs: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
+const decimal = (value: number) => String(Math.round(value * 1000) / 1000);
+const countWords: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const amountPattern = String.raw`\d+(?:\.\d+)?(?:\s+\d\/\d)?\s*(?:g|grams?|oz|ounces?|ml|lbs?|pounds?|kg)`;
+// Context that says when or why, not what: dropped. A meal name ("dinner") is kept, since it sets the meal.
+const sideContext = String.raw`(?:dessert|a snack|snack|my snack|training|class|practice|the gym|work|my workout|a workout)`;
+const mealNames = String.raw`(?:breakfast|brunch|lunch|dinner|supper)`;
+// "dinner was 2 eggs" -> "2 eggs for dinner"; the meal name moves behind the food, where it is read as the meal.
+const mealLeadIn = new RegExp(String.raw`^(?:for\s+)?(?:my\s+|the\s+)?(${mealNames.slice(3, -1)})\s+(?:was|were|is)\s+(.+)$`, 'i');
+// Leading words that only say "I ate this", or name the role a food played ("side was", "my dressing was").
+const leadIn = new RegExp(String.raw`^(?:(?:for\s+)?(?:my\s+|the\s+)?(?:(?:movie|afternoon|late night|post[- ]workout|post dinner)\s+)?(?:${sideContext.slice(3, -1)}|side|dressing|drink|topping)\s+(?:was|were|is)\s+|(?:i\s+)?just\s+(?:snacked on|had|ate)\s+|(?:i\s+)?(?:ate|had|snacked on|finished)\s+(?=\d|(?:one|two|three)\s+and\s+a\s+(?:half|quarter)\b))`, 'i');
+const trailingContext = new RegExp(String.raw`\s+(?:(?:for|with|after|at|before)\s+${sideContext}|to my day|today)\s*[.!]?$`, 'i');
+
+function numberWordFor(word: string, next: string) {
+  // "Five Guys" and "7 Up" are names: keep a number word that starts a known product name.
+  const phrase = `${word} ${next}`.toLowerCase();
+  return getCatalogFoods().some((food) => [food.canonicalName, ...food.aliases].some((name) => name.toLowerCase().includes(phrase)))
+    ? null : countWords[word.toLowerCase()];
+}
+
+export function normalizeMealPhrasing(message: string) {
+  let text = message.trim()
+    // "2¾ oz", "2½oz", "½ cup": one decimal amount, so a unit written right after it still reads as the unit.
+    .replace(/(\d+)\s*([¼½¾⅓⅔⅛])/g, (_, whole: string, glyph: string) => decimal(Number(whole) + fractionGlyphs[glyph]!))
+    .replace(/[¼½¾⅓⅔⅛]/g, (glyph) => decimal(fractionGlyphs[glyph]!))
+    .replace(/[ \t]+\+[ \t]+/g, ' and ');
+  // "one and a quarter cups" -> "1.25 cups"; "six corn tortillas" -> "6 corn tortillas". The mixed-number
+  // reader already keeps "two and a half cups" next to its own food, and "three quarters" is a fraction.
+  text = text.replace(/\bone\s+and\s+a\s+(half|quarter)\b/gi, (_, part: string) => (part.toLowerCase() === 'half' ? '1.5' : '1.25'));
+  text = text.replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?!and\b|quarters?\b|halves\b|thirds?\b|of\b)([a-z]+)/gi, (match, word: string, next: string) => {
+    const count = numberWordFor(word, next);
+    return count ? `${count} ${next}` : match;
+  });
+  // Only a food log loses its lead-in and meal context; a question or a request for ideas keeps every word.
+  if (/\d|\b(?:one|two|three) and a (?:half|quarter)\b/i.test(text) && !text.includes('?')) {
+    text = text.replace(mealLeadIn, (_, meal: string, food: string) => `${food} for ${meal.toLowerCase()}`).replace(leadIn, '').replace(trailingContext, '')
+      // "with dinner" reads as a food named "dinner"; "for dinner" is the meal.
+      .replace(new RegExp(String.raw`\s+(?:with|at|during|alongside)\s+(?:my\s+)?${mealNames}\s*[.!]?$`, 'i'), (match) => ` for ${match.trim().split(/\s+/).pop()!.replace(/[.!]$/, '').toLowerCase()}`);
+  }
+  // "my portion of cooked tempeh was 112g", "smoked salmon, weighed 3.25 oz", "buckwheat groats — 183 g".
+  const moved = text.match(new RegExp(String.raw`^(?:my\s+)?(?:portion|serving|plate|bowl)\s+of\s+([a-z][a-z ,'-]*?)\s+(?:was|weighed)\s+(${amountPattern})\.?$`, 'i'))
+    ?? text.match(new RegExp(String.raw`^([a-z][a-z '-]*?)\s*(?:,\s*|\s+)(?:weighed|weighing)\s+(${amountPattern})\.?$`, 'i'))
+    ?? text.match(new RegExp(String.raw`^([a-z][a-z '-]*?)\s*[—–]\s*(${amountPattern})\.?$`, 'i'));
+  // Only a plain food name moves; a sentence ("i ate milky way weighed 18 g") is left to the weighed-food reader.
+  if (moved && moved[1].trim().split(/\s+/).length <= 4 && !/\b(?:a|an|one|the|of|i|my|me|we|had|ate|log|please|was|out|break|portion)\b/i.test(moved[1])) {
+    text = `${moved[2]} ${moved[1].trim()}`;
+  }
+  // "chicken breast without skin" -> "skinless chicken breast"; "85 g chickpeas cooked" -> "85 g cooked chickpeas".
+  // "Baked" and "roasted" stay put: they end product names ("Cheetos Baked").
+  text = text.replace(/\b((?:chicken|turkey)\s+(?:breast|thighs?|legs?|drumsticks?))\s+without\s+(?:the\s+)?skin\b/gi, 'skinless $1')
+    .replace(new RegExp(String.raw`(${amountPattern}\s+)(?!of\b)([a-z]+)\s+(cooked|raw|boiled|steamed)(?=\s*(?:,|\band\b|\bwith\b|$))`, 'gi'), '$1$3 $2');
+  // Newlines separate foods ("100g tempeh\n90g beets"), so only spaces collapse.
+  return text.split(/\r?\n/).map(line => line.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
+}

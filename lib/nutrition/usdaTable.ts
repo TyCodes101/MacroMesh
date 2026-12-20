@@ -121,7 +121,11 @@ const askFor = new Map(Object.entries(spoken.ask as Record<string, Record<string
   [bagKey(foodWords(name)), Object.entries(labels).map(([label, id]) => ({ label, id }))] as const));
 const askNames = new Map(Object.keys(spoken.ask).map(name => [bagKey(foodWords(name)), name]));
 // An answer label ("Hot dog on a bun") names its row directly.
-const answerLabels = new Map([...askFor.values()].flat().map(choice => [bagKey(foodWords(choice.label)), choice.id]));
+// Reviewed names for one row ("light tuna in water") work the same way.
+const answerLabels = new Map([
+  ...[...askFor.values()].flat().map(choice => [bagKey(foodWords(choice.label)), choice.id] as const),
+  ...Object.entries((spoken as { names?: Record<string, number> }).names ?? {}).map(([name, id]) => [bagKey(foodWords(name)), id] as const),
+]);
 
 export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words the person left out ("raw", "cooked"). */ unsaid: string[] };
 
@@ -146,6 +150,11 @@ export function findUsdaRowChoice(name: string): UsdaRowChoice | null {
   const marked = tier.filter(entry => entry.marked);
   if (unique(marked).length !== 1) return null;
   return { row: marked[0]!.row, rivals: unique(entries).filter(row => row.f !== marked[0]!.row.f), unsaid: marked[0]!.words };
+}
+
+/** True when a reviewed decision in data/usda-spoken.json names this exact row ("light tuna in water"). */
+export function isReviewedUsdaName(name: string) {
+  return answerLabels.has(bagKey(foodWords(name)));
 }
 
 export function findUsdaRow(name: string): UsdaRow | null {

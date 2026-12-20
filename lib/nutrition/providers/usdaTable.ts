@@ -3,7 +3,7 @@ import { weighedFood } from '@/lib/nutrition/weighedFood';
 import { portionReference } from '@/lib/nutrition/portionReference';
 import { normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
-import { findUsdaRow, matchUsdaTable, readAmount, usdaChoices, usdaPortion, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
+import { findUsdaRow, isReviewedUsdaName, matchUsdaTable, readAmount, usdaChoices, usdaPortion, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
 
 const round = (value: number, places = 1) => Math.round(value * 10 ** places) / 10 ** places;
 
@@ -121,8 +121,12 @@ export function usdaAskItem(asked: string) {
 }
 
 /** True when the bundled table answers this lookup, so the live USDA search adds nothing. */
+// A modifier word inside a reviewed USDA name ("light" in "light tuna in water") is part of that name.
+const blockedByModifier = (text: string, normalizedQuery: NormalizedFoodQuery) =>
+  normalizedQuery.requestedModifiers.length > 0 && !isReviewedUsdaName(readAmount(normalizedQuery.rawText || text).name);
+
 export function usdaTableAnswers(text: string, normalizedQuery: NormalizedFoodQuery) {
-  return !normalizedQuery.brandHint && !normalizedQuery.requestedModifiers.length
+  return !normalizedQuery.brandHint && !blockedByModifier(text, normalizedQuery)
     && Boolean(matchUsdaTable(text, normalizedQuery.rawText || text));
 }
 
@@ -131,7 +135,7 @@ export const usdaTableProvider: NutritionLookupProvider = {
   capabilities: { search: true, barcode: false, details: false, suggest: false },
   getStatus: () => ({ configured: true }),
   lookup({ text, mealType, normalizedQuery }) {
-    if (normalizedQuery.brandHint || normalizedQuery.requestedModifiers.length) return null;
+    if (normalizedQuery.brandHint || blockedByModifier(text, normalizedQuery)) return null;
     const asked = normalizedQuery.rawText || text;
     const match = matchUsdaTable(text, asked);
     if (!match) {

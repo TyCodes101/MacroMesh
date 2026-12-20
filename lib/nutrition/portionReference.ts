@@ -1,3 +1,4 @@
+import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { mealDescription, resolveWeighedMeal } from './weighedFood';
 import { detectBrands } from './trust/brandLexicon';
 import { normalizeKnownFoodTypos } from './trust/foodVocabulary';
@@ -12,6 +13,8 @@ import references from '@/data/portion-references.json';
 import { getCatalogFoods, findCatalogFoodByAlias, findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from './catalog';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { normalizeQuantityNotation, normalizeQuantityUnit, parseCount } from './quantityText';
+
+const WEIGHED_UNIT = /^(?:g|kg|oz|lbs?)$/;
 
 // USDA SR Legacy, April 2018. Measures refer to the named preparation only.
 // Whole-phrase matching prevents "milk" from swallowing a brand or "oats" from swallowing a bar.
@@ -372,7 +375,13 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
     const result = measuredCore(menuText, standalone);
     if (result) return { ...result, original_user_text: text, userTextSpan: text };
   }
-  return measuredCore(text, standalone);
+  const core = measuredCore(text, standalone);
+  if (core) return core;
+  // A measured amount of a food the bundled USDA table names exactly ("90g raw red tomatoes").
+  // Weights only: a volume or spoon of a solid food ("2 tbsp apple") and absurd amounts stay rejected.
+  const table = /\d/.test(clean) ? usdaTableItemFor(clean, clean, text) : null;
+  return table?.confidence_label === 'Matched' && WEIGHED_UNIT.test(table.unit) && (table.normalizedGrams ?? Infinity) <= 1500
+    ? { ...table, original_user_text: text, userTextSpan: text } : null;
 }
 
 function measuredCore(text: string, standalone: boolean): ParsedFoodItem | null {
@@ -661,7 +670,14 @@ export function weighedFoods(message: string, mode: 'direct' | 'fallback' = 'fal
     }
     if (label) return null;
     const item = portionReference(quantity + ' ' + unit + ' ' + name);
-    if (!item || item.unit !== unit || Math.abs(item.quantity - quantity) > 0.01) return null;
+    if (!item) {
+      // No household reference, but the bundled USDA table names this exact food ("90g raw red tomatoes"):
+      // its weighed nutrients are exact, so the part stays its own row instead of sinking the whole meal.
+      const table = WEIGHED_UNIT.test(unit) && grams <= 1500 ? usdaTableItemFor(name, `${quantity} ${unit} ${name}`, span) : null;
+      return table?.confidence_label === 'Matched' && table.unit === unit && Math.abs(table.quantity - quantity) <= 0.01
+        ? { ...table, original_user_text: span, userTextSpan: span } : null;
+    }
+    if (item.unit !== unit || Math.abs(item.quantity - quantity) > 0.01) return null;
     if (mode === 'direct') {
       // Only a complete reference name can skip model parsing. A regex alias
       // alone may assume a fat level, cooking method or preparation.
