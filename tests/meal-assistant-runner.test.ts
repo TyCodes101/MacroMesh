@@ -841,7 +841,7 @@ describe('runMealAssistant', () => {
     expect(response.assistant_reply).not.toMatch(/\bbread\b/i);
   });
 
-  it('bot QA: uses USDA lookup for direct typo cottage cheese instead of a local estimate when online data is available', async () => {
+  it('bot QA: uses USDA data for direct typo cottage cheese instead of a local estimate', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('USDA_FDC_API_KEY', 'test-key');
     const fetchMock = vi.fn().mockResolvedValue({
@@ -872,15 +872,18 @@ describe('runMealAssistant', () => {
       state: buildState({ mealType: 'snack' }),
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The bundled USDA table answers before the live search, so no request is needed.
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(response.meal.items[0]).toMatchObject({
-      food_name: 'Cottage cheese, 2% milkfat',
+      food_name: expect.stringMatching(/cottage cheese/i),
       quantity: 24,
       unit: 'g',
       provider_used: 'usda-fdc',
       source_name: 'USDA FoodData Central',
     });
-    expect(response.meal.totals.calories).toBeCloseTo(20.16, 2);
+    expect(response.meal.items[0]?.notes).toMatch(/FNDDS/);
+    expect(response.meal.totals.calories).toBeGreaterThan(17);
+    expect(response.meal.totals.calories).toBeLessThan(24);
     expect(response.assistant_reply).toMatch(/24g cottage cheese/i);
     expect(response.assistant_reply).not.toMatch(/chipotle|chick-fil-a|24 Cottage cheese/i);
   });

@@ -108,7 +108,8 @@ export const goldenNutritionCases: GoldenNutritionCase[] = [
     mode: 'assistant',
     expectedNames: ['Eggs', 'Toast'],
     calories: { min: 220, max: 360 },
-    protein: { min: 15, max: 25 },
+    // USDA FNDDS: 2 cooked eggs (100 g) have 12.6 g protein, a slice of toast about 2 g.
+    protein: { min: 14, max: 25 },
   },
   {
     id: 'eight-oz-chicken-breast',

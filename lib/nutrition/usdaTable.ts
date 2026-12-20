@@ -1,0 +1,342 @@
+import table from '@/data/usda-table.json';
+import spoken from '@/data/usda-spoken.json';
+
+/**
+ * The bundled USDA table: FNDDS (what Americans eat, with household portions) and SR Legacy,
+ * built by scripts/build-usda-table.py from the official FoodData Central downloads.
+ *
+ * A spoken food name maps to a USDA row only by exact word match, never by nearest name.
+ * Word order, plurals and articles don't matter. USDA's own default markers decide between
+ * look-alikes: "Pear, raw" is "pear", "Egg, whole, cooked, NS as to cooking method" is "egg".
+ * Two rows that still tie mean the name is ambiguous, and the table gives no answer.
+ *
+ * Portions come only from USDA's portion text ("1 medium", "1 cheeseburger", "1 scoop").
+ * An amount USDA does not describe gets no answer either; it never becomes a guess.
+ */
+
+export type UsdaRow = {
+  f: number;
+  t: 'F' | 'S';
+  n: string;
+  p: [number, number, number, number, number, number, number];
+  m: Array<[string, number]>;
+};
+
+export type UsdaTableMatch = {
+  row: UsdaRow;
+  /** USDA words the person left out, such as "raw" or "cooked". */
+  unsaid?: string[];
+  /** The same food in the other state ("raw" vs "cooked") has clearly different calories per gram. */
+  stateMatters?: boolean;
+  grams: number;
+  quantity: number;
+  unit: string;
+  portionText: string;
+  /** No amount was named, so USDA's typical amount was used. */
+  typicalAmount: boolean;
+};
+
+const STOP = new Set(['a', 'an', 'the', 'of', 'some', 'nfs', 'ns', 'and', 'or', 'any', 'only']);
+// A row can be named without these words. "cooked" white rice, "raw" pear, "whole" egg.
+const DROPPABLE = ['raw', 'cooked', 'whole', 'plain', 'regular'];
+const SIZES = new Set(['small', 'medium', 'large', 'extra', 'jumbo', 'mini', 'miniature', 'regular']);
+const KEEP_S = new Set(['hummus', 'couscous', 'asparagus', 'molasses', 'swiss', 'grits', 'citrus', 'octopus', 'bus', 'gas', 'lentils', 'oats', 'chips', 'nuts']);
+const NUMBER_WORDS: Record<string, number> = {
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, half: 0.5,
+};
+const MASS: Record<string, number> = { g: 1, gram: 1, grams: 1, oz: 28.3495, ounce: 28.3495, ounces: 28.3495, lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592, kg: 1000 };
+const VOLUME_ML: Record<string, number> = { ml: 1, milliliter: 1, milliliters: 1, l: 1000, liter: 1000, liters: 1000, 'fl oz': 29.5735 };
+const SPOON: Record<string, string> = { tbsp: 'tablespoon', tablespoon: 'tablespoon', tablespoons: 'tablespoon', tsp: 'teaspoon', teaspoon: 'teaspoon', teaspoons: 'teaspoon', cup: 'cup', cups: 'cup', c: 'cup' };
+const SPOON_TSP: Record<string, number> = { cup: 48, tablespoon: 3, teaspoon: 1 };
+const SYNONYMS: Record<string, string> = { slice: 'piece', piece: 'piece', pc: 'piece', pcs: 'piece', link: 'link', patty: 'patty', strip: 'slice' };
+
+export function singular(word: string) {
+  if (KEEP_S.has(word) || word.length < 4) return word;
+  if (word.endsWith('ies')) return word.slice(0, -3) + 'y';
+  if (/(?:ch|sh|ss|x|tomato|potato)es$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('s') && !/(?:ss|us|is)$/.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+export function foodWords(text: string) {
+  return text.toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim().split(/\s+/)
+    .filter(word => word && !STOP.has(word))
+    .map(singular);
+}
+
+const bagKey = (words: Iterable<string>) => [...new Set(words)].sort().join(' ');
+
+type Entry = { row: UsdaRow; dropped: number; marked: boolean; words: string[] };
+let index: Map<string, Entry[]> | null = null;
+let rows: UsdaRow[] = (table as unknown as { foods: UsdaRow[] }).foods;
+
+function isDefaultRow(description: string) {
+  return /(?:^|,\s*)(?:nfs|ns as to [^,]+)(?:,|$)/i.test(description);
+}
+
+function subsets<T>(items: T[]): T[][] {
+  return items.reduce<T[][]>((all, item) => all.concat(all.map(set => [...set, item])), [[]]);
+}
+
+function buildIndex() {
+  const built = new Map<string, Entry[]>();
+  const fnddsKeys = new Set<string>();
+  for (const row of rows) {
+    // "NS as to cooking method" is USDA saying "the default"; its words are not part of the name.
+    // Brand words in parentheses ("Cheeseburger (McDonalds)") stay part of the row's name.
+    const description = row.n.replace(/,\s*ns as to [^,]+/gi, '').replace(/[()]/g, ' ');
+    const words = foodWords(description);
+    if (!words.length) continue;
+    const marked = isDefaultRow(row.n);
+    // SR Legacy is ingredient data ("Chicken, broilers or fryers, breast, raw"): exact names only.
+    // "no added fat" and "fat added" drop as one phrase, so both sit beside USDA's "NS as to fat" row
+    // and the calorie check below sees the difference added fat makes.
+    const parts = row.n.toLowerCase().split(/,\s*/);
+    const groups: string[][] = row.t === 'F' ? [
+      ...DROPPABLE.filter(word => words.includes(word)).map(word => [word]),
+      ...parts.filter(part => /^(?:no added fat|fat added|fat not added)$/.test(part)).map(part => foodWords(part)),
+    ] : [];
+    for (const dropGroups of subsets(groups)) {
+      const drop = dropGroups.flat();
+      const key = bagKey(words.filter(word => !drop.includes(word)));
+      if (!key) continue;
+      if (row.t === 'S' && fnddsKeys.has(key)) continue;
+      if (row.t === 'F') fnddsKeys.add(key);
+      const list = built.get(key) ?? [];
+      list.push({ row, dropped: dropGroups.length, marked, words: drop });
+      built.set(key, list);
+    }
+  }
+  return built;
+}
+
+const denied = new Set(spoken.deny.map(name => bagKey(foodWords(name))));
+const askFor = new Map(Object.entries(spoken.ask as Record<string, number[]>).map(([name, ids]) => [bagKey(foodWords(name)), ids]));
+
+export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words the person left out ("raw", "cooked"). */ unsaid: string[] };
+
+/**
+ * The USDA row this spoken name means. rivals are other rows the same words could mean; when
+ * there are any, the caller compares them at the person's amount before trusting the row.
+ * Null when no row, or no single row, fits.
+ */
+export function findUsdaRowChoice(name: string): UsdaRowChoice | null {
+  index ??= buildIndex();
+  const key = bagKey(foodWords(name));
+  if (denied.has(key) || askFor.has(key)) return null;
+  const entries = index.get(key);
+  if (!entries?.length) return null;
+  const fewest = Math.min(...entries.map(entry => entry.dropped));
+  const tier = entries.filter(entry => entry.dropped === fewest);
+  const unique = (list: Entry[]) => [...new Map(list.map(entry => [entry.row.f, entry.row])).values()];
+  if (unique(tier).length === 1) return { row: tier[0]!.row, rivals: fewest === 0 ? [] : unique(entries).filter(row => row.f !== tier[0]!.row.f), unsaid: tier[0]!.words };
+  const marked = tier.filter(entry => entry.marked);
+  if (unique(marked).length !== 1) return null;
+  return { row: marked[0]!.row, rivals: unique(entries).filter(row => row.f !== marked[0]!.row.f), unsaid: marked[0]!.words };
+}
+
+export function findUsdaRow(name: string): UsdaRow | null {
+  return findUsdaRowChoice(name)?.row ?? null;
+}
+
+/** Rows a spoken name could mean when the table needs the person to pick, else []. */
+export function usdaChoices(name: string): UsdaRow[] {
+  index ??= buildIndex();
+  const ids = askFor.get(bagKey(foodWords(name)));
+  return ids ? ids.map(id => rows.find(row => row.f === id)).filter((row): row is UsdaRow => Boolean(row)) : [];
+}
+
+type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string };
+
+function parseAmount(text: string) {
+  const match = text.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s+/);
+  if (!match) return null;
+  const amount = match[1]!.split(/\s+/).reduce((sum, part) => {
+    const [top, bottom] = part.split('/');
+    return sum + (bottom ? Number(top) / Number(bottom) : Number(top));
+  }, 0);
+  return amount > 0 ? { amount, rest: text.slice(match[0].length) } : null;
+}
+
+function portionsOf(row: UsdaRow): Portion[] {
+  const portions: Portion[] = [];
+  for (const [text, grams] of row.m) {
+    const parsed = parseAmount(text.toLowerCase());
+    if (!parsed) continue;
+    const rest = parsed.rest.replace(/\([^)]*\)/g, ' ');
+    const marked = /\bnfs\b|\bns as to\b/.test(rest);
+    const words = new Set(rest.replace(/\bns as to \w+\b/g, ' ').split(/[^a-z]+/).filter(word => word && !STOP.has(word)).map(singular)
+      .map(word => SYNONYMS[word] ?? word));
+    portions.push({ amount: parsed.amount, words, marked, grams: grams / parsed.amount, text });
+  }
+  return portions;
+}
+
+const typicalGrams = (row: UsdaRow) => row.m.find(([text]) => /^quantity not specified$/i.test(text))?.[1] ?? null;
+
+// Words a portion may carry without changing what the unit means ("1 cup, cooked", "1 piece, NFS").
+const NEUTRAL = new Set(['cooked', 'nfs', 'medium', 'regular', 'size', 'any', 'whole', 'fluid']);
+
+function pickPortion(candidates: Portion[], size: string | null): Portion | null {
+  if (!candidates.length) return null;
+  const extra = (portion: Portion, unit: Set<string>) => [...portion.words].filter(word => !unit.has(word) && !NEUTRAL.has(word) && word !== size).length;
+  const scored = candidates.map(portion => ({
+    portion,
+    score: (size && portion.words.has(size) ? 0 : size ? 100 : 0)
+      + extra(portion, new Set()) * 10
+      - (portion.marked ? 1 : 0)
+      - (portion.words.has('medium') || portion.words.has('regular') ? 1 : 0),
+  })).sort((left, right) => left.score - right.score);
+  const best = scored[0]!;
+  if (size && !best.portion.words.has(size)) return null;
+  const tied = scored.filter(candidate => candidate.score === best.score);
+  return tied.every(candidate => Math.abs(candidate.portion.grams - best.portion.grams) < 0.5) ? best.portion : null;
+}
+
+export type UsdaAmount = { quantity: number; unit: string | null; size: string | null; stated: boolean; name?: string };
+
+/** Grams for an amount, read only from USDA's own portions. */
+export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMatch, 'row'> | null {
+  const { quantity, size } = amount;
+  const unit = amount.unit?.toLowerCase().trim() || null;
+  const portions = portionsOf(row);
+  const done = (grams: number, label: string, text: string, typicalAmount = false) =>
+    grams > 0 && Number.isFinite(grams) ? { grams: grams * quantity, quantity, unit: label, portionText: text, typicalAmount } : null;
+
+  // "8 oz milk" means fluid ounces when USDA measures the food by the fluid ounce.
+  const fluidOunce = portions.find(portion => portion.words.has('fl') && portion.words.has('oz') && portion.amount === 1);
+  if (unit && /^(?:oz|ounces?)$/.test(unit) && fluidOunce) return done(fluidOunce.grams, 'fl oz', fluidOunce.text);
+  if (unit && MASS[unit]) return done(MASS[unit]!, unit === 'grams' || unit === 'gram' ? 'g' : unit, `${unit} (weighed)`);
+  if (unit && VOLUME_ML[unit]) {
+    const fluid = portions.find(portion => portion.words.has('fl') && portion.words.has('oz'));
+    const cup = portions.find(portion => portion.words.has('cup') && [...portion.words].every(word => word === 'cup' || NEUTRAL.has(word)));
+    if (fluid) return done(fluid.grams / 29.5735 * VOLUME_ML[unit]!, unit, fluid.text);
+    if (cup) return done(cup.grams / 236.588 * VOLUME_ML[unit]!, unit, cup.text);
+    return null;
+  }
+  // "1 serving" names no amount: USDA's typical amount is the serving.
+  if (unit && /^(?:servings?|portions?)$/.test(unit)) {
+    const grams = typicalGrams(row);
+    return grams ? done(grams, 'serving', 'Quantity not specified', true) : null;
+  }
+  if (unit && SPOON[unit]) {
+    const wanted = SPOON[unit]!;
+    const direct = pickPortion(portions.filter(portion => portion.words.has(wanted)), size);
+    if (direct) return done(direct.grams, wanted === 'tablespoon' ? 'tbsp' : wanted === 'teaspoon' ? 'tsp' : 'cup', direct.text);
+    for (const other of Object.keys(SPOON_TSP)) {
+      if (other === wanted) continue;
+      const measured = pickPortion(portions.filter(portion => portion.words.has(other)), size);
+      if (measured) return done(measured.grams / SPOON_TSP[other]! * SPOON_TSP[wanted]!, wanted === 'tablespoon' ? 'tbsp' : wanted === 'teaspoon' ? 'tsp' : 'cup', measured.text);
+    }
+    return null;
+  }
+  if (unit && !SIZES.has(unit)) {
+    const word = SYNONYMS[singular(unit)] ?? singular(unit);
+    const portion = pickPortion(portions.filter(candidate => candidate.words.has(word)), size);
+    if (portion) return done(portion.grams, singular(unit), portion.text);
+    // "1 burger" of a cheeseburger, "2 dogs" of hot dogs: the unit is the food itself.
+    const head = foodWords(row.n.split(',')[0] ?? '');
+    if (!head.some(part => part.endsWith(word))) return null;
+    const each = usdaPortion(row, { ...amount, unit: null, stated: true });
+    return each && { ...each, unit: singular(unit) };
+  }
+  const spokenSize = size ?? (unit && SIZES.has(unit) ? unit : null);
+  if (spokenSize) {
+    const portion = pickPortion(portions.filter(candidate => candidate.words.has(spokenSize) && !candidate.words.has('cup')), spokenSize);
+    if (portion) return done(portion.grams, spokenSize, portion.text);
+    // USDA's one-per-food portion ("1 fruit") is its medium; a small or large one has no answer.
+    if (spokenSize !== 'medium' && spokenSize !== 'regular') return null;
+    if (portions.some(candidate => ['small', 'large', 'extra'].some(other => candidate.words.has(other)))) return null;
+    return usdaPortion(row, { ...amount, unit: null, size: null, stated: true });
+  }
+  if (!amount.stated) {
+    const grams = typicalGrams(row);
+    return grams ? done(grams, 'serving', 'Quantity not specified', true) : null;
+  }
+  // "2 hot dogs", "an orange": one of the food itself, as USDA counts it.
+  const head = foodWords(row.n.split(',')[0] ?? '');
+  const each = portions.filter(portion => {
+    const words = [...portion.words].filter(word => !NEUTRAL.has(word) || word === 'medium' || word === 'regular');
+    if (!words.length) return false;
+    return words.every(word => head.includes(word) || word === 'fruit' || word === 'medium' || word === 'regular' || word === 'small' && portion.words.has('regular'));
+  });
+  const portion = pickPortion(each, null);
+  if (!portion) return null;
+  // A "medium" default only stands when USDA's small and large are close; otherwise size is the question.
+  if (portion.words.has('medium')) {
+    const sized = (size: string) => portions.find(candidate => candidate.words.has(size) && !candidate.words.has('extra') && candidate.words.size <= 2)?.grams;
+    const small = sized('small');
+    const large = sized('large');
+    if (small && large && large > 1.6 * small) return null;
+  }
+  return done(portion.grams, amount.name ? foodWords(amount.name).join(' ') : head.join(' '), portion.text);
+}
+
+const UNIT_WORDS = 'servings?|portions?|cups?|c|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|fl oz|g|grams?|lbs?|pounds?|kg|ml|milliliters?|l|liters?|slices?|pieces?|pcs?|scoops?|links?|patt(?:y|ies)|strips?|cans?|bottles?|bars?|cones?|sticks?|nuggets?';
+
+/** Count, unit and size from lookup text such as "2 hot dogs", "1 scoop vanilla ice cream". */
+export function readAmount(text: string): { amount: UsdaAmount; name: string } {
+  let rest = text.toLowerCase().trim();
+  let quantity = 1;
+  let stated = false;
+  const number = rest.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\b\s*/);
+  if (number) {
+    const word = number[1]!;
+    quantity = NUMBER_WORDS[word] ?? (parseAmount(`${word} x`)?.amount ?? 1);
+    stated = true;
+    rest = rest.slice(number[0].length).replace(/^(?:an?|the)\s+/, '');
+  }
+  let size: string | null = null;
+  const sized = rest.match(/^(extra large|small|medium|large|jumbo|regular)\s+/);
+  if (sized) { size = sized[1] === 'extra large' ? 'extra' : sized[1]!; rest = rest.slice(sized[0].length); }
+  let unit: string | null = null;
+  const united = rest.match(new RegExp(`^(${UNIT_WORDS})\\b\\s*(?:of\\s+)?`));
+  if (united) { unit = united[1]!; rest = rest.slice(united[0].length); }
+  // "2 egg eggs", "1 taco tacos": the food named as its own unit, as the parser writes counts.
+  const counted = !unit && rest.match(/^([a-z]+)\s+(.+)$/);
+  if (counted && foodWords(counted[2]!).some(word => word.endsWith(singular(counted[1]!)))) { unit = counted[1]!; rest = counted[2]!; }
+  if (!size) {
+    const late = rest.match(/^(small|medium|large|jumbo)\s+/);
+    if (late) { size = late[1]!; rest = rest.slice(late[0].length); }
+  }
+  return { amount: { quantity, unit, size, stated }, name: rest.trim() };
+}
+
+/** The USDA row and grams for a lookup text, or null when the table can't say for sure. */
+export function matchUsdaTable(text: string, amountText = text): UsdaTableMatch | null {
+  const { name } = readAmount(text);
+  const { amount } = readAmount(amountText);
+  if (!name) return null;
+  // "tacos" with no number: how many is the question, not USDA's typical one.
+  const last = name.trim().split(/\s+/).at(-1) ?? '';
+  if (!amount.stated && !amount.unit && singular(last) !== last && !KEEP_S.has(last)) return null;
+  const choice = findUsdaRowChoice(name);
+  if (!choice) return null;
+  const portion = usdaPortion(choice.row, { ...amount, name });
+  if (!portion) return null;
+  // The words also fit other rows ("spinach": raw or cooked). Trust USDA's default only when
+  // every reading gives about the same calories for this amount; otherwise it's a question.
+  const calories = (row: UsdaRow, grams: number) => row.p[0] * grams / 100;
+  const mine = calories(choice.row, portion.grams);
+  for (const rival of choice.rivals) {
+    const theirs = usdaPortion(rival, amount);
+    if (!theirs) continue;
+    const other = calories(rival, theirs.grams);
+    if (Math.max(mine, other) > 1.15 * Math.min(mine, other) + 10) return null;
+  }
+  const state = choice.unsaid.find(word => word === 'raw' || word === 'cooked');
+  const opposite = state === 'raw' ? 'cooked' : 'raw';
+  const stateMatters = Boolean(state) && choice.rivals.some(rival => foodWords(rival.n).includes(opposite)
+    && Math.max(rival.p[0], choice.row.p[0]) > 1.25 * Math.min(rival.p[0], choice.row.p[0]));
+  return { row: choice.row, unsaid: choice.unsaid, stateMatters, ...portion };
+}
+
+export function setUsdaTableForTests(next: UsdaRow[] | null) {
+  rows = next ?? (table as unknown as { foods: UsdaRow[] }).foods;
+  index = null;
+}

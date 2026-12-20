@@ -1,6 +1,9 @@
 import type { MealAssistantItem, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedMealResponse } from '@/lib/ai/types';
 import { buildQaMealResponse, createQaItem } from './assistantQaHarness';
+import { buildItemLookupText } from '@/lib/ai/runMealAssistant';
+import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { usdaTableProvider } from '@/lib/nutrition/providers/usdaTable';
 
 /**
  * A strict stand-in for USDA used only by the route-level offline corpus (`npm run qa:corpus`).
@@ -42,6 +45,10 @@ const has = (text: string, word: string) => text.includes(` ${word} `);
 
 export async function resolveCorpusNutrition(args: { item: MealAssistantItem; mealType: MealAssistantState['mealType'] }): Promise<ParsedMealResponse | null> {
   if (args.item.brand) return null;
+  // The bundled USDA table ships with the app and needs no network, so it answers here as in production.
+  const text = buildItemLookupText(args.item);
+  const table = await usdaTableProvider.lookup({ text, mealType: args.mealType, normalizedQuery: normalizeFoodQuery(text) });
+  if (table?.items.length) return table;
   const phrase = words([...(args.item.modifiers ?? []), args.item.name].join(' '));
   const unit = (args.item.unit ?? '').toLowerCase().trim();
   const rule = rules.find(r => r.all.every(w => has(phrase, w)) && !r.none.some(w => has(phrase, w)));

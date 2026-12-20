@@ -139,6 +139,16 @@ describe('meal assistant decomposition-first flow', () => {
       action: 'add',
     })).toBe('1 cup Cooked rice');
 
+    // No amount in what the person said: each source uses its own typical serving.
+    expect(buildItemLookupText({
+      name: 'Greek yogurt',
+      brand: null,
+      quantity: 1,
+      unit: 'cup',
+      modifiers: ['serving default: 1 cup', 'amount: unstated'],
+      action: 'add',
+    })).toBe('Greek yogurt');
+
     expect(buildItemLookupText({
       name: 'Eggs',
       brand: null,

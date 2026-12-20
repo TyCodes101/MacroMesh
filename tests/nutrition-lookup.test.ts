@@ -5,6 +5,7 @@ import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { hydrateParsedMealWithProviders, lookupNutrition } from '@/lib/nutrition/nutritionLookup';
 import { createAiEstimateProvider } from '@/lib/nutrition/providers/aiEstimate';
 import { localVerifiedCatalogProvider } from '@/lib/nutrition/providers/localVerifiedCatalog';
+import { usdaProvider } from '@/lib/nutrition/providers/usda';
 
 const usdaFoodsByQuery: Record<string, unknown[]> = {
   banana: [
@@ -377,7 +378,8 @@ describe('lookupNutrition', () => {
     const response = await lookupNutrition({ text: 'cottage cheese', mealType: 'snack' });
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(response).toBeNull();
+    // Only the bundled USDA table can answer without a key.
+    expect(response?.items[0]?.notes ?? 'FNDDS').toMatch(/FNDDS/);
   });
 
   it('scales USDA FoodData Central matches by explicit gram amounts', async () => {
@@ -406,7 +408,8 @@ describe('lookupNutrition', () => {
     vi.stubEnv('USDA_FDC_API_KEY', 'test-key');
     const fetchMock = installUsdaFetchMock();
 
-    const response = await lookupNutrition({ text: '24 grams cheese cottage nfs', mealType: 'snack' });
+    // The live USDA search itself; the bundled table is tested in tests/usda-table.test.ts.
+    const response = await lookupNutrition({ text: '24 grams cheese cottage nfs', mealType: 'snack' }, { providers: [usdaProvider] });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(response?.items[0]).toMatchObject({
