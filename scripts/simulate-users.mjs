@@ -2,6 +2,7 @@
 // (real AI parsing + real USDA/branded lookups) and grades every meal.
 // Usage: SIM_BASE_URL=https://<deployment> node scripts/simulate-users.mjs
 import { gradeMeal, simulatedUsers } from '../tests/fixtures/simulated-users.mjs';
+import { dietUsers } from '../tests/fixtures/diet-users.mjs';
 
 const baseUrl = (process.env.SIM_BASE_URL ?? process.env.PREVIEW_BASE_URL ?? '').trim().replace(/\/$/, '');
 if (!baseUrl) {
@@ -51,8 +52,11 @@ async function postMeal(text) {
 }
 
 const jobs = [];
-for (const user of simulatedUsers) {
-  if (only?.length && !only.includes(user.id)) continue;
+// SIM_ONLY takes ids or prefixes ending in * ("d*" runs the 100 diet users). The default run
+// stays the original 100 users.
+const picked = (id) => only.some((entry) => entry.endsWith('*') ? id.startsWith(entry.slice(0, -1)) : entry === id);
+for (const user of only?.length ? [...simulatedUsers, ...dietUsers] : simulatedUsers) {
+  if (only?.length && !picked(user.id)) continue;
   user.meals.forEach((meal, index) => jobs.push({ user, meal, index }));
 }
 
