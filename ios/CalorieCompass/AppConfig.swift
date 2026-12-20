@@ -9,7 +9,7 @@ struct AppConfig {
     static let baseURLInfoKey = "CALORIE_COMPASS_BASE_URL"
     static let defaultBackendBaseURLString = "https://macromesh-app.vercel.app"
     static let supportEmail = (Bundle.main.object(forInfoDictionaryKey: "MACROMESH_SUPPORT_EMAIL") as? String)
-        .flatMap { $0.contains("@") ? $0 : nil } ?? "tylercoxoh@gmail.com"
+        .flatMap { $0.contains("@") ? $0 : nil } ?? "macromeshsupport@gmail.com"
     /// Public policy pages. Always the production site so App Review and users see the same page.
     static func estimateReportURL(mealID: String) -> URL {
         var url = URLComponents()
