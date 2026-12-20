@@ -26,7 +26,7 @@ import {
   finishFoodPipelineTrace,
   sanitizedFoodPipelineTrace,
 } from '@/lib/ai/foodPipelineTrace';
-import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
+import { getFoodPipelineEnvironmentStatus, withoutExternalAI } from '@/lib/ai/runtimeConfig';
 import { getLearnedFoods, rememberFoodChoice } from '@/lib/learned-foods';
 import { getFavoriteMeals, getRecentMeals, type FavoriteMealSummary } from '@/lib/reusable-meals';
 import { sumNutrition } from '@/lib/nutrition';
@@ -48,9 +48,11 @@ function screenAssistantAdvice(response: MealAssistantResponse) {
 }
 
 export async function POST(request: Request) {
-  if (!isReplayActive()) return handleTurn(request);
+  const run = () => request.headers.get('x-macromesh-ai-consent') === 'granted'
+    ? handleTurn(request) : withoutExternalAI(() => handleTurn(request));
+  if (!isReplayActive()) return run();
   const usage = { inputTokens: 0, outputTokens: 0, usd: 0, complete: true };
-  const response = await replayUsage.run(usage, () => handleTurn(request));
+  const response = await replayUsage.run(usage, run);
   response.headers.set('x-mm-replay-usage', JSON.stringify(usage));
   return response;
 }

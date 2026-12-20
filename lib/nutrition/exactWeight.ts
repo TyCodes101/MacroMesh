@@ -1,4 +1,5 @@
 import sr from '@/data/sr-index.json';
+import portions from '@/data/portion-references.json';
 import { getCatalogFoods, scaleCatalogFood } from './catalog';
 import { weighedFood } from './weighedFood';
 import { scaleNutritionItemOnce } from './scaling';
@@ -18,6 +19,7 @@ function index<T>(rows: T[], name: (row: T) => string) {
 
 const catalog = index(getCatalogFoods(), food => food.canonicalName);
 const references = index(sr, food => food.name);
+const reviewedPortions = index(portions, food => food.name);
 
 /** Only a complete, unique source name can bypass fuzzy resolution. */
 export function explicitWeight(text: string) {
@@ -36,13 +38,16 @@ export function exactWeight(text: string): ParsedFoodItem | null {
   const food = catalog.get(name);
   const evidence = { normalizedGrams: grams, original_user_text: text, userTextSpan: text };
   if (food?.servingGrams) return { ...scaleCatalogFood(food, quantity, unit), ...evidence };
-  const row = references.get(name);
+  // A count-only catalog row cannot change a weighed request into a piece
+  // count. Prefer a reviewed mass reference for the exact same label.
+  const srRow = references.get(name);
+  const row = srRow ?? (food && !food.brand ? reviewedPortions.get(name) : null);
   if (!row) return null;
   const nutrients = row.per100g;
   return scaleNutritionItemOnce({
     ...evidence, ...nutrients, fiber: nutrients.fiber ?? 0, sugar: nutrients.sugar ?? 0, sodium: nutrients.sodium ?? 0,
     food_name: row.name, unit: 'g', quantity: 100, source_type: 'GENERIC_REFERENCE',
-    source_name: 'USDA FoodData Central SR Legacy ' + row.fdcId, sourceId: String(row.fdcId),
+    source_name: `USDA FoodData Central${srRow ? ' SR Legacy' : ''} ${row.fdcId}`, sourceId: String(row.fdcId),
     provider_used: 'database-match', match_type: 'verified_database', confidence_label: 'Matched',
     is_trusted: true, notes: null,
   }, { requestedQuantity: quantity, requestedUnit: unit, providerServingQuantity: 100, providerServingUnit: 'g' });

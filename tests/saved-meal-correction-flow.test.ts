@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { GET as loadDashboard } from '@/app/api/dashboard/route';
 import { POST as sendAssistantMessage } from '@/app/api/meal-assistant/route';
-import { PATCH as editMeal } from '@/app/api/meals/[mealId]/route';
+import { DELETE as deleteMeal, PATCH as editMeal } from '@/app/api/meals/[mealId]/route';
 import { GET as loadMealHistory, POST as saveMeal } from '@/app/api/meals/route';
 import { buildInitialAssistantState } from '@/components/meal-logger/logger-helpers';
 import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
@@ -19,7 +19,8 @@ type MealWrite = Pick<StoredMeal, 'mealType' | 'date' | 'rawText' | 'notes' | 'c
 const db = vi.hoisted(() => ({
   $connect: vi.fn(),
   $transaction: vi.fn(),
-  meal: { create: vi.fn(), update: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
+  actor: { demo: false },
+  meal: { create: vi.fn(), update: vi.fn(), delete: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
   dailyLog: { upsert: vi.fn() },
   reusableMeal: { findMany: vi.fn(() => []), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   catalogFood: { findMany: vi.fn(() => []) },
@@ -31,6 +32,8 @@ vi.mock('@/lib/current-user', () => ({
   getCurrentUserWithProfile: async () => ({
     id: 'flow-user',
     name: 'Test user',
+    demo: db.actor.demo,
+    email: db.actor.demo ? null : 'flow-user@example.test',
     profile: { dailyCalorieGoal: 2200, proteinGoal: 160 },
   }),
 }));
@@ -104,9 +107,14 @@ function mockMealPersistence() {
   db.meal.findMany.mockImplementation(({ where }: { where: { userId: string; date?: { gte: Date; lt: Date } } }) =>
     [...meals.values()].filter((meal) =>
       meal.userId === where.userId && (!where.date || (meal.date >= where.date.gte && meal.date < where.date.lt))));
+  db.meal.delete.mockImplementation(({ where }: { where: { id: string } }) => {
+    if (!meals.delete(where.id)) throw new Error('No matching meal in test storage');
+  });
 }
 
-it('updates one saved topped rice cake meal and refreshes its dashboard totals', async () => {
+it.each([false, true])('reviews, saves, retries, edits and deletes a three-food meal (guest: %s)', async demo => {
+  vi.clearAllMocks();
+  db.actor.demo = demo;
   vi.stubEnv('OPENAI_API_KEY', '');
   mockMealPersistence();
 
@@ -119,16 +127,21 @@ it('updates one saved topped rice cake meal and refreshes its dashboard totals',
   ]));
   expect(db.meal.create).not.toHaveBeenCalled();
 
-  const saved = await saveMeal(jsonRequest('/api/meals', 'POST', {
+  const payload = {
     meal_type: 'snack',
     confidence_score: review.meal.confidence_score,
     raw_text: foodDescription,
     date: day,
     items: review.meal.items,
     idempotency_key: 'topped-rice-cakes',
-  }));
+  };
+  const saved = await saveMeal(jsonRequest('/api/meals', 'POST', payload));
   expect(saved.status).toBe(200);
   const { meal: original } = await saved.json() as { meal: ReturnType<typeof mapMealForNative> };
+  const retry = await saveMeal(jsonRequest('/api/meals', 'POST', payload));
+  expect(retry.status).toBe(409);
+  expect(await retry.json()).toMatchObject({ duplicate: true, mealId: original.id });
+  expect(db.meal.create).toHaveBeenCalledOnce();
   const originalCake = original.items.find((item) => /^rice cakes?$/i.test(item.food_name));
   if (!originalCake) throw new Error('The original meal did not save the rice cakes');
   const originalToppings = original.items.filter((item) => /peanut butter|blueberries/i.test(item.food_name));
@@ -190,4 +203,9 @@ it('updates one saved topped rice cake meal and refreshes its dashboard totals',
   const dashboard = await loadDashboard(new Request(`https://app.test/api/dashboard?date=${day}`));
   expect(dashboard.status).toBe(200);
   expect(await dashboard.json()).toMatchObject({ mealCount: 1, totals: expectedTotals });
+  const removed = await deleteMeal(new Request(`https://app.test/api/meals/${original.id}`, { method: 'DELETE' }),
+    { params: Promise.resolve({ mealId: original.id }) });
+  expect(removed.status).toBe(200);
+  expect(await removed.json()).toMatchObject({ dashboard: { mealCount: 0, totals: { calories: 0 } } });
+  expect(db.meal.delete).toHaveBeenCalledOnce();
 });

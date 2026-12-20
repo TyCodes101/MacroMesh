@@ -2,6 +2,7 @@
 
 import { expandPortionWords } from '@/lib/nutrition/trust/portionWords';
 import { getCatalogFoods } from '@/lib/nutrition/catalog';
+import { stripCountedLogFraming } from '@/lib/nutrition/quantityText';
 
 // Food emoji and the words they stand for. Counts use the unit people mean
 // ("🍕🍕" is two slices, not two pizzas).
@@ -178,7 +179,7 @@ function numberWordFor(word: string, next: string) {
 }
 
 export function normalizeMealPhrasing(message: string) {
-  let text = message.trim()
+  let text = stripCountedLogFraming(message.trim())
     // "2¾ oz", "2½oz", "½ cup": one decimal amount, so a unit written right after it still reads as the unit.
     .replace(/(\d+)\s*([¼½¾⅓⅔⅛])/g, (_, whole: string, glyph: string) => decimal(Number(whole) + fractionGlyphs[glyph]!))
     .replace(/[¼½¾⅓⅔⅛]/g, (glyph) => decimal(fractionGlyphs[glyph]!))

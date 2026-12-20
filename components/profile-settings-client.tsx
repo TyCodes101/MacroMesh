@@ -402,7 +402,23 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [guestDeleteOpen, setGuestDeleteOpen] = useState(false);
+  const [deletingGuest, setDeletingGuest] = useState(false);
+  const [guestDeleteError, setGuestDeleteError] = useState(false);
   const [dataActionNotice, setDataActionNotice] = useState<string | null>(null);
+
+  async function deleteGuestData() {
+    setDeletingGuest(true);
+    setGuestDeleteError(false);
+    try {
+      const response = await fetch('/api/account/guest', { method: 'DELETE' });
+      if (!response.ok) throw new Error('Guest deletion failed');
+      window.location.replace('/onboarding');
+    } catch {
+      setGuestDeleteError(true);
+      setDeletingGuest(false);
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -560,6 +576,11 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             </button>
           </div>
 
+          {account?.mode === 'guest' && (
+            <button type="button" onClick={() => { setGuestDeleteError(false); setGuestDeleteOpen(true); }} className="min-h-11 rounded-[20px] border border-rose-200 px-4 py-3 text-sm font-medium text-rose-700">
+              Delete my data
+            </button>
+          )}
           {dataActionNotice ? (
             <div className={`rounded-[20px] border px-4 py-3 text-sm ${dataActionNotice.includes('couldn’t') ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-sky-800'}`}>
               {dataActionNotice}
@@ -567,6 +588,18 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
           ) : null}
         </div>
       </section>
+      <AppModal
+        open={guestDeleteOpen}
+        title="Delete your guest data?"
+        description="This deletes this guest profile, meals, favorites and weigh-ins. You can start again with a new profile."
+        onClose={() => { if (!deletingGuest) setGuestDeleteOpen(false); }}
+        footer={<>
+          <button type="button" className="app-button-secondary px-4 py-2" disabled={deletingGuest} onClick={() => setGuestDeleteOpen(false)}>Cancel</button>
+          <button type="button" className="rounded-full bg-rose-600 px-4 py-2 font-semibold text-white disabled:opacity-70" disabled={deletingGuest} onClick={deleteGuestData}>{deletingGuest ? 'Deleting…' : 'Delete my data'}</button>
+        </>}
+      >
+        {guestDeleteError && <p role="alert" className="text-sm text-rose-700">We couldn’t delete your guest data. Try again.</p>}
+      </AppModal>
       <AppModal
         open={resetConfirmOpen}
         title="Reset meal history"

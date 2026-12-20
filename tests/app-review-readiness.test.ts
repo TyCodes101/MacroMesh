@@ -7,6 +7,7 @@ import { POST as parseMeal } from '@/app/api/ai/parse-meal/route';
 import { POST as mealAssistant } from '@/app/api/meal-assistant/route';
 import { GET as searchFoods } from '@/app/api/food-search/route';
 import { sumNutrition, toProgressValue } from '@/lib/nutrition';
+import { getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 
 const mocks = vi.hoisted(() => ({
   runMealAssistant: vi.fn(), parseMealText: vi.fn(), guardRoute: vi.fn(), search: vi.fn(),
@@ -64,6 +65,34 @@ describe('App Review readiness', () => {
     expect(mocks.parseMealText).toHaveBeenCalledWith(expect.any(String), undefined, expect.objectContaining({
       barcode: '012345678905', allowAI: false,
     }));
+  });
+
+  it.each([undefined, 'unknown'])('keeps an assistant request with consent %s offline', async consent => {
+    vi.stubEnv('OPENAI_API_KEY', 'synthetic-test-value');
+    vi.stubEnv('AI_DISABLED', '');
+    try {
+      const seen: Array<string | null> = [];
+      mocks.runMealAssistant.mockImplementationOnce(async () => {
+        await Promise.resolve();
+        seen.push(getServerOpenAIApiKey());
+        return {
+          assistant_reply: 'Ready to review.', next_state: { pendingClarification: null },
+          meal: { items: [] },
+        };
+      });
+      const response = await mealAssistant(new Request('https://example.test/api/meal-assistant', {
+        method: 'POST', headers: consent ? { 'x-macromesh-ai-consent': consent } : {},
+        body: JSON.stringify({
+          message: '2 eggs',
+          state: { currentMealItems: [], userCorrections: [], mealType: 'breakfast', confidenceScore: 0.8 },
+        }),
+      }));
+      expect(response.status).toBe(200);
+      expect(seen).toEqual([null]);
+      expect(getServerOpenAIApiKey()).not.toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('passes a consented assistant request through the weighted rate limit exactly once', async () => {

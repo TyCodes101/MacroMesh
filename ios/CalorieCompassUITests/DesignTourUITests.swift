@@ -191,6 +191,11 @@ final class DesignTourUITests: XCTestCase {
         }
         app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)"
         app.launch()
+        if scenario == "export" {
+            let eligibility = app.buttons["Yes, I’m 13 or older"]
+            if eligibility.exists { eligibility.tap() }
+            XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
+        }
     }
 
     @MainActor
