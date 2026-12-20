@@ -1,5 +1,5 @@
 {
-  "about": "Reviewed spoken-name decisions for data/usda-table.json. deny: names the table must not answer because USDA's default row is not what people mean by them (\"cereal\" is cold cereal, USDA's default is hot; FNDDS \"rice cake\" is the 3 g mini snack, not a 9 g rice cake). ask: names with more than one common meaning, each with the reviewed answer labels the person picks from once (the app remembers it). Every id is a USDA FDC id. Rebuild the table with scripts/build-usda-table.py; tests/usda-table.test.ts pins the key answers.",
+  "about": "Reviewed spoken-name decisions for data/usda-table.json. deny: names the table must not answer because USDA's default row is not what people mean by them (\"cereal\" is cold cereal, USDA's default is hot; FNDDS \"rice cake\" is the 3 g mini snack, not a 9 g rice cake). ask: names with more than one common meaning, each with the reviewed answer labels the person picks from once (the app remembers it). Every id is a USDA FDC id. Rebuild the table with scripts/build-usda-table.py; tests/usda-table.test.ts pins the key answers. names: reviewed spoken names for one exact USDA row, for foods whose USDA description people never say word for word (\"light tuna in water\" is USDA's \"Fish, tuna, light, canned in water, drained solids\"; \"tomato\" is the raw red tomato, not FNDDS's cooked default).",
   "deny": [
     "cereal",
     "cereal wheat",
@@ -16,6 +16,22 @@
     "hot dog": {
       "Hot dog on a bun": 2707056,
       "Hot dog without a bun": 2706166
+    },
+    "tuna": {
+      "Canned light tuna in water": 173709,
+      "Canned light tuna in oil": 173708
     }
+  },
+  "names": {
+    "light tuna in water": 173709,
+    "drained light tuna in water": 173709,
+    "tuna in water": 173709,
+    "light tuna in oil": 173708,
+    "tuna in oil": 173708,
+    "tomato": 170457,
+    "red tomato": 170457,
+    "raw tomato": 170457,
+    "raw red tomato": 170457,
+    "fresh tomato": 170457
   }
 }

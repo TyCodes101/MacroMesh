@@ -1,0 +1,2844 @@
+[
+ {
+  "id": "U001",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "For lunch I had 137 g of cooked skinless chicken breast",
+    "items": [
+     {
+      "source": "171477",
+      "basis": "Cooked skinless chicken breast",
+      "grams": 137.0,
+      "q": 137,
+      "measure": "g",
+      "calories": 226.05,
+      "protein": 42.4974,
+      "carbs": 0.0,
+      "fat": 4.8909
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U002",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "smoked salmon, weighed 3.25 oz",
+    "items": [
+     {
+      "source": "173687",
+      "basis": "Smoked salmon",
+      "grams": 92.13595015625,
+      "q": 3.25,
+      "measure": "oz",
+      "calories": 107.79906,
+      "protein": 16.84245,
+      "carbs": 0.0,
+      "fat": 3.98027
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U003",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "Log 163 grams cooked wild rice",
+    "items": [
+     {
+      "source": "168897",
+      "basis": "Cooked wild rice",
+      "grams": 163,
+      "q": 163,
+      "measure": "g",
+      "calories": 164.63,
+      "protein": 6.5037,
+      "carbs": 34.7842,
+      "fat": 0.5542
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U004",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "I finished 4.75 ounces of baked tilapia",
+    "items": [
+     {
+      "source": "175177",
+      "basis": "Baked tilapia",
+      "grams": 134.66023484375,
+      "q": 4.75,
+      "measure": "oz",
+      "calories": 172.3651,
+      "protein": 35.21365,
+      "carbs": 0.0,
+      "fat": 3.5685
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U005",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "raw pistachios 37 grams",
+    "items": [
+     {
+      "source": "170184",
+      "basis": "Raw pistachios",
+      "grams": 37,
+      "q": 37,
+      "measure": "g",
+      "calories": 207.2,
+      "protein": 7.4592,
+      "carbs": 10.0529,
+      "fat": 16.7684
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U006",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "0.185 kg of plain nonfat Greek yogurt",
+    "items": [
+     {
+      "source": "170894",
+      "basis": "Plain nonfat Greek yogurt",
+      "grams": 185.0,
+      "q": 0.185,
+      "measure": "kg",
+      "calories": 109.15,
+      "protein": 18.8515,
+      "carbs": 6.66,
+      "fat": 0.7215
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U007",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "my portion of cooked tempeh was 112g",
+    "items": [
+     {
+      "source": "172467",
+      "basis": "Cooked tempeh",
+      "grams": 112.0,
+      "q": 112,
+      "measure": "g",
+      "calories": 218.4,
+      "protein": 22.2992,
+      "carbs": 8.5344,
+      "fat": 12.7456
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U008",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "For my snack, 6.5 oz diced watermelon",
+    "items": [
+     {
+      "source": "167765",
+      "basis": "Diced watermelon",
+      "grams": 184.2719003125,
+      "q": 6.5,
+      "measure": "oz",
+      "calories": 55.28157,
+      "protein": 1.12406,
+      "carbs": 13.91253,
+      "fat": 0.27641
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U009",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "Had 93g cabbage kimchi with lunch",
+    "items": [
+     {
+      "source": "170392",
+      "basis": "Cabbage kimchi",
+      "grams": 93,
+      "q": 93,
+      "measure": "g",
+      "calories": 13.95,
+      "protein": 1.023,
+      "carbs": 2.232,
+      "fat": 0.465
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U010",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "73 g of raw raspberries for dessert",
+    "items": [
+     {
+      "source": "167755",
+      "basis": "Raw raspberries",
+      "grams": 73,
+      "q": 73,
+      "measure": "g",
+      "calories": 37.96,
+      "protein": 0.876,
+      "carbs": 8.7162,
+      "fat": 0.4745
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U011",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "baked sweet potato (214 g)",
+    "items": [
+     {
+      "source": "168483",
+      "basis": "Baked sweet potato",
+      "grams": 214,
+      "q": 214,
+      "measure": "g",
+      "calories": 192.6,
+      "protein": 4.3014,
+      "carbs": 44.3194,
+      "fat": 0.321
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U012",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "I ate 5 and a half ounces of cooked Atlantic salmon",
+    "items": [
+     {
+      "source": "175168",
+      "basis": "Cooked Atlantic salmon",
+      "grams": 155.92237718750002,
+      "q": 5.5,
+      "measure": "oz",
+      "calories": 321.2001,
+      "protein": 34.45885,
+      "carbs": 0.0,
+      "fat": 19.25641
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U013",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "just 17g chia seeds",
+    "items": [
+     {
+      "source": "170554",
+      "basis": "Chia seeds",
+      "grams": 17.0,
+      "q": 17,
+      "measure": "g",
+      "calories": 82.62,
+      "protein": 2.8118,
+      "carbs": 7.1604,
+      "fat": 5.2258
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U014",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "Log roasted lean pork tenderloin, 4.2 oz",
+    "items": [
+     {
+      "source": "168250",
+      "basis": "Roasted lean pork tenderloin",
+      "grams": 119.067997125,
+      "q": 4.2,
+      "measure": "oz",
+      "calories": 170.26724,
+      "protein": 31.16009,
+      "carbs": 0.0,
+      "fat": 4.17929
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U015",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "2¾ ounces of drained light tuna in water",
+    "items": [
+     {
+      "source": "173709",
+      "basis": "Drained light tuna in water",
+      "grams": 77.96118859375001,
+      "q": 2.75,
+      "measure": "oz",
+      "calories": 67.04662,
+      "protein": 15.15566,
+      "carbs": 0.0,
+      "fat": 0.74843
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U016",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "weighed out 86g cooked chickpeas",
+    "items": [
+     {
+      "source": "173757",
+      "basis": "Cooked chickpeas",
+      "grams": 86,
+      "q": 86,
+      "measure": "g",
+      "calories": 141.04,
+      "protein": 7.6196,
+      "carbs": 23.5812,
+      "fat": 2.2274
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U017",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "1.2 oz of soft goat cheese",
+    "items": [
+     {
+      "source": "173435",
+      "basis": "Soft goat cheese",
+      "grams": 34.01942775,
+      "q": 1.2,
+      "measure": "oz",
+      "calories": 89.81129,
+      "protein": 6.3004,
+      "carbs": 0.0,
+      "fat": 7.1713
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U018",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "side was 129 grams boiled cauliflower",
+    "items": [
+     {
+      "source": "170397",
+      "basis": "Boiled cauliflower",
+      "grams": 129,
+      "q": 129,
+      "measure": "g",
+      "calories": 29.67,
+      "protein": 2.3736,
+      "carbs": 5.3019,
+      "fat": 0.5805
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U019",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "add 142g of raw blackberries please",
+    "items": [
+     {
+      "source": "173946",
+      "basis": "Raw blackberries",
+      "grams": 142,
+      "q": 142,
+      "measure": "g",
+      "calories": 61.06,
+      "protein": 1.9738,
+      "carbs": 13.6462,
+      "fat": 0.6958
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U020",
+  "group": "weight",
+  "turns": [
+   {
+    "text": "Cooked buckwheat groats — 183 g",
+    "items": [
+     {
+      "source": "170686",
+      "basis": "Cooked buckwheat groats",
+      "grams": 183,
+      "q": 183,
+      "measure": "g",
+      "calories": 168.36,
+      "protein": 6.1854,
+      "carbs": 36.4902,
+      "fat": 1.1346
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U021",
+  "group": "household",
+  "turns": [
+   {
+    "text": "Ate one and a quarter cups cooked lentils",
+    "items": [
+     {
+      "source": "172421",
+      "basis": "Cooked lentils",
+      "grams": 247.5,
+      "q": 1.25,
+      "measure": "cup",
+      "calories": 287.1,
+      "protein": 22.3245,
+      "carbs": 49.82175,
+      "fat": 0.9405
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U022",
+  "group": "household",
+  "turns": [
+   {
+    "text": "I had 2/3 cup of sliced strawberries",
+    "items": [
+     {
+      "source": "167762",
+      "basis": "Sliced strawberries",
+      "grams": 110.66666666666666,
+      "q": 0.6666666666666666,
+      "measure": "cup",
+      "calories": 35.41333,
+      "protein": 0.74147,
+      "carbs": 8.4992,
+      "fat": 0.332
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U023",
+  "group": "household",
+  "turns": [
+   {
+    "text": "Log 1¾ cups of cooked soba noodles",
+    "items": [
+     {
+      "source": "168907",
+      "basis": "Cooked soba noodles",
+      "grams": 199.5,
+      "q": 1.75,
+      "measure": "cup",
+      "calories": 197.505,
+      "protein": 10.0947,
+      "carbs": 42.7728,
+      "fat": 0.1995
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U024",
+  "group": "household",
+  "turns": [
+   {
+    "text": "I drank 7 fl oz of unsweetened apple juice",
+    "items": [
+     {
+      "source": "173933",
+      "basis": "Unsweetened apple juice",
+      "grams": 217.0,
+      "q": 7,
+      "measure": "floz",
+      "calories": 99.82,
+      "protein": 0.217,
+      "carbs": 24.521,
+      "fat": 0.2821
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U025",
+  "group": "household",
+  "turns": [
+   {
+    "text": "1.5 tbsp smooth peanut butter for a snack",
+    "items": [
+     {
+      "source": "174266",
+      "basis": "Smooth peanut butter",
+      "grams": 24.0,
+      "q": 1.5,
+      "measure": "tbsp",
+      "calories": 143.52,
+      "protein": 5.3304,
+      "carbs": 5.3544,
+      "fat": 12.3264
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U026",
+  "group": "household",
+  "turns": [
+   {
+    "text": "Had three slices of rye bread this morning",
+    "items": [
+     {
+      "source": "172684",
+      "basis": "Rye bread",
+      "grams": 96.0,
+      "q": 3,
+      "measure": "slice",
+      "calories": 248.64,
+      "protein": 8.16,
+      "carbs": 46.368,
+      "fat": 3.168
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U027",
+  "group": "household",
+  "turns": [
+   {
+    "text": "Just the whites today, five egg whites",
+    "items": [
+     {
+      "source": "172183",
+      "basis": "Egg whites",
+      "grams": 165.0,
+      "q": 5,
+      "measure": "white",
+      "calories": 85.8,
+      "protein": 17.985,
+      "carbs": 1.2045,
+      "fat": 0.2805
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U028",
+  "group": "household",
+  "turns": [
+   {
+    "text": "2 1/4 cups prepared chicken noodle soup",
+    "items": [
+     {
+      "source": "172909",
+      "basis": "Prepared chicken noodle soup",
+      "grams": 558.0,
+      "q": 2.25,
+      "measure": "cup",
+      "calories": 133.92,
+      "protein": 6.4728,
+      "carbs": 16.5726,
+      "fat": 4.2408
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U029",
+  "group": "household",
+  "turns": [
+   {
+    "text": "about 3/4 cup cooked shelled edamame",
+    "items": [
+     {
+      "source": "168411",
+      "basis": "Cooked shelled edamame",
+      "grams": 116.25,
+      "q": 0.75,
+      "measure": "cup",
+      "calories": 140.6625,
+      "protein": 13.84538,
+      "carbs": 10.35788,
+      "fat": 6.045
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U030",
+  "group": "household",
+  "turns": [
+   {
+    "text": "my dressing was 2½ tsp olive oil",
+    "items": [
+     {
+      "source": "171413",
+      "basis": "Olive oil",
+      "grams": 11.25,
+      "q": 2.5,
+      "measure": "tsp",
+      "calories": 99.45,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 11.25
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U031",
+  "group": "household",
+  "turns": [
+   {
+    "text": "Ate four pitted Medjool dates after dinner",
+    "items": [
+     {
+      "source": "168191",
+      "basis": "Pitted Medjool dates",
+      "grams": 96.0,
+      "q": 4,
+      "measure": "date",
+      "calories": 265.92,
+      "protein": 1.7376,
+      "carbs": 71.9712,
+      "fat": 0.144
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U032",
+  "group": "household",
+  "turns": [
+   {
+    "text": "1 1/3 cups of cooked couscous for lunch",
+    "items": [
+     {
+      "source": "169700",
+      "basis": "Cooked couscous",
+      "grams": 209.33333333333331,
+      "q": 1.3333333333333333,
+      "measure": "cup",
+      "calories": 234.45333,
+      "protein": 7.93373,
+      "carbs": 48.6072,
+      "fat": 0.33493
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U033",
+  "group": "household",
+  "turns": [
+   {
+    "text": "I snacked on half a cup of pomegranate arils",
+    "items": [
+     {
+      "source": "169134",
+      "basis": "Pomegranate arils",
+      "grams": 87.0,
+      "q": 0.5,
+      "measure": "cup",
+      "calories": 72.21,
+      "protein": 1.4529,
+      "carbs": 16.269,
+      "fat": 1.0179
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U034",
+  "group": "household",
+  "turns": [
+   {
+    "text": "add 1.25 cups low fat cottage cheese to my day",
+    "items": [
+     {
+      "source": "172182",
+      "basis": "Low fat cottage cheese",
+      "grams": 282.5,
+      "q": 1.25,
+      "measure": "cup",
+      "calories": 228.825,
+      "protein": 29.52125,
+      "carbs": 13.447,
+      "fat": 6.41275
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U035",
+  "group": "household",
+  "turns": [
+   {
+    "text": "had six corn tortillas with dinner",
+    "items": [
+     {
+      "source": "173241",
+      "basis": "Corn tortilla",
+      "grams": 156.0,
+      "q": 6,
+      "measure": "tortilla",
+      "calories": 346.32,
+      "protein": 8.892,
+      "carbs": 72.696,
+      "fat": 3.9
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U036",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "At Arby's I had one Classic Roast Beef sandwich for lunch",
+    "items": [
+     {
+      "source": "arbys_classic_roast_beef",
+      "basis": "Arby's Classic Roast Beef Sandwich",
+      "unit": "sandwich",
+      "quantity": 1,
+      "calories": 360,
+      "protein": 23,
+      "carbs": 37,
+      "fat": 14
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U037",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "I split a Burger King Whopper and ate half",
+    "items": [
+     {
+      "source": "burgerking_whopper",
+      "basis": "Burger King Whopper",
+      "unit": "burger",
+      "quantity": 0.5,
+      "calories": 330.0,
+      "protein": 14.0,
+      "carbs": 24.5,
+      "fat": 20.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U038",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "I got a 12 count of regular nuggets at Chick-fil-A",
+    "items": [
+     {
+      "source": "chickfila_nuggets_12",
+      "basis": "Chick-fil-A Nuggets 12 Count",
+      "unit": "count",
+      "quantity": 12,
+      "calories": 380,
+      "protein": 40,
+      "carbs": 16,
+      "fat": 17
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U039",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "Chick-fil-A grilled nuggets, eight pieces for dinner",
+    "items": [
+     {
+      "source": "chickfila_grilled_nuggets_8",
+      "basis": "Chick-fil-A Grilled Nuggets 8 Count",
+      "unit": "count",
+      "quantity": 8,
+      "calories": 130,
+      "protein": 25,
+      "carbs": 1,
+      "fat": 3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U040",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "Two orders of medium waffle fries from Chick-fil-A",
+    "items": [
+     {
+      "source": "chickfila_waffle_fries",
+      "basis": "Chick-fil-A Waffle Fries",
+      "unit": "medium order",
+      "quantity": 2,
+      "calories": 840,
+      "protein": 10,
+      "carbs": 90,
+      "fat": 48
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U041",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "one scoop of Chipotle's roasted chili corn salsa (4 oz)",
+    "items": [
+     {
+      "source": "chipotle_corn_salsa",
+      "basis": "Chipotle corn salsa",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 80,
+      "protein": 3,
+      "carbs": 16,
+      "fat": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U042",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "Chipotle today, double portion of steak",
+    "items": [
+     {
+      "source": "chipotle_steak",
+      "basis": "Chipotle steak",
+      "unit": "serving",
+      "quantity": 2,
+      "calories": 300,
+      "protein": 42,
+      "carbs": 2,
+      "fat": 12
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U043",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "Just the chicken from Chipotle, one standard serving",
+    "items": [
+     {
+      "source": "chipotle_chicken",
+      "basis": "Chipotle chicken",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 180,
+      "protein": 32,
+      "carbs": 0,
+      "fat": 7
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U044",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "a serving of grilled chicken at CAVA for lunch",
+    "items": [
+     {
+      "source": "cava_grilled_chicken",
+      "basis": "CAVA Grilled Chicken",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 250,
+      "protein": 28,
+      "carbs": 3,
+      "fat": 13
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U045",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "Panda Express Beijing Beef, I ate half an order",
+    "items": [
+     {
+      "source": "pandaexpress_beijing_beef",
+      "basis": "Panda Express Beijing Beef",
+      "unit": "serving",
+      "quantity": 0.5,
+      "calories": 240.0,
+      "protein": 7.0,
+      "carbs": 23.0,
+      "fat": 13.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U046",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "I ordered one side of chow mein at Panda Express",
+    "items": [
+     {
+      "source": "pandaexpress_chow_mein",
+      "basis": "Panda Express Chow Mein",
+      "unit": "side",
+      "quantity": 1,
+      "calories": 520,
+      "protein": 14,
+      "carbs": 89,
+      "fat": 12
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U047",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "from Panda Express I ate two servings of orange chicken",
+    "items": [
+     {
+      "source": "pandaexpress_orange_chicken",
+      "basis": "Panda Express Orange Chicken",
+      "unit": "serving",
+      "quantity": 2,
+      "calories": 1120,
+      "protein": 38,
+      "carbs": 126,
+      "fat": 50
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U048",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "had a bowl of mac and cheese from Panera Bread",
+    "items": [
+     {
+      "source": "panera_mac_cheese",
+      "basis": "Panera Mac and Cheese",
+      "unit": "bowl",
+      "quantity": 1,
+      "calories": 980,
+      "protein": 32,
+      "carbs": 68,
+      "fat": 64
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U049",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "My sandwich today was a Subway footlong Italian BMT",
+    "items": [
+     {
+      "source": "subway_italian_bmt_footlong",
+      "basis": "Subway Italian B.M.T. Footlong",
+      "unit": "footlong sub",
+      "quantity": 1,
+      "calories": 720,
+      "protein": 38,
+      "carbs": 78,
+      "fat": 32
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U050",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "My coffee today was a grande caramel macchiato at Starbucks",
+    "items": [
+     {
+      "source": "starbucks_caramel_macchiato_grande",
+      "basis": "Starbucks Caramel Macchiato Grande",
+      "unit": "grande",
+      "quantity": 1,
+      "calories": 250,
+      "protein": 10,
+      "carbs": 35,
+      "fat": 7
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U051",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "2 grande caffe lattes at Starbucks today",
+    "items": [
+     {
+      "source": "starbucks_latte_grande",
+      "basis": "Starbucks Caffe Latte Grande",
+      "unit": "grande",
+      "quantity": 2,
+      "calories": 380,
+      "protein": 26,
+      "carbs": 38,
+      "fat": 14
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U052",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "a six inch Italian BMT at Subway for dinner",
+    "items": [
+     {
+      "source": "subway_italian_bmt_6in",
+      "basis": "Subway Italian B.M.T. 6-Inch",
+      "unit": "6-inch sub",
+      "quantity": 1,
+      "calories": 360,
+      "protein": 19,
+      "carbs": 39,
+      "fat": 16
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U053",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "I finished the whole Subway footlong Meatball Marinara sub",
+    "items": [
+     {
+      "source": "subway_meatball_marinara_footlong",
+      "basis": "Subway Meatball Marinara Footlong",
+      "unit": "footlong sub",
+      "quantity": 1,
+      "calories": 800,
+      "protein": 40,
+      "carbs": 92,
+      "fat": 34
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U054",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "Lunch was one 6-inch turkey sub from Subway",
+    "items": [
+     {
+      "source": "subway_turkey_6in",
+      "basis": "Subway Turkey 6-Inch",
+      "unit": "sub",
+      "quantity": 1,
+      "calories": 260,
+      "protein": 19,
+      "carbs": 39,
+      "fat": 3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U055",
+  "group": "restaurant",
+  "turns": [
+   {
+    "text": "White Castle original sliders x 5 for lunch",
+    "items": [
+     {
+      "source": "whitecastle_original_slider",
+      "basis": "White Castle Original Slider",
+      "unit": "slider",
+      "quantity": 5,
+      "calories": 700,
+      "protein": 30,
+      "carbs": 75,
+      "fat": 35
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U056",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "I ate one Smuckers grape Uncrustables sandwich after class",
+    "items": [
+     {
+      "source": "snack_uncrustables_grape",
+      "basis": "Uncrustables Peanut Butter and Grape Jelly",
+      "grams": 58.0,
+      "q": 1,
+      "measure": "sandwich",
+      "calories": 210.0,
+      "protein": 6.0,
+      "carbs": 28.0,
+      "fat": 9.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U057",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "Mini Babybel Original cheese, 3 pieces",
+    "items": [
+     {
+      "source": "snack_babybel_original",
+      "basis": "Mini Babybel Original",
+      "grams": 60.0,
+      "q": 3,
+      "measure": "piece",
+      "calories": 210.0,
+      "protein": 12.0,
+      "carbs": 0.0,
+      "fat": 15.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U058",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "Breakfast was 3 Kelloggs Eggo Homestyle waffles",
+    "items": [
+     {
+      "source": "snack_eggo_homestyle",
+      "basis": "Eggo Homestyle Waffles",
+      "grams": 105.0,
+      "q": 3,
+      "measure": "waffle",
+      "calories": 270.0,
+      "protein": 6.0,
+      "carbs": 46.5,
+      "fat": 6.75
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U059",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "Just had a single Hostess Twinkie, not the whole pack",
+    "items": [
+     {
+      "source": "snack_hostess_twinkies",
+      "basis": "Hostess Twinkies",
+      "grams": 38.5,
+      "q": 1,
+      "measure": "cake",
+      "calories": 140.0,
+      "protein": 1.0,
+      "carbs": 23.5,
+      "fat": 4.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U060",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "ate six Hostess powdered Donettes",
+    "items": [
+     {
+      "source": "snack_hostess_donettes_powdered",
+      "basis": "Hostess Donettes Powdered",
+      "grams": 106.0,
+      "q": 6,
+      "measure": "donut",
+      "calories": 480.0,
+      "protein": 4.0,
+      "carbs": 60.0,
+      "fat": 24.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U061",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "I had one CLIF Builders chocolate mint protein bar",
+    "items": [
+     {
+      "source": "snack_clif_builders_chocolate_mint",
+      "basis": "Clif Builders Chocolate Mint Protein Bar",
+      "grams": 68.0,
+      "q": 1,
+      "measure": "bar",
+      "calories": 280.0,
+      "protein": 20.0,
+      "carbs": 31.0,
+      "fat": 9.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U062",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "2 David Cake Batter protein bars after training",
+    "items": [
+     {
+      "source": "snack_david_cake_batter",
+      "basis": "David Cake Batter Protein Bar",
+      "grams": 124.0,
+      "q": 2,
+      "measure": "bar",
+      "calories": 300.0,
+      "protein": 56.0,
+      "carbs": 24.0,
+      "fat": 4.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U063",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "5 Pepperidge Farm Milano milk chocolate cookies",
+    "items": [
+     {
+      "source": "snack_milano_milk_chocolate",
+      "basis": "Milano Milk Chocolate",
+      "grams": 55.0,
+      "q": 5,
+      "measure": "cookie",
+      "calories": 283.33333,
+      "protein": 3.33333,
+      "carbs": 36.66667,
+      "fat": 15.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U064",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "Movie snack was 7 Oreo Thins cookies",
+    "items": [
+     {
+      "source": "snack_oreo_thins",
+      "basis": "Oreo Thins",
+      "grams": 50.75,
+      "q": 7,
+      "measure": "cookie",
+      "calories": 245.0,
+      "protein": 1.75,
+      "carbs": 36.75,
+      "fat": 10.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U065",
+  "group": "branded",
+  "turns": [
+   {
+    "text": "Log 10 Ritz whole wheat crackers",
+    "items": [
+     {
+      "source": "snack_ritz_whole_wheat",
+      "basis": "Ritz Whole Wheat",
+      "grams": 30.0,
+      "q": 10,
+      "measure": "cracker",
+      "calories": 140.0,
+      "protein": 2.0,
+      "carbs": 20.0,
+      "fat": 5.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U066",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "Breakfast was 2 hard boiled eggs and 2 slices rye bread",
+    "items": [
+     {
+      "source": "173424",
+      "basis": "Hard-boiled eggs",
+      "grams": 100.0,
+      "q": 2,
+      "measure": "egg",
+      "calories": 155.0,
+      "protein": 12.58,
+      "carbs": 1.12,
+      "fat": 10.61
+     },
+     {
+      "source": "172684",
+      "basis": "Rye bread",
+      "grams": 64.0,
+      "q": 2,
+      "measure": "slice",
+      "calories": 165.76,
+      "protein": 5.44,
+      "carbs": 30.912,
+      "fat": 2.112
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U067",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "A medium banana with 1½ tbsp smooth peanut butter",
+    "items": [
+     {
+      "source": "173944",
+      "basis": "Banana",
+      "grams": 118.0,
+      "q": 1,
+      "measure": "medium",
+      "calories": 105.02,
+      "protein": 1.2862,
+      "carbs": 26.9512,
+      "fat": 0.3894
+     },
+     {
+      "source": "174266",
+      "basis": "Smooth peanut butter",
+      "grams": 24.0,
+      "q": 1.5,
+      "measure": "tbsp",
+      "calories": 143.52,
+      "protein": 5.3304,
+      "carbs": 5.3544,
+      "fat": 12.3264
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U068",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "180g plain nonfat Greek yogurt, 42g blueberries, 2 tsp honey",
+    "items": [
+     {
+      "source": "170894",
+      "basis": "Plain nonfat Greek yogurt",
+      "grams": 180,
+      "q": 180,
+      "measure": "g",
+      "calories": 106.2,
+      "protein": 18.342,
+      "carbs": 6.48,
+      "fat": 0.702
+     },
+     {
+      "source": "171711",
+      "basis": "Blueberries",
+      "grams": 42,
+      "q": 42,
+      "measure": "g",
+      "calories": 23.94,
+      "protein": 0.3108,
+      "carbs": 6.0858,
+      "fat": 0.1386
+     },
+     {
+      "source": "169640",
+      "basis": "Honey",
+      "grams": 14.0,
+      "q": 2,
+      "measure": "tsp",
+      "calories": 42.56,
+      "protein": 0.042,
+      "carbs": 11.536,
+      "fat": 0.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U069",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "I had 1 cup of oatmeal cooked in water with 23 g walnuts",
+    "items": [
+     {
+      "source": "173905",
+      "basis": "Oatmeal cooked in water",
+      "grams": 234.0,
+      "q": 1,
+      "measure": "cup",
+      "calories": 166.14,
+      "protein": 5.9436,
+      "carbs": 28.08,
+      "fat": 3.5568
+     },
+     {
+      "source": "170187",
+      "basis": "Walnuts",
+      "grams": 23,
+      "q": 23,
+      "measure": "g",
+      "calories": 150.42,
+      "protein": 3.5029,
+      "carbs": 3.1533,
+      "fat": 14.9983
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U070",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "half a plain bagel with 1 tbsp cream cheese and 1.5 oz smoked salmon",
+    "items": [
+     {
+      "source": "175049",
+      "basis": "Plain bagel",
+      "grams": 52.5,
+      "q": 0.5,
+      "measure": "bagel",
+      "calories": 144.375,
+      "protein": 5.5125,
+      "carbs": 28.035,
+      "fat": 0.84
+     },
+     {
+      "source": "173418",
+      "basis": "Cream cheese",
+      "grams": 14.5,
+      "q": 1,
+      "measure": "tbsp",
+      "calories": 50.75,
+      "protein": 0.89175,
+      "carbs": 0.8004,
+      "fat": 4.9938
+     },
+     {
+      "source": "173687",
+      "basis": "Smoked salmon",
+      "grams": 42.5242846875,
+      "q": 1.5,
+      "measure": "oz",
+      "calories": 49.75341,
+      "protein": 7.77344,
+      "carbs": 0.0,
+      "fat": 1.83705
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U071",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "2 slices of whole wheat bread, 1 tbsp salted butter, 6 fl oz orange juice",
+    "items": [
+     {
+      "source": "172688",
+      "basis": "Whole wheat bread",
+      "grams": 64.0,
+      "q": 2,
+      "measure": "slice",
+      "calories": 161.28,
+      "protein": 7.968,
+      "carbs": 27.3344,
+      "fat": 2.24
+     },
+     {
+      "source": "173410",
+      "basis": "Salted butter",
+      "grams": 14.2,
+      "q": 1,
+      "measure": "tbsp",
+      "calories": 101.814,
+      "protein": 0.1207,
+      "carbs": 0.00852,
+      "fat": 11.51762
+     },
+     {
+      "source": "169098",
+      "basis": "Orange juice",
+      "grams": 186.0,
+      "q": 6,
+      "measure": "floz",
+      "calories": 83.7,
+      "protein": 1.302,
+      "carbs": 19.344,
+      "fat": 0.372
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U072",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "For lunch 117g cooked chicken breast without skin and 3/4 cup cooked brown rice",
+    "items": [
+     {
+      "source": "171477",
+      "basis": "Cooked skinless chicken breast",
+      "grams": 117.0,
+      "q": 117,
+      "measure": "g",
+      "calories": 193.05,
+      "protein": 36.2934,
+      "carbs": 0.0,
+      "fat": 4.1769
+     },
+     {
+      "source": "169704",
+      "basis": "Cooked brown rice",
+      "grams": 151.5,
+      "q": 0.75,
+      "measure": "cup",
+      "calories": 186.345,
+      "protein": 4.1511,
+      "carbs": 38.7537,
+      "fat": 1.46955
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U073",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "2 corn tortillas with ½ cup cooked black beans and 24g cheddar cheese",
+    "items": [
+     {
+      "source": "173241",
+      "basis": "Corn tortilla",
+      "grams": 52.0,
+      "q": 2,
+      "measure": "tortilla",
+      "calories": 115.44,
+      "protein": 2.964,
+      "carbs": 24.232,
+      "fat": 1.3
+     },
+     {
+      "source": "173735",
+      "basis": "Cooked black beans",
+      "grams": 86.0,
+      "q": 0.5,
+      "measure": "cup",
+      "calories": 113.52,
+      "protein": 7.6196,
+      "carbs": 20.3906,
+      "fat": 0.4644
+     },
+     {
+      "source": "173414",
+      "basis": "Cheddar cheese",
+      "grams": 24,
+      "q": 24,
+      "measure": "g",
+      "calories": 96.72,
+      "protein": 5.4888,
+      "carbs": 0.8088,
+      "fat": 7.9944
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U074",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "6 oz baked Atlantic cod plus 125g boiled asparagus",
+    "items": [
+     {
+      "source": "171956",
+      "basis": "Baked Atlantic cod",
+      "grams": 170.09713875,
+      "q": 6,
+      "measure": "oz",
+      "calories": 178.602,
+      "protein": 38.83318,
+      "carbs": 0.0,
+      "fat": 1.46284
+     },
+     {
+      "source": "168390",
+      "basis": "Boiled asparagus",
+      "grams": 125,
+      "q": 125,
+      "measure": "g",
+      "calories": 27.5,
+      "protein": 3.0,
+      "carbs": 5.1375,
+      "fat": 0.275
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U075",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "1 cup cooked couscous with 85 g chickpeas cooked and 28 g feta",
+    "items": [
+     {
+      "source": "169700",
+      "basis": "Cooked couscous",
+      "grams": 157.0,
+      "q": 1,
+      "measure": "cup",
+      "calories": 175.84,
+      "protein": 5.9503,
+      "carbs": 36.4554,
+      "fat": 0.2512
+     },
+     {
+      "source": "173757",
+      "basis": "Cooked chickpeas",
+      "grams": 85,
+      "q": 85,
+      "measure": "g",
+      "calories": 139.4,
+      "protein": 7.531,
+      "carbs": 23.307,
+      "fat": 2.2015
+     },
+     {
+      "source": "173420",
+      "basis": "Feta cheese",
+      "grams": 28,
+      "q": 28,
+      "measure": "g",
+      "calories": 74.2,
+      "protein": 3.9788,
+      "carbs": 1.0864,
+      "fat": 6.0172
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U076",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "One cup of sliced cucumber with 3 tablespoons hummus",
+    "items": [
+     {
+      "source": "168409",
+      "basis": "Sliced cucumber",
+      "grams": 104.0,
+      "q": 1,
+      "measure": "cup",
+      "calories": 15.6,
+      "protein": 0.676,
+      "carbs": 3.7752,
+      "fat": 0.1144
+     },
+     {
+      "source": "174289",
+      "basis": "Hummus",
+      "grams": 45.0,
+      "q": 3,
+      "measure": "tbsp",
+      "calories": 106.65,
+      "protein": 3.501,
+      "carbs": 6.75,
+      "fat": 8.019
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U077",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "two falafel patties + 40g hummus + 90g raw red tomatoes",
+    "items": [
+     {
+      "source": "172455",
+      "basis": "Falafel patties",
+      "grams": 34.0,
+      "q": 2,
+      "measure": "patty",
+      "calories": 113.22,
+      "protein": 4.5254,
+      "carbs": 10.8256,
+      "fat": 6.052
+     },
+     {
+      "source": "174289",
+      "basis": "Hummus",
+      "grams": 40,
+      "q": 40,
+      "measure": "g",
+      "calories": 94.8,
+      "protein": 3.112,
+      "carbs": 6.0,
+      "fat": 7.128
+     },
+     {
+      "source": "170457",
+      "basis": "Raw red tomatoes",
+      "grams": 90.0,
+      "q": 90,
+      "measure": "g",
+      "calories": 16.2,
+      "protein": 0.792,
+      "carbs": 3.501,
+      "fat": 0.18
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U078",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "My bowl had 150g cooked white rice, 75g cabbage kimchi and 110g firm tofu",
+    "items": [
+     {
+      "source": "168878",
+      "basis": "Cooked white rice",
+      "grams": 150,
+      "q": 150,
+      "measure": "g",
+      "calories": 195.0,
+      "protein": 4.035,
+      "carbs": 42.255,
+      "fat": 0.42
+     },
+     {
+      "source": "170392",
+      "basis": "Cabbage kimchi",
+      "grams": 75,
+      "q": 75,
+      "measure": "g",
+      "calories": 11.25,
+      "protein": 0.825,
+      "carbs": 1.8,
+      "fat": 0.375
+     },
+     {
+      "source": "172475",
+      "basis": "Firm tofu",
+      "grams": 110,
+      "q": 110,
+      "measure": "g",
+      "calories": 158.4,
+      "protein": 18.997,
+      "carbs": 3.058,
+      "fat": 9.592
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U079",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "4oz cooked shrimp with 1½ cups cooked rice noodles",
+    "items": [
+     {
+      "source": "171971",
+      "basis": "Cooked shrimp",
+      "grams": 113.3980925,
+      "q": 4,
+      "measure": "oz",
+      "calories": 134.94373,
+      "protein": 25.83209,
+      "carbs": 1.72365,
+      "fat": 1.92777
+     },
+     {
+      "source": "168914",
+      "basis": "Cooked rice noodles",
+      "grams": 264.0,
+      "q": 1.5,
+      "measure": "cup",
+      "calories": 285.12,
+      "protein": 4.7256,
+      "carbs": 63.3864,
+      "fat": 0.528
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U080",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "dinner was 1 cup cooked lentils, half a cup of cooked spinach and 1 tsp olive oil",
+    "items": [
+     {
+      "source": "172421",
+      "basis": "Cooked lentils",
+      "grams": 198.0,
+      "q": 1,
+      "measure": "cup",
+      "calories": 229.68,
+      "protein": 17.8596,
+      "carbs": 39.8574,
+      "fat": 0.7524
+     },
+     {
+      "source": "168463",
+      "basis": "Cooked spinach",
+      "grams": 90.0,
+      "q": 0.5,
+      "measure": "cup",
+      "calories": 20.7,
+      "protein": 2.673,
+      "carbs": 3.375,
+      "fat": 0.234
+     },
+     {
+      "source": "171413",
+      "basis": "Olive oil",
+      "grams": 4.5,
+      "q": 1,
+      "measure": "tsp",
+      "calories": 39.78,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 4.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U081",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "118g cooked tempeh and 125g cooked broccoli",
+    "items": [
+     {
+      "source": "172467",
+      "basis": "Cooked tempeh",
+      "grams": 118.0,
+      "q": 118,
+      "measure": "g",
+      "calories": 230.1,
+      "protein": 23.4938,
+      "carbs": 8.9916,
+      "fat": 13.4284
+     },
+     {
+      "source": "169967",
+      "basis": "Cooked broccoli",
+      "grams": 125,
+      "q": 125,
+      "measure": "g",
+      "calories": 43.75,
+      "protein": 2.975,
+      "carbs": 8.975,
+      "fat": 0.5125
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U082",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "1.25 cups cooked spaghetti + 2 tsp olive oil",
+    "items": [
+     {
+      "source": "169737",
+      "basis": "Cooked spaghetti",
+      "grams": 155.0,
+      "q": 1.25,
+      "measure": "cup",
+      "calories": 244.9,
+      "protein": 8.99,
+      "carbs": 47.833,
+      "fat": 1.4415
+     },
+     {
+      "source": "171413",
+      "basis": "Olive oil",
+      "grams": 9.0,
+      "q": 2,
+      "measure": "tsp",
+      "calories": 79.56,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 9.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U083",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "Just snacked on 29g raw cashews and 2 pitted Medjool dates",
+    "items": [
+     {
+      "source": "170162",
+      "basis": "Raw cashews",
+      "grams": 29,
+      "q": 29,
+      "measure": "g",
+      "calories": 160.37,
+      "protein": 5.2838,
+      "carbs": 8.7551,
+      "fat": 12.7165
+     },
+     {
+      "source": "168191",
+      "basis": "Pitted Medjool dates",
+      "grams": 48.0,
+      "q": 2,
+      "measure": "date",
+      "calories": 132.96,
+      "protein": 0.8688,
+      "carbs": 35.9856,
+      "fat": 0.072
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U084",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "¾ cup blueberries and ½ cup sliced strawberries with 8g chia seeds",
+    "items": [
+     {
+      "source": "171711",
+      "basis": "Blueberries",
+      "grams": 111.0,
+      "q": 0.75,
+      "measure": "cup",
+      "calories": 63.27,
+      "protein": 0.8214,
+      "carbs": 16.0839,
+      "fat": 0.3663
+     },
+     {
+      "source": "167762",
+      "basis": "Sliced strawberries",
+      "grams": 83.0,
+      "q": 0.5,
+      "measure": "cup",
+      "calories": 26.56,
+      "protein": 0.5561,
+      "carbs": 6.3744,
+      "fat": 0.249
+     },
+     {
+      "source": "170554",
+      "basis": "Chia seeds",
+      "grams": 8.0,
+      "q": 8,
+      "measure": "g",
+      "calories": 38.88,
+      "protein": 1.3232,
+      "carbs": 3.3696,
+      "fat": 2.4592
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U085",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "A glass with 8 fl oz of skim milk and 5 Oreo Thins",
+    "items": [
+     {
+      "source": "171269",
+      "basis": "Skim milk",
+      "grams": 244.8,
+      "q": 8,
+      "measure": "floz",
+      "calories": 83.232,
+      "protein": 8.24976,
+      "carbs": 12.14208,
+      "fat": 0.19584
+     },
+     {
+      "source": "snack_oreo_thins",
+      "basis": "Oreo Thins",
+      "grams": 36.25,
+      "q": 5,
+      "measure": "cookie",
+      "calories": 175.0,
+      "protein": 1.25,
+      "carbs": 26.25,
+      "fat": 7.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U086",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "one Chick-fil-A chicken sandwich and a large order of Chick-fil-A waffle fries",
+    "items": [
+     {
+      "source": "chickfila_sandwich",
+      "basis": "Chick-fil-A Chicken Sandwich",
+      "unit": "sandwich",
+      "quantity": 1,
+      "calories": 420,
+      "protein": 29,
+      "carbs": 41,
+      "fat": 16
+     },
+     {
+      "source": "chickfila_waffle_fries_large",
+      "basis": "Chick-fil-A Waffle Potato Fries Large",
+      "unit": "large order",
+      "quantity": 1,
+      "calories": 600,
+      "protein": 7,
+      "carbs": 65,
+      "fat": 35
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U087",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "Starbucks grande latte and a medium banana for breakfast",
+    "items": [
+     {
+      "source": "starbucks_latte_grande",
+      "basis": "Starbucks Caffe Latte Grande",
+      "unit": "grande",
+      "quantity": 1,
+      "calories": 190,
+      "protein": 13,
+      "carbs": 19,
+      "fat": 7
+     },
+     {
+      "source": "173944",
+      "basis": "Banana",
+      "grams": 118.0,
+      "q": 1,
+      "measure": "medium",
+      "calories": 105.02,
+      "protein": 1.2862,
+      "carbs": 26.9512,
+      "fat": 0.3894
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U088",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "From Chipotle: 1 serving white rice, 1 serving chicken, 1 serving corn salsa",
+    "items": [
+     {
+      "source": "chipotle_white_rice",
+      "basis": "Chipotle white rice",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 210,
+      "protein": 4,
+      "carbs": 40,
+      "fat": 4
+     },
+     {
+      "source": "chipotle_chicken",
+      "basis": "Chipotle chicken",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 180,
+      "protein": 32,
+      "carbs": 0,
+      "fat": 7
+     },
+     {
+      "source": "chipotle_corn_salsa",
+      "basis": "Chipotle corn salsa",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 80,
+      "protein": 3,
+      "carbs": 16,
+      "fat": 1.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U089",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "Panda Express orange chicken with a side of Panda Express chow mein for dinner",
+    "items": [
+     {
+      "source": "pandaexpress_orange_chicken",
+      "basis": "Panda Express Orange Chicken",
+      "unit": "serving",
+      "quantity": 1,
+      "calories": 560,
+      "protein": 19,
+      "carbs": 63,
+      "fat": 25
+     },
+     {
+      "source": "pandaexpress_chow_mein",
+      "basis": "Panda Express Chow Mein",
+      "unit": "side",
+      "quantity": 1,
+      "calories": 520,
+      "protein": 14,
+      "carbs": 89,
+      "fat": 12
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U090",
+  "group": "mixed",
+  "turns": [
+   {
+    "text": "I had 2 White Castle original sliders and 1 CLIF crunchy peanut butter bar",
+    "items": [
+     {
+      "source": "whitecastle_original_slider",
+      "basis": "White Castle Original Slider",
+      "unit": "slider",
+      "quantity": 2,
+      "calories": 280,
+      "protein": 12,
+      "carbs": 30,
+      "fat": 14
+     },
+     {
+      "source": "snack_clif_crunchy_peanut_butter",
+      "basis": "Clif Bar Crunchy Peanut Butter",
+      "grams": 68.0,
+      "q": 1,
+      "measure": "bar",
+      "calories": 260.0,
+      "protein": 11.0,
+      "carbs": 40.0,
+      "fat": 8.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U091",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "I had 133 g of cooked lentils",
+    "items": [
+     {
+      "source": "172421",
+      "basis": "Cooked lentils",
+      "grams": 133,
+      "q": 133,
+      "measure": "g",
+      "calories": 154.28,
+      "protein": 11.9966,
+      "carbs": 26.7729,
+      "fat": 0.5054
+     }
+    ]
+   },
+   {
+    "text": "Actually I weighed that again, it was 158 grams",
+    "items": [
+     {
+      "source": "172421",
+      "basis": "Cooked lentils",
+      "grams": 158,
+      "q": 158,
+      "measure": "g",
+      "calories": 183.28,
+      "protein": 14.2516,
+      "carbs": 31.8054,
+      "fat": 0.6004
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U092",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "92g blueberries and 18g raw cashews",
+    "items": [
+     {
+      "source": "171711",
+      "basis": "Blueberries",
+      "grams": 92,
+      "q": 92,
+      "measure": "g",
+      "calories": 52.44,
+      "protein": 0.6808,
+      "carbs": 13.3308,
+      "fat": 0.3036
+     },
+     {
+      "source": "170162",
+      "basis": "Raw cashews",
+      "grams": 18,
+      "q": 18,
+      "measure": "g",
+      "calories": 99.54,
+      "protein": 3.2796,
+      "carbs": 5.4342,
+      "fat": 7.893
+     }
+    ]
+   },
+   {
+    "text": "Make the blueberries 72g instead",
+    "items": [
+     {
+      "source": "171711",
+      "basis": "Blueberries",
+      "grams": 72,
+      "q": 72,
+      "measure": "g",
+      "calories": 41.04,
+      "protein": 0.5328,
+      "carbs": 10.4328,
+      "fat": 0.2376
+     },
+     {
+      "source": "170162",
+      "basis": "Raw cashews",
+      "grams": 18,
+      "q": 18,
+      "measure": "g",
+      "calories": 99.54,
+      "protein": 3.2796,
+      "carbs": 5.4342,
+      "fat": 7.893
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U093",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "For breakfast 2 hard boiled eggs and 1 slice of rye bread",
+    "items": [
+     {
+      "source": "173424",
+      "basis": "Hard-boiled eggs",
+      "grams": 100.0,
+      "q": 2,
+      "measure": "egg",
+      "calories": 155.0,
+      "protein": 12.58,
+      "carbs": 1.12,
+      "fat": 10.61
+     },
+     {
+      "source": "172684",
+      "basis": "Rye bread",
+      "grams": 32.0,
+      "q": 1,
+      "measure": "slice",
+      "calories": 82.88,
+      "protein": 2.72,
+      "carbs": 15.456,
+      "fat": 1.056
+     }
+    ]
+   },
+   {
+    "text": "add another slice of rye bread",
+    "items": [
+     {
+      "source": "173424",
+      "basis": "Hard-boiled eggs",
+      "grams": 100.0,
+      "q": 2,
+      "measure": "egg",
+      "calories": 155.0,
+      "protein": 12.58,
+      "carbs": 1.12,
+      "fat": 10.61
+     },
+     {
+      "source": "172684",
+      "basis": "Rye bread",
+      "grams": 64.0,
+      "q": 2,
+      "measure": "slice",
+      "calories": 165.76,
+      "protein": 5.44,
+      "carbs": 30.912,
+      "fat": 2.112
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U094",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "Chick-fil-A nuggets 8 count and medium Chick-fil-A waffle fries",
+    "items": [
+     {
+      "source": "chickfila_nuggets_8",
+      "basis": "Chick-fil-A Nuggets 8 Count",
+      "unit": "count",
+      "quantity": 8,
+      "calories": 250,
+      "protein": 27,
+      "carbs": 11,
+      "fat": 11
+     },
+     {
+      "source": "chickfila_waffle_fries",
+      "basis": "Chick-fil-A Waffle Fries",
+      "unit": "medium order",
+      "quantity": 1,
+      "calories": 420,
+      "protein": 5,
+      "carbs": 45,
+      "fat": 24
+     }
+    ]
+   },
+   {
+    "text": "Oops, the nuggets were the 12 count",
+    "items": [
+     {
+      "source": "chickfila_nuggets_12",
+      "basis": "Chick-fil-A Nuggets 12 Count",
+      "unit": "count",
+      "quantity": 12,
+      "calories": 380,
+      "protein": 40,
+      "carbs": 16,
+      "fat": 17
+     },
+     {
+      "source": "chickfila_waffle_fries",
+      "basis": "Chick-fil-A Waffle Fries",
+      "unit": "medium order",
+      "quantity": 1,
+      "calories": 420,
+      "protein": 5,
+      "carbs": 45,
+      "fat": 24
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U095",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "had 1.5 cups cooked brown rice plus 4 oz baked tilapia",
+    "items": [
+     {
+      "source": "169704",
+      "basis": "Cooked brown rice",
+      "grams": 303.0,
+      "q": 1.5,
+      "measure": "cup",
+      "calories": 372.69,
+      "protein": 8.3022,
+      "carbs": 77.5074,
+      "fat": 2.9391
+     },
+     {
+      "source": "175177",
+      "basis": "Baked tilapia",
+      "grams": 113.3980925,
+      "q": 4,
+      "measure": "oz",
+      "calories": 145.14956,
+      "protein": 29.6536,
+      "carbs": 0.0,
+      "fat": 3.00505
+     }
+    ]
+   },
+   {
+    "text": "remove the brown rice, keep the tilapia",
+    "items": [
+     {
+      "source": "175177",
+      "basis": "Baked tilapia",
+      "grams": 113.3980925,
+      "q": 4,
+      "measure": "oz",
+      "calories": 145.14956,
+      "protein": 29.6536,
+      "carbs": 0.0,
+      "fat": 3.00505
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U096",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "Had 2 slices of whole wheat bread and 2 tbsp smooth peanut butter",
+    "items": [
+     {
+      "source": "172688",
+      "basis": "Whole wheat bread",
+      "grams": 64.0,
+      "q": 2,
+      "measure": "slice",
+      "calories": 161.28,
+      "protein": 7.968,
+      "carbs": 27.3344,
+      "fat": 2.24
+     },
+     {
+      "source": "174266",
+      "basis": "Smooth peanut butter",
+      "grams": 32.0,
+      "q": 2,
+      "measure": "tbsp",
+      "calories": 191.36,
+      "protein": 7.1072,
+      "carbs": 7.1392,
+      "fat": 16.4352
+     }
+    ]
+   },
+   {
+    "text": "only one tablespoon of peanut butter actually",
+    "items": [
+     {
+      "source": "172688",
+      "basis": "Whole wheat bread",
+      "grams": 64.0,
+      "q": 2,
+      "measure": "slice",
+      "calories": 161.28,
+      "protein": 7.968,
+      "carbs": 27.3344,
+      "fat": 2.24
+     },
+     {
+      "source": "174266",
+      "basis": "Smooth peanut butter",
+      "grams": 16.0,
+      "q": 1,
+      "measure": "tbsp",
+      "calories": 95.68,
+      "protein": 3.5536,
+      "carbs": 3.5696,
+      "fat": 8.2176
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U097",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "My snack was 3 Hostess Twinkies",
+    "items": [
+     {
+      "source": "snack_hostess_twinkies",
+      "basis": "Hostess Twinkies",
+      "grams": 115.5,
+      "q": 3,
+      "measure": "cake",
+      "calories": 420.0,
+      "protein": 3.0,
+      "carbs": 70.5,
+      "fat": 13.5
+     }
+    ]
+   },
+   {
+    "text": "sorry it was just two Twinkies",
+    "items": [
+     {
+      "source": "snack_hostess_twinkies",
+      "basis": "Hostess Twinkies",
+      "grams": 77.0,
+      "q": 2,
+      "measure": "cake",
+      "calories": 280.0,
+      "protein": 2.0,
+      "carbs": 47.0,
+      "fat": 9.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U098",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "had 105g of raw raspberries for breakfast",
+    "items": [
+     {
+      "source": "167755",
+      "basis": "Raw raspberries",
+      "grams": 105,
+      "q": 105,
+      "measure": "g",
+      "calories": 54.6,
+      "protein": 1.26,
+      "carbs": 12.537,
+      "fat": 0.6825
+     }
+    ]
+   },
+   {
+    "text": "add 19g of chia seeds too",
+    "items": [
+     {
+      "source": "167755",
+      "basis": "Raw raspberries",
+      "grams": 105,
+      "q": 105,
+      "measure": "g",
+      "calories": 54.6,
+      "protein": 1.26,
+      "carbs": 12.537,
+      "fat": 0.6825
+     },
+     {
+      "source": "170554",
+      "basis": "Chia seeds",
+      "grams": 19.0,
+      "q": 19,
+      "measure": "g",
+      "calories": 92.34,
+      "protein": 3.1426,
+      "carbs": 8.0028,
+      "fat": 5.8406
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U099",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "I had 140g baked sweet potato with 3 oz smoked salmon",
+    "items": [
+     {
+      "source": "168483",
+      "basis": "Baked sweet potato",
+      "grams": 140,
+      "q": 140,
+      "measure": "g",
+      "calories": 126.0,
+      "protein": 2.814,
+      "carbs": 28.994,
+      "fat": 0.21
+     },
+     {
+      "source": "173687",
+      "basis": "Smoked salmon",
+      "grams": 85.048569375,
+      "q": 3,
+      "measure": "oz",
+      "calories": 99.50683,
+      "protein": 15.54688,
+      "carbs": 0.0,
+      "fat": 3.6741
+     }
+    ]
+   },
+   {
+    "text": "Swap the salmon for 3 oz cooked shrimp",
+    "items": [
+     {
+      "source": "168483",
+      "basis": "Baked sweet potato",
+      "grams": 140,
+      "q": 140,
+      "measure": "g",
+      "calories": 126.0,
+      "protein": 2.814,
+      "carbs": 28.994,
+      "fat": 0.21
+     },
+     {
+      "source": "171971",
+      "basis": "Cooked shrimp",
+      "grams": 85.048569375,
+      "q": 3,
+      "measure": "oz",
+      "calories": 101.2078,
+      "protein": 19.37406,
+      "carbs": 1.29274,
+      "fat": 1.44583
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "U100",
+  "group": "correction",
+  "turns": [
+   {
+    "text": "White Castle original sliders, I had three of them",
+    "items": [
+     {
+      "source": "whitecastle_original_slider",
+      "basis": "White Castle Original Slider",
+      "unit": "slider",
+      "quantity": 3,
+      "calories": 420,
+      "protein": 18,
+      "carbs": 45,
+      "fat": 21
+     }
+    ]
+   },
+   {
+    "text": "make it four sliders please",
+    "items": [
+     {
+      "source": "whitecastle_original_slider",
+      "basis": "White Castle Original Slider",
+      "unit": "slider",
+      "quantity": 4,
+      "calories": 560,
+      "protein": 24,
+      "carbs": 60,
+      "fat": 28
+     }
+    ]
+   }
+  ]
+ }
+]

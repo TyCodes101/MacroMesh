@@ -41,7 +41,7 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfi
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
-import { expandFoodEmoji, expandFoodShorthand, expandFoodNicknames, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
+import { expandFoodEmoji, expandFoodShorthand, expandFoodNicknames, invalidAmountQuestion, normalizeMealPhrasing } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -84,6 +84,7 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
@@ -9988,7 +9989,7 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  rawInput = { ...rawInput, message: expandFoodNicknames(rawInput.message) };
+  rawInput = { ...rawInput, message: normalizeMealPhrasing(expandFoodNicknames(rawInput.message)) };
   const response = await runMealAssistantTurn(rawInput, dependencies);
   const unresolved = unresolvedFoodParts(rawInput, response);
   if (!unresolved) return response;
@@ -10171,8 +10172,9 @@ async function runMealAssistantTurn(
       }
     }
     // Prefer an exact, measured USDA preparation over a generic fallback portion.
+    // A reviewed USDA name ("light tuna in water") is as exact as a stated preparation.
     if (!mixedIntent.followUpMessage && !/[?+,;]|\b(?:and|with|plus)\b/i.test(text)
-        && /\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text)) {
+        && (/\b(?:raw|cooked|boiled|steamed|roasted|baked|fried|dried)\b/i.test(text) || isReviewedUsdaName(readAmount(text).name))) {
       const lookup = measuredLookupText(text);
       const measured = usdaTableItemFor(lookup, lookup, text);
       const reference = measured && preparedReference(lookup);
