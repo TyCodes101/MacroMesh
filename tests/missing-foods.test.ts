@@ -70,3 +70,24 @@ describe('review findings', () => {
     expect(noteMissingFoods(logging, 'how many calories in a burger and a large fries?')).toBe(logging);
   });
 });
+
+describe('size words and built dishes are not missed foods', () => {
+  it('never puts a size, crust or portion note on the card as a food', () => {
+    expect(findMissingFoods('two slices pepperoni pizza from dominos, medium hand tossed', ["Domino's Pepperoni Pizza"])).toEqual([]);
+    expect(findMissingFoods('chicken tikka masala with rice, restaurant portion', ['Chicken Tikka Masala', 'Cooked white rice'])).toEqual([]);
+    expect(findMissingFoods('pad thai, family size, and a lemonade', ['Pad Thai'])).toEqual(['a lemonade']);
+  });
+
+  it('counts the parts listed after "bowl with" as inside the logged bowl', () => {
+    expect(findMissingFoods('qdoba bowl with steak, brown rice, pinto beans, corn salsa and sour cream', ['Qdoba Steak Bowl'])).toEqual([]);
+    expect(findMissingFoods('poke bowl with salmon, rice, and a can of coke', ['Salmon Poke Bowl'])).toEqual(['a can of coke']);
+  });
+
+  it('does not add the dish name as a row when its listed parts were logged', () => {
+    expect(findMissingFoods('protein shake with 1 cup milk, 1 scoop whey and 1 tbsp peanut butter', ['Milk', 'Whey protein', 'Peanut butter'])).toEqual([]);
+  });
+
+  it('still flags a real food the parser left out', () => {
+    expect(findMissingFoods('a turkey sandwich, a bag of chips and an apple', ['Turkey sandwich', 'Potato chips'])).toEqual(['an apple']);
+  });
+});

@@ -7,6 +7,7 @@
  *
  * Without this, "1/2 cup rice" became 1 cup of "2 cup rice", "2% milk" became two milks and
  * "80/20 ground beef" became 80 servings.
+ * - "100 calorie pack of almonds" -> "1 pack of almonds" (the calorie number names the pack; it was read as 100 packs)
  */
 const unicodeFractions: Record<string, number> = {
   '½': 0.5,
@@ -25,8 +26,13 @@ function formatQuantity(value: number) {
   return String(Math.round(value * 1000) / 1000);
 }
 
+const packCountWords: Record<string, string> = { a: '1', an: '1', one: '1', two: '2', three: '3', four: '4' };
+
 export function normalizeQuantityNotation(text: string) {
   return text
+    // "100 calorie pack", "two 90-cal snack bags": the calorie number is part of the product's name, not a count.
+    .replace(/\b(?:(a|an|one|two|three|four|\d{1,2})\s+)?\d{2,4}\s*-?\s*(?:calories?|cals?|kcals?)\s+(?=(?:snack\s+|mini\s+)?(?:packs?|packets?|bags?|pouch(?:es)?|cups?|bars?|packages?)\b)/gi,
+      (_match, count?: string) => `${count ? packCountWords[count.toLowerCase()] ?? count : '1'} `)
     .replace(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+and\s+(?:a\s+|one\s+)?(half|quarter)\b/gi,
       (_, whole: string, fraction: string) => {
         const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];

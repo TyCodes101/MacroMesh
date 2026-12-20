@@ -36,6 +36,20 @@ const stopWords = new Set([
   'calories', 'calorie', 'cal', 'cals', 'kcal', 'kcals', 'protein', 'carbs', 'carb', 'fat', 'fats', 'fiber', 'sodium', 'macros',
 ]);
 
+/** Words that describe a size, crust or portion, never a food: "medium hand tossed", "restaurant portion". */
+const descriptorWords = new Set([
+  'hand', 'tossed', 'crust', 'thin', 'thick', 'deep', 'dish', 'pan', 'stuffed', 'brooklyn', 'style', 'original', 'classic',
+  'restaurant', 'portion', 'portions', 'size', 'sized', 'regular', 'extra', 'kids', 'kid', 'family', 'personal', 'jumbo', 'mini',
+  'homemade', 'takeout', 'leftover', 'leftovers', 'normal', 'standard', 'usual', 'full', 'side', 'entree',
+]);
+
+/**
+ * A dish the person built from listed parts ("burrito bowl with chicken, rice, beans" or "smoothie with
+ * a banana and strawberries"). When the dish is logged, the parts after "with" are in it; when the parts
+ * are logged, the dish word is just their name.
+ */
+const builtDish = /\b(bowls?|salads?|smoothies?|shakes?|omelets?|omelettes?|wraps?|poke|scrambles?|parfaits?)\s+with\s+(.+)$/i;
+
 /** Only a turn that logs food can miss one: removals, edits and questions name foods on purpose. */
 const loggingIntents = new Set(['new_food_item', 'add_to_current_meal', 'clarification_answer', 'start_new_meal', 'unknown']);
 const editOrQuestion = /\b(?:remove|delete|take (?:off|out)|drop|change|swap|replace|update|make (?:it|that|them)|instead of|how (?:many|much)|what|which|should|could|can i|is (?:it|that|there))\b|\?/i;
@@ -96,6 +110,10 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   // In a comma list ("rice, beans, chicken and guac") each entry is a food, even one bare word.
   const listed = body.split(strongSeparators).length >= 3;
   const covered = words(itemTexts.join(' ')).map(stem);
+  const built = body.match(builtDish);
+  const dishWord = built ? stem(built[1]!.toLowerCase()) : null;
+  const dishLogged = Boolean(dishWord && covered.includes(dishWord));
+  const dishParts = built ? built[2]!.toLowerCase() : '';
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
     // A comma often separates a product from its scale reading. Keep
@@ -105,6 +123,12 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     if (index && /^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?) each$/i.test(part)) return false;
     const content = words(part).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));
     if (!content.length) return false;
+    if (content.every((word) => descriptorWords.has(word))) return false;
+    // A smoothie or shake is only its blended parts: when those got logged, its name is not another food.
+    // A salad or omelette has its own base (greens, eggs), so it stays a missed food.
+    if (dishWord && /^(?:smoothie|shake)$/.test(dishWord) && content.every((word) => stem(word) === dishWord || descriptorWords.has(word))) return false;
+    // A part listed after "bowl with" is inside the logged bowl.
+    if (dishLogged && dishParts.includes(part.toLowerCase().trim()) && !/\b(?:side|drink|soda|coke|pepsi|sprite|juice|coffee|tea|latte|beer|chips|fries|cookies?|dessert)\b/i.test(part)) return false;
     // "nutter butters, 2 cookies" or "wings, 6 of them" restate the food before them, which had no amount;
     // "a banana and two cookies" lists a second food.
     const previous = parts[index - 1];
