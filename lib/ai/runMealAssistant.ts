@@ -5768,8 +5768,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const fraction = mealFraction(message);
   const namedEdit = parseNamedCountCorrection(message);
   const direct = fraction ? { factor: fraction } : namedEdit ? { count: namedEdit.count } : parsePortionCorrection(message);
-  const priorNamed = answering ? parseNamedCountCorrection(state.previousUserMessage ?? '') : null;
-  const correction = direct ?? (priorNamed ? { count: priorNamed.count } : answering ? parsePortionCorrection(state.previousUserMessage ?? '') : null);
+  const correction = direct ?? (answering ? parsePortionCorrection(state.previousUserMessage ?? '') : null);
   if (!correction) return null;
 
   const named = namedEdit?.target ?? (direct && 'add' in direct ? direct.target : null);
@@ -5790,7 +5789,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
     const hints = buildItemTargetHints(item);
     const hits = words.filter(word => hints.includes(word)).length;
     // Allow an extra flavor word in a prior branded addition.
-    return (namedEdit || priorNamed ? hits > 0 && hits === words.length
+    return (namedEdit ? hits > 0 && hits === words.length
       : findNamedServingTargets(target, [item]).length || (hits && hits === words.length) || (direct && hits >= 2))
       ? [index] : [];
   });
@@ -5801,7 +5800,7 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
     : direct && currentItems.length === 1 ? 0 : position >= 0 ? position : uniqueMatch;
   const loggedItem = currentItems[index];
   if (!loggedItem) {
-    if (named && !matches.length) return null;
+    if (namedEdit || (named && !matches.length)) return null;
     if (!direct && /^(?:add|remove|save|discard|start|cancel|instead|actually|change|delete|no|never mind)\b/i.test(message)) return null;
     const reply = buildDirectResponse({
       intent: 'meal_review',
@@ -5816,15 +5815,14 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   const targetItem = currentItems.length > 1 || loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
   // With one food logged, the earlier messages are about it: "a 6 piece" then "two of those".
   const itemContext = currentItems.length === 1 ? [state.currentMealText, previous, lastUserText].filter(Boolean).join(' ') : '';
-  const packEdit = namedEdit ?? priorNamed;
-  const updated = packEdit?.pack
-    ? replaceCountedMenuSize(targetItem, packEdit.count, direct ? message : state.previousUserMessage ?? message)
+  const updated = namedEdit?.pack
+    ? replaceCountedMenuSize(targetItem, namedEdit.count, message)
     : applyCountCorrection(targetItem, correction, itemContext);
-  if (!updated && packEdit?.pack) {
+  if (!updated && namedEdit?.pack) {
     const question = 'Which menu size did you have?';
     const reply = buildDirectResponse({
       intent: 'meal_review',
-      assistantReply: `I kept ${loggedItem.food_name} at ${loggedItem.quantity}. I couldn't verify that ${packEdit.count}-count size. ${question}`,
+      assistantReply: `I kept ${loggedItem.food_name} at ${loggedItem.quantity}. I couldn't verify that ${namedEdit.count}-count size. ${question}`,
       nextState: state,
       message,
       activeQuestion: question,

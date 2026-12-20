@@ -314,7 +314,10 @@ export function measuredItem(text: string, standalone = false): ParsedFoodItem |
     .replace(/^(?:i (?:weighed(?: out)?|snacked on|just ate)|weighed(?: out)?|snack was|about) /, '')
     .replace(/ (?:as a snack|for breakfast|for lunch|for dinner)$/, '');
   const restaurant = exactRestaurantPortion(clean);
-  if (restaurant) return { ...restaurant, original_user_text: text, userTextSpan: text };
+  if (restaurant) return {
+    ...restaurant, original_user_text: text, userTextSpan: text,
+    ...(restaurant.unit === 'count' ? { confidence_label: 'Estimated' as const, is_trusted: false } : {}),
+  };
   const each = clean.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (.+?),? (\d+(?:\.\d+)?) ?(?:g|grams?) each$/);
   if (each) {
     const count = parseCount(each[1]);
