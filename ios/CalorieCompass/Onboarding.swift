@@ -382,9 +382,11 @@ struct FirstRunSetup: View {
                 .frame(minHeight: 44)
                 .disabled(saving)
             }
-            if !draft.isUnderage { Button("Set up later") { onSkip(step) } }
-                .frame(minHeight: 44)
-                .disabled(saving)
+            if !draft.isUnderage {
+                Button("Set up later") { onSkip(step) }
+                    .frame(minHeight: 44)
+                    .disabled(saving)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
