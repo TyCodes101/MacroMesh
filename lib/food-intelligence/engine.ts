@@ -1,4 +1,5 @@
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
+import { findCatalogFoodById, queryNamesChain } from '@/lib/nutrition/catalog';
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import {
@@ -95,13 +96,21 @@ export function foodIntelligenceResultToMealResponse(
   });
 }
 
+function unnamedChainResult(result: FoodSearchResult, query: string) {
+  if (result.sourceType !== 'OFFICIAL_RESTAURANT' || !result.brand || queryNamesChain(query, result.brand)) return false;
+  const words = (text: string) => ` ${text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const food = result.id.startsWith('catalog:') ? findCatalogFoodById(result.id.slice('catalog:'.length)) : null;
+  return ![result.name, ...(food?.aliases ?? [])].some(name => words(query).includes(words(name)));
+}
+
 export async function resolveFoodIntelligenceItem(
   input: FoodIntelligenceSearchInput,
   dependencies: FoodIntelligenceDependencies = {},
 ) {
   const response = await searchFoodIntelligence(input, dependencies);
   // Nobody picks from a list here, so the top record is logged as-is: it must be the named food.
-  const ordered = enforceFoodIdentity(input.query, response.results);
+  // A chain's menu row lists for "broccoli" in search, but is never logged unless the chain or the item is named.
+  const ordered = enforceFoodIdentity(input.query, response.results).filter(result => !unnamedChainResult(result, input.query));
   const result = ordered[0] ?? null;
   if (response.clarificationQuestion) {
     return normalizeParsedMealResponse({

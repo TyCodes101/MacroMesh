@@ -14,6 +14,19 @@ const sideAdd = new RegExp(String.raw`(?<=\s)n(?:\s+also)?(?=\s+${amount})`, 'gi
 const foodContext = new RegExp(String.raw`^(?:on (?:the|my) (?:side|plate) (?:i|we) (?:had|ate)|the (?:food|meal|portion) from (?:the|my) [a-z]+ (?:was|is))\s+(?=${amount})`, 'i');
 const separateRole = new RegExp(String.raw`(\b(?:and|plus|with)\s+)(?:my|the) (?:main|side)\s+(?:was\s+)?(?=${amount})`, 'gi');
 
+// One food named first, its measure last: "broccoli cheddar soup, 1 cup", "oatmeal (1 cup)".
+// Read it as "1 cup broccoli cheddar soup" so the measure cannot split the name.
+// Weights after a name already read right; a spoon or cup measure there split the name.
+const spoonOrCup = String.raw`(?:\d+(?:\.\d+)?|[¼½¾⅓⅔])\s*(?:cups?|tbsp|tsp|tablespoons?|teaspoons?)\b`;
+const trailingMeasure = new RegExp(String.raw`^([a-z][a-z'’ -]*[a-z])\s*(?:,|-|:|\()?\s*(${spoonOrCup})\s*\)?\s*[.!]*$`, 'i');
+
+function measureFirst(text: string) {
+  const match = text.match(trailingMeasure);
+  // Only a bare food name: no second food, no sentence ("my serving of quinoa was 150g").
+  if (!match || /\b(?:and|with|plus|or|w|i|my|me|we|our|was|were|is|are|had|have|ate|eat|of|the|a|an|some|about|around|serving|portion|plate|bowl|each|per|total|please|pls|log|track|add)\b|&/i.test(match[1]!)) return text;
+  return `${match[2]} ${match[1]!.trim()}`;
+}
+
 export function measuredSideFrame(message: string) {
   return message.match(sideFirst);
 }
@@ -22,7 +35,7 @@ export function measuredSideFrame(message: string) {
 export function cleanMealFrame(message: string, lookup = false) {
   const text = message.trim();
   if (text.includes('?')) return text;
-  const source = text.replace(foodContext, '').replace(purpose, '').replace(sideAdd, 'and').replace(separateRole, '$1');
+  const source = measureFirst(text).replace(foodContext, '').replace(purpose, '').replace(sideAdd, 'and').replace(separateRole, '$1');
   const sides = measuredSideFrame(source);
   if (sides) return `${sides[2]} and ${sides[1]}`;
   if (lookup) return stripCountedLogFraming(source.replace(timeTail, '').replace(/^(?:add|log)\s+(?=\d)/i, '').replace(lead, ''));
