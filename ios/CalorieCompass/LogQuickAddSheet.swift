@@ -55,16 +55,24 @@ struct QuickAddSheet: View {
     }
 
     private func buildItem() -> MealRequestItem? {
-        guard let caloriesValue = Double(calories.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            return nil
-        }
+        guard let caloriesValue = Self.parseValue(calories),
+              let proteinValue = Self.parseValue(protein, optional: true),
+              let carbsValue = Self.parseValue(carbs, optional: true),
+              let fatValue = Self.parseValue(fat, optional: true) else { return nil }
         return ManualQuickAddBuilder.build(
             calories: caloriesValue,
-            protein: Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0,
-            carbs: Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0,
-            fat: Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0,
+            protein: proteinValue,
+            carbs: carbsValue,
+            fat: fatValue,
             barcode: barcode
         )
+    }
+
+    static func parseValue(_ input: String, optional: Bool = false) -> Double? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if optional && text.isEmpty { return 0 }
+        guard let value = Double(text), value.isFinite, value >= 0 else { return nil }
+        return value
     }
 }
 

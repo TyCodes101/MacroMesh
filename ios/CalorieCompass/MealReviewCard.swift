@@ -667,7 +667,7 @@ struct ServingAdjuster: View {
     }
 
     private var quantityLabel: String {
-        guard item.quantity != floor(item.quantity) else { return String(Int(item.quantity)) }
+        if let whole = Int(exactly: item.quantity) { return String(whole) }
         return String(format: "%.2f", item.quantity)
             .replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
             .replacingOccurrences(of: "\\.$", with: "", options: .regularExpression)
