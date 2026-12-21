@@ -97,11 +97,22 @@ workflows:
       - name: Install web dependencies for pre-archive checks
         script: |
           set -euo pipefail
+          # The App Store workflow skips the web checks: they don't change the iOS
+          # binary, GitHub runs them on every PR, and a web-only failure on main
+          # would otherwise waste a paid Mac build.
+          if [ "${RUN_WEB_CHECKS:-true}" != true ]; then
+            echo "Skipping web dependencies (RUN_WEB_CHECKS=$RUN_WEB_CHECKS)."
+            exit 0
+          fi
           npm ci
 
       - name: Run web/test safety checks before archive
         script: |
           set -euo pipefail
+          if [ "${RUN_WEB_CHECKS:-true}" != true ]; then
+            echo "Skipping web checks (RUN_WEB_CHECKS=$RUN_WEB_CHECKS)."
+            exit 0
+          fi
           npm run scan:secrets
           npm run lint
           npm run build
@@ -239,7 +250,7 @@ workflows:
             --issuer-id "$APP_STORE_CONNECT_ISSUER_ID" \
             --private-key @env:APP_STORE_CONNECT_PRIVATE_KEY \
             --apple-id "$APP_STORE_APP_ID"
-          echo "Uploaded MacroMesh IPA to App Store Connect. Internal TestFlight processing is the intended terminal state for this workflow."
+          echo "Uploaded MacroMesh IPA to App Store Connect (testFlightInternalTestingOnly=${TESTFLIGHT_INTERNAL_ONLY:-true}). Review submission is manual."
 
     artifacts:
       - build/ios/ipa/*.ipa
@@ -258,3 +269,4 @@ workflows:
       vars:
         <<: *ios_vars
         TESTFLIGHT_INTERNAL_ONLY: "false"
+        RUN_WEB_CHECKS: "false"
