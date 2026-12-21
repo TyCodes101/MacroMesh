@@ -23,16 +23,18 @@
 # - Use manual builds first. This workflow checks the unsigned device build and
 #   the selected provisioning profile before attempting a signed archive.
 # - TestFlight readiness is not claimed until upload, install, and real QA pass.
-# - Uploads are intentionally internal-TestFlight only. Do not auto-submit builds
+# - ios-testflight uploads internal-TestFlight-only builds. ios-app-store uploads the
+#   same build without that flag so it can be attached to an App Store version.
+#   Neither workflow submits for review. Do not auto-submit builds
 #   to external beta review or App Store review from this workflow.
 
 workflows:
-  ios-testflight:
+  ios-testflight: &ios_testflight
     name: MacroMesh iOS TestFlight Upload
     instance_type: mac_mini_m2
     max_build_duration: 60
 
-    environment:
+    environment: &ios_environment
       # Change Xcode deliberately after validating the simulator and device builds.
       xcode: '27.2'
       cocoapods: default
@@ -40,7 +42,7 @@ workflows:
       groups:
         - app_store_connect
 
-      vars:
+      vars: &ios_vars
         XCODE_PROJECT: ios/CalorieCompass/CalorieCompass.xcodeproj
         XCODE_SCHEME: CalorieCompass
         BUNDLE_ID: com.tycodes.macromate
@@ -172,7 +174,7 @@ workflows:
           set -euo pipefail
           xcode-project use-profiles \
             --project "$XCODE_PROJECT" \
-            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+            --custom-export-options="{\"testFlightInternalTestingOnly\": ${TESTFLIGHT_INTERNAL_ONLY:-true}}"
 
       - name: Verify provisioning profile matches app entitlements
         script: |
@@ -237,3 +239,15 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
       - /tmp/food-intelligence-ui-server.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
+  # Same steps as ios-testflight, but the uploaded build is eligible for App Store
+  # submission (Apple refuses INTERNAL_ONLY builds on a version page). Review
+  # submission still happens by hand in App Store Connect.
+  ios-app-store:
+    <<: *ios_testflight
+    name: MacroMesh iOS App Store Build
+    environment:
+      <<: *ios_environment
+      vars:
+        <<: *ios_vars
+        TESTFLIGHT_INTERNAL_ONLY: "false"
