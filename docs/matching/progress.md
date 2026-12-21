@@ -27,3 +27,4 @@ Latency is the typical and slowest-5% time for one message through the route, on
 |---|---|---|---|---|
 | Baseline at 79f3f1f | 64/125, 3 wrong rows trusted | 39/78, 0 | 8 / 35 ms | $0 |
 | Use the USDA record instead of a flat guess | 76/125, 3 | 40/78, 0 | 7 / 25 ms | $0 |
+| Read each food in a list from USDA | 79/125, 3 | 41/78, 0 | 6 / 24 ms | $0 |

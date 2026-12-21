@@ -1,6 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { usdaTableItem } from '@/lib/nutrition/providers/usdaTable';
-import { matchUsdaTable, readAmount } from '@/lib/nutrition/usdaTable';
+import { foodWords, matchUsdaTable, readAmount, singular } from '@/lib/nutrition/usdaTable';
 import { mealDescription } from '@/lib/nutrition/weighedFood';
 
 /**
@@ -15,8 +15,36 @@ function readFood(text: string): ParsedFoodItem | null {
   return match && !match.typicalAmount ? usdaTableItem(match, text, readAmount(text).name) : null;
 }
 
+const separator = /\s*(?:[,;]|\s(?:and|&|\+|w\/|with|plus)\s)\s*/gi;
+
+/**
+ * Reads the text as one food first, then as two parts at each place it could be split, so
+ * "macaroni and cheese" stays whole and "rice, beans and salsa" does not. Every part must be read.
+ */
+function readFoods(text: string, parts = 6): ParsedFoodItem[] | null {
+  const whole = readFood(text);
+  if (whole) return [whole];
+  if (parts < 2) return null;
+  for (const cut of text.matchAll(separator)) {
+    const first = readFood(text.slice(0, cut.index).trim());
+    if (!first) continue;
+    const rest = readFoods(text.slice(cut.index + cut[0].length).trim(), parts - 1);
+    if (rest) return [first, ...rest];
+  }
+  return null;
+}
+
 /** The foods in the message, or null when any part of it can't be read from USDA. */
 export function readSpokenMeal(message: string): ParsedFoodItem[] | null {
-  const food = readFood(mealDescription(message));
-  return food ? [food] : null;
+  return readFoods(mealDescription(message));
+}
+
+const measured = /^(?:cup|tbsp|tsp|oz|fl oz|g|gram|kg|lb|ml|l)$/;
+
+/** True when a row the app already has is the same food at the same amount as this reading. */
+export function answersSpokenFood(row: ParsedFoodItem, reading: ParsedFoodItem) {
+  const words = new Set(foodWords(reading.food_name));
+  if (row.quantity !== reading.quantity || !foodWords(row.food_name).some(word => words.has(word))) return false;
+  const [had, read] = [row, reading].map(item => singular(item.unit.toLowerCase()));
+  return had === read || !(measured.test(had!) || measured.test(read!));
 }

@@ -26,6 +26,14 @@ describe('reading a meal from USDA when no model answered', () => {
     expect(items[0]!.calories).not.toBe(300);
   });
 
+  it('reads every food in a list and keeps a one-dish name whole', async () => {
+    const items = await offline('1 pear, 1 cup beef stroganoff and 2 tbsp salsa');
+    expect(items.map(item => [item.food_name, item.quantity, item.unit])).toEqual([
+      [expect.stringMatching(/pear/i), 1, expect.anything()], [expect.stringMatching(/stroganoff/i), 1, 'cup'], [expect.stringMatching(/salsa/i), 2, 'tbsp'],
+    ]);
+    expect(await offline('1 cup macaroni and cheese')).toHaveLength(1);
+  });
+
   it('gives no reading when USDA has no amount for the food', () => {
     expect(readSpokenMeal('hummus')).toBeNull();
     expect(readSpokenMeal('1 cup zorblax')).toBeNull();

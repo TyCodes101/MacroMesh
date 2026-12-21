@@ -86,7 +86,7 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
-import { readSpokenMeal } from '@/lib/nutrition/spokenMeal';
+import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
 import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
 import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
@@ -10202,9 +10202,14 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  rawInput = { ...rawInput, message: frameMealMessage(rawInput.message) };
-  const turn = await runMealAssistantTurn(rawInput, dependencies);
-  const response = preferUsdaOverGuess(rawInput, turn, dependencies);
+  const input = { ...rawInput, message: frameMealMessage(rawInput.message) };
+  const trace = dependencies.trace ?? createFoodPipelineTrace();
+  const response = await runMealClauses(input, { ...dependencies, trace });
+  return trace.decisionPath === 'model' ? response : preferUsdaOverGuess(input, response);
+}
+
+async function runMealClauses(rawInput: MealAssistantRunInput, dependencies: MealAssistantDependencies): Promise<MealAssistantResponse> {
+  const response = await runMealAssistantTurn(rawInput, dependencies);
   const originalPath = dependencies.trace?.decisionPath ?? `shortcut:${response.intent}` as const;
   if (dependencies.trace) dependencies.trace.decisionPath = originalPath;
   const unresolved = unresolvedFoodParts(rawInput, response);
@@ -10240,19 +10245,27 @@ export async function runMealAssistant(
 }
 
 /**
- * Without a model, a food the known-food lists miss was given a flat category guess or no answer.
- * When USDA's own table reads the whole message, its record replaces that guess. Rows from a menu,
- * a label or another database stay, and so does everything a model named.
+ * Without a model, a food the known-food lists miss was given a flat category guess, folded into
+ * another food's name or dropped. When USDA's own table reads every part of the message, its records
+ * replace those guesses. A row the first answer already found for the same food and amount stays,
+ * a menu order is left alone, and so is everything a model named.
  */
-function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse, dependencies: MealAssistantDependencies) {
+function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
   const { state } = input;
-  if (dependencies.trace?.decisionPath === 'model' || state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
+  const found = response.meal.items;
+  if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
   if (response.should_save_meal || response.should_ask_clarification || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message))) return response;
-  if (response.meal.items.some(item => item.source_type !== 'AI_ESTIMATE' || isLearnedFoodItem(item))) return response;
-  const items = readSpokenMeal(input.message);
-  if (!items) return response;
+  if (found.some(item => item.source_type === 'OFFICIAL_RESTAURANT' || item.brand || isLearnedFoodItem(item))) return response;
+  const foods = readSpokenMeal(input.message);
+  if (!foods) return response;
+  const kept = foods.map(food => found.find(item => !flatGuess.test(item.notes ?? '') && answersSpokenFood(item, food)));
+  if (found.length === foods.length && kept.every(Boolean)) return response;
+  const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
 }
+
+/** Rows with no food behind the number: a category's calories, a dish-sized placeholder or an uncounted food. */
+const flatGuess = /\b(?:Reviewable fallback estimate|placeholder|Not counted)\b/i;
 
 const pairJoiner = /\s*(?:,|\s(?:and|&|\+|w\/|with|plus|then)\s)\s*/i;
 
