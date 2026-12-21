@@ -171,6 +171,7 @@ export function usdaChoices(name: string): { label: string; row: UsdaRow; asked:
   });
 }
 
+const CONTAINER_WORDS = new Set(['can', 'bottle', 'jar', 'carton', 'box', 'bag', 'packet', 'pouch', 'cup', 'glass', 'mug', 'container', 'package', 'pack']);
 type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string; alts: Set<string> };
 
 function parseAmount(text: string) {
@@ -193,7 +194,10 @@ function portionsOf(row: UsdaRow): Portion[] {
     const words = new Set(rest.replace(/\bns as to \w+\b/g, ' ').split(/[^a-z]+/).filter(word => word && !STOP.has(word)).map(singular)
       .map(word => SYNONYMS[word] ?? word));
     // "1 can or bottle (12 fl oz)": "can" and "bottle" name the same portion, so neither qualifies the other.
-    const alts = new Set([...rest.matchAll(/\b([a-z]+) or ([a-z]+)\b/g)].flatMap(([, left, right]) => [left!, right!])
+    // Only containers count: "cocktail or miniature link" and "mashed or pureed" are a size and a preparation.
+    const alts = new Set([...rest.matchAll(/\b([a-z]+) or ([a-z]+)\b/g)]
+      .filter(([, left, right]) => CONTAINER_WORDS.has(singular(left!)) && CONTAINER_WORDS.has(singular(right!)))
+      .flatMap(([, left, right]) => [left!, right!])
       .map(singular).map(word => SYNONYMS[word] ?? word));
     portions.push({ amount: parsed.amount, words, marked, grams: grams / parsed.amount, text, alts });
   }
