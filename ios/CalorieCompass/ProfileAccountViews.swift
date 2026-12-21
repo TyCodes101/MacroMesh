@@ -280,6 +280,7 @@ struct AccountSignInEntryPoint: View {
                 switch result {
                 case .success:
                     authService.clearLocalSessionAfterAccountDeletion()
+                    UserDefaults.standard.removeObject(forKey: AIMealLoggingConsent.storageKey)
                     MealReminderScheduler.shared.reset()
                     OnboardingState.reset()
                     MealRatingPrompt.reset()
