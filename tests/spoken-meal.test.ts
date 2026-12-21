@@ -34,6 +34,24 @@ describe('reading a meal from USDA when no model answered', () => {
     expect(await offline('1 cup macaroni and cheese')).toHaveLength(1);
   });
 
+  it.each([
+    ['2 bannanas', /banana/i],
+    ['3 oz salmmon, baked', /salmon/i],
+    ['1 pare, raw', null],
+    ['1 cup oat meal', /oatmeal/i],
+  ])('reads a typo only when one USDA food comes out of it: %s', async (message, name) => {
+    const items = readSpokenMeal(message);
+    if (!name) return expect(items).toBeNull();
+    expect(items![0]!.food_name).toMatch(name);
+    expect(items![0]).toMatchObject({ confidence_label: 'Estimated', is_trusted: false });
+    expect(items![0]!.notes).toContain(`Read "${message}"`);
+    expect(await offline(message)).toHaveLength(1);
+  });
+
+  it.each(['2 miles', 'a smile', '1 hour nap', 'hello'])('never turns other words into food: %s', (message) => {
+    expect(readSpokenMeal(message)).toBeNull();
+  });
+
   it('gives no reading when USDA has no amount for the food', () => {
     expect(readSpokenMeal('hummus')).toBeNull();
     expect(readSpokenMeal('1 cup zorblax')).toBeNull();

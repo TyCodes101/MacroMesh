@@ -1,7 +1,12 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { respellings } from '@/lib/nutrition/foodSpelling';
 import { usdaTableItem } from '@/lib/nutrition/providers/usdaTable';
-import { foodWords, matchUsdaTable, readAmount, singular } from '@/lib/nutrition/usdaTable';
+import { normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
+import { foodWords, matchUsdaTable, readAmount } from '@/lib/nutrition/usdaTable';
 import { mealDescription } from '@/lib/nutrition/weighedFood';
+
+/** Starts the note on a row whose name was a typo, so the person can see what it was read as. */
+export const respelledNote = 'Read "';
 
 /**
  * Reads a meal straight from the bundled USDA table, for when no AI model named the foods.
@@ -9,10 +14,20 @@ import { mealDescription } from '@/lib/nutrition/weighedFood';
  * record for it sat unused. Every number here comes from a USDA row and one of its portions.
  */
 function readFood(text: string): ParsedFoodItem | null {
+  const exact = readName(text);
+  if (exact || !readAmount(text).amount.stated) return exact;
+  // Spelling is only guessed when exactly one USDA food comes out of it, and the row says so.
+  const fixed = respellings(text).flatMap(spelling => readName(spelling) ?? []);
+  const item = fixed[0];
+  if (!item || new Set(fixed.map(option => option.sourceId)).size > 1) return null;
+  return { ...item, original_user_text: text, userTextSpan: text, is_trusted: false, confidence_label: 'Estimated', notes: `${respelledNote}${text}" as ${item.food_name.toLowerCase()}. ${item.notes}` };
+}
+
+function readName(text: string): ParsedFoodItem | null {
   // "gyro sandwich" is one sandwich. A food USDA doesn't count ("hummus") has no amount to read.
   const stated = readAmount(text).amount.stated ? text : `1 ${text}`;
   const match = matchUsdaTable(stated);
-  return match && !match.typicalAmount ? usdaTableItem(match, text, readAmount(text).name) : null;
+  return match && !match.typicalAmount ? { ...usdaTableItem(match, text, readAmount(text).name), userTextSpan: text } : null;
 }
 
 const separator = /\s*(?:[,;]|\s(?:and|&|\+|w\/|with|plus)\s)\s*/gi;
@@ -39,12 +54,17 @@ export function readSpokenMeal(message: string): ParsedFoodItem[] | null {
   return readFoods(mealDescription(message));
 }
 
-const measured = /^(?:cup|tbsp|tsp|oz|fl oz|g|gram|kg|lb|ml|l)$/;
+const measured = /^(?:cups?|tbsp|tsp|fl oz|ml|l)$/;
+const massInGrams: Record<string, number> = { g: 1, kg: 1000, oz: 28.3495, lb: 453.592 };
 
 /** True when a row the app already has is the same food at the same amount as this reading. */
 export function answersSpokenFood(row: ParsedFoodItem, reading: ParsedFoodItem) {
   const words = new Set(foodWords(reading.food_name));
-  if (row.quantity !== reading.quantity || !foodWords(row.food_name).some(word => words.has(word))) return false;
-  const [had, read] = [row, reading].map(item => singular(item.unit.toLowerCase()));
-  return had === read || !(measured.test(had!) || measured.test(read!));
+  if (!foodWords(row.food_name).some(word => words.has(word))) return false;
+  const [had, read] = [row, reading].map(item => normalizeQuantityUnit(item.unit) ?? item.unit.toLowerCase()) as [string, string];
+  if (massInGrams[had] && massInGrams[read]) {
+    return Math.abs(row.quantity * massInGrams[had] - reading.quantity * massInGrams[read]) < 1;
+  }
+  if (row.quantity !== reading.quantity) return false;
+  return had === read || !(measured.test(had) || measured.test(read));
 }

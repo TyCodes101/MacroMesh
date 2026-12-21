@@ -140,6 +140,13 @@ function orReadings(description: string): string[] {
   return readings.filter(text => text !== description);
 }
 
+let nameWords: Set<string> | null = null;
+/** Every word (singular) in USDA's food names, for telling a typo from a real food word. */
+export function usdaNameWords(): ReadonlySet<string> {
+  nameWords ??= new Set(rows.flatMap(row => foodWords(row.n)).filter(word => /^[a-z]+$/.test(word)));
+  return nameWords;
+}
+
 const denied = new Set(spoken.deny.map(name => bagKey(foodWords(name))));
 const askFor = new Map(Object.entries(spoken.ask as Record<string, Record<string, number>>).map(([name, labels]) =>
   [bagKey(foodWords(name)), Object.entries(labels).map(([label, id]) => ({ label, id }))] as const));
@@ -404,4 +411,5 @@ export function matchUsdaTable(text: string, amountText = text): UsdaTableMatch 
 export function setUsdaTableForTests(next: UsdaRow[] | null) {
   rows = next ?? (table as unknown as { foods: UsdaRow[] }).foods;
   index = null;
+  nameWords = null;
 }

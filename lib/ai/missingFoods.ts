@@ -5,6 +5,7 @@ import { buildPendingReviewReply, syncPendingMealWithCurrentItems } from '@/lib/
 import { sumNutrition } from '@/lib/nutrition';
 import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 import { isCommonFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
+import { respelledNote } from '@/lib/nutrition/spokenMeal';
 import { isRestaurantPortionAside } from '@/lib/nutrition/menuPortion';
 
 /**
@@ -152,7 +153,9 @@ function listNames(parts: string[]) {
 }
 
 /** Only the item's own name and the words it was parsed from; original_user_text can be the whole message. */
-export function loggedItemText(item: { food_name: string; userTextSpan?: string | null }, message: string) {
+export function loggedItemText(item: { food_name: string; userTextSpan?: string | null; original_user_text?: string | null; notes?: string | null }, message: string) {
+  // A respelled food keeps the words as typed, so the typo isn't reported as a second, missing food.
+  if (item.notes?.startsWith(respelledNote)) return `${item.food_name} ${item.original_user_text ?? ''}`;
   return [item.food_name, item.userTextSpan !== message ? item.userTextSpan : null].filter(Boolean).join(' ');
 }
 
