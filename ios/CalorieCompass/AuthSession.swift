@@ -258,9 +258,14 @@ final class KeychainAuthStorage: SecureAuthStorage {
     }
 
     func saveSessionToken(_ token: String) throws {
-        clearSessionToken()
+        // A failed replacement must not delete the previous session.
+        let data = Data(token.utf8)
+        let update = SecItemUpdate(baseQuery() as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if update == errSecSuccess { return }
+        guard update == errSecItemNotFound else { throw AuthServiceError.storageUnavailable }
+
         var query = baseQuery()
-        query[kSecValueData as String] = Data(token.utf8)
+        query[kSecValueData as String] = data
         query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else {

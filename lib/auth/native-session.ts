@@ -265,6 +265,22 @@ export async function issueNativeGuestSession({
   return { token, expiresAt, user };
 }
 
+/** Renew once a session is past half its life, so the app never strands a person who keeps using it. */
+export const nativeSessionRenewWindowMs = nativeSessionTtlMs / 2;
+
+async function renewNativeSessionIfAging(
+  client: Pick<NativeSessionPrisma, 'nativeSession'>,
+  session: { id: string; expiresAt: Date },
+  now: Date,
+) {
+  if (session.expiresAt.getTime() - now.getTime() > nativeSessionRenewWindowMs) return;
+  try {
+    await client.nativeSession.update({ where: { id: session.id }, data: { expiresAt: getNativeSessionExpiresAt(now) } });
+  } catch {
+    // Renewal is best-effort; the current session is still valid.
+  }
+}
+
 export async function getUserForNativeSessionToken(
   token: string | null | undefined,
   { now = new Date(), client = nativeSessionPrisma }: { now?: Date; client?: Pick<NativeSessionPrisma, 'nativeSession'> } = {},
@@ -283,6 +299,7 @@ export async function getUserForNativeSessionToken(
     return null;
   }
 
+  await renewNativeSessionIfAging(client, session, now);
   return session.user;
 }
 

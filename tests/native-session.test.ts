@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { VerifiedAppleIdentity } from '@/lib/auth/apple-token-verification';
 import {
   getNativeSessionExpiresAt,
+  getUserForNativeSessionToken,
   hashNativeSessionToken,
   issueNativeGuestSession,
   isNativeSessionExpired,
@@ -207,6 +208,34 @@ describe('native session helpers', () => {
     });
 
     await expect(revokeNativeSessionToken(null)).resolves.toEqual({ revoked: false, reason: 'missing_token' });
+    vi.unstubAllEnvs();
+  });
+
+  it('renews a session past half its life and leaves a fresh one alone', async () => {
+    const now = new Date('2026-05-27T12:00:00.000Z');
+    const user = { id: 'user-1', name: 'Guest', email: null, demo: true, profile: null };
+    const findUnique = vi.fn();
+    const update = vi.fn().mockResolvedValue({});
+    const client = { nativeSession: { findUnique, update } };
+    vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
+
+    findUnique.mockResolvedValueOnce({ id: 'aging', expiresAt: new Date('2026-06-05T12:00:00.000Z'), revokedAt: null, user });
+    await expect(getUserForNativeSessionToken('token', { now, client: client as never })).resolves.toBe(user);
+    expect(update).toHaveBeenCalledWith({ where: { id: 'aging' }, data: { expiresAt: getNativeSessionExpiresAt(now) } });
+
+    update.mockClear();
+    findUnique.mockResolvedValueOnce({ id: 'fresh', expiresAt: new Date('2026-06-25T12:00:00.000Z'), revokedAt: null, user });
+    await expect(getUserForNativeSessionToken('token', { now, client: client as never })).resolves.toBe(user);
+    expect(update).not.toHaveBeenCalled();
+
+    findUnique.mockResolvedValueOnce({ id: 'aging', expiresAt: new Date('2026-05-28T12:00:00.000Z'), revokedAt: null, user });
+    update.mockRejectedValueOnce(new Error('db busy'));
+    await expect(getUserForNativeSessionToken('token', { now, client: client as never })).resolves.toBe(user);
+
+    findUnique.mockResolvedValueOnce({ id: 'old', expiresAt: new Date('2026-05-26T12:00:00.000Z'), revokedAt: null, user });
+    update.mockClear();
+    await expect(getUserForNativeSessionToken('token', { now, client: client as never })).resolves.toBeNull();
+    expect(update).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
 });

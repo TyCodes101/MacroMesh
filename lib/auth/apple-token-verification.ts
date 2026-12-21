@@ -51,7 +51,7 @@ type VerifyAppleIdentityTokenOptions = {
   expectedAudience?: string;
   nonce?: string;
   nowSeconds?: number;
-  fetchJwks?: () => Promise<AppleJwks>;
+  fetchJwks?: (options?: { fresh?: boolean }) => Promise<AppleJwks>;
 };
 
 function decodeBase64Url(value: string) {
@@ -88,8 +88,8 @@ function audienceMatches(audience: AppleJwtClaims['aud'], expectedAudience: stri
   return false;
 }
 
-async function fetchAppleJwks(): Promise<AppleJwks> {
-  const response = await fetch(appleJwksUrl, { cache: 'force-cache' });
+async function fetchAppleJwks({ fresh = false }: { fresh?: boolean } = {}): Promise<AppleJwks> {
+  const response = await fetch(appleJwksUrl, fresh ? { cache: 'no-store' } : { next: { revalidate: 86_400 } });
   if (!response.ok) {
     throw new Error(`Apple JWKS request failed with ${response.status}`);
   }
@@ -158,8 +158,9 @@ export async function verifyAppleIdentityToken({
   }
 
   try {
-    const jwks = await fetchJwks();
-    const jwk = jwks.keys?.find((key) => key.kid === header.kid);
+    let jwk = (await fetchJwks()).keys?.find((key) => key.kid === header.kid);
+    // Apple rotates signing keys. A cached key set can miss a new kid, so fetch once more uncached.
+    if (!isUsableAppleJwk(jwk)) jwk = (await fetchJwks({ fresh: true })).keys?.find((key) => key.kid === header.kid);
     if (!isUsableAppleJwk(jwk)) {
       return { ok: false, code: 'APPLE_TOKEN_INVALID', error: 'Apple signing key was not found.' };
     }

@@ -926,6 +926,16 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(result.reviewItems.first?.source_name, "Coca-Cola nutrition reference")
     }
 
+    @MainActor
+    func testQuickAddOnlyDefaultsBlankOptionalFieldsToZero() {
+        XCTAssertNil(QuickAddSheet.parseValue(" "))
+        XCTAssertEqual(QuickAddSheet.parseValue(" ", optional: true), 0)
+        XCTAssertEqual(QuickAddSheet.parseValue(" 12.5 "), 12.5)
+        for invalid in ["12..5", "-1", "nan", "1e999"] {
+            XCTAssertNil(QuickAddSheet.parseValue(invalid, optional: true))
+        }
+    }
+
     func testManualQuickAddRejectsInvalidValuesAndBuildsReviewItem() {
         XCTAssertNil(ManualQuickAddBuilder.build(calories: -1, protein: 0, carbs: 0, fat: 0, barcode: nil))
 
