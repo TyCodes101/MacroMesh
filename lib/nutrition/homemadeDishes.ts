@@ -31,6 +31,11 @@ type Dish = {
   minIngredients: number;
   // At least one of these must be named (a shake is homemade when it has protein powder or milk in it).
   requiresAny?: string[];
+  // Parts that are always in the dish, named or not (the bread of a grilled cheese).
+  base?: Ingredient[];
+  // Split only when the person lists parts after "with" ("grilled cheese with 2 slices of cheddar and
+  // butter"); a bare "grilled cheese" keeps its whole-dish estimate.
+  needsWith?: boolean;
 };
 
 function ingredient(
@@ -108,7 +113,16 @@ const stirFryIngredients: Ingredient[] = [
   ingredient('cashews', 'cashews', /\bcashews?\b/, 1, 'oz', 28, 157, 5.2, 8.6, 12.4),
 ];
 
+// USDA FNDDS / SR Legacy values for one homemade grilled cheese.
+const grilledCheeseBread = ingredient('bread', 'white bread', /\bbread\b|\bsourdough\b|\btoast\b/, 2, 'slice', 54, 144, 4.8, 27, 1.8);
+const grilledCheeseIngredients: Ingredient[] = [
+  ingredient('cheese', 'cheese slices', /\b(?:(?:american|cheddar|swiss|provolone|pepper\s+jack|mozzarella|muenster|gouda)\s+)?cheese\b|\bcheddar\b|\bprovolone\b|\bmozzarella\b/, 2, 'slice', 42, 140, 7.5, 2.8, 11),
+  ingredient('butter', 'butter', /\bbutter\b/, 1, 'tbsp', 14, 102, 0.1, 0, 11.5),
+  ingredient('mayo', 'mayonnaise', /\bmayo(?:nnaise)?\b/, 1, 'tbsp', 14, 94, 0.1, 0.1, 10.3),
+];
+
 const dishes: Dish[] = [
+  { id: 'grilled-cheese', match: /\bgrilled\s+cheese\b/, ingredients: grilledCheeseIngredients, minIngredients: 0, base: [grilledCheeseBread], needsWith: true },
   { id: 'smoothie', match: /\bsmoothies?\b/, ingredients: blenderIngredients, minIngredients: 2 },
   {
     id: 'shake',
@@ -232,6 +246,7 @@ export function splitHomemadeDish(item: MealAssistantItem, message: string, othe
   const clause = dishClause(message, dish).toLowerCase();
   const text = `${ownText} | ${clause}`;
   if (boughtCue.test(text)) return null;
+  if (dish.needsWith && !/\bwith\b|\bw\/|\bw\s/.test(clause)) return null;
 
   const otherKeys = new Set(otherItems.filter((other) => other !== item).map((other) => ingredientKey(other.name)));
   const found: Array<{ def: Ingredient; factor: number }> = [];
@@ -257,6 +272,10 @@ export function splitHomemadeDish(item: MealAssistantItem, message: string, othe
 
   if (found.length < dish.minIngredients) return null;
   if (dish.requiresAny && !found.some(({ def }) => dish.requiresAny?.includes(def.id))) return null;
+  for (const def of dish.base ?? []) {
+    if ([...otherKeys].some((key) => key.includes(ingredientKey(def.name)) || def.match.test(key))) continue;
+    found.unshift({ def, factor: 1 });
+  }
 
   const servings = item.quantity > 0 && item.quantity <= 4 && !/^(?:g|oz|ml|cups?|fl\s*oz)$/i.test(item.unit ?? '') ? item.quantity : 1;
   const items: MealAssistantItem[] = found.map(({ def, factor }) => {

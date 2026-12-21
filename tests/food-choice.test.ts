@@ -192,3 +192,23 @@ describe('a name with two common meanings (USDA table)', () => {
     vi.unstubAllEnvs();
   });
 });
+
+// Live 2026-12-21: "Which 8.4 oz red bull was it?" and "Which glass of 2% milk, 1 cup was it?" asked with
+// nothing to pick from, over records that were plainly the food named.
+describe('no open question over a record that names the food', () => {
+  it.each([
+    ['an 8.4 oz red bull', 'Red bull energy drink'],
+    ['glass of 2% milk, 1 cup', 'Milk, reduced fat (2%)'],
+    ['a cup of black coffee', 'Coffee, brewed'],
+  ])('%s', (message, foodName) => {
+    const flagged = response([item({ food_name: foodName, source_type: 'GENERIC_REFERENCE' })]);
+    const result = askAboutUncertainFood(flagged, message);
+    expect(result.assistant_reply).not.toMatch(/was it\?/);
+    expect(result.meal.items[0]!.confidence_label).toBe('Needs Review');
+  });
+
+  it('still asks when the record misses a food word', () => {
+    const asked = askAboutUncertainFood(response([item({ food_name: 'Coffee, brewed' })]), 'a cup of iced mocha coffee');
+    expect(asked.assistant_reply).toMatch(/was it\?/);
+  });
+});

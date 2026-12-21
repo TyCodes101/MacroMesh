@@ -749,12 +749,12 @@ describe('meal assistant conversational coverage', () => {
     const names = answer?.meal.items.map((item) => item.food_name.toLowerCase()).join(' | ') ?? '';
 
     expect(answer?.intent).toBe('clarification_answer');
-    expect(names).toMatch(/smoothie/i);
+    // A homemade smoothie is its ingredients, one row each, so none is counted twice.
     expect(names).toMatch(/banana/i);
     expect(names).toMatch(/peanut butter/i);
     expect(names).toMatch(/protein powder/i);
     expect(names).toMatch(/milk/i);
-    expect(answer?.meal.items).toHaveLength(1);
+    expect(answer?.meal.items).toHaveLength(4);
     expect(answer?.meal.totals.calories).toBeGreaterThan(300);
     expect(answer?.meal.totals.protein).toBeGreaterThan(20);
     expect(answer?.assistant_reply).not.toMatch(/nutritional powder mix/i);

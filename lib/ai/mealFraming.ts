@@ -1,6 +1,7 @@
 import { expandFoodNicknames, normalizeMealPhrasing } from './messageAmounts';
 import { tidyMessyMeal } from './messyInput';
 import { stripCountedLogFraming } from '@/lib/nutrition/quantityText';
+import { correctMealFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 
 const amount = String.raw`(?:\d|[¼½¾⅓⅔]|(?:one|two|three|four|five|six|seven|eight|nine|ten|half|a couple|a dozen)\b)`;
 const measured = String.raw`(?:\d+(?:\.\d+)?|[¼½¾⅓⅔])\s*(?:g|kg|grams?|oz|ounces?|cups?|tbsp|tsp|fl oz|tablespoons?|teaspoons?|slices?)\b`;
@@ -31,5 +32,5 @@ export function frameMealMessage(message: string): string {
   // The measured-side resolver uses each clause's own source and amount.
   if (!message.includes('?') && measuredSideFrame(message.trim())) return message.trim();
   const clean = cleanMealFrame(message).replace(/^(?:the (?:entry|log) should omit|leave off|scratch|take out)\s+(?:the\s+)?(?=\p{L})/iu, 'remove ');
-  return normalizeMealPhrasing(expandFoodNicknames(tidyMessyMeal(clean)));
+  return normalizeMealPhrasing(expandFoodNicknames(tidyMessyMeal(correctMealFoodTypos(clean))));
 }

@@ -724,6 +724,12 @@ function buildItemTargetHints(item: ParsedFoodItem) {
     hints.add('fries');
   }
 
+  // A pasta row is named by its shape too: "2 cups of penne" resizes the logged "Pasta".
+  const pastaShapes = ['pasta', 'penne', 'spaghetti', 'macaroni', 'rotini', 'linguine', 'fettuccine', 'ziti', 'rigatoni', 'farfalle', 'noodles'];
+  if (pastaShapes.some((shape) => normalizedName.split(' ').includes(shape))) {
+    pastaShapes.forEach((shape) => hints.add(shape));
+  }
+
   if (/egg/i.test(item.food_name)) {
     hints.add('egg');
     hints.add('eggs');
@@ -879,7 +885,12 @@ function splitCompoundEditClauses(message: string) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  return cleaned.split(/\s+and\s+/i).map((part) => part.trim()).filter(Boolean);
+  // "2 cups of penne with 4 oz grilled chicken" restates two foods, each with its own amount.
+  return cleaned
+    .split(/\s+and\s+/i)
+    .flatMap((part) => part.split(/\s+(?:with|w\/|w)\s+(?=(?:\d+(?:\.\d+)?|\.\d+)\s*(?:cups?|oz|ounces?|g|grams?|tbsp|tsp|slices?|pieces?|servings?)\b)/i))
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 function getNormalizedMutationClause(clause: string) {
@@ -1120,9 +1131,13 @@ function extractHeuristicMutationOperations(message: string, state: MealAssistan
       const targetHint = extractQuantityTargetText(clause);
       const namedTargets = findNamedServingTargets(correctedServing.targetText, state.currentMealItems);
       const namedTargetIndex = namedTargets.length === 1 ? namedTargets[0].index : -1;
+      const namedFood = cleanMealMutationFoodText(correctedServing.targetText ?? '');
+      const hintedIndex = !targetHint && namedTargetIndex < 0 && namedFood ? findOperationTargetIndexByHint(namedFood, state.currentMealItems) : -1;
+      // A food the person named that matches no logged item is not a reason to resize the last one.
+      if (!targetHint && namedTargetIndex < 0 && hintedIndex < 0 && namedFood && state.currentMealItems.length > 1 && /[a-z]{3,}/i.test(namedFood)) continue;
       const targetIndex = targetHint
         ? findOperationTargetIndexByHint(targetHint, state.currentMealItems)
-        : namedTargetIndex >= 0 ? namedTargetIndex : state.currentMealItems.length - 1;
+        : namedTargetIndex >= 0 ? namedTargetIndex : hintedIndex >= 0 ? hintedIndex : state.currentMealItems.length - 1;
       const targetItem = state.currentMealItems[targetIndex] ?? state.currentMealItems.at(-1) ?? null;
       if (targetItem) {
         operations.push({
@@ -1250,7 +1265,10 @@ function buildCompoundOperationReply(args: {
   repairTone?: boolean;
   previousReply?: string | null;
 }) {
-  const summary = joinSummaryParts(args.summaryParts);
+  // "changed 2 cups Pasta" and "changed 4 oz Chicken" read as one change: "2 cups Pasta and 4 oz Chicken".
+  const summary = joinSummaryParts(args.summaryParts.map((part, index) => (
+    index > 0 && part.startsWith('changed ') && args.summaryParts[index - 1]?.startsWith('changed ') ? part.slice('changed '.length) : part
+  )));
   const calories = Math.round(sumTotals(args.nextItems).calories);
   const previousStartedUpdated = /^updated that\b/i.test(args.previousReply ?? '');
   const base = summary
@@ -1316,6 +1334,28 @@ function rescaleItemToGrams(item: ParsedFoodItem, grams: number): ParsedFoodItem
   };
 }
 
+const flavorWords = new Set(['breakfast', 'protein', 'vanilla', 'chocolate', 'caramel', 'cinnamon', 'cream', 'garlic', 'basil', 'lemon', 'lime', 'honey', 'teriyaki', 'barbecue', 'ranch', 'buffalo']);
+
+/** The kind-of-food words in a name ("Chicken, Breast, Roasted" -> chicken), for spotting a restated row. */
+function foodNounsInName(name: string) {
+  return new Set(normalizeText(name).split(' ').filter((word) => word.length >= 3 && isCommonFoodWord(word) && !flavorWords.has(word))
+    .map((word) => word.replace(/(?:es|s)$/, '')));
+}
+
+/**
+ * "about 2 cups of penne with 4 oz grilled chicken" after "pasta with chicken" restates both foods. When a
+ * revision brings a food that is already logged as another row (same kind of food, row not changed in this
+ * turn) and the person didn't say "add", "another" or "more", that row is the one being restated, so it
+ * is replaced instead of counted twice. Returns that row's index, or -1.
+ */
+function restatedRowIndex(added: ParsedFoodItem, items: ParsedFoodItem[], untouched: Set<ParsedFoodItem>, message: string) {
+  if (/\b(?:add|also|another|more|extra|second|plus|too|as well)\b/i.test(message)) return -1;
+  const nouns = foodNounsInName(added.food_name);
+  if (!nouns.size) return -1;
+  const matches = items.flatMap((item, index) => untouched.has(item) && [...foodNounsInName(item.food_name)].some((noun) => nouns.has(noun)) ? [index] : []);
+  return matches.length === 1 ? matches[0]! : -1;
+}
+
 async function applyDecisionOperations(args: {
   operations: NormalizedMealAssistantOperation[];
   state: MealAssistantState;
@@ -1323,6 +1363,8 @@ async function applyDecisionOperations(args: {
   resolveItemNutrition: NutritionResolver;
 }): Promise<OperationApplicationResult> {
   const nextItems = cloneParsedItems(args.state.currentMealItems);
+  // Rows nothing in this turn has changed yet (a restated food may replace one of them).
+  const untouched = new Set(nextItems);
   const removedTargets: string[] = [];
   const summaryParts: string[] = [];
   let resolvedItems: ParsedFoodItem[] = [];
@@ -1374,11 +1416,33 @@ async function applyDecisionOperations(args: {
     if (operation.action === 'update_item_quantity') {
       const targetIndex = resolveOperationTargetIndex(operation, nextItems, args.message);
       const targetItem = targetIndex >= 0 ? nextItems[targetIndex] : null;
+      if (targetItem) untouched.delete(targetItem);
       const nextQuantity = operation.items[0]?.quantity ?? targetItem?.quantity ?? null;
 
       if (targetItem && nextQuantity && nextQuantity > 0) {
         // "200 grams" on 1 cup of rice is a new weight, not 200 cups. Rescale by weight, or skip when the weight is unknown.
-        const weightUnit = changedWeightUnit(targetItem.unit, operation.items[0]?.unit);
+        const nextUnit = operation.items[0]?.unit ?? null;
+        // A new measured amount on a row with no known weight ("4 oz" on "1 serving" of chicken, "2 cups" on
+        // "1 serving" of pasta) is looked up again at that amount instead of being skipped or misread.
+        const lookUpAtAmount = async () => {
+          const looked = await resolveAssistantItems(
+            [{ name: targetItem.food_name, brand: targetItem.brand ?? null, quantity: nextQuantity, unit: nextUnit, modifiers: [], action: 'replace' }],
+            args.state.mealType,
+            args.resolveItemNutrition,
+            `${formatDisplayQuantity(nextQuantity)} ${nextUnit ?? ''} ${targetItem.food_name}`.replace(/\s+/g, ' ').trim(),
+          );
+          const replacement = looked.length === 1 ? looked[0]! : null;
+          // Only the same food at the new amount: an uncertain match or a brand they never named ("chips" ->
+          // a SunChips flavor) is worse than the row they already have.
+          if (!replacement || replacement.confidence_label === 'Needs Review' || replacement.review_status === 'required') return false;
+          if (replacement.brand && !targetItem.brand) return false;
+          nextItems[targetIndex] = replacement;
+          summaryParts.push(`changed ${formatParsedItemLabel(replacement)}`);
+          resolvedItems = [replacement];
+          mutated = true;
+          return true;
+        };
+        const weightUnit = changedWeightUnit(targetItem.unit, nextUnit);
         if (weightUnit) {
           const rescaled = rescaleItemToGrams(targetItem, nextQuantity * weightUnit);
           if (rescaled) {
@@ -1386,7 +1450,13 @@ async function applyDecisionOperations(args: {
             summaryParts.push(`changed ${formatParsedItemLabel(rescaled)}`);
             resolvedItems = [rescaled];
             mutated = true;
+          } else {
+            await lookUpAtAmount();
           }
+          continue;
+        }
+        if (nextUnit && /^(?:servings?|portions?|orders?)$/i.test((targetItem.unit ?? '').trim()) && /^(?:cups?|tbsp|tsp|fl oz)$/i.test(nextUnit.trim())
+          && await lookUpAtAmount()) {
           continue;
         }
         const updatedItem = scaleParsedItems([targetItem], nextQuantity)[0] ?? targetItem;
@@ -1433,7 +1503,17 @@ async function applyDecisionOperations(args: {
         if (isUntargetedWholeMealReplacement(args.message, operation)) {
           nextItems.splice(0, nextItems.length, ...displayReplacementItems);
         } else {
+          untouched.delete(targetItem);
+          // A second food in the replacement that restates another logged row replaces that row.
+          const restated = displayReplacementItems.length > 1
+            ? displayReplacementItems.slice(1).map((item) => nextItems[restatedRowIndex(item, nextItems, untouched, args.message)]).filter((item): item is ParsedFoodItem => Boolean(item))
+            : [];
           nextItems.splice(targetIndex, 1, ...displayReplacementItems);
+          for (const stale of restated) {
+            const staleIndex = nextItems.indexOf(stale);
+            if (staleIndex >= 0) nextItems.splice(staleIndex, 1);
+            untouched.delete(stale);
+          }
         }
         resolvedItems = displayReplacementItems;
         summaryParts.push(`switched ${targetItem.food_name} to ${displayReplacementItems.map((item) => formatParsedItemLabel(item)).join(' and ')}`);
@@ -1449,7 +1529,17 @@ async function applyDecisionOperations(args: {
         : [];
 
       if (addedItems.length) {
-        nextItems.push(...addedItems);
+        // Only beside a change to another row: a plain "add" turn keeps every row.
+        const revising = args.operations.some((other) => other.action === 'update_item_name' || other.action === 'update_item_quantity');
+        for (const added of addedItems) {
+          const restated = revising ? restatedRowIndex(added, nextItems, untouched, args.message) : -1;
+          if (restated >= 0) {
+            untouched.delete(nextItems[restated]!);
+            nextItems.splice(restated, 1, added);
+          } else {
+            nextItems.push(added);
+          }
+        }
         resolvedItems = addedItems;
         summaryParts.push(`added ${addedItems.map((item) => item.food_name).join(' and ')}`);
         mutated = true;
@@ -4443,6 +4533,35 @@ function buildSmoothieClarificationItems(message: string, state: MealAssistantSt
   const normalized = normalizeFoodText(message);
   if (!/\b(?:banana|berries|blueberr(?:y|ies)|strawberr(?:y|ies)|peanut butter|milk|yogurt|protein(?: powder)?|whey|almond)\b/.test(normalized)) {
     return [];
+  }
+
+  // Named ingredients become one row each (USDA amounts), so a listed part is never also inside a
+  // blended "Smoothie with ..." row, and parts like spinach or almond milk are counted as what they are.
+  const split = splitHomemadeDish(
+    { name: 'smoothie', brand: null, quantity: 1, unit: 'smoothie', modifiers: [], action: 'add' },
+    `smoothie with ${message}`,
+  );
+  if (split) {
+    return split.items.map((part) => {
+      const estimate = part.estimate!;
+      const label = part.name.charAt(0).toUpperCase() + part.name.slice(1);
+      return makeGenericEstimate(
+        {
+          key: `smoothie ${part.name}`,
+          label,
+          quantity: part.quantity,
+          unit: part.unit ?? 'serving',
+          calories: estimate.calories,
+          protein: estimate.protein,
+          carbs: estimate.carbs,
+          fat: estimate.fat,
+          sourceName: 'Homemade smoothie ingredient estimate',
+          sourceType: 'GENERIC_REFERENCE',
+          notes: 'Part of your homemade smoothie.',
+        },
+        `${part.quantity} ${part.unit ?? ''} ${part.name}`.trim(),
+      );
+    });
   }
 
   const ounceMatch = normalized.match(/\b(\d+(?:\.\d+)?)\s*(?:oz|ounces?)\b/);

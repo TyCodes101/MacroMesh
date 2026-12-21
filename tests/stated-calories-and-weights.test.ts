@@ -76,11 +76,14 @@ describe('a weight after a cup or serving is a new weight, not a multiplier', ()
     expect(items[0]!.confidence_label).not.toBe('Verified');
   });
 
-  it('leaves the item alone when its weight is unknown', async () => {
-    const before = (await chat(['chicken breast'])).items[0]!;
+  it('looks the food up again at the new weight when its logged weight is unknown', async () => {
     const { items } = await chat(['chicken breast', '200g']);
-    expect(items[0]!.calories).toBeLessThan(2000);
-    expect(items[0]!.calories).toBe(before.calories);
+    expect(items).toHaveLength(1);
+    expect(items[0]!).toMatchObject({ quantity: 200, unit: 'g' });
+    // Cooked chicken breast is about 165 kcal per 100 g: never 200 servings, never left at one serving.
+    expect(items[0]!.calories).toBeGreaterThan(280);
+    expect(items[0]!.calories).toBeLessThan(380);
+    expect(items[0]!.confidence_label).not.toBe('Verified');
   });
 });
 
