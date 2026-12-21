@@ -1,4 +1,5 @@
 const mealsByScenario = new Map();
+const failedEdits = new Set();
 const profile = {
   name: 'Guest', age: 35, heightCm: 170, weightLbs: 150,
   goal: 'MAINTAIN', activityLevel: 'MODERATE', dailyCalorieGoal: 2200, proteinGoal: 160,
@@ -36,22 +37,43 @@ function filledDay() {
   ].reverse();
 }
 
-export async function handleDesignTour(request, response, scenario, path) {
+async function readJson(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export async function handleDesignTour(request, response, scenario, path, query = '') {
   const send = (status, body, headers = {}) => {
     response.writeHead(status, { 'Content-Type': 'application/json', ...headers });
     response.end(JSON.stringify(body));
   };
+  // Each core-flow test gets its own day, so one test's saves never change another's totals.
+  const isFlow = scenario.startsWith('flow-');
   const guest = { id: 'design-tour-guest', name: 'Guest', mode: 'guest' };
   const hasBearer = /^Bearer \S+$/i.test(request.headers.authorization ?? '');
-  if (!mealsByScenario.has(scenario)) mealsByScenario.set(scenario, scenario === 'filled' ? filledDay() : []);
+  if (!mealsByScenario.has(scenario)) mealsByScenario.set(scenario, scenario === 'filled' || isFlow ? filledDay() : []);
   const meals = mealsByScenario.get(scenario);
   const calories = meals.reduce((total, mealEntry) => total + mealEntry.totalCalories, 0);
   const trend = { latestWeightLbs: 150, changeLbs: -1, direction: 'down' };
+  if (isFlow && request.method === 'PATCH' && path.startsWith('/api/meals/')) {
+    const index = meals.findIndex(saved => saved.id === path.slice('/api/meals/'.length));
+    const edit = await readJson(request);
+    if (index < 0) return send(404, { error: 'Meal not found.' });
+    if (!failedEdits.has(scenario)) {
+      failedEdits.add(scenario);
+      return send(503, { error: 'Saving is temporarily unavailable.' });
+    }
+    meals[index] = meal(meals[index].id, edit.meal_type.toUpperCase(), edit.items);
+    return send(200, { meal: meals[index] });
+  }
   switch (path) {
     case '/api/dashboard':
       if (scenario === 'error') return send(503, { error: 'Today is temporarily unavailable.' });
       return send(200, {
-        calories, goalCalories: 2200, mealCount: meals.length, recentMeals: meals,
+        calories, goalCalories: 2200, mealCount: meals.length,
+        // The real summary lists the newest five meals without their foods.
+        recentMeals: meals.slice(0, 5).map(({ items: _items, ...summary }) => summary),
         protein: meals.reduce((total, value) => total + value.totalProtein, 0),
         carbs: meals.reduce((total, value) => total + value.totalCarbs, 0),
         fat: meals.reduce((total, value) => total + value.totalFat, 0),
@@ -86,7 +108,12 @@ export async function handleDesignTour(request, response, scenario, path) {
       });
     case '/api/reusable-meals':
       return send(200, { favoriteMeals: [], recentMeals: [] });
+    case '/api/food-intelligence/revalidate': {
+      const { origin, mealType, items } = await readJson(request);
+      return send(200, { origin, mealType, items, confidenceScore: 0.9, needsReview: false, unresolvedItems: [] });
+    }
     case '/api/food-search':
+      if (/latte/i.test(query)) return send(200, { query, normalizedQuery: query, results: [] });
       return send(200, { query: 'chicken', normalizedQuery: 'chicken', results: [{
         id: 'tour-combination', name: 'Chicken bowl and yogurt', mealType: 'lunch',
         sourceLabel: 'Mixed sources', servingQuantity: 1, servingUnit: 'serving',
@@ -95,9 +122,7 @@ export async function handleDesignTour(request, response, scenario, path) {
       }] });
     case '/api/meals': {
       if (request.method !== 'POST') return send(200, { meals });
-      const chunks = [];
-      for await (const chunk of request) chunks.push(chunk);
-      const saved = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const saved = await readJson(request);
       const savedMeal = meal('tour-saved-meal', saved.meal_type, saved.items);
       meals.unshift(savedMeal);
       return send(200, { meal: savedMeal });

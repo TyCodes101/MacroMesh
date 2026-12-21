@@ -68,11 +68,40 @@ struct BarcodeLookupFallbackModel: Equatable {
         (8...14).contains(normalizedBarcode.count)
     }
 
-    var aiDescriptionPrompt: String {
-        if normalizedBarcode.isEmpty {
-            return "Describe the food or package so MacroMesh can estimate it for review."
+}
+
+/// "Log again" promises the same foods and portions. A fresh database record may update the numbers, but only for
+/// the same amount, and never over numbers the person typed in.
+enum RepeatedMeal {
+    static func items(saved: [MealRequestItem], checked: [MealRequestItem]) -> [MealRequestItem] {
+        guard checked.count == saved.count else { return saved }
+        return zip(saved, checked).map { old, new in
+            let samePortion = abs(old.quantity - new.quantity) < 0.01
+                && ServingUnitFormatter.clean(old.unit) == ServingUnitFormatter.clean(new.unit)
+            return samePortion && !FoodTrustPresentation.isUserEntered(sourceName: old.source_name) ? new : old
         }
-        return "Barcode \(normalizedBarcode): describe the food or package so MacroMesh can estimate it for review."
+    }
+}
+
+/// What another tab asked Log to do. Tabs load when first opened, so Log may not exist yet: the request waits here
+/// until Log is on screen to take it.
+enum LogRequest: Equatable {
+    case tool(LogToolLaunch)
+    case repeatMeal(MealResponse)
+}
+
+final class LogHandoff {
+    static let shared = LogHandoff()
+    private var pending: LogRequest?
+
+    func send(_ request: LogRequest) {
+        pending = request
+        NotificationCenter.default.post(name: .macroMeshLogRequested, object: nil)
+    }
+
+    func take() -> LogRequest? {
+        defer { pending = nil }
+        return pending
     }
 }
 
@@ -144,6 +173,8 @@ enum AIMealLoggingConsent: String {
 
 enum LogActionSheet: Identifiable {
     case foodSearch
+    /// "Not right?" on a food in review: search opens on its name and the pick takes its place.
+    case replaceFood(name: String)
     case barcode(prefersCamera: Bool)
     case quickAdd(barcode: String?)
     case customFood(barcode: String?, name: String? = nil)
@@ -154,6 +185,7 @@ enum LogActionSheet: Identifiable {
     var id: String {
         switch self {
         case .foodSearch: return "food-search"
+        case .replaceFood(let name): return "replace-food-\(name)"
         case .barcode(let prefersCamera): return prefersCamera ? "barcode-camera" : "barcode-manual"
         case .quickAdd(let barcode): return "quick-add-\(barcode ?? "none")"
         case .customFood(let barcode, let name): return "custom-food-\(barcode ?? name ?? "none")"
@@ -320,7 +352,13 @@ struct LogChatView: View {
     @State private var isDeletingRecentSavedMeal = false
     @State private var recentSavedMeal: RecentSavedMealSnapshot?
     @State private var foodReportMeal: RecentSavedMealSnapshot?
-    @State private var swapTarget: MealItem?
+    /// The food being replaced, kept while the person moves from search to a label, barcode or Quick Add.
+    @State private var replacingItemID: MealItem.ID?
+    @State private var isOnScreen = false
+    /// Changes with each new meal, so a slow reply for the last meal can't add food to the next one.
+    @State private var reviewSessionID = UUID()
+    /// The last meal was saved or dropped, so offer meals to repeat again.
+    @State private var finishedMeal = false
     @State private var saveError: String? = nil
     @State private var saveAttempt: (signature: String, key: String)?
     @FocusState private var mealInputFocused: Bool
@@ -387,10 +425,16 @@ struct LogChatView: View {
                                 AssistantTypingCard()
                                     .id(typingAnchorID)
                             }
+                            if finishedMeal && !messages.isEmpty && !showReviewCard && !isLoading {
+                                quickRepeatSection
+                            }
                             if showReviewCard {
                                 MealReviewCard(
                                     items: $reviewItems,
-                                    onFindExact: { swapTarget = $0 },
+                                    onFindExact: { item in
+                                        replacingItemID = item.id
+                                        activeSheet = .replaceFood(name: item.name)
+                                    },
                                     reply: reviewReplyIndex.map { replyPreviews[$0] ?? messages[$0].text }
                                 )
                                     .disabled(isSavingMeal || isLoading)
@@ -453,7 +497,14 @@ struct LogChatView: View {
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         VStack(spacing: MacroMeshTokens.Space.xs) {
-                            if showsSaveBar { saveMealBar }
+                            if showsSaveBar {
+                                if hasUnsentText && !isSavingMeal {
+                                    Text("Send or clear your message to save this meal.")
+                                        .font(.footnote)
+                                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                                }
+                                saveMealBar
+                            }
                             composer.disabled(isSavingMeal)
                         }
                         // Solid backing so review text and buttons never show through the glass composer.
@@ -489,45 +540,18 @@ struct LogChatView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onAppear {
+                isOnScreen = true
                 refreshDefaultMealTypeIfIdle()
                 loadReusableMeals()
+                takeRequest()
+            }
+            .onDisappear { isOnScreen = false }
+            .onChange(of: activeSheet?.id) { _, sheet in
+                if sheet == nil { replacingItemID = nil }
             }
             .onChange(of: inputText) { _, value in if !value.isEmpty { showSetupExamples = false } }
-            .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTool)) { notification in
-                guard let launch = notification.object as? LogToolLaunch else { return }
-                activeSheet = launch.sheet
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .macroMeshPrefillLogText)) { notification in
-                guard let text = notification.object as? String else { return }
-                inputText = text
-                mealInputFocused = true
-            }
-            .sheet(item: $swapTarget) { target in
-                FoodSearchSheet(
-                    onSelect: { result in replaceReviewItem(target, with: result) },
-                    onQuickAdd: {
-                        swapTarget = nil
-                        activeSheet = .quickAdd(barcode: nil)
-                    },
-                    onCreateCustomFood: { name in
-                        swapTarget = nil
-                        activeSheet = .customFood(barcode: nil, name: name)
-                    },
-                    onScanLabel: {
-                        swapTarget = nil
-                        activeSheet = .nutritionLabel()
-                    },
-                    onScanBarcode: {
-                        swapTarget = nil
-                        activeSheet = .barcode(prefersCamera: true)
-                    },
-                    onDescribeWithAI: { text in
-                        swapTarget = nil
-                        inputText = text
-                        mealInputFocused = true
-                    },
-                    initialQuery: target.name
-                )
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshLogRequested)) { _ in
+                if isOnScreen { takeRequest() }
             }
             .sheet(isPresented: Binding(get: { foodReportMeal != nil }, set: { if !$0 { foodReportMeal = nil } })) {
                 if let meal = foodReportMeal, let mealID = meal.id {
@@ -538,21 +562,9 @@ struct LogChatView: View {
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .foodSearch:
-                    FoodSearchSheet { result in
-                        reviewSearchResult(result, assistantText: "I found \(result.name).")
-                    } onQuickAdd: {
-                        activeSheet = .quickAdd(barcode: nil)
-                    } onCreateCustomFood: { name in
-                        activeSheet = .customFood(barcode: nil, name: name)
-                    } onScanLabel: {
-                        activeSheet = .nutritionLabel()
-                    } onScanBarcode: {
-                        activeSheet = .barcode(prefersCamera: true)
-                    } onDescribeWithAI: { text in
-                        inputText = text
-                        activeSheet = nil
-                        mealInputFocused = true
-                    }
+                    foodSearchSheet()
+                case .replaceFood(let name):
+                    foodSearchSheet(replacing: name)
                 case .barcode(let prefersCamera):
                     BarcodeLookupSheet(prefersCamera: prefersCamera) { result in
                         reviewSearchResult(result, source: .barcode, assistantText: "That barcode matches \(result.name).")
@@ -562,10 +574,8 @@ struct LogChatView: View {
                         activeSheet = .quickAdd(barcode: barcode)
                     } onScanLabel: { barcode in
                         activeSheet = .nutritionLabel(barcode: barcode)
-                    } onDescribeWithAI: { barcode in
-                        inputText = BarcodeLookupFallbackModel(barcode: barcode).aiDescriptionPrompt
-                        mealInputFocused = true
-                        activeSheet = nil
+                    } onDescribeWithAI: { _ in
+                        describe("")
                     }
                 case .quickAdd(let barcode):
                     QuickAddSheet(barcode: barcode) { item in
@@ -573,7 +583,7 @@ struct LogChatView: View {
                             items: [item],
                             mealType: selectedMealType,
                             confidenceScore: 0.72,
-                            rawText: "Manual Quick Add",
+                            rawText: item.food_name,
                             sourceReusableMealId: nil,
                             source: .quickAdd,
                             assistantText: "Here’s what you entered."
@@ -639,6 +649,43 @@ struct LogChatView: View {
         }
     }
 
+    private func foodSearchSheet(replacing name: String? = nil) -> some View {
+        FoodSearchSheet(
+            onSelect: { reviewSearchResult($0, assistantText: "I found \($0.name).") },
+            onQuickAdd: { activeSheet = .quickAdd(barcode: nil) },
+            onCreateCustomFood: { activeSheet = .customFood(barcode: nil, name: $0) },
+            onScanLabel: { activeSheet = .nutritionLabel() },
+            onScanBarcode: { activeSheet = .barcode(prefersCamera: true) },
+            onDescribeWithAI: { describe($0) },
+            initialQuery: name ?? ""
+        )
+    }
+
+    /// Moves to the composer. When a food is being replaced, the sentence says which one so only that food changes.
+    private func describe(_ text: String) {
+        let target = reviewItems.first { $0.id == replacingItemID }
+        if let target {
+            let sameFood = text.isEmpty || text.caseInsensitiveCompare(target.name) == .orderedSame
+            inputText = "Change \(target.name) to " + (sameFood ? "" : text)
+        } else {
+            inputText = text
+        }
+        activeSheet = nil
+        mealInputFocused = true
+    }
+
+    private func takeRequest() {
+        guard let request = LogHandoff.shared.take() else { return }
+        switch request {
+        case .tool(let tool):
+            guard !isLoading, !isSavingMeal else { return }
+            // Let the tab finish appearing before a sheet covers it.
+            DispatchQueue.main.async { activeSheet = tool.sheet }
+        case .repeatMeal(let meal):
+            repeatSavedMeal(meal)
+        }
+    }
+
     private var logStart: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
@@ -676,7 +723,8 @@ struct LogChatView: View {
                 Divider()
                 Button {
                     showSetupExamples = false
-                    NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: example)
+                    inputText = example
+                    mealInputFocused = true
                 } label: {
                     HStack {
                         Text(example)
@@ -894,10 +942,11 @@ struct LogChatView: View {
                 } else {
                     Text(favorites ? "Favorites" : "Recently logged").font(.headline)
                 }
-                ForEach(meals.prefix(mealInputFocused ? 2 : 8)) { meal in
+                ForEach(meals.prefix(mealInputFocused ? 2 : messages.isEmpty ? 8 : 4)) { meal in
                     QuickRepeatMealButton(meal: meal) {
                         reviewReusableMeal(meal, label: favorites ? "favorite" : "recent")
                     }
+                    .disabled(isLoading || isSavingMeal)
                     Divider()
                 }
             } else if showsSearchShortcut {
@@ -937,7 +986,9 @@ struct LogChatView: View {
             return
         }
 
-        quickActionMessage = "Refreshing \(suggestion.item.food_name)..."
+        // Hide the card now: a second tap must not add the food twice.
+        dismissedSuggestionID = suggestion.id
+        let reviewID = reviewSessionID
         BackendService.revalidateFoods(
             origin: "suggestion",
             mealType: selectedMealType,
@@ -951,29 +1002,42 @@ struct LogChatView: View {
                 case .failure:
                     refreshedItem = suggestion.item
                 }
+                // The meal may have been saved or cancelled while this loaded.
+                guard reviewID == reviewSessionID, showReviewCard, !isSavingMeal else { return }
                 reviewItems.append(MealItem(from: refreshedItem))
                 syncActiveMealItems(reviewItems)
-                dismissedSuggestionID = suggestion.id
-                quickActionMessage = "Added \(refreshedItem.food_name) to this review."
                 UIAccessibility.post(notification: .announcement, argument: "Added \(refreshedItem.food_name) to meal review")
             }
         }
     }
 
-    /// "Not right?": the picked search result takes the wrong item's place in the meal under review.
-    private func replaceReviewItem(_ target: MealItem, with result: FoodSearchResult) {
-        guard let index = reviewItems.firstIndex(where: { $0.id == target.id }) else { return }
-        let replacements = result.reviewItems.map(MealItem.init(from:))
-        guard !replacements.isEmpty else { return }
-        reviewItems.replaceSubrange(index...index, with: replacements)
+    /// A food picked while a meal is in review joins that meal, or takes the place of the food being replaced.
+    /// It never starts over: the foods already there have not been saved anywhere.
+    private func extendReview(with items: [MealRequestItem], rawText: String, confidenceScore: Double) {
+        let added = items.map(MealItem.init(from:))
+        guard !added.isEmpty else { return }
+        let replaced = reviewItems.first { $0.id == replacingItemID }
+        reviewItems = MealReviewMerge.merge(added, into: reviewItems, replacing: replacingItemID)
         syncActiveMealItems(reviewItems)
-        Telemetry.shared.record(.corrected, ["kind": .text("food")])
+        assistantState.confidenceScore = min(assistantState.confidenceScore, min(max(confidenceScore, 0), 1))
+        assistantState.currentMealText = replaced == nil
+            ? [assistantState.currentMealText?.nilIfBlank, rawText].compactMap { $0 }.joined(separator: ", ")
+            : reviewItems.map(\.name).joined(separator: ", ")
+        saveError = nil
+        error = nil
+        let name = added.count == 1 ? added[0].name : "\(added.count) foods"
+        let note = replaced.map { "Swapped \($0.name) for \(name)." } ?? "Added \(name) to this meal."
+        messages.append(MealAssistantTranscriptMessage(role: "assistant", text: note))
+        UIAccessibility.post(notification: .announcement, argument: note)
+        if replaced != nil { Telemetry.shared.record(.corrected, ["kind": .text("food")]) }
+        activeSheet = nil
     }
 
     private func reviewSearchResult(_ result: FoodSearchResult, source: MealUsageSource = .search, assistantText: String) {
         beginReview(
             items: result.reviewItems,
-            mealType: result.mealType,
+            // Search and barcode results always say "snack". The meal the person is logging is the one in the picker.
+            mealType: selectedMealType,
             confidenceScore: result.confidenceScore,
             rawText: result.name,
             sourceReusableMealId: result.sourceReusableMealId,
@@ -991,6 +1055,12 @@ struct LogChatView: View {
         source: MealUsageSource,
         assistantText: String
     ) {
+        if showReviewCard && !reviewItems.isEmpty {
+            extendReview(with: items, rawText: rawText, confidenceScore: confidenceScore)
+            return
+        }
+        reviewSessionID = UUID()
+        finishedMeal = false
         let normalizedMealType = ["breakfast", "lunch", "dinner", "snack"].contains(mealType) ? mealType : selectedMealType
         selectedMealType = normalizedMealType
         assistantState = MealAssistantState()
@@ -1004,7 +1074,7 @@ struct LogChatView: View {
         showReviewCard = !reviewItems.isEmpty
         saveError = nil
         error = nil
-        quickActionMessage = "Ready for review."
+        quickActionMessage = nil
         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantText))
         if !reviewItems.isEmpty {
             recordReview(source: source)
@@ -1046,40 +1116,88 @@ struct LogChatView: View {
     }
 
     private func reviewReusableMeal(_ meal: ReusableMealSummary, label: String) {
+        guard !isLoading, !isSavingMeal else { return }
         guard let items = meal.items, !items.isEmpty else {
             quickActionMessage = "That \(label) item is missing details. Open History to review it first."
             return
         }
-
-        quickActionMessage = "Refreshing \(meal.title)..."
-        BackendService.revalidateFoods(
-            origin: label == "favorite" ? "favorite" : "history",
+        isLoading = true
+        reviewAgain(
+            title: meal.title,
+            rawText: meal.rawText ?? meal.title,
             mealType: meal.mealType,
-            items: items
-        ) { result in
+            items: items,
+            confidenceScore: meal.confidenceScore,
+            origin: label == "favorite" ? "favorite" : "history",
+            sourceReusableMealId: label == "favorite" ? meal.id : nil
+        )
+    }
+
+    /// "Log again" on Today or History: the same foods and portions, ready to save.
+    private func repeatSavedMeal(_ meal: MealResponse) {
+        guard !isLoading, !isSavingMeal else { return }
+        isLoading = true
+        error = nil
+        func review(_ full: MealResponse, _ items: [MealRequestItem]) {
+            reviewAgain(
+                title: full.displayTitle,
+                rawText: full.displayTitle,
+                mealType: full.normalizedMealType,
+                items: items,
+                confidenceScore: full.confidenceScore,
+                origin: "history",
+                sourceReusableMealId: nil
+            )
+        }
+        if let items = meal.items, !items.isEmpty {
+            review(meal, items)
+            return
+        }
+        guard let id = meal.id else {
+            isLoading = false
+            inputText = MealPrefillBuilder.buildPrefill(meal: meal)
+            return
+        }
+        BackendService.fetchSavedMeal(id: id) { result in
             DispatchQueue.main.async {
-                switch result {
-                case .success(let response):
-                    beginReview(
-                        items: response.items,
-                        mealType: response.mealType,
-                        confidenceScore: response.confidenceScore,
-                        rawText: meal.rawText ?? meal.title,
-                        sourceReusableMealId: label == "favorite" ? meal.id : nil,
-                        source: .repeatMeal,
-                        assistantText: "I updated \(meal.title)."
-                    )
-                case .failure:
-                    beginReview(
-                        items: items,
-                        mealType: meal.mealType,
-                        confidenceScore: min(meal.confidenceScore ?? 0.82, 0.7),
-                        rawText: meal.rawText ?? meal.title,
-                        sourceReusableMealId: label == "favorite" ? meal.id : nil,
-                        source: .repeatMeal,
-                        assistantText: "I couldn't refresh the database match, so I kept your previously confirmed values for review."
-                    )
+                if case .success(let found?) = result, let items = found.items, !items.isEmpty {
+                    review(found, items)
+                    return
                 }
+                isLoading = false
+                if case .failure(let failure) = result { sessionStore.apply(failure) }
+                // The foods could not be loaded, so leave the description ready to send instead.
+                if inputText.isEmpty { inputText = MealPrefillBuilder.buildPrefill(meal: meal) }
+            }
+        }
+    }
+
+    /// Checks saved foods against today's database, then opens them for review. Call with `isLoading` set.
+    private func reviewAgain(
+        title: String,
+        rawText: String,
+        mealType: String,
+        items: [MealRequestItem],
+        confidenceScore: Double?,
+        origin: String,
+        sourceReusableMealId: String?
+    ) {
+        BackendService.revalidateFoods(origin: origin, mealType: mealType, items: items) { result in
+            DispatchQueue.main.async {
+                isLoading = false
+                let fresh = try? result.get()
+                let checked = fresh.map { RepeatedMeal.items(saved: items, checked: $0.items) }
+                beginReview(
+                    items: checked ?? items,
+                    mealType: mealType,
+                    confidenceScore: fresh?.confidenceScore ?? min(confidenceScore ?? 0.82, 0.7),
+                    rawText: rawText,
+                    sourceReusableMealId: sourceReusableMealId,
+                    source: .repeatMeal,
+                    assistantText: checked == nil
+                        ? "I couldn’t check the database, so these are the numbers you saved before."
+                        : "Here’s \(title) again."
+                )
             }
         }
     }
@@ -1106,9 +1224,12 @@ struct LogChatView: View {
             messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "I’ll use the first 1,000 characters. You can send the rest separately."))
         }
         choice = nil
-        if !isRetry {
+        // Sending the restored text again is a retry too: do not show the same message twice.
+        let alreadyShown = messages.last?.role == "user" && messages.last?.text == userMessage
+        if !isRetry && !alreadyShown {
             messages.append(MealAssistantTranscriptMessage(role: "user", text: userMessage))
         }
+        finishedMeal = false
         inputText = ""
         mealInputFocused = false
 
@@ -1137,6 +1258,7 @@ struct LogChatView: View {
             ? MealAssistantClientLogic.applyingMealType(selectedMealType, to: MealAssistantState())
             : buildAssistantRequestState(for: userMessage)
         requestState.supportsDrafts = true
+        let answersChoice = choiceIndex != nil
         choiceIndex = nil
         let req = MealAssistantRequest(
             message: userMessage,
@@ -1159,10 +1281,20 @@ struct LogChatView: View {
                 switch result {
                 case .success(let resp):
                     let activeItemsBeforeResponse = reviewItems.map { $0.asMealRequestItem() }
-                    let authoritativeItems = MealAssistantClientLogic.authoritativeItems(
+                    var authoritativeItems = MealAssistantClientLogic.authoritativeItems(
                         responseItems: resp.meal.items,
                         state: resp.next_state
                     )
+                    let answeredItems = authoritativeItems
+                    let mealTextBeforeResponse = assistantState.currentMealText
+                    if !startsNewDraft && !answersChoice && !resp.next_state.saved {
+                        authoritativeItems = MealAssistantClientLogic.itemsKeepingActiveMeal(
+                            intent: resp.intent,
+                            message: userMessage,
+                            currentItems: activeItemsBeforeResponse,
+                            responseItems: authoritativeItems
+                        )
+                    }
                     if let warning = MealAssistantClientLogic.foodMatchWarning(for: userMessage, items: authoritativeItems) {
                         error = warning
                         retryMessage = userMessage
@@ -1191,17 +1323,26 @@ struct LogChatView: View {
                         return
                     }
                     assistantState = resp.next_state
-                    assistantState.currentMealItems = authoritativeItems
+                    // Any kept foods are a local edit, so the server's draft no longer matches the meal.
+                    assistantState.currentMealItems = answeredItems
+                    if authoritativeItems.count > answeredItems.count {
+                        assistantState.currentMealText = [mealTextBeforeResponse?.nilIfBlank, userMessage]
+                            .compactMap { $0 }.joined(separator: ", ")
+                    }
                     selectedMealType = assistantState.mealType
                     reviewItems = authoritativeItems.map(MealItem.init(from:))
                     if !reviewItems.isEmpty {
                         syncActiveMealItems(reviewItems)
                     }
                     showReviewCard = !reviewItems.isEmpty && resp.next_state.saved == false
-                    if showReviewCard && (activeItemsBeforeResponse.isEmpty || startsNewDraft) { recordReview(source: .chat) }
+                    if showReviewCard && (activeItemsBeforeResponse.isEmpty || startsNewDraft) {
+                        reviewSessionID = UUID()
+                        recordReview(source: .chat)
+                    }
                     if resp.next_state.saved {
                         mealTypePickedByUser = false
                         reviewItems.removeAll()
+                        finishedMeal = true
                         NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                     }
                 case .failure(let err):
@@ -1388,6 +1529,9 @@ struct LogChatView: View {
     }
 
     private func resetAssistantDraft() {
+        finishedMeal = true
+        quickActionMessage = nil
+        recipeStatus = nil
         mealTypePickedByUser = false
         saveAttempt = nil
         activeMealAssistantRequestID = nil
@@ -1443,6 +1587,9 @@ struct LogChatView: View {
                 case .success(let response):
                     saveAttempt = nil
                     showReviewCard = false
+                    finishedMeal = true
+                    quickActionMessage = nil
+                    recipeStatus = nil
                     mealTypePickedByUser = false
                     reviewItems.removeAll()
                     assistantState = MealAssistantClientLogic.buildRequestState(

@@ -25,7 +25,6 @@ struct ProfileView: View {
     @State private var saveError: String? = nil
     @State private var dirtyProfile: ProfileData? = nil
     @State private var saving = false
-    @State private var showConfirmSave = false
     @State private var showSuccess = false
     @State private var showGoalWizard = false
     @State private var showWeightSheet = false
@@ -56,7 +55,7 @@ struct ProfileView: View {
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                     .padding()
-                } else if let error = error {
+                } else if let error = error, profile == nil {
                     ProfileFallbackView(message: profileFallbackMessage(error), retry: loadProfile)
                 } else if profile == nil {
                     ProfileFallbackView(message: "We couldn’t load Profile yet. Your guest session is safe — try again.", retry: loadProfile)
@@ -73,7 +72,7 @@ struct ProfileView: View {
                             },
                             onSave: {
                                 focusedProfileField = false
-                                showConfirmSave = true
+                                saveProfile()
                             }
                         )
                         .padding(MacroMeshTokens.Space.md)
@@ -115,7 +114,7 @@ struct ProfileView: View {
                                     .foregroundStyle(MacroMeshTokens.textSecondary)
                             }
                             if showSuccess {
-                                Text("Profile updated! Save confirmed.")
+                                Text("Profile updated.")
                                     .foregroundStyle(MacroMeshTokens.verified)
                             }
                         },
@@ -178,33 +177,28 @@ struct ProfileView: View {
             .sheet(isPresented: $showPrivacyAbout) {
                 PrivacyAboutSheet(isGuest: sessionStore.state.authSession.isGuest)
             }
-            .alert(isPresented: $showConfirmSave) {
-                Alert(
-                    title: Text("Confirm save?"),
-                    message: Text("Save changes to your profile?"),
-                    primaryButton: .destructive(Text("Save")) {
-                        saveProfile()
-                    },
-                    secondaryButton: .cancel() {
-                        showConfirmSave = false
-                    }
-                )
-            }
         }
     }
 
     private func loadProfile() {
+        let recovering = error != nil
         loading = true; error = nil
         BackendService.fetchProfile { result in
             DispatchQueue.main.async {
                 loading = false
                 switch result {
                 case .success(let raw):
-                    profile = raw; dirtyProfile = raw
+                    profile = raw
+                    // Coming back to the tab reloads the profile. Don't wipe what is being typed.
+                    if !editing { dirtyProfile = raw }
+                    if recovering { profileActionMessage = nil }
                 case .failure(let err):
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Profile", message: err.localizedDescription))
                     error = err.localizedDescription
+                    if profile != nil {
+                        profileActionMessage = RetryCopy.nonDestructiveFailure(action: "refresh your profile", error: err)
+                    }
                 }
             }
         }
@@ -245,7 +239,7 @@ struct ProfileView: View {
         }
         BackendService.saveProfile(candidate) { result in
             DispatchQueue.main.async {
-                saving = false; showConfirmSave = false
+                saving = false
                 switch result {
                 case .success(let saved):
                     profile = saved; editing = false; showSuccess = true

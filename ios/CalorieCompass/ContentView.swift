@@ -10,8 +10,9 @@ enum MainTab: Hashable {
 
 extension Notification.Name {
     static let macroMeshOpenLogTab = Notification.Name("macroMeshOpenLogTab")
-    static let macroMeshOpenLogTool = Notification.Name("macroMeshOpenLogTool")
-    static let macroMeshPrefillLogText = Notification.Name("macroMeshPrefillLogText")
+    static let macroMeshOpenHistoryTab = Notification.Name("macroMeshOpenHistoryTab")
+    /// A request is waiting in `LogHandoff`.
+    static let macroMeshLogRequested = Notification.Name("macroMeshLogRequested")
     static let macroMeshReminderOpened = Notification.Name("macroMeshReminderOpened")
     static let macroMeshTargetsChanged = Notification.Name("macroMeshTargetsChanged")
 }
@@ -140,11 +141,11 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTab)) { _ in
             selectedTab = .log
         }
-        .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTool)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .macroMeshLogRequested)) { _ in
             selectedTab = .log
         }
-        .onReceive(NotificationCenter.default.publisher(for: .macroMeshPrefillLogText)) { _ in
-            selectedTab = .log
+        .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenHistoryTab)) { _ in
+            selectedTab = .history
         }
         .onChange(of: sessionStore.state) { _, state in
             if let userID = state.authSession.userId {

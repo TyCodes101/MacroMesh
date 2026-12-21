@@ -79,9 +79,8 @@ struct BarcodeLookupSheet: View {
             }
             .onAppear {
                 permissionState = .current
-                if prefersCamera && permissionState == .authorized {
-                    isScannerVisible = true
-                }
+                // "Scan Barcode" already asked for the camera, so open it (or its permission prompt) right away.
+                if prefersCamera && !isScannerVisible { handleCameraButton() }
             }
         }
     }
@@ -120,11 +119,18 @@ struct BarcodeLookupSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .accessibilityLabel("Live barcode scanner")
                 }
-                Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide Camera" : "Open Camera") : "Enable Camera Scanner") {
-                    handleCameraButton()
+                if permissionState == .denied {
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .buttonStyle(LogToolButtonStyle.secondary)
+                } else {
+                    Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide Camera" : "Open Camera") : "Enable Camera Scanner") {
+                        handleCameraButton()
+                    }
+                    .buttonStyle(LogToolButtonStyle.secondary)
+                    .disabled(permissionState == .restricted || permissionState == .unavailable)
                 }
-                .buttonStyle(LogToolButtonStyle.secondary)
-                .disabled(permissionState == .denied || permissionState == .restricted || permissionState == .unavailable)
             }
         }
     }
@@ -263,7 +269,8 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
         session.beginConfiguration()
         session.addInput(input)
         session.addOutput(output)
-        let supportedTypes: [AVMetadataObject.ObjectType] = [.ean8, .ean13, .upce, .code39, .code93, .code128, .pdf417, .qr]
+        // Food packages use UPC and EAN. A QR or shipping code can't be looked up, so don't stop on one.
+        let supportedTypes: [AVMetadataObject.ObjectType] = [.ean8, .ean13, .upce]
         output.metadataObjectTypes = supportedTypes.filter { output.availableMetadataObjectTypes.contains($0) }
         output.setMetadataObjectsDelegate(self, queue: DispatchQueue(label: "macromesh.barcode-scanner"))
         session.commitConfiguration()

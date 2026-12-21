@@ -124,8 +124,8 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
 
-      - name: Test Food Intelligence and guest export UI
-        timeout-minutes: 10
+      - name: Test core flows and guest export UI
+        timeout-minutes: 15
         env:
           MACROMESH_UI_TEST_BASE_URL: http://127.0.0.1:8765
         run: |
@@ -140,6 +140,7 @@ jobs:
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 240 \
             -only-testing:CalorieCompassUITests/FoodIntelligenceUITests/testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood \
+            -only-testing:CalorieCompassUITests/CoreFlowUITests \
             -only-testing:CalorieCompassUITests/DesignTourUITests/testStoreScreens \
             -only-testing:CalorieCompassUITests/DesignTourUITests/testGuestCanOpenAccountExportShareSheet \
             -resultBundlePath ios-ui-test-results.xcresult \

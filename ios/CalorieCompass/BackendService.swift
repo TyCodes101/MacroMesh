@@ -539,18 +539,41 @@ struct MealAssistantClientLogic {
         if detectLocalCommand(message, hasActiveMeal: true) != nil { return false }
         if quantityResolution(for: message, items: activeItems) != nil { return false }
 
-        let normalized = message.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if normalized.isEmpty { return false }
+        // Food typed during a review belongs to that review ("and a banana", "a coffee too"). Starting over
+        // would drop unsaved food, so only a message that names another meal does it.
+        return startsAnotherMeal(message) && !signalsChange(message) && !signalsAddition(message)
+    }
 
-        // If user explicitly signals modification, keep the draft.
-        let modificationSignals = ["actually", "change", "make it", "remove", "delete", "take out", "drop ", "instead", "swap", "replace", "add"]
-        if modificationSignals.contains(where: { normalized.contains($0) }) { return false }
+    /// A model can answer "chicken bowl" with only the bowl while toast is still in review. Nothing the person
+    /// entered may disappear unless they asked to change it, so the new food joins the meal instead.
+    static func itemsKeepingActiveMeal(
+        intent: String?,
+        message: String,
+        currentItems: [MealRequestItem],
+        responseItems: [MealRequestItem]
+    ) -> [MealRequestItem] {
+        guard intent == "new_food_item", !currentItems.isEmpty, !responseItems.isEmpty,
+              !startsAnotherMeal(message), !signalsChange(message) else { return responseItems }
+        let known = Set(currentItems.map { significantTokens(in: $0.food_name) })
+        let keepsSomething = responseItems.contains { known.contains(significantTokens(in: $0.food_name)) }
+        return keepsSomething ? responseItems : currentItems + responseItems
+    }
 
-        // Pronoun-only messages are likely edits.
-        if normalized.contains(" that") || normalized.contains(" it") || normalized.hasPrefix("it ") || normalized.hasPrefix("that ") { return false }
+    // Same phrases as the server's startsAnotherMeal.
+    private static func startsAnotherMeal(_ message: String) -> Bool {
+        matches(#"\b(?:new meal|next meal|another meal|for (?:breakfast|lunch|dinner|a snack)|at (?:breakfast|lunch|dinner)|later|yesterday|tonight|this (?:morning|afternoon|evening))\b"#, message)
+    }
 
-        // Otherwise, treat as a brand-new entry (prevents state leakage).
-        return true
+    private static func signalsAddition(_ message: String) -> Bool {
+        matches(#"^\s*(?:and|also|plus|with|add)\b|\b(?:add|too|as well|one more)\b"#, message)
+    }
+
+    private static func signalsChange(_ message: String) -> Bool {
+        matches(#"^\s*(?:no|nah|not)\b|\b(?:actually|change|make|remove|delete|take out|drop|instead|swap|replace|switch|meant|wrong|it|that|it's|was|were)\b"#, message)
+    }
+
+    private static func matches(_ pattern: String, _ message: String) -> Bool {
+        message.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     static func detectLocalCommand(_ message: String, hasActiveMeal: Bool) -> MealAssistantLocalCommand? {
@@ -1015,7 +1038,9 @@ struct CustomFoodMutationResponse: Codable, Equatable {
 }
 
 enum ManualQuickAddBuilder {
-    static func build(calories: Double, protein: Double, carbs: Double, fat: Double, barcode: String?) -> MealRequestItem? {
+    static let sourceName = "Manual entry"
+
+    static func build(name: String? = nil, calories: Double, protein: Double, carbs: Double, fat: Double, barcode: String?) -> MealRequestItem? {
         guard calories >= 0, protein >= 0, carbs >= 0, fat >= 0, calories + protein + carbs + fat > 0 else {
             return nil
         }
@@ -1023,7 +1048,7 @@ enum ManualQuickAddBuilder {
         let barcodeNote = cleanedBarcode?.isEmpty == false ? "Manual barcode: \(cleanedBarcode ?? "")" : "Manual nutrition entry"
 
         return MealRequestItem(
-            food_name: "Manual Quick Add",
+            food_name: name?.nilIfBlank ?? "Manual Quick Add",
             quantity: 1,
             unit: "entry",
             calories: calories,
@@ -1035,7 +1060,7 @@ enum ManualQuickAddBuilder {
             sodium: 0,
             notes: barcodeNote,
             source_type: "AI_ESTIMATE",
-            source_name: "Manual entry",
+            source_name: sourceName,
             confidence_label: "Estimated",
             is_trusted: false,
             catalog_food_id: nil
@@ -1808,6 +1833,13 @@ class BackendService {
             return
         }
         perform(urlRequest, completion: completion)
+    }
+
+    /// Today lists its meals without their foods. Finds the full saved meal among the newest ones, or nil if it is gone.
+    static func fetchSavedMeal(id: String, completion: @escaping (Result<MealResponse?, Error>) -> Void) {
+        fetchMealHistoryPage { result in
+            completion(result.map { page in page.meals.first { $0.id == id } })
+        }
     }
 
     static func fetchMeals(completion: @escaping (Result<[MealResponse], Error>) -> Void) {

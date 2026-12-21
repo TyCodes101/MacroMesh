@@ -18,5 +18,17 @@ final class WeightChartSanitizerTests: XCTestCase {
         XCTAssertEqual(deduped.first?.id, "b")
         XCTAssertEqual(deduped.first?.weight, 199)
     }
+
+    func testWeighInStaysOnItsCalendarDay() throws {
+        for zone in ["America/Los_Angeles", "UTC", "Asia/Tokyo"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            let date = try XCTUnwrap(DateParser.weighInDate("2026-12-21T00:00:00.000Z", calendar: calendar))
+            XCTAssertEqual(DateParser.calendarDayString(from: date, calendar: calendar), "2026-12-21", zone)
+        }
+        // A real moment is left alone.
+        XCTAssertEqual(DateParser.weighInDate("2026-12-21T15:30:00Z"), DateParser.parseMealDate("2026-12-21T15:30:00Z"))
+        XCTAssertNil(DateParser.weighInDate(nil))
+    }
 }
 

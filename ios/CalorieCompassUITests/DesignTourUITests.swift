@@ -258,3 +258,179 @@ final class DesignTourUITests: XCTestCase {
         add(capture)
     }
 }
+
+/// The flows a person repeats every day, checked end to end against a fixture shaped like the real API.
+final class CoreFlowUITests: XCTestCase {
+    @MainActor
+    func testFoodToolsBuildOneMealAndReplaceOnlyTheChosenFood() {
+        let app = launch("flow-build")
+        waitForToday(app, calories: "1450")
+
+        // The first thing the person does, before the Log tab has ever been opened.
+        app.buttons["Logging tools"].tap()
+        app.buttons["Quick Add"].tap()
+        quickAdd(app, calories: "250", name: "Latte")
+        let latte = app.buttons["Review food Latte"]
+        XCTAssertTrue(latte.waitForExistence(timeout: 5))
+        let mealType = app.buttons["Meal type"].value as? String
+
+        app.buttons["More food tools"].tap()
+        app.buttons["Food Search"].tap()
+        let query = app.textFields["Search foods"]
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+        query.tap()
+        query.typeText("chicken")
+        let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Review Chicken bowl and yogurt,")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        result.tap()
+        XCTAssertTrue(app.buttons["Review food Chicken bowl"].waitForExistence(timeout: 5))
+        XCTAssertTrue(latte.exists, "Searching for more food must not drop the food already in review")
+        XCTAssertEqual(app.staticTexts["Review meal"].label, "About 810 calories.")
+        XCTAssertEqual(app.buttons["Meal type"].value as? String, mealType, "A search result must not change the meal type")
+        capture(app, "flow-01-added-to-review")
+
+        show(latte, in: app)
+        latte.tap()
+        let replace = app.buttons["Not right? Pick the exact food"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        show(replace, in: app)
+        replace.tap()
+        let quickAddInstead = app.buttons["Quick add"]
+        XCTAssertTrue(quickAddInstead.waitForExistence(timeout: 10))
+        capture(app, "flow-02-replace-no-match")
+        quickAddInstead.tap()
+        quickAdd(app, calories: "100", name: "Cappuccino")
+        let cappuccino = app.buttons["Review food Cappuccino"]
+        XCTAssertTrue(cappuccino.waitForExistence(timeout: 5))
+        XCTAssertFalse(latte.exists)
+        XCTAssertTrue(app.buttons["Review food Chicken bowl"].exists)
+        XCTAssertEqual(app.staticTexts["Review meal"].label, "About 660 calories.")
+
+        show(cappuccino, in: app)
+        cappuccino.tap()
+        let amount = app.textFields["Amount of Cappuccino"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        replaceText(in: amount, with: "2")
+        XCTAssertEqual(app.staticTexts["Review meal"].label, "About 760 calories.")
+        capture(app, "flow-03-typed-amount")
+        app.buttons["Done"].firstMatch.tap()
+
+        let save = app.buttons["Save meal"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
+        waitForToday(app, calories: "2210")
+        capture(app, "flow-04-today-after-save")
+        app.tabBars.buttons["Log"].tap()
+        XCTAssertTrue(app.textFields["Meal description"].waitForExistence(timeout: 5))
+        capture(app, "flow-05-log-after-save")
+    }
+
+    @MainActor
+    func testLogAgainOpensTheSameFoodsForReview() {
+        let app = launch("flow-again")
+        waitForToday(app, calories: "1450")
+        let again = app.buttons["Log again"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        show(again, in: app)
+        again.tap()
+        XCTAssertTrue(app.buttons["Review food Oatmeal with berries"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["Review meal"].label, "About 320 calories.")
+        XCTAssertTrue(app.buttons["Save meal"].isEnabled)
+        capture(app, "flow-06-log-again")
+    }
+
+    @MainActor
+    func testEditingFromTodayShowsFoodsAndSurvivesAFailedSave() {
+        let app = launch("flow-edit")
+        waitForToday(app, calories: "1450")
+        let oatmeal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Oatmeal with berries,")).firstMatch
+        XCTAssertTrue(oatmeal.waitForExistence(timeout: 5))
+        show(oatmeal, in: app)
+        oatmeal.tap()
+        let edit = app.navigationBars["Meal"].buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        capture(app, "flow-07-meal")
+        edit.tap()
+        let amount = app.textFields["Amount of Oatmeal with berries"]
+        for _ in 0..<4 where !amount.isHittable { app.swipeUp() }
+        replaceText(in: amount, with: "2")
+        capture(app, "flow-08-meal-edit")
+
+        // Tapping Save with the number pad still open must keep what was typed, and a failed save must keep the edit.
+        let save = app.navigationBars["Edit meal"].buttons["Save"]
+        save.tap()
+        for _ in 0..<4 where !app.staticTexts["Needs attention"].exists { app.swipeDown() }
+        XCTAssertTrue(app.staticTexts["Needs attention"].waitForExistence(timeout: 10))
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        capture(app, "flow-09-meal-edit-failed")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Meal"].buttons["Edit"].waitForExistence(timeout: 10))
+        app.navigationBars["Meal"].buttons["Done"].tap()
+        waitForToday(app, calories: "1770")
+    }
+
+    @MainActor
+    private func launch(_ scenario: String) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding", "-AppleLocale", "en_US"]
+        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)"
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func quickAdd(_ app: XCUIApplication, calories: String, name: String) {
+        let field = app.textFields["Calories required"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(calories)
+        let nameField = app.textFields["Name optional"]
+        for _ in 0..<3 where !nameField.isHittable { app.swipeUp() }
+        nameField.tap()
+        nameField.typeText(name)
+        app.navigationBars["Quick Add"].buttons["Review"].tap()
+    }
+
+    @MainActor
+    private func replaceText(in field: XCUIElement, with text: String) {
+        field.tap()
+        let current = (field.value as? String) ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+        XCTAssertEqual(field.value as? String, text)
+    }
+
+    /// Scrolls until the element's middle is clear of the bars at the top and bottom.
+    @MainActor
+    private func show(_ element: XCUIElement, in app: XCUIApplication) {
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let safe = (app.frame.height * 0.15)...(app.frame.height * 0.7)
+        for _ in 0..<10 {
+            if element.exists, element.isHittable, safe.contains(element.frame.midY) { return }
+            let (start, end) = element.exists && element.frame.midY < safe.lowerBound ? (upper, lower) : (lower, upper)
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(element.isHittable, "Could not scroll to \(element)")
+    }
+
+    @MainActor
+    private func waitForToday(_ app: XCUIApplication, calories: String) {
+        let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        let match = NSPredicate { _, _ in
+            (target.value as? String)?.replacingOccurrences(of: ",", with: "").hasPrefix("\(calories) of ") == true
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: match, object: target)], timeout: 10), .completed,
+                       "Expected Today to show \(calories), got \(String(describing: target.value))")
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = name
+        capture.lifetime = .keepAlways
+        add(capture)
+    }
+}

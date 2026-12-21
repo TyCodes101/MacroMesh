@@ -68,4 +68,26 @@ final class ProfileHistoryDashboardTests: XCTestCase {
 
         XCTAssertEqual(model.trustBadgeText, "Mixed")
     }
+
+    func testMealTrustBadgeNeedsEvidence() {
+        func badge(trusted: Int? = nil, estimated: Int? = nil, items: [MealRequestItem]? = nil) -> String {
+            HistoryMealCardModel.build(meal: MealResponse(
+                id: "m", mealType: "lunch", rawText: "Lunch", date: nil, createdAt: nil, confidenceScore: 0.99,
+                totalCalories: 500, totalProtein: 20, totalCarbs: 50, totalFat: 10, itemCount: 1, trustedCount: trusted,
+                estimatedCount: estimated, coverageSummary: nil, items: items)).trustBadgeText
+        }
+        func item(_ type: String?, trusted: Bool? = nil) -> MealRequestItem {
+            var item = MealRequestItem(food_name: "Rice", quantity: 1, unit: "cup", calories: 200, protein: 4, carbs: 45, fat: 0,
+                                       fiber: 0, sugar: 0, sodium: 0, notes: nil, source_type: type, source_name: nil, confidence_label: nil)
+            item.is_trusted = trusted
+            return item
+        }
+        XCTAssertEqual(badge(), "Estimated", "A high score alone is not a source")
+        XCTAssertEqual(badge(items: [item(nil)]), "Estimated")
+        XCTAssertEqual(badge(items: [item("USDA", trusted: false)]), "Estimated")
+        XCTAssertEqual(badge(items: [item("USDA"), item("AI_ESTIMATE")]), "Mixed")
+        XCTAssertEqual(badge(items: [item("USDA")]), "USDA")
+        XCTAssertEqual(badge(trusted: 2, estimated: 0), "Verified")
+        XCTAssertEqual(badge(trusted: 1, estimated: 1), "Mixed")
+    }
 }

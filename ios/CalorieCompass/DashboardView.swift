@@ -228,17 +228,19 @@ struct DashboardView: View {
         let used = dashboard?.displayedCalories ?? 0
         let goal = localTargets.map { Double($0.dailyCalorieGoal) } ?? dashboard?.displayedGoalCalories ?? 2_000
         let remaining = max(goal - used, 0)
+        let over = max(used - goal, 0)
+        let isOver = over.displayWhole > 0
         let progress = goal > 0 ? min(max(used / goal, 0), 1) : 0
         return MMCard(padding: MacroMeshTokens.Space.lg) {
             VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                    Text(remaining > 0 ? "Calories remaining" : "Calorie target reached")
+                    Text(isOver ? "Calories over target" : remaining > 0 ? "Calories remaining" : "Calorie target reached")
                         .font(MacroMeshTokens.TypeStyle.headline)
                         .foregroundStyle(MacroMeshTokens.textSecondary)
-                    Text("\(remaining.displayWhole)")
+                    Text("\((isOver ? over : remaining).displayWhole)")
                         .font(MacroMeshTokens.TypeStyle.display)
                         .foregroundStyle(MacroMeshTokens.textPrimary)
-                        .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
+                        .contentTransition(reduceMotion ? .identity : .numericText(value: isOver ? over : remaining))
                         .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: remaining)
                     Text("\(used.displayWhole) of \(goal.displayWhole) kcal logged")
                         .font(MacroMeshTokens.TypeStyle.callout.monospacedDigit())
@@ -249,7 +251,7 @@ struct DashboardView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Calories")
-                .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(remaining.displayWhole) remaining")
+                .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \((isOver ? over : remaining).displayWhole) \(isOver ? "over" : "remaining")")
                 .accessibilityIdentifier("today-calorie-target")
 
                 Divider()
@@ -368,10 +370,11 @@ struct DashboardView: View {
     }
 
     private var recentMealsSection: some View {
-        let entries = (dashboard?.recentMeals ?? []).prefix(4).enumerated().map { index, meal in
+        let entries = (dashboard?.recentMeals ?? []).enumerated().map { index, meal in
             TimelineMeal(id: meal.id ?? "missing-id-\(index)", meal: meal)
         }
         let mealTypes = OrderedMealTypes.labels
+        let mealCount = dashboard?.mealCount ?? entries.count
         return VStack(alignment: .leading, spacing: MacroMeshTokens.Space.sm) {
             Text("Meals")
                 .font(.title2.bold())
@@ -406,6 +409,14 @@ struct DashboardView: View {
                         }
                     }
                 }
+                if mealCount > entries.count {
+                    Button("See all \(mealCount) meals in History") {
+                        NotificationCenter.default.post(name: .macroMeshOpenHistoryTab, object: nil)
+                    }
+                    .font(MacroMeshTokens.TypeStyle.callout.weight(.medium))
+                    .foregroundStyle(MacroMeshTokens.accent)
+                    .frame(minHeight: 44)
+                }
             }
         }
     }
@@ -419,7 +430,7 @@ struct DashboardView: View {
     }
 
     private func logAgain(_ meal: MealResponse) {
-        NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: MealPrefillBuilder.buildPrefill(meal: meal))
+        LogHandoff.shared.send(.repeatMeal(meal))
     }
 
     private func openLog() {
@@ -427,7 +438,7 @@ struct DashboardView: View {
     }
 
     private func openLog(tool: LogToolLaunch) {
-        NotificationCenter.default.post(name: .macroMeshOpenLogTool, object: tool)
+        LogHandoff.shared.send(.tool(tool))
     }
 
     private func recoverableDashboardMessage(_ error: String) -> String {
@@ -499,7 +510,7 @@ struct MealPreviewCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Log again")
-                .accessibilityHint("Prefills this meal in the Log tab for review before saving.")
+                .accessibilityHint("Opens the same foods and portions in Log to review before saving.")
             }
         }
     }
