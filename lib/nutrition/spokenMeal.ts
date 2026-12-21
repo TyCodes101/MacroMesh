@@ -2,6 +2,7 @@ import type { ParsedFoodItem } from '@/lib/ai/types';
 import { respellings } from '@/lib/nutrition/foodSpelling';
 import { usdaTableItem } from '@/lib/nutrition/providers/usdaTable';
 import { normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
+import { matchUsdaLoosely, namesAFood } from '@/lib/nutrition/usdaLoose';
 import { foodWords, matchUsdaTable, readAmount } from '@/lib/nutrition/usdaTable';
 import { mealDescription } from '@/lib/nutrition/weighedFood';
 
@@ -13,14 +14,33 @@ export const respelledNote = 'Read "';
  * The chat fallback used to answer "1 cup miso soup" with a flat 300 kcal guess while USDA's
  * record for it sat unused. Every number here comes from a USDA row and one of its portions.
  */
-function readFood(text: string): ParsedFoodItem | null {
-  const exact = readName(text);
+function readFood(typed: string): ParsedFoodItem | null {
+  const text = plainWords(typed);
+  const food = readPlainFood(text);
+  return food && text !== typed ? readAs(food, typed) : food;
+}
+
+const readAs = (food: ParsedFoodItem, typed: string): ParsedFoodItem => ({
+  ...food, original_user_text: typed, userTextSpan: typed, notes: `${respelledNote}${typed}" as ${food.food_name.toLowerCase()}. ${food.notes}`,
+});
+
+/** "A bag of chips" could be 1 oz or 10: the size is a question, not something to read off a table. */
+const unknownSize = /^(?:an?|one|two|three|\d+)?\s*(?:bag|box|package|pack|container|jar|tub|plate|bowl|order)s?\b/;
+
+function readPlainFood(text: string): ParsedFoodItem | null {
+  if (unknownSize.test(text) || !namesAFood(readAmount(text).name)) return null;
+  const exact = readName(text) ?? readLoosely(text);
   if (exact || !readAmount(text).amount.stated) return exact;
   // Spelling is only guessed when exactly one USDA food comes out of it, and the row says so.
   const fixed = respellings(text).flatMap(spelling => readName(spelling) ?? []);
   const item = fixed[0];
   if (!item || new Set(fixed.map(option => option.sourceId)).size > 1) return null;
-  return { ...item, original_user_text: text, userTextSpan: text, is_trusted: false, confidence_label: 'Estimated', notes: `${respelledNote}${text}" as ${item.food_name.toLowerCase()}. ${item.notes}` };
+  return { ...readAs(item, text), is_trusted: false, confidence_label: 'Estimated' };
+}
+
+function readLoosely(text: string): ParsedFoodItem | null {
+  const match = matchUsdaLoosely(text);
+  return match && { ...usdaTableItem(match, text, readAmount(text).name), userTextSpan: text, is_trusted: false, confidence_label: 'Estimated' };
 }
 
 function readName(text: string): ParsedFoodItem | null {
@@ -49,9 +69,32 @@ function readFoods(text: string, parts = 6): ParsedFoodItem[] | null {
   return null;
 }
 
+/** Everyday words for a food USDA files under another name. */
+const slang: Array<[RegExp, string]> = [
+  [/\bcups? of joe\b/g, 'cup of coffee'],
+  [/\bguac\b/g, 'guacamole'],
+  [/\bmayo\b/g, 'mayonnaise'],
+  [/\bnugg?(?:ie)?s\b/g, 'nuggets'],
+  [/\bavo\b/g, 'avocado'],
+  [/\bveggies\b/g, 'vegetables'],
+  [/\bmarg\b/g, 'margarita'],
+  [/\b(?:spag|spaghet)\b/g, 'spaghetti'],
+  [/\bparm\b/g, 'parmesan'],
+  [/\bmozz\b/g, 'mozzarella'],
+  [/\b(?:tater|spud)(s?)\b/g, 'potato$1'],
+  [/\bcuke(s?)\b/g, 'cucumber$1'],
+];
+const plainWords = (text: string) => slang.reduce((said, [pattern, name]) => said.replace(pattern, name), text);
+
+const dozens: Record<string, number> = { half: 0.5, a: 1, one: 1, two: 2, three: 3 };
+const countDozens = (text: string) => text.replace(/\b(?:(half)\s+an?|(an?|one|two|three|\d))\s+dozen\s+(?:of\s+)?/g,
+  (_, half?: string, count?: string) => `${(half ? 0.5 : dozens[count!] ?? Number(count)) * 12} `);
+
+const timeTail = /\s+(?:(?:earlier|today|tonight|yesterday|lol|lmao|haha)|(?:for|at) (?:breakfast|lunch|dinner|supper|brunch)|to my (?:snack|breakfast|lunch|dinner))\s*[.!]*$/i;
+
 /** The foods in the message, or null when any part of it can't be read from USDA. */
 export function readSpokenMeal(message: string): ParsedFoodItem[] | null {
-  return readFoods(mealDescription(message));
+  return readFoods(countDozens(mealDescription(message.replace(timeTail, '')).replace(/^.*\bnothing but\s+/, '')));
 }
 
 const measured = /^(?:cups?|tbsp|tsp|fl oz|ml|l)$/;

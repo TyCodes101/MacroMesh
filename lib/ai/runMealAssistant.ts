@@ -10254,18 +10254,22 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   const { state } = input;
   const found = response.meal.items;
   if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
-  if (response.should_save_meal || response.should_ask_clarification || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message))) return response;
+  if (response.should_save_meal || response.should_ask_clarification || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message)) || detectBrands(input.message).length) return response;
   if (found.some(item => item.source_type === 'OFFICIAL_RESTAURANT' || item.brand || isLearnedFoodItem(item))) return response;
   const foods = readSpokenMeal(input.message);
   if (!foods) return response;
-  const kept = foods.map(food => found.find(item => !flatGuess.test(item.notes ?? '') && answersSpokenFood(item, food)));
+  const kept = foods.map(food => found.find(item => !isFlatGuess(item) && answersSpokenFood(item, food)));
   if (found.length === foods.length && kept.every(Boolean)) return response;
   const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
 }
 
 /** Rows with no food behind the number: a category's calories, a dish-sized placeholder or an uncounted food. */
-const flatGuess = /\b(?:Reviewable fallback estimate|placeholder|Not counted)\b/i;
+function isFlatGuess(item: ParsedFoodItem) {
+  // "1 egg" of fried egg is priced per egg, not per dish.
+  const pricedEach = !/^(?:small|medium|large|regular|serving)$/.test(item.unit) && normalizeText(item.food_name).split(' ').at(-1) === normalizeText(item.unit);
+  return !pricedEach && /\b(?:Reviewable fallback estimate|placeholder|Not counted)\b/i.test(item.notes ?? '');
+}
 
 const pairJoiner = /\s*(?:,|\s(?:and|&|\+|w\/|with|plus|then)\s)\s*/i;
 

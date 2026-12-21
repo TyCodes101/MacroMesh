@@ -140,6 +140,8 @@ function orReadings(description: string): string[] {
   return readings.filter(text => text !== description);
 }
 
+export const usdaRows = (): readonly UsdaRow[] => rows;
+
 let nameWords: Set<string> | null = null;
 /** Every word (singular) in USDA's food names, for telling a typo from a real food word. */
 export function usdaNameWords(): ReadonlySet<string> {
@@ -205,7 +207,7 @@ export function usdaChoices(name: string): { label: string; row: UsdaRow; asked:
 }
 
 const CONTAINER_WORDS = new Set(['can', 'bottle', 'jar', 'carton', 'box', 'bag', 'packet', 'pouch', 'cup', 'glass', 'mug', 'container', 'package', 'pack']);
-type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string; alts: Set<string> };
+export type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string; alts: Set<string> };
 
 function parseAmount(text: string) {
   const match = text.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s+/);
@@ -217,7 +219,7 @@ function parseAmount(text: string) {
   return amount > 0 ? { amount, rest: text.slice(match[0].length) } : null;
 }
 
-function portionsOf(row: UsdaRow): Portion[] {
+export function portionsOf(row: UsdaRow): Portion[] {
   const portions: Portion[] = [];
   for (const [text, grams] of row.m) {
     const parsed = parseAmount(text.toLowerCase());

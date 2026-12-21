@@ -48,12 +48,28 @@ describe('reading a meal from USDA when no model answered', () => {
     expect(await offline(message)).toHaveLength(1);
   });
 
-  it.each(['2 miles', 'a smile', '1 hour nap', 'hello'])('never turns other words into food: %s', (message) => {
+  it.each(['grilled', 'fried', '2 cooked', '2 miles', 'a smile', '1 hour nap', 'hello'])('never turns other words into food: %s', (message) => {
     expect(readSpokenMeal(message)).toBeNull();
   });
 
   it('gives no reading when USDA has no amount for the food', () => {
     expect(readSpokenMeal('hummus')).toBeNull();
     expect(readSpokenMeal('1 cup zorblax')).toBeNull();
+  });
+
+  it.each([
+    ['2 stalks celery', /celery/i],
+    ['1 cup vegetable lasagna', /lasagna/i],
+    ['half a dozen oysters', /oyster/i],
+    ['3 oz lamb chop, grilled', /lamb/i],
+  ])('finds a food said in other words: %s', (message, name) => {
+    const items = readSpokenMeal(message);
+    expect(items).toHaveLength(1);
+    expect(items![0]!.food_name).toMatch(name);
+    expect(items![0]!.calories).toBeGreaterThan(0);
+  });
+
+  it.each(['1 pizza', 'a burger', '1 cup potato salad', 'broccoli', 'a bag of chips', '1 hot dog bun with no chili'])('gives no reading when the words fit foods that differ: %s', (message) => {
+    expect(readSpokenMeal(message)).toBeNull();
   });
 });
