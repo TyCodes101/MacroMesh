@@ -30,3 +30,4 @@ Latency is the typical and slowest-5% time for one message through the route, on
 | Read each food in a list from USDA | 79/125, 3 | 41/78, 0 | 6 / 24 ms | $0 |
 | Read a typo when exactly one USDA food comes out of it | 87/125, 3 | 43/78, 0 | 7 / 26 ms | $0 |
 | Find foods said in other words and fill in USDA portions | 114/125, 2 | 48/78, 0 | 8 / 26 ms | $0 |
+| Ask about unknown foods, unsaid brands and sizes not on file; read chain orders from the menu | 125/125, 0 | 50/78, 0 | 9 / 28 ms | $0 |

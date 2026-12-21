@@ -3,7 +3,7 @@ import { isFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
 import { singular, usdaNameWords } from '@/lib/nutrition/usdaTable';
 
 /** Edits between two words, counting swapped neighbours ("tenderlion") as one. */
-function edits(a: string, b: string) {
+export function edits(a: string, b: string) {
   const rows = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i && j ? 0 : i + j)));
   for (let i = 1; i <= a.length; i++) {
     for (let j = 1; j <= b.length; j++) {
@@ -17,7 +17,7 @@ function edits(a: string, b: string) {
 const undouble = (word: string) => word.replace(/(.)\1+/g, '$1');
 
 /** USDA food words this unknown word is most likely a typo of. A short word only counts when a double letter was missed. */
-function closest(word: string): string[] {
+export function closest(word: string): string[] {
   const vocabulary = usdaNameWords();
   const stem = singular(word);
   const missedDouble = [...vocabulary].filter(known => known.length > stem.length && undouble(known) === undouble(stem));

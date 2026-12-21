@@ -309,3 +309,11 @@ export function dishWords(text: string) {
     .match(/\b(?:salads?|bowls?|wraps?|burritos?|sandwich(?:es)?|nuggets?|strips?|combos?|kids|single|double|triple|breakfast|tacos?|burgers?|wings?|tenders?)\b/g)
     ?.map(word => word.replace(/ches$/, 'ch').replace(/s$/, '')) ?? [];
 }
+
+/** Phrases where "and" or "with" joins one food, not two. */
+export const oneFood = /\b(?:cookies? (?:and|n) cream|mac(?:aroni)? and cheese|sweet and sour|salt and vinegar|peanut butter and jelly|pb and j|half and half|surf and turf|bread and butter pickles?|black and white|rock and roll)\b|\bpizzas? with\b/i;
+
+/** Splits a message into foods without cutting "mac and cheese" in two. */
+export function splitFoods(text: string, separator: RegExp) {
+  return text.replace(new RegExp(oneFood.source, 'gi'), name => name.replace(/ and /gi, ' \u0001 ')).split(separator).map(part => part.replaceAll('\u0001', 'and'));
+}

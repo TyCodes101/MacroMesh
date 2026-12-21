@@ -86,14 +86,17 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { answersToName, brandNotSaid, everydayFoodWords, unknownNameIn } from '@/lib/nutrition/unknownFood';
+import { readSpokenOrder, sharesItemName, sizeNotOnFile } from '@/lib/nutrition/spokenMenu';
+import { namesAFood } from '@/lib/nutrition/usdaLoose';
 import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
-import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
+import { foodWords as usdaFoodWords, isReviewedUsdaName, readAmount, singular as singularFood } from '@/lib/nutrition/usdaTable';
 import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
-import { isCommonFoodWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { isCommonFoodWord, namedWordsInQuery, splitFoods } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { isCountableServingUnit, normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, learnedFoodMatchKey, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -103,7 +106,7 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
-import { isMissedFoodRow, notCountedRow, oneFood } from '@/lib/ai/missingFoods';
+import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -8873,6 +8876,8 @@ function namesKnownFoodKind(name: string) {
 
 /** Tyler's rule: never log a food we can't identify. Ask what it is instead of inventing numbers. */
 function unknownFoodQuestion(name: string) {
+  // "Soup" is a food we know, just not which one.
+  if (!name.includes(' ') && isCommonFoodWord(name.toLowerCase())) return `What kind of ${name.toLowerCase()} was it, and about how much did you have?`;
   return `I don't have nutrition for ${name.toLowerCase()} yet. What is it most like, or how many calories does the label say?`;
 }
 
@@ -10202,10 +10207,22 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  const input = { ...rawInput, message: frameMealMessage(rawInput.message) };
+  const input = answerWithItsFood({ ...rawInput, message: frameMealMessage(rawInput.message) });
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const response = await runMealClauses(input, { ...dependencies, trace });
-  return trace.decisionPath === 'model' ? response : preferUsdaOverGuess(input, response);
+  return trace.decisionPath === 'model' ? response : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+}
+
+/** "2 slices" after "How much bread did you have?" is 2 slices of bread, not a slice of whatever comes in slices. */
+function answerWithItsFood(input: MealAssistantRunInput): MealAssistantRunInput {
+  const { state, message } = input;
+  const food = state.pendingClarification?.match(/^(?:How much (.+) did you have|What kind of (.+) was it, and about how much did you have)\?$/)?.slice(1).find(Boolean);
+  if (!food || state.currentMealItems.length || /^(?:no|nah|never ?mind|forget|cancel|skip|actually|wait|idk|not sure|i (?:don'?t|do not) know)\b/i.test(message.trim()) || isQuestionLikeText(message)) return input;
+  const answer = message.trim().replace(/^(?:(?:about|around|like|maybe|just|i had|it was)\s+)+/i, '').replace(/[.!]+$/, '');
+  const said = usdaFoodWords(answer);
+  const kind = state.pendingClarification!.startsWith('What kind');
+  const complete = usdaFoodWords(food).some(word => said.includes(word)) || detectBrands(answer).length > 0 || (!kind && namesAFood(readAmount(answer).name));
+  return { ...input, message: complete ? answer : `${answer} ${food}`, state: { ...state, pendingClarification: null, pendingClarificationDetails: null } };
 }
 
 async function runMealClauses(rawInput: MealAssistantRunInput, dependencies: MealAssistantDependencies): Promise<MealAssistantResponse> {
@@ -10255,13 +10272,130 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   const found = response.meal.items;
   if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
   if (response.should_save_meal || response.should_ask_clarification || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message)) || detectBrands(input.message).length) return response;
-  if (found.some(item => item.source_type === 'OFFICIAL_RESTAURANT' || item.brand || isLearnedFoodItem(item))) return response;
+  if (found.some(item => isLearnedFoodItem(item) || ((item.source_type === 'OFFICIAL_RESTAURANT' || item.brand) && !brandNotSaid(item.catalog_food_id, input.message)))) return response;
   const foods = readSpokenMeal(input.message);
   if (!foods) return response;
-  const kept = foods.map(food => found.find(item => !isFlatGuess(item) && answersSpokenFood(item, food)));
+  const kept = foods.map(food => found.find(item => !isFlatGuess(item) && !brandNotSaid(item.catalog_food_id, input.message) && answersSpokenFood(item, food)));
   if (found.length === foods.length && kept.every(Boolean)) return response;
   const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/** A chain order whose every item is on that chain's menu uses the menu, not a burger's average for "burger king fries". */
+function preferMenuOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  const { state } = input;
+  if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
+  if (response.should_save_meal || isQuestionLikeText(input.message) || response.meal.items.some(isLearnedFoodItem)) return response;
+  const items = readSpokenOrder(input.message);
+  if (!items) return response;
+  return menuBeats(items, response.meal.items) ? buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' }) : response;
+}
+
+/** True when the first answer guessed a menu item, lost or repeated one, or has another size of it. */
+function menuBeats(menu: ParsedFoodItem[], found: ParsedFoodItem[]) {
+  if (found.length !== menu.length || found.some(isFlatGuess)) return true;
+  return menu.some((item, index) => {
+    const had = found[index]!;
+    // "Burger" for "burger king onion rings" came from the chain's name.
+    if (!sharesItemName(had.food_name, item.food_name)) return true;
+    // The published number for exactly what was said beats an estimate or another size of it.
+    return item.confidence_label === 'Verified' && had.food_name !== item.food_name && Math.abs(had.calories - item.calories) > 0.1 * item.calories;
+  });
+}
+
+/**
+ * Without a model, an average wrap answered for "flombo wraps" and a flat 300 kcal for "soup". Neither is
+ * the food the person had, so ask about it. In a longer meal the other foods stay and it goes uncounted.
+ */
+function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  const { state } = input;
+  const items = withoutRepeatedSizes(response.meal.items, input.message);
+  if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
+  // "Bread" is a food. What's missing is how much.
+  const { name: only, amount } = readAmount(input.message.toLowerCase());
+  if (!items.length && /^(?:drinks?|food|snacks?|meals?|breakfast|lunch|dinner|dessert)$/.test(only)) return response;
+  if (!items.length && response.assistant_reply.startsWith('I need a recognizable food') && only.split(' ').length <= 3 && namesAFood(only) && only.split(' ').every(word => everydayFoodWords().has(singularFood(word)))) {
+    return buildInitialClarificationResponse(input, amount.stated ? unknownFoodQuestion(only) : `How much ${only} did you have?`);
+  }
+  // "I can log lemon tart, but I need more detail" gave no way to answer.
+  if (!items.length && response.assistant_reply.startsWith('I can log ') && usdaFoodWords(only).some(word => everydayFoodWords().has(word))) return buildInitialClarificationResponse(input, unknownFoodQuestion(nameSaid(input.message)));
+  if (!items.length) return response;
+  // "Yes" after a save and "same shake" talk about a meal already on the card.
+  if ((response.intent !== 'new_food_item' && state.currentMealItems.length) || items.every(item => state.currentMealItems.some(had => had.food_name === item.food_name))) return response;
+  if (response.should_save_meal || response.should_ask_clarification) return response;
+  const otherSize = sizeNotOnFile(input.message);
+  if (otherSize && items.every(item => item.catalog_food_id === otherSize.food.id || isFlatGuess(item))) {
+    const { food, size } = otherSize;
+    return buildInitialClarificationResponse(input, unknownFoodQuestion(`${food.canonicalName} (${size})`).replace(' yet.', `, only the ${food.servingUnit} at ${food.calories} calories.`));
+  }
+  const parts = splitFoods(input.message, pairJoiner);
+  let changed = items.length < response.meal.items.length;
+  const checked = items.map(item => {
+    const otherBrand = !isLearnedFoodItem(item) && brandNotSaid(item.catalog_food_id, input.message);
+    if (!otherBrand && (item.source_type !== 'AI_ESTIMATE' || item.brand || item.provider_used === 'user_correction')) return item;
+    const words = usdaFoodWords(item.food_name);
+    const about = (row: ParsedFoodItem, part: string) => usdaFoodWords(part).some(word => usdaFoodWords(row.food_name).includes(word));
+    const said = parts.find(part => usdaFoodWords(part).some(word => words.includes(word)))
+      ?? parts.find(part => !items.some(row => about(row, part))) ?? input.message;
+    const name = unknownNameIn(said);
+    // A list of named foods that answers for "Daisy cottage cheese" knows that name. A category average doesn't.
+    const unheardOf = name && (isFlatGuess(item) || !answersToName(item.food_name, name));
+    // "Soup" at 300 kcal is a number for nothing in particular. "Kimchi fried rice" at least names one dish.
+    const onlyKind = isPlaceholder(item) && !item.food_name.trim().includes(' ');
+    if (!otherBrand && !unheardOf && !guessedFromChainName(item, items.length === 1 ? input.message : said) && !onlyKind) return item;
+    changed = true;
+    // "A coke" is a can of cola in the everyday list, not one chain's fountain drink.
+    const known = otherBrand ? detectKnownFoodEstimates(said) : [];
+    if (known.length === 1 && about(known[0]!, said) && !brandNotSaid(known[0]!.catalog_food_id, said)) return known[0]!;
+    return notCountedRow(nameSaid(said) || item.food_name, said, input.message, otherBrand ? undefined : { quantity: item.quantity, unit: item.unit });
+  });
+  // The bread in "broccoli cheddar soup and bread" had been read as a bread bowl.
+  if (items.length < response.meal.items.length) {
+    for (const part of parts) {
+      if (usdaFoodWords(part).some(word => everydayFoodWords().has(word)) && !items.some(row => usdaFoodWords(part).some(word => usdaFoodWords(row.food_name).includes(word)))) checked.push(notCountedRow(readAmount(part).name, part, input.message));
+    }
+  }
+  if (!changed) return response;
+  if (items.length === 1 && isMissedFoodRow(checked[0]!)) return buildInitialClarificationResponse(input, unknownFoodQuestion(checked[0]!.food_name));
+  return buildDirectFoodEstimateResponse({ input, state, items: checked, context: input.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/** The food without its amount. "Taco" in "Taco Bell tacos" is the chain, not a unit. */
+function nameSaid(text: string) {
+  const { name } = readAmount(text.toLowerCase());
+  return detectBrands(name).length === detectBrands(text).length ? name : text;
+}
+
+/** "Broccoli cheddar soup and bread" came back as the soup in a bowl and again in a bread bowl. One soup was named. */
+function withoutRepeatedSizes(items: ParsedFoodItem[], message: string) {
+  const base = (item: ParsedFoodItem) => (item.source_type === 'OFFICIAL_RESTAURANT' && item.food_name.includes(', ') ? item.food_name.split(', ')[0]!.toLowerCase() : null);
+  const said = message.toLowerCase();
+  return items.filter((item, index) => {
+    const name = base(item);
+    const first = items.findIndex(other => base(other) === name);
+    return !name || first === index || said.includes(item.food_name.split(', ')[1]!.toLowerCase());
+  });
+}
+
+/** "Burger King fries" got a burger's calories because the chain's own name says burger. */
+function guessedFromChainName(item: ParsedFoodItem, said: string) {
+  const chains = detectBrands(said).filter(brand => brand.kind === 'restaurant');
+  if (!chains.length) return false;
+  const names = chains.flatMap(chain => [chain.canonical, ...chain.aliases]).map(name => normalizeBrandText(name)).sort((a, b) => b.length - a.length);
+  const food = names.reduce((text, name) => text.replaceAll(name, ' '), normalizeBrandText(said)).trim();
+  // "Taco Bell burrito" is not a taco.
+  const own = usdaFoodWords(item.food_name);
+  const left = usdaFoodWords(food);
+  if (own.length && left.length && !item.catalog_food_id && own.every(word => !left.includes(word) && names.some(name => usdaFoodWords(name).includes(word)))) return true;
+  if (!isFlatGuess(item)) return false;
+  const guess = inferFallbackNutrition(food);
+  return 'unmatched' in guess || guess.calories !== inferFallbackNutrition(normalizeBrandText(said).trim()).calories;
+}
+
+/** The flat dish-sized numbers a fallback row carries when no kind of food matched its name. */
+function isPlaceholder(item: ParsedFoodItem) {
+  const { calories, protein, carbs, fat } = unmatchedFallbackNutrition;
+  return isFlatGuess(item) && item.calories === calories && item.protein === protein && item.carbs === carbs && item.fat === fat;
 }
 
 /** Rows with no food behind the number: a category's calories, a dish-sized placeholder or an uncounted food. */
@@ -10289,8 +10423,7 @@ function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssista
   // A restaurant build ("chipotle bowl, chicken, rice and guac") is one order with its own builder.
   if (messageHasRestaurantCue(text)) return null;
   // "peanut butter and jelly sandwich" or "mac and cheese" is one food: don't split inside it.
-  const parts = text.replace(new RegExp(oneFood.source, 'gi'), (phrase) => phrase.replace(/ and /g, ' \u0001 '))
-    .split(pairJoiner).map(part => part.replace(/ \u0001 /g, ' and ').trim()).filter(Boolean);
+  const parts = splitFoods(text, pairJoiner).map(part => part.trim()).filter(Boolean);
   if (parts.length < 2 || parts.length > 4 || parts.some(part => part.length < 3 || !(hasReviewableFoodSignal(part) || part.split(' ').some(word => word.length >= 3 && isCommonFoodWord(word))))) return null;
   const items = response.next_state.currentMealItems;
   if (!items.length) return null;

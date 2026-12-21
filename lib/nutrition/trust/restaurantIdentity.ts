@@ -1,4 +1,4 @@
-import { dishWords, isFoodNoun } from './foodVocabulary';
+import { dishWords, isFoodNoun, splitFoods } from './foodVocabulary';
 import { mealDescription } from '../weighedFood';
 import { stripCountedLogFraming } from '../quantityText';
 import { cleanMealFrame } from '@/lib/ai/mealFraming';
@@ -164,14 +164,32 @@ export function restaurantItemMiss(recordName: string, said: string, catalogId?:
   // The chain's own name can't name the item: "taco bell bean burrito" does not say "taco".
   const saidWords = stripBrands(saidNormalized).trim().split(' ').filter(Boolean);
   const saidCompact = saidWords.join('');
-  const { all, lead } = itemWords(recordName);
+  const { all: every, lead: named } = itemWords(recordName);
+  const all = every.length > 1 ? every.filter((word) => !servedAs.has(word)) : every;
   if (!all.length) return false;
+  // "Soup, Cup" and "Pizza Slice" end in how it's served, not in the item.
+  const lead = named.length > 1 && servedAs.has(named.at(-1)!) ? named.slice(0, -1) : named;
   const head = lead.at(-1);
+  if (onlyKindNamed(lead, saidCompact, saidWords)) return true;
   if (head && namedInSaid(head, saidCompact, saidWords)) return false;
   // A flavor or style word alone ("caramel") can't name the item when the person named another
   // product noun: a "caramel frappuccino" is not the Caramel Macchiato.
   if (head && !weakWords.has(head) && otherProductNoun(saidWords, all)) return true;
   return !all.some((word) => !weakWords.has(word) && namedInSaid(word, saidCompact, saidWords));
+}
+
+const servedAs = new Set(['cup', 'slice', 'small', 'medium', 'large']);
+
+/** Kinds a menu has several of. "Panera soup" names the kind, not the Broccoli Cheddar. */
+const menuKinds = new Set(['soup', 'salad', 'sandwich', 'sub', 'burrito', 'taco', 'bowl', 'pizza', 'burger', 'cookie', 'donut', 'doughnut', 'muffin', 'bagel', 'cheesecake',
+  'cake', 'pie', 'smoothie', 'shake', 'wrap', 'pasta', 'wings', 'biscuit', 'quesadilla', 'chicken', 'nachos']);
+
+/** True when the person said only the kind of food, and the record's name says which one. */
+function onlyKindNamed(lead: string[], saidCompact: string, saidWords: string[]) {
+  const head = lead.at(-1);
+  if (!head || !menuKinds.has(singular(head)) || !namedInSaid(head, saidCompact, saidWords)) return false;
+  const which = lead.slice(0, -1).filter((word) => !weakWords.has(word) && !genericWords.has(word));
+  return which.length > 0 && !which.some((word) => namedInSaid(word, saidCompact, saidWords));
 }
 
 /** Words that only say when, where or how it went, never which item. */
@@ -230,8 +248,9 @@ const sizeScales: string[][] = [
   ['kids', 'small', 'medium', 'large'],
   ['6 inch', 'footlong'],
   ['mini', 'regular', 'giant'],
+  ['cup', 'bowl', 'breadbowl'],
 ];
-const sizeAliases: Array<[RegExp, string]> = [[/\b(?:six|6)\s*(?:inch|in)\b/g, '6 inch'], [/\bfoot\s*long\b|\b12\s*(?:inch|in)\b/g, 'footlong'], [/\bkid s\b|\bkid\b|\bhappy meal\b/g, 'kids']];
+const sizeAliases: Array<[RegExp, string]> = [[/\bbread bowl\b/g, 'breadbowl'], [/\b(?:six|6)\s*(?:inch|in)\b/g, '6 inch'], [/\bfoot\s*long\b|\b12\s*(?:inch|in)\b/g, 'footlong'], [/\bkid s\b|\bkid\b|\bhappy meal\b/g, 'kids']];
 
 function sizesIn(normalized: string) {
   const text = sizeAliases.reduce((value, [pattern, size]) => value.replace(pattern, ` ${size} `), normalized);
@@ -248,7 +267,7 @@ function partsNaming(recordName: string, said: string, catalogId?: string | null
   const { lead } = itemWords(recordName);
   const head = lead.at(-1);
   if (!head) return [];
-  return said.split(separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
+  return splitFoods(said, separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
     const words = stripBrands(part).trim().split(' ').filter(Boolean);
     if (namedInSaid(head, words.join(''), words) || aliasNamed(recordName, catalogId, part)) return true;
     // A follow-up that only names a size ("make it a tall", "oops, small not medium") is about the item.
@@ -277,6 +296,15 @@ export function sizeMiss(recordName: string, recordUnit: string | null | undefin
     const stated = saidSizes.filter((entry) => entry.scale === scale).map((entry) => entry.size);
     return stated.length > 0 && !stated.includes(size);
   });
+}
+
+export const unsizedReason = "The menu record doesn't say which size it is, so check it against the size you had.";
+
+/** "Large orange chicken" on a record that comes in one unnamed size: the food is right, the amount is a guess. */
+export function sizeUnproven(recordName: string, recordUnit: string | null | undefined, said: string, catalogId?: string | null) {
+  if (sizesIn(normalizeBrandText(`${recordName} ${recordUnit ?? ''}`)).length) return false;
+  const part = partsNaming(recordName, said, catalogId)[0];
+  return Boolean(part && /\b(?:kids|small|medium|large)\b/.test(part));
 }
 
 /** Words that describe how a menu item is usually named, not which item it is. */

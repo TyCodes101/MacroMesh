@@ -114,3 +114,14 @@ export function unusedAmountMiss(item: EvidenceItem, message: string | null | un
   const meal = [item, ...siblings];
   return stated.some((amount) => !used(amount, meal));
 }
+
+export const assumedAmountReason = "You didn't say how much, so this is a usual amount. Change it if you had more or less.";
+const anyAmount = /\d|[¼½¾⅓⅔⅛]|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|couple|few|dozen|whole|double|triple|small|medium|large|regular|usual|same)\b/i;
+
+/** "Soup and bread" names no amount at all, so one slice of bread is a guess however sure the food is. */
+export function amountAssumed(item: Partial<ParsedFoodItem>, message: string | null | undefined) {
+  // A reply about another food ("vanilla") says nothing about this one's amount.
+  const said = ` ${(message ?? '').toLowerCase().replace(/[^a-z]+/g, ' ')} `;
+  const named = (item.food_name ?? '').toLowerCase().split(/[^a-z]+/).some(word => word.length > 2 && said.includes(` ${word}`));
+  return named && item.source_type === 'GENERIC_REFERENCE' && !anyAmount.test(message!);
+}

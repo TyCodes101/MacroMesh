@@ -1,4 +1,4 @@
-import { expandFoodNicknames, normalizeMealPhrasing } from './messageAmounts';
+import { countFirst, expandFoodNicknames, normalizeMealPhrasing } from './messageAmounts';
 import { tidyMessyMeal } from './messyInput';
 import { stripCountedLogFraming } from '@/lib/nutrition/quantityText';
 import { correctMealFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
@@ -35,7 +35,7 @@ export function measuredSideFrame(message: string) {
 export function cleanMealFrame(message: string, lookup = false) {
   const text = message.trim();
   if (text.includes('?')) return text;
-  const source = measureFirst(text).replace(foodContext, '').replace(purpose, '').replace(sideAdd, 'and').replace(separateRole, '$1');
+  const source = measureFirst(countFirst(text)).replace(foodContext, '').replace(purpose, '').replace(sideAdd, 'and').replace(separateRole, '$1');
   const sides = measuredSideFrame(source);
   if (sides) return `${sides[2]} and ${sides[1]}`;
   if (lookup) return stripCountedLogFraming(source.replace(timeTail, '').replace(/^(?:add|log)\s+(?=\d)/i, '').replace(lead, ''));

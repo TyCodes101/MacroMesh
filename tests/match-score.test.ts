@@ -62,8 +62,8 @@ async function score(name: string) {
 
 // Ratchet: raise the floor and shorten the known list as fixes land. Never the other way.
 it.each<[string, number, string[]]>([
-  ['match-benchmark', 114, ['B032', 'B118']],
-  ['match-holdout', 48, []],
+  ['match-benchmark', 125, []],
+  ['match-holdout', 50, []],
 ])('%s keeps its offline score', async (name, floor, knownFalseTrust) => {
   const result = await score(name);
   process.stdout.write(`MATCHSCORE ${name} ${JSON.stringify(result)}\n`);
