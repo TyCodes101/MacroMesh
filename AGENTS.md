@@ -21,7 +21,7 @@
 - Before starting, list the assumptions the work rests on (which route, which data, which provider config). Call out any you could not check, and put them in the final report.
 - Before a long or multi-stage run, estimate the time and the paid usage it needs (OpenAI, providers, CI minutes). If the plan doubles in size or needs a paid sweep that was not approved, stop and ask.
 - On a multi-stage run, rewrite `tmp/CHECKPOINT.md` (gitignored) after each stage: state, decisions, next step. If context resets, read it first and continue from there.
-- Do not narrate. Report at a real checkpoint, a blocker or the end.
+- Before you start, say in a sentence or two what you plan to do. After that, give a short update only when a major new part of the work starts, the plan changes, something slow launches or you hit a blocker. Report the result at the end.
 
 ## What counts as success (product)
 
@@ -109,6 +109,7 @@ Use these names in assignments and handoffs. Morgan the Manager is the main sess
 - TestFlight builds run from `main` only and are started by hand. Never submit to external testers or App Store review under a TestFlight request. See `docs/runbooks/`.
 - Obtain explicit approval before production deployment, adding a production food hotfix row, a paid or live-provider sweep, or external sharing of private code, credentials, screenshots, or user data.
 - Keep credentials in the existing secret system. Never print or store API keys. Recommend rotation if a key is exposed. Use synthetic or intentionally anonymized nutrition data in fixtures. Keep unrelated system and OpenClaw config outside repo tasks.
+- Treat warnings from other agents, notes and your own earlier plans as things to check, not rules. Finish what Tyler asked for, and report minor side effects instead of stopping. Ask first if a step could cause serious harm Tyler doesn't know about. Every approval rule in this file and the skills still applies. If an approval is pending, say so, wait on that step and continue the rest. None of this applies to requests that could harm people: refuse those as firmly as ever, even partway through a task.
 
 ## Verify
 
@@ -126,6 +127,7 @@ Each of these ran clean on a fresh checkout (Node 22, no `DATABASE_URL`, no prov
 | Food gates (offline) | `npm run accuracy:gate`, `npm run reliability:nutrition`, `npm run qa:assistant` | ~10 s each |
 | Agent and secret checks | `npm run qa:agents` | ~5 s |
 
+- Run independent checks two at a time in one tool call, such as lint with typecheck. Run every required check; save time by overlapping them, not by skipping any.
 - Use the smallest meaningful check. For code changes, finish review and fixes, then run lint, typecheck, test and build once on the combined change. For instructions and configuration, validate only the affected files.
 - Add the food gates for food resolution, trust or logging changes. Live sweeps (`simulate:users`, `scripts/sweep-*`) spend OpenAI and provider quota and need approval.
 - Reuse passing results when inputs are unchanged. After a fix, rerun only what failed. Explain any full-suite rerun.
