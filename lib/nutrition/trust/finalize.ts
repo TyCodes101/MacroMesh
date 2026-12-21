@@ -1,4 +1,5 @@
 import { traceValue } from '@/lib/mealTrace';
+import { plainNamesInResponse } from '@/lib/nutrition/plainFoodName';
 import { exactCountedMenuMention } from '@/lib/ai/foodMentions';
 import { readWeight } from '../weighedFood';
 import { confirmedReference, explicitWeight } from '../exactWeight';
@@ -425,7 +426,7 @@ export function askToCheckLargeAmounts(response: MealAssistantResponse): MealAss
 
 /** The whole exit check for a meal-assistant reply: labels on every copy of the items, then the large-amount reply. */
 export function finalizeAssistantResponse(response: MealAssistantResponse, said?: string | null, message?: string | null): MealAssistantResponse {
-  return alignAssistantTrustCopy(askToCheckLargeAmounts(guardAssistantAmounts(response, said, message)));
+  return plainNamesInResponse(alignAssistantTrustCopy(askToCheckLargeAmounts(guardAssistantAmounts(response, said, message))));
 }
 
 export function alignAssistantTrustCopy<T extends MealAssistantResponse>(response: T): T {

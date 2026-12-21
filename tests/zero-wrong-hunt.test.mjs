@@ -9,6 +9,7 @@ import baseline from './fixtures/zero-wrong-baseline.json';
 function asRow(a) {
   return {
     name: a.food_name,
+    record: a.catalog_food_id ?? a.sourceId ?? undefined,
     label: a.confidence_label,
     notes: a.notes,
     quantity: a.quantity,

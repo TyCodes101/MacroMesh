@@ -1,3 +1,4 @@
+import { plainFoodName } from '../plainFoodName';
 import { isDeepStrictEqual } from 'node:util';
 import { referenceRangeMiss } from './referenceRanges';
 import { labelRungs, outranks, type SourceRung } from './sourceLadder';
@@ -23,6 +24,8 @@ export type Observation = {
   servingGrams?: number;
   kj?: number;
   aliases?: string[];
+  /** Source record id (USDA fdcId or catalog id). The same record is the same food, whatever name is shown. */
+  record?: string;
   density?: number;
   day?: string;
   tolerance?: number;
@@ -77,7 +80,9 @@ const state = /\b(raw|cooked|drained|undrained|(?:with|without) (?:skin|bone|she
 const modifiers =
   /\b(diet|zero|light|sugar free|nonfat|2%|whole|fried|grilled|baked|air fried|plain|unsweetened|sweetened|unsalted)(?!\w)/g;
 const same = (a: Observation, b: Observation) =>
-  [a.name, ...(a.aliases ?? [])].some((n) => norm(n) === norm(b.name));
+  Boolean(a.record && b.record && a.record === b.record) ||
+  // Replies show a record's plain name ("Reduced fat provolone cheese" for "Cheese, provolone, reduced fat").
+  [a.name, ...(a.aliases ?? [])].some((n) => norm(n) === norm(b.name) || norm(plainFoodName(n)) === norm(b.name));
 const off = (x: number, y: number, t = 0.05) =>
   !Number.isFinite(y) || Math.abs(x - y) > Math.max(0.001, t * Math.abs(x));
 const extreme = (x: number, y: number) => x > 2 * y || y > 2 * x;
