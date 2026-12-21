@@ -32,7 +32,7 @@ LOG IT HOWEVER IS EASIEST
 • Scan a barcode with the camera, or type the number in.
 • Scan a nutrition label and confirm the values.
 • Quick Add calories and macros when you already know them.
-• Save meals you eat often as favorites and log them again in a tap.
+• Save meals you eat often as favorites, then tap one to review and log it again.
 
 REVIEW BEFORE LOGGING
 Every meal opens as a review card first. Adjust a portion and the calories update. Each item shows where its numbers came from (a restaurant's published nutrition, a food database, a product record, or an estimate) so you can tell a verified value from a best guess.
