@@ -897,9 +897,11 @@ function extractQuantityTargetText(clause: string) {
 function findNamedServingTargets(text: string, items: ParsedFoodItem[]) {
   const target = learnedFoodMatchKey(text);
   if (!target) return [];
+  // Database names lead with the food ("Egg, Whole, Fried"), so the part before the first comma names it too.
   const matches = items
-    .map((item, index) => ({ name: learnedFoodMatchKey(item.food_name), index }))
-    .filter(({ name }) => name === target || name.endsWith(` ${target}`));
+    .map((item, index) => ({ name: learnedFoodMatchKey(item.food_name), head: item.food_name.includes(',') ? learnedFoodMatchKey(item.food_name.split(',')[0]!) : '', index }))
+    .filter(({ name, head }) => name === target || name.endsWith(` ${target}`) || (head && (head === target || head.endsWith(` ${target}`))))
+    .map(({ name, head, index }) => ({ name: head === target ? head : name, index }));
   const exactMatches = matches.filter(({ name }) => name === target);
   return exactMatches.length ? exactMatches : matches;
 }

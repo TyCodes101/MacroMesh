@@ -28,7 +28,7 @@ const stopwords = new Set([
   'slice', 'slices', 'bowl', 'bowls', 'plate', 'glass', 'glasses', 'can', 'cans', 'bottle', 'bottles',
   'scoop', 'scoops', 'handful', 'small', 'medium', 'large', 'big', 'regular', 'normal', 'classic',
   'original', 'whole', 'half', 'one', 'two', 'three', 'four', 'five', 'six', 'couple', 'few', 'size',
-  'grande', 'venti', 'tall', 'order', 'x',
+  'grande', 'venti', 'tall', 'order', 'x', 'item', 'items', 'each', 'pc', 'pcs',
 ]);
 
 // Words in a query that are not identity: "whole" egg vs white is handled by coverage of the

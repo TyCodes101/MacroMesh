@@ -1438,6 +1438,7 @@ const looseCoverageFillers = new Set([
   ...queryStopTokens, 'my', 'some', 'small', 'medium', 'large', 'big', 'little', 'regular', 'extra',
   'bar', 'bars', 'candy', 'drink', 'shake', 'snack', 'protein', 'sauce', 'original', 'classic', 'flavor',
   'flavored', 'size', 'box', 'pack', 'packet', 'bottle', 'piece', 'pieces', 'fillet', 'filet', 'portion',
+  'item', 'items', 'each',
 ]);
 
 /**

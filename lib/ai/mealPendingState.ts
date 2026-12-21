@@ -473,6 +473,11 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
     return `${formatQuantity(quantity)} oz ${name}`;
   }
 
+  // A size is an adjective, not a unit: "2 large eggs", never "2 larges of eggs".
+  if (/^(?:extra[- ]?)?(?:small|medium|large|jumbo|whole)$/.test(lowerUnit)) {
+    return `${formatQuantity(quantity)} ${lowerUnit} ${name}`;
+  }
+
   // Abbreviations don't take an s: "300 ml", "6.8 fl oz", "2 tbsp".
   const pluralUnit = quantity === 1 || lowerUnit.endsWith('s') || /^(?:ml|l|fl oz|tbsp|tsp|kg|lb|mg)$/.test(lowerUnit) ? unit : `${unit}s`;
   const lowerName = name.toLowerCase();
