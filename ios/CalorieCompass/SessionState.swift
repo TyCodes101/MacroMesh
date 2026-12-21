@@ -164,24 +164,23 @@ final class SessionStore: ObservableObject {
         }
         isRefreshing = true
         state = .loading
+        let requestedToken = storage.readBackendSessionToken()
         BackendService.fetchSession { [weak self] result in
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.isRefreshing = false
+                guard self.resumeRefresh(for: requestedToken) else { return }
                 switch result {
                 case .success(let response):
                     if response.user == nil {
-                        // No user means the stored token is expired or revoked. Keeping it would
-                        // leave the app stuck, so start a fresh guest session. Continue with Apple
-                        // in Profile restores a signed-in account.
-                        self.storage.clearSessionToken()
-                        self.bootstrapGuestSession()
+                        // Guest creation sends no bearer token. Keep the old credential until
+                        // its replacement is ready, without granting access to expired history.
+                        self.bootstrapGuestSession(replacing: requestedToken)
                     } else {
                         self.state = NativeSessionState.fromSessionResponse(response)
                     }
                 case .failure(let error):
-                    if self.storage.readBackendSessionToken() == nil {
-                        self.bootstrapGuestSession()
+                    if requestedToken == nil {
+                        self.bootstrapGuestSession(replacing: nil)
                     } else {
                         self.state = NativeSessionState.fromError(error)
                     }
@@ -190,11 +189,22 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    private func bootstrapGuestSession() {
+    // A sign-in or sign-out may have changed the credential while the request ran.
+    private func resumeRefresh(for requestedToken: String?) -> Bool {
+        isRefreshing = false
+        guard storage.readBackendSessionToken() == requestedToken else {
+            refresh()
+            return false
+        }
+        return true
+    }
+
+    private func bootstrapGuestSession(replacing requestedToken: String?) {
+        isRefreshing = true
         state = .loading
         BackendService.createGuestSession { [weak self] result in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.resumeRefresh(for: requestedToken) else { return }
                 switch result {
                 case .success(let response):
                     do {
