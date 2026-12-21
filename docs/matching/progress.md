@@ -1,24 +1,29 @@
 # Food matching progress
 
-Plan: take the 125-case benchmark to 125/125, with a separate holdout to catch overfitting.
+Goal: take the 125-case benchmark to 125/125, with a separate holdout to catch overfitting.
 
 ## State
 
-- The 125-case benchmark behind the recorded 96/125 is not in this repository or its history. No benchmark score exists for current code yet.
-- The holdout is `tests/fixtures/match-holdout.json`: 78 cases, each food with its USDA record, label or restaurant source. Allowed calories are 15% either side of the accepted USDA readings, and 5% either side of a published label or menu figure. Do not tune against single cases.
-- Holdout runs so far are offline, with no AI model. They measure what people get when OpenAI is down, not normal use.
+- Benchmark: `tests/fixtures/match-benchmark.json`, 125 cases. It replaces the earlier 125-case set behind the recorded 96/125, which is not in this repository or its history. Scores on the two sets can't be compared.
+- Holdout: `tests/fixtures/match-holdout.json`, 78 cases. Do not tune against single cases.
+- Every expected food carries its USDA record, label or menu source. Allowed calories are 15% either side of the accepted USDA readings, and 5% either side of a published label or menu figure.
+- All scores here are offline, with no AI model and no network providers. They measure what people get when OpenAI is down, not normal use. Tyler chose offline-only scoring on 2026-12-21, so normal use has no score yet.
+- The causes behind the misses are in [failures.md](failures.md).
 
-## Score the holdout offline
+## Score it
 
 ```bash
-MM_FROZEN_INPUT=tests/fixtures/match-holdout.json MM_FROZEN_OUT=tmp/holdout.json npx vitest run tests/unseen-panel.test.ts
-node scripts/grade-match.mjs tests/fixtures/match-holdout.json tmp/holdout.json --misses
+MM_MATCH_OUT=tmp/match npx vitest run tests/match-score.test.ts
+node scripts/grade-match.mjs tests/fixtures/match-benchmark.json tmp/match/match-benchmark.json --misses
 ```
 
-The output file must not exist before the run.
+`npm test` runs the same check, so CI fails if either score drops below its floor or a new wrong row is shown as trusted.
 
 ## Log
 
-| Change | Benchmark | Holdout (offline) | Holdout (live) | Latency | Cost per match |
-|---|---|---|---|---|---|
-| Baseline at 79f3f1f | not available | 39/78, 0 wrong rows trusted | not run | not measured | not measured |
+Latency is the typical and slowest-5% time for one message through the route, on the cloud container.
+
+| Change | Benchmark | Holdout | Latency | Cost per match |
+|---|---|---|---|---|
+| Baseline at 79f3f1f | 64/125, 3 wrong rows trusted | 39/78, 0 | 8 / 35 ms | $0 |
+| Use the USDA record instead of a flat guess | 76/125, 3 | 40/78, 0 | 7 / 25 ms | $0 |

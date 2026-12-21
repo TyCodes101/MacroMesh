@@ -86,6 +86,7 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { readSpokenMeal } from '@/lib/nutrition/spokenMeal';
 import { isReviewedUsdaName, readAmount } from '@/lib/nutrition/usdaTable';
 import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
 import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
@@ -10202,7 +10203,8 @@ export async function runMealAssistant(
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
   rawInput = { ...rawInput, message: frameMealMessage(rawInput.message) };
-  const response = await runMealAssistantTurn(rawInput, dependencies);
+  const turn = await runMealAssistantTurn(rawInput, dependencies);
+  const response = preferUsdaOverGuess(rawInput, turn, dependencies);
   const originalPath = dependencies.trace?.decisionPath ?? `shortcut:${response.intent}` as const;
   if (dependencies.trace) dependencies.trace.decisionPath = originalPath;
   const unresolved = unresolvedFoodParts(rawInput, response);
@@ -10235,6 +10237,21 @@ export async function runMealAssistant(
   // The person sent one message, so the reply reads as one: "Reviewing A and B", not "Added B".
   const reply = split.assistant_reply.replace(/^Added [^.]*\.\s+(?=(?:Reviewing|Ready to review)\b)/, '');
   return reply === split.assistant_reply ? split : { ...split, assistant_reply: reply };
+}
+
+/**
+ * Without a model, a food the known-food lists miss was given a flat category guess or no answer.
+ * When USDA's own table reads the whole message, its record replaces that guess. Rows from a menu,
+ * a label or another database stay, and so does everything a model named.
+ */
+function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse, dependencies: MealAssistantDependencies) {
+  const { state } = input;
+  if (dependencies.trace?.decisionPath === 'model' || state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
+  if (response.should_save_meal || response.should_ask_clarification || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message))) return response;
+  if (response.meal.items.some(item => item.source_type !== 'AI_ESTIMATE' || isLearnedFoodItem(item))) return response;
+  const items = readSpokenMeal(input.message);
+  if (!items) return response;
+  return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
 }
 
 const pairJoiner = /\s*(?:,|\s(?:and|&|\+|w\/|with|plus|then)\s)\s*/i;

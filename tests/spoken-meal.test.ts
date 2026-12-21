@@ -1,0 +1,33 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { readSpokenMeal } from '@/lib/nutrition/spokenMeal';
+import { buildQaState } from './utils/assistantQaHarness';
+
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: vi.fn(async () => null), hasDatabaseConnectionString: () => false }));
+
+beforeAll(() => {
+  vi.stubEnv('OPENAI_API_KEY', '');
+  vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+});
+afterAll(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+const offline = async (message: string) => (await runMealAssistant({ message, state: buildQaState() })).meal.items;
+
+describe('reading a meal from USDA when no model answered', () => {
+  it.each([
+    ['1 cup beef stroganoff', /stroganoff/i],
+    ['1 cup split pea soup', /pea soup/i],
+    ['1 slice of pumpkin pie', /pie/i],
+  ])('uses the USDA record instead of a flat guess: %s', async (message, name) => {
+    const items = await offline(message);
+    expect(items).toHaveLength(1);
+    expect(items[0]!.food_name).toMatch(name);
+    expect(items[0]!.source_name).toBe('USDA FoodData Central');
+    expect(items[0]!.calories).not.toBe(300);
+  });
+
+  it('gives no reading when USDA has no amount for the food', () => {
+    expect(readSpokenMeal('hummus')).toBeNull();
+    expect(readSpokenMeal('1 cup zorblax')).toBeNull();
+  });
+});
