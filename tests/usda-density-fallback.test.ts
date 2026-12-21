@@ -78,4 +78,14 @@ describe('a model estimate takes its nutrients from USDA when the food is one US
     expect(usdaDensityEstimate({ name: 'chili', quantity: 1.5, unit: 'cup', modelGrams: 380, modelCalories: 430 })).toBeNull();
     expect(usdaDensityEstimate({ name: 'chili', quantity: 1.5, unit: 'cup', modelGrams: 380 })).toBeNull();
   });
+
+  it("takes the amount from USDA, never the model's grams, when it overrules the model", () => {
+    // Live on PR 219: "a hot dog on a bun" at the model's 150 g became 444 kcal; one USDA sandwich is 102 g.
+    const counted = usdaDensityEstimate({ name: 'Hot Dog On Bun', quantity: 1, unit: 'serving', modelGrams: 150, modelCalories: 300 });
+    expect(counted?.gramsFrom).toBe('usda_portion');
+    expect(counted!.grams).toBe(102);
+    expect(counted!.calories).toBeLessThan(330);
+    // A bowl has no USDA amount, so a far-off guess on a default row stays the model's.
+    expect(usdaDensityEstimate({ name: 'chili', quantity: 1, unit: 'bowl', modelGrams: 380, modelCalories: 240 })).toBeNull();
+  });
 });

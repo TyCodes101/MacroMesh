@@ -1,4 +1,4 @@
-import { findUsdaRowChoice, usdaPortion, type UsdaRow } from '@/lib/nutrition/usdaTable';
+import { findUsdaRowChoice, foodWords, singular, usdaPortion, type UsdaRow } from '@/lib/nutrition/usdaTable';
 import { usdaDisplayName } from '@/lib/nutrition/providers/usdaTable';
 import { preparationSensitive } from '@/lib/nutrition/trust/identityGate';
 
@@ -102,7 +102,16 @@ export function usdaDensityEstimate(input: {
   const portion = unit && !/^(?:servings?|portions?|bowls?|plates?|orders?|whole)$/.test(unit)
     ? usdaPortion(choice.row, { quantity: input.quantity, unit: sized ? null : unit, size: sized, stated: true, name: input.name })
     : null;
-  const grams = portion && !portion.typicalAmount ? portion.grams : input.modelGrams ?? null;
+  const usdaGrams = portion && !portion.typicalAmount ? portion : null;
+  // On USDA's default row the guess was far off, and either its grams or its calories may be the wrong half
+  // ("hot dog on a bun", 150 g at 300 kcal). Only USDA's own amount is safe there: a measure the person
+  // gave, or one of the food as USDA counts it ("1 sandwich").
+  const counted = defaultRow && !usdaGrams && (!unit || /^(?:servings?|portions?|whole|each|items?)$/.test(unit) || foodWords(input.name).includes(singular(unit)))
+    ? usdaPortion(choice.row, { quantity: input.quantity, unit: null, size: null, stated: true, name: input.name })
+    : null;
+  const fromUsda = usdaGrams ?? (counted && !counted.typicalAmount ? counted : null);
+  if (defaultRow && !fromUsda) return null;
+  const grams = fromUsda ? fromUsda.grams : input.modelGrams ?? null;
   if (!grams || !(grams > 0) || grams > 3000) return null;
 
   const [calories, protein, fat, carbs, fiber, sugar, sodium] = choice.row.p;
@@ -118,7 +127,7 @@ export function usdaDensityEstimate(input: {
     sodium: Math.round(sodium * scale),
     fdcId: choice.row.f,
     rowName: usdaDisplayName(choice.row.n),
-    gramsFrom: portion && !portion.typicalAmount ? 'usda_portion' : 'model',
-    portionText: portion && !portion.typicalAmount ? portion.portionText : null,
+    gramsFrom: fromUsda ? 'usda_portion' : 'model',
+    portionText: fromUsda ? fromUsda.portionText : null,
   };
 }

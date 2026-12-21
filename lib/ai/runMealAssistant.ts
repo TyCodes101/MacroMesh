@@ -1357,6 +1357,20 @@ function restatedRowIndex(added: ParsedFoodItem, items: ParsedFoodItem[], untouc
   return matches.length === 1 ? matches[0]! : -1;
 }
 
+const dishWords = /\b(?:bowl|burrito|salad|wrap|smoothie|shake|plate|platter|poke|stir[- ]?fry|sandwich|sub|quesadilla)\b/i;
+
+/** The one logged dish this message lists the parts of ("with rice, beans and chicken"), or -1. */
+function dishWhosePartsAreListed(added: ParsedFoodItem[], items: ParsedFoodItem[], untouched: Set<ParsedFoodItem>, message: string) {
+  if (added.length < 2 || items.length !== 1 || !untouched.has(items[0]!)) return -1;
+  if (!/^\s*(?:with|w\/|it had|it came with|had|made with|inside was|in it was)\b/i.test(message)) return -1;
+  if (/\b(?:add|also|another|extra|plus|side|on the side|too|as well)\b/i.test(message)) return -1;
+  const dish = items[0]!;
+  if (!dishWords.test(dish.food_name)) return -1;
+  // A part shares a food word with the dish ("chicken" in "chicken burrito bowl"); a side does not.
+  const dishNouns = foodNounsInName(dish.food_name);
+  return added.some((item) => [...foodNounsInName(item.food_name)].some((noun) => dishNouns.has(noun))) ? 0 : -1;
+}
+
 async function applyDecisionOperations(args: {
   operations: NormalizedMealAssistantOperation[];
   state: MealAssistantState;
@@ -1532,6 +1546,17 @@ async function applyDecisionOperations(args: {
       if (addedItems.length) {
         // Only beside a change to another row: a plain "add" turn keeps every row.
         const revising = args.operations.some((other) => other.action === 'update_item_name' || other.action === 'update_item_quantity');
+        // "a chicken burrito bowl" then "with brown rice, black beans, chicken and guac": the parts of the
+        // logged dish, not more food beside it. Log the parts in its place instead of counting it twice.
+        const dishIndex = dishWhosePartsAreListed(addedItems, nextItems, untouched, args.message);
+        if (dishIndex >= 0) {
+          untouched.delete(nextItems[dishIndex]!);
+          summaryParts.push(`split ${nextItems[dishIndex]!.food_name} into ${addedItems.map((item) => item.food_name).join(', ')}`);
+          nextItems.splice(dishIndex, 1, ...addedItems);
+          resolvedItems = addedItems;
+          mutated = true;
+          continue;
+        }
         for (const added of addedItems) {
           const restated = revising ? restatedRowIndex(added, nextItems, untouched, args.message) : -1;
           if (restated >= 0) {
@@ -6772,9 +6797,14 @@ function buildDirectFoodEstimateResponse(args: {
   const mealTypeHint = extractMealTypeHint(args.input.message);
   const startsNewMealType = Boolean(mealTypeHint && mealTypeHint !== args.state.mealType && !continuationRegex.test(normalized));
   const intent = args.intent ?? (!startsNewMealType && shouldAppendToCurrentMeal(args.input.message, args.state) ? 'add_to_current_meal' : 'new_food_item');
-  const currentMealItems = intent === 'add_to_current_meal'
-    ? [...args.state.currentMealItems, ...args.items]
-    : args.items;
+  const dishIndex = intent === 'add_to_current_meal'
+    ? dishWhosePartsAreListed(args.items, args.state.currentMealItems, new Set(args.state.currentMealItems), args.input.message)
+    : -1;
+  const currentMealItems = dishIndex >= 0
+    ? args.items
+    : intent === 'add_to_current_meal'
+      ? [...args.state.currentMealItems, ...args.items]
+      : args.items;
   const baseNextState: MealAssistantState = {
     ...args.state,
     currentMealItems,
@@ -11771,7 +11801,8 @@ async function runMealAssistantTurn(
       } else if (decision.intent === 'new_food_item') {
         nextState.currentMealItems = lookedUpItems;
       } else if (decision.intent === 'add_to_current_meal') {
-        nextState.currentMealItems = [...nextState.currentMealItems, ...lookedUpItems];
+        const dishIndex = dishWhosePartsAreListed(lookedUpItems, nextState.currentMealItems, new Set(nextState.currentMealItems), input.message);
+        nextState.currentMealItems = dishIndex >= 0 ? [...lookedUpItems] : [...nextState.currentMealItems, ...lookedUpItems];
       } else {
         nextState.currentMealItems = lookedUpItems.length ? lookedUpItems : nextState.currentMealItems;
       }
