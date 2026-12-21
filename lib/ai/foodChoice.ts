@@ -51,6 +51,15 @@ export function askedPhrase(item: ParsedFoodItem, message: string, itemCount: nu
   return source.replace(leadIn, '').replace(amountWords, '').replace(/[.!?]+$/, '').trim().slice(0, 80) || item.food_name;
 }
 
+const servingWords = new Set(['glass', 'cup', 'cups', 'mug', 'bottle', 'can', 'black', 'plain', 'regular', 'hot', 'cold', 'small', 'medium', 'large', 'fresh', 'brewed']);
+
+/** True when the record's name has every food word of what they said ("glass of 2% milk" -> "Milk, reduced fat (2%)"). */
+function namesEveryWord(said: string, recordName: string) {
+  const record = new Set([...words(recordName)].map((word) => word.replace(/s$/, '')));
+  const food = [...words(said)].filter((word) => !servingWords.has(word) && !/^\d/.test(word) && !['fl', 'oz'].includes(word));
+  return food.length > 0 && food.every((word) => record.has(word.replace(/s$/, '')));
+}
+
 function listOptions(options: string[]) {
   if (options.length === 1) return `Was it ${options[0]}, or something else?`;
   return `Was it ${options.slice(0, -1).join(', ')}, ${options.at(-1)}, or something else?`;
@@ -73,6 +82,10 @@ export function askAboutUncertainFood(response: MealAssistantResponse, message: 
   const reviewed = usdaChoices(askedFor);
   const options = reviewed.length ? reviewed.map(choice => choice.label).slice(0, 3)
     : snackChoices(askedFor) ?? (target.alternates ?? []).filter((name) => name.toLowerCase() !== current).slice(0, 3);
+  // "Which 8.4 oz red bull was it?" over "Red Bull Energy Drink" has no answer to give: with no other
+  // choice and a record that carries every food word they used, the row keeps its review flag and the
+  // reply stays the normal review.
+  if (!options.length && namesEveryWord(askedFor, target.food_name)) return response;
   const question = `${questionLead}${askedFor}. ${options.length ? listOptions(options) : `Which ${askedFor} was it?`} I'll remember your answer for next time.`;
   return {
     ...response,

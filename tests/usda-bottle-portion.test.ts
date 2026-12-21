@@ -17,3 +17,13 @@ describe('a bottle or can in a USDA row with several sizes', () => {
     expect(matchUsdaTable('1 can of beer')?.grams).toBe(360);
   });
 });
+
+// Review on #217: "or" between a size or a preparation is not two names for one portion.
+describe('size and preparation alternatives still count', () => {
+  it('1 link sausage is a breakfast link, not a cocktail link', () => {
+    expect(matchUsdaTable('1 link beef sausage')?.grams).toBe(20);
+  });
+  it('1 cup avocado is the plain cup', () => {
+    expect(matchUsdaTable('1 cup avocado')?.grams).toBe(150);
+  });
+});

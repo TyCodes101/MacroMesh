@@ -43,3 +43,13 @@ describe('a count correction finds a food logged under its database name', () =>
     expect(eggsAfter).toMatchObject({ quantity: 2, calories: 180 });
   });
 });
+
+// Review on #217: a database-name head must not outrank another row that also fits the words.
+it('asks instead of guessing when two rows are eggs', async () => {
+  const fried = createQaItem({ food_name: 'Egg, Whole, Fried, Cooked In Oil', quantity: 2, unit: 'large egg', calories: 180, protein: 12, carbs: 1, fat: 14 });
+  const scrambled = createQaItem({ food_name: 'Scrambled eggs', quantity: 2, unit: 'large egg', calories: 182, protein: 12, carbs: 2, fat: 13 });
+  const response = await correct('the eggs were 140 calories', [fried, scrambled], decision('eggs', 1, 'serving'));
+  const [friedAfter, scrambledAfter] = response.next_state.currentMealItems;
+  expect(friedAfter).toMatchObject({ calories: 180 });
+  expect(scrambledAfter).toMatchObject({ calories: 182 });
+});

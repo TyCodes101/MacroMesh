@@ -91,6 +91,52 @@ function editDistance(a: string, b: string, limit: number) {
   return previous[b.length]!;
 }
 
+const foodSlotCue = /^(?:\d+(?:\.\d+)?|w|w\/|with|and|n|plus|of|some|cups?|tbsp|tsp|oz|slices?|pieces?|scoops?)$/i;
+
+/**
+ * The two typos people make most: a dropped letter ("buter", "brocoli", "chese") and two swapped letters
+ * ("cheeese" aside). A changed letter is not counted: "paste" is a real word, not "pasta". A dropped
+ * plural ending is not a typo either ("breadstick").
+ */
+function droppedOrSwappedLetter(word: string, candidate: string) {
+  if (candidate.length === word.length + 1) {
+    if (candidate === `${word}s`) return false;
+    for (let index = 0; index < candidate.length; index += 1) {
+      if (candidate.slice(0, index) + candidate.slice(index + 1) === word) return true;
+    }
+    return false;
+  }
+  if (candidate.length !== word.length || candidate === word) return false;
+  const diff = [...word].flatMap((letter, index) => (letter === candidate[index] ? [] : [index]));
+  return diff.length === 2 && diff[1] === diff[0]! + 1 && word[diff[0]!] === candidate[diff[1]!] && word[diff[1]!] === candidate[diff[0]!];
+}
+
+/**
+ * Misspelled food words in a logged meal ("toast w buter"), fixed before anything reads the meal, so
+ * the food is not silently dropped. Deliberately narrow: only a word of five or more letters that sits
+ * where a food goes (after an amount, a unit, "with", "w", "and" or "of"), is not a known food or brand
+ * word, and is one dropped or swapped letter from exactly one common food word. Other text is left exactly as written.
+ */
+export function correctMealFoodTypos(text: string): string {
+  const vocab = getVocabulary();
+  commonFoodSet ??= new Set(words(commonFoods));
+  const tokens = text.split(/(\s+)/);
+  let previous = '';
+  return tokens.map((token) => {
+    if (/^\s+$/.test(token)) return token;
+    const cue = previous;
+    previous = token;
+    const parts = token.match(/^([A-Za-z]{5,})([.,;:!]*)$/);
+    if (!parts || !foodSlotCue.test(cue)) return token;
+    const word = parts[1]!.toLowerCase();
+    if (vocab.has(word) || vocab.has(word.replace(/s$/, '')) || isFoodWord(word)) return token;
+    const matches = [...commonFoodSet!].filter((candidate) => droppedOrSwappedLetter(word, candidate));
+    if (matches.length !== 1) return token;
+    previous = matches[0]!;
+    return `${matches[0]}${parts[2]}`;
+  }).join('');
+}
+
 /** Returns the corrected query, or null when nothing needed fixing. */
 export function correctFoodQuery(query: string, realWords?: ReadonlySet<string>): string | null {
   const vocab = getVocabulary();
