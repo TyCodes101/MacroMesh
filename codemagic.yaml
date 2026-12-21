@@ -185,7 +185,14 @@ workflows:
         script: |
           set -euo pipefail
           cd "$(dirname "$XCODE_PROJECT")"
-          agvtool new-version -all "$BUILD_NUMBER"
+          # BUILD_NUMBER counts builds of one workflow, so the first ios-app-store build
+          # would be 1 while ios-testflight already uploaded higher numbers for 1.0, and
+          # App Store Connect rejects a build number it has seen. PROJECT_BUILD_NUMBER
+          # counts every workflow's builds, so it is always above both.
+          build_number="${PROJECT_BUILD_NUMBER:-$BUILD_NUMBER}"
+          if [ "$BUILD_NUMBER" -gt "$build_number" ]; then build_number="$BUILD_NUMBER"; fi
+          echo "Using build number $build_number"
+          agvtool new-version -all "$build_number"
 
       - name: Build signed IPA for App Store Connect
         script: |
