@@ -13,6 +13,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const immersiveLogger = pathname.startsWith('/logger');
 
+  // The landing page is for people who have not used the app yet, so it carries its own header and no app navigation.
+  if (pathname === '/start') return <main>{children}</main>;
+
   return (
     <div className={clsx('app-shell text-slate-900', immersiveLogger ? 'app-shell-immersive' : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:pb-36')}>
       {!immersiveLogger ? (
