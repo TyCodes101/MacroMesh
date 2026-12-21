@@ -17,7 +17,7 @@ it.each([
   ['coffee with skim milk', /skim milk/i, 15, 40],
   ['coffee with half and half', /half and half/i, 30, 60],
   ['coffee with cream', /cream/i, 40, 80],
-  ['black coffee', /^coffee$/i, 0, 10],
+  ['black coffee', /^(?:black )?coffee$/i, 0, 10],
 ])('%s', async (message, label, min, max) => {
   const items = await offline(message);
   expect(items).toHaveLength(1);

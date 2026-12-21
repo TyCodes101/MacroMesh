@@ -72,3 +72,28 @@ describe('bundled USDA table', () => {
     expect(choice?.row.n).not.toMatch(/mcdonald|burger king/i);
   });
 });
+
+// A 2026-12-21 sweep of everyday foods found these left to a model guess (1.5 cups plain spaghetti 375,
+// 1% cottage cheese 206, a tablespoon of Nutella 80). Reviewed names now price them from USDA.
+describe('everyday staples by their plain name', () => {
+  it.each([
+    ['1.5 cups of cooked spaghetti, plain', 300, 360],
+    ['1 cup 1% cottage cheese', 150, 175],
+    ['a tablespoon of nutella', 95, 115],
+    ['2 scrambled eggs', 180, 220],
+    ['a cup of black coffee', 0, 5],
+    ['8 oz orange juice', 105, 125],
+    ['1 cup skim milk', 75, 95],
+    ['1 cup broccoli cheddar soup', 190, 230],
+    ['1 cup chili with beans', 280, 320],
+  ])('%s', (text, low, high) => {
+    const value = kcal(text);
+    expect(value).not.toBeNull();
+    expect(value!).toBeGreaterThanOrEqual(low);
+    expect(value!).toBeLessThanOrEqual(high);
+  });
+
+  it('still leaves bare "spaghetti" alone (it is often a sauced dish)', () => {
+    expect(matchUsdaTable('a plate of spaghetti')).toBeNull();
+  });
+});

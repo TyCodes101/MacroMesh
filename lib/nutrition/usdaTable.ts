@@ -304,7 +304,11 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
     const large = sized('large');
     if (small && large && large > 1.6 * small) return null;
   }
-  return done(portion.grams, amount.name ? foodWords(amount.name).join(' ') : head.join(' '), portion.text);
+  // "2 scrambled eggs" counts eggs: USDA's "1 egg" names the unit when the person said that word.
+  const spoken = amount.name ? foodWords(amount.name) : head;
+  const counted = [...portion.words].filter(word => !NEUTRAL.has(word));
+  const countUnit = counted.length === 1 && spoken.length > 1 && spoken.at(-1) === counted[0] ? counted[0]! : spoken.join(' ');
+  return done(portion.grams, countUnit, portion.text);
 }
 
 const UNIT_WORDS = 'servings?|portions?|cups?|c|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|fl oz|g|grams?|lbs?|pounds?|kg|ml|milliliters?|l|liters?|slices?|pieces?|pcs?|scoops?|links?|patt(?:y|ies)|strips?|cans?|bottles?|bars?|cones?|sticks?|nuggets?';
