@@ -102,7 +102,7 @@ describe('meal-assistant route exit pipeline', () => {
       createQaItem({ food_name: 'Toast', quantity: 1, unit: 'slice', calories: 88, protein: 3, carbs: 16, fat: 1, original_user_text: 'toast' }),
     ]));
     expect(body.assistant_reply).toBe('Ready to review.');
-    expect(labels(body)).toEqual([['Egg, whole', 143, 'Matched', null], ['Toast', 88, 'Matched', null]]);
+    expect(labels(body)).toEqual([['Egg', 143, 'Matched', null], ['Toast', 88, 'Matched', null]]);
     expect(body).toMatchSnapshot();
   });
 
@@ -111,7 +111,7 @@ describe('meal-assistant route exit pipeline', () => {
       createQaItem({ food_name: 'Egg, whole', quantity: 10000, unit: 'egg', calories: 715000, protein: 63000, carbs: 3600, fat: 47500, original_user_text: '10000 eggs' }),
       createQaItem({ food_name: 'Toast', quantity: 1, unit: 'slice', calories: 88, protein: 3, carbs: 16, fat: 1, original_user_text: 'toast' }),
     ], { pending: true }));
-    expect(body.assistant_reply).toBe('That comes to 715,088 calories, with 715,000 from Egg, whole. Check the amount before you save.');
+    expect(body.assistant_reply).toBe('That comes to 715,088 calories, with 715,000 from egg. Check the amount before you save.');
     expect(body.next_state.lastAssistantReply).toBe(body.assistant_reply);
     expect(body.meal.items[0]).toMatchObject({ calories: 715000, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false });
     expect(body.next_state.currentMealItems[0]).toMatchObject({ confidence_label: 'Needs Review', review_status: 'required' });
@@ -164,7 +164,7 @@ describe('meal-assistant route exit pipeline', () => {
     expect(firstCall[1].trace).not.toBe(repairCall[1].trace);
     expect(firstCall[1].trace.requestId).toBe(repairCall[1].trace.requestId);
     expect(mocks.runMealAssistant.mock.calls[1]![0]).toMatchObject({ message: 'a banana', conversationHistory: [] });
-    expect(labels(body)).toEqual([['Egg, whole', 143, 'Matched', null], ['Banana, raw', 105, 'Matched', null]]);
+    expect(labels(body)).toEqual([['Egg', 143, 'Matched', null], ['Raw banana', 105, 'Matched', null]]);
     expect(body.meal.totals.calories).toBe(248);
     expect(body.assistant_reply).not.toMatch(/I missed/);
     expect(body.assistant_reply).toMatch(/248 calories/);

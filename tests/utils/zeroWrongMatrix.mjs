@@ -11,7 +11,7 @@ export const pool = [
     record: f.id,
     panel: f,
   })),
-  ...sr.map((f) => ({ name: f.name, aliases: f.aliases, grams: 100, kcal: f.per100g.calories, panel: f.per100g })),
+  ...sr.map((f) => ({ name: f.name, aliases: f.aliases, record: String(f.fdcId), grams: 100, kcal: f.per100g.calories, panel: f.per100g })),
 ];
 const units = [
   ['g', 1],
@@ -39,6 +39,7 @@ export function sample(i) {
       {
         name: f.name,
         aliases: f.aliases,
+        record: f.record,
         grams: qty * weight,
         kcal: (f.kcal * qty * weight) / f.grams,
         tolerance: 0.15,

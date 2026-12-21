@@ -19,6 +19,7 @@ function index<T>(rows: T[], name: (row: T) => string) {
 
 const catalog = index(getCatalogFoods(), food => food.canonicalName);
 const references = index(sr, food => food.name);
+const referencesById = new Map((sr as Array<(typeof sr)[number]>).map(row => [String(row.fdcId), row]));
 const reviewedPortions = index(portions, food => food.name);
 
 /** Only a complete, unique source name can bypass fuzzy resolution. */
@@ -71,7 +72,8 @@ export function weightedResult(item: ParsedFoodItem): FoodSearchResult {
 // Use the local record itself, not a caller-supplied base panel, to corroborate
 // a low-energy or high-fiber food whose general Atwater estimate differs.
 export function confirmedReference(item: Partial<ParsedFoodItem>) {
-  const row = references.get(key(item.food_name ?? ''));
+  // The reply may show a plain name ("Fresh parsley"), so the source id decides.
+  const row = references.get(key(item.food_name ?? '')) ?? (item.sourceId ? referencesById.get(item.sourceId) : undefined);
   if (!row || String(row.fdcId) !== item.sourceId || !item.normalizedGrams) return false;
   const factor = item.normalizedGrams / 100;
   return (['calories', 'protein', 'carbs', 'fat'] as const).every(k =>
