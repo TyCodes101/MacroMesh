@@ -571,7 +571,8 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\btoast\b/.test(normalized)) {
     const quantity = readCountBefore('(?:(?:slices?|pieces?)\\s+(?:of\\s+)?)?toast', 1);
-    const isButtered = /\bbuttered toast\b|\btoast with butter\b/.test(normalized);
+    // "toast with butter" gets its own butter row below; only "buttered toast" carries the butter in the toast.
+    const isButtered = /\bbuttered toast\b/.test(normalized) && !/(?<!peanut\s)\bbutter\b/.test(normalized);
     const isSourdough = /\bsourdough\b/.test(normalized);
     items.push(
       makeGenericEstimate(
@@ -1762,7 +1763,30 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bmuffins?\b/.test(normalized)) {
+  // An English muffin is bread (about 134 kcal, USDA plain 57 g), not a bakery muffin.
+  if (/\benglish muffins?\b/.test(normalized)) {
+    const quantity = readCountBefore('english muffins?', 1);
+    items.push(
+      makeGenericEstimate(
+        {
+          key: 'english muffin',
+          label: quantity === 1 ? 'English muffin' : 'English muffins',
+          quantity,
+          unit: quantity === 1 ? 'muffin' : 'muffins',
+          calories: 134 * quantity,
+          protein: 4.4 * quantity,
+          carbs: 26 * quantity,
+          fat: 1 * quantity,
+          fiber: 1.5 * quantity,
+          sugar: 2 * quantity,
+          sodium: 250 * quantity,
+          sourceName: 'English muffin common serving estimate',
+          sourceType: 'GENERIC_REFERENCE',
+        },
+        message,
+      ),
+    );
+  } else if (/\bmuffins?\b/.test(normalized)) {
     const quantity = readCountBefore('muffins?', 1);
     items.push(
       makeGenericEstimate(

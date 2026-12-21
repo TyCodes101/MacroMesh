@@ -7,6 +7,8 @@ const amount = String.raw`(?:\d|[¼½¾⅓⅔]|(?:one|two|three|four|five|six|se
 const measured = String.raw`(?:\d+(?:\.\d+)?|[¼½¾⅓⅔])\s*(?:g|kg|grams?|oz|ounces?|cups?|tbsp|tsp|fl oz|tablespoons?|teaspoons?|slices?)\b`;
 const lead = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?(?:ate|had|ordered|finished|packed|brought|grabbed|bought|logged)\s+(?:all\s+)?(?=${amount})`, 'i');
 const purpose = /\s+(?:(?:to|for) (?:my )?(?:snack|breakfast|lunch|dinner) log|to (?:my )?(?:snack|breakfast|lunch|dinner)|on the way (?:back|home)|during my (?:shift|break)|between (?:meals|errands)|before (?:work|the meeting)|after (?:my|our) (?:walk|run))\s*[.!]?$/i;
+// Words after the food that say when or why, never what ("... earlier", "... lol", "... for dinner").
+const timeTail = /\s+(?:(?:earlier|today|tonight|yesterday|lol|lmao|haha)|(?:for|at) (?:breakfast|lunch|dinner|supper|brunch)|this (?:morning|afternoon|evening))\s*[.!]*$/i;
 const sideFirst = new RegExp(String.raw`^with\s+(${measured}[^,]+),\s*(?:(?:i|we)\s+)?(?:had|ate|ordered|finished)\s+((?:${amount}).+)$`, 'i');
 const sideAdd = new RegExp(String.raw`(?<=\s)n(?:\s+also)?(?=\s+${amount})`, 'gi');
 const foodContext = new RegExp(String.raw`^(?:on (?:the|my) (?:side|plate) (?:i|we) (?:had|ate)|the (?:food|meal|portion) from (?:the|my) [a-z]+ (?:was|is))\s+(?=${amount})`, 'i');
@@ -23,7 +25,7 @@ export function cleanMealFrame(message: string, lookup = false) {
   const source = text.replace(foodContext, '').replace(purpose, '').replace(sideAdd, 'and').replace(separateRole, '$1');
   const sides = measuredSideFrame(source);
   if (sides) return `${sides[2]} and ${sides[1]}`;
-  if (lookup) return stripCountedLogFraming(source.replace(/^(?:add|log)\s+(?=\d)/i, '').replace(lead, ''));
+  if (lookup) return stripCountedLogFraming(source.replace(timeTail, '').replace(/^(?:add|log)\s+(?=\d)/i, '').replace(lead, ''));
   return source.replace(lead, '');
 }
 

@@ -40,6 +40,7 @@ export type UsdaTableMatch = {
 const STOP = new Set(['a', 'an', 'the', 'of', 'some', 'nfs', 'ns', 'and', 'or', 'any', 'only']);
 // A row can be named without these words. "cooked" white rice, "raw" pear, "whole" egg.
 const DROPPABLE = ['raw', 'cooked', 'whole', 'plain', 'regular'];
+const CATEGORY_HEADS = new Set(['fish', 'beef', 'pork', 'lamb', 'veal', 'potato', 'shellfish']);
 const SIZES = new Set(['small', 'medium', 'large', 'extra', 'jumbo', 'mini', 'miniature', 'regular']);
 const KEEP_S = new Set(['hummus', 'couscous', 'asparagus', 'molasses', 'swiss', 'grits', 'citrus', 'octopus', 'bus', 'gas', 'lentils', 'oats', 'chips', 'nuts']);
 const NUMBER_WORDS: Record<string, number> = {
@@ -72,7 +73,8 @@ export function foodWords(text: string) {
 
 const bagKey = (words: Iterable<string>) => [...new Set(words)].sort().join(' ');
 
-type Entry = { row: UsdaRow; dropped: number; marked: boolean; words: string[] };
+/** loose: reachable only by a second reading of the name (one side of "X or Y", or without its kind "Fish,"). */
+type Entry = { row: UsdaRow; dropped: number; marked: boolean; words: string[]; loose?: boolean };
 let index: Map<string, Entry[]> | null = null;
 let rows: UsdaRow[] = (table as unknown as { foods: UsdaRow[] }).foods;
 
@@ -90,7 +92,10 @@ function buildIndex() {
   for (const row of rows) {
     // "NS as to cooking method" is USDA saying "the default"; its words are not part of the name.
     // Brand words in parentheses ("Cheeseburger (McDonalds)") stay part of the row's name.
-    const description = row.n.replace(/,\s*ns as to [^,]+/gi, '').replace(/[()]/g, ' ');
+    const full = row.n.replace(/,\s*ns as to [^,]+/gi, '').replace(/[()]/g, ' ');
+    // "Chicken tenders or strips", "Fish, salmon, baked or broiled": FNDDS lists two names for one
+    // food. Each one alone names the row too, one tier behind the row's full name.
+    for (const [variant, description] of [full, ...orReadings(full)].entries()) {
     const words = foodWords(description);
     if (!words.length) continue;
     const marked = isDefaultRow(row.n);
@@ -101,6 +106,8 @@ function buildIndex() {
     const groups: string[][] = row.t === 'F' ? [
       ...DROPPABLE.filter(word => words.includes(word)).map(word => [word]),
       ...parts.filter(part => /^(?:no added fat|fat added|fat not added)$/.test(part)).map(part => foodWords(part)),
+      // FNDDS files a food under its kind ("Fish, salmon", "Beef, steak, sirloin", "Potato, french fries"); people name the food.
+      ...(parts.length > 1 && CATEGORY_HEADS.has(parts[0]!) ? [[parts[0]!]] : []),
     ] : [];
     for (const dropGroups of subsets(groups)) {
       const drop = dropGroups.flat();
@@ -109,11 +116,28 @@ function buildIndex() {
       if (row.t === 'S' && fnddsKeys.has(key)) continue;
       if (row.t === 'F') fnddsKeys.add(key);
       const list = built.get(key) ?? [];
-      list.push({ row, dropped: dropGroups.length, marked, words: drop });
+      const loose = variant > 0 || dropGroups.some(group => group.length === 1 && group[0] === parts[0] && CATEGORY_HEADS.has(group[0]!));
+      list.push({ row, dropped: dropGroups.length + (variant ? 1 : 0), marked, words: drop, loose });
       built.set(key, list);
+    }
     }
   }
   return built;
+}
+
+/** Each single reading of "X or Y" in a FNDDS name (at most two such pairs). */
+function orReadings(description: string): string[] {
+  if (!/\bor\b/i.test(description)) return [];
+  let readings = [description];
+  for (let pass = 0; pass < 2; pass++) {
+    const next = readings.flatMap(text => {
+      const pair = text.match(/\b([a-z-]+) or ([a-z-]+)\b/i);
+      if (!pair) return [text];
+      return [text.replace(pair[0], pair[1]!), text.replace(pair[0], pair[2]!)];
+    });
+    readings = next;
+  }
+  return readings.filter(text => text !== description);
 }
 
 const denied = new Set(spoken.deny.map(name => bagKey(foodWords(name))));
@@ -141,8 +165,10 @@ export function findUsdaRowChoice(name: string): UsdaRowChoice | null {
   const answeredRow = answered ? rows.find(row => row.f === answered) : null;
   if (answeredRow) return { row: answeredRow, rivals: [], unsaid: [] };
   if (denied.has(key) || askFor.has(key)) return null;
-  const entries = index.get(key);
-  if (!entries?.length) return null;
+  const all = index.get(key);
+  if (!all?.length) return null;
+  // A name that reads a row directly ("bacon") is not made doubtful by a looser reading of another ("Beef, bacon").
+  const entries = all.some(entry => !entry.loose) ? all.filter(entry => !entry.loose) : all;
   const fewest = Math.min(...entries.map(entry => entry.dropped));
   const tier = entries.filter(entry => entry.dropped === fewest);
   const unique = (list: Entry[]) => [...new Map(list.map(entry => [entry.row.f, entry.row])).values()];
@@ -304,7 +330,11 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
     const large = sized('large');
     if (small && large && large > 1.6 * small) return null;
   }
-  return done(portion.grams, amount.name ? foodWords(amount.name).join(' ') : head.join(' '), portion.text);
+  // "2 scrambled eggs" counts eggs: USDA's "1 egg" names the unit when the person said that word.
+  const spoken = amount.name ? foodWords(amount.name) : head;
+  const counted = [...portion.words].filter(word => !NEUTRAL.has(word));
+  const countUnit = counted.length === 1 && spoken.length > 1 && spoken.at(-1) === counted[0] ? counted[0]! : spoken.join(' ');
+  return done(portion.grams, countUnit, portion.text);
 }
 
 const UNIT_WORDS = 'servings?|portions?|cups?|c|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|fl oz|g|grams?|lbs?|pounds?|kg|ml|milliliters?|l|liters?|slices?|pieces?|pcs?|scoops?|links?|patt(?:y|ies)|strips?|cans?|bottles?|bars?|cones?|sticks?|nuggets?';
