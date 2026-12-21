@@ -289,7 +289,9 @@ struct AccountSignInEntryPoint: View {
                     MealRatingPrompt.reset()
                     Telemetry.shared.dataDeleted(isGuest: isGuest)
                     interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted. Guest mode is available.")
-                    onSessionChanged()
+                    // The next person on this device confirms their age before a new guest session starts.
+                    // Clearing the flag swaps in the age check; ContentView starts the session after it, so don't refresh here.
+                    (OnboardingSimulation.defaults ?? .standard).set(false, forKey: MacroMeshApp.ageEligibilityKey)
                 case .failure(let error):
                     interactionState = .error(AccountManagementContent.failureMessage(action: "delete account data", error: error))
                 }
