@@ -171,7 +171,7 @@ export function usdaChoices(name: string): { label: string; row: UsdaRow; asked:
   });
 }
 
-type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string };
+type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string; alts: Set<string> };
 
 function parseAmount(text: string) {
   const match = text.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s+/);
@@ -192,7 +192,10 @@ function portionsOf(row: UsdaRow): Portion[] {
     const marked = /\bnfs\b|\bns as to\b/.test(rest);
     const words = new Set(rest.replace(/\bns as to \w+\b/g, ' ').split(/[^a-z]+/).filter(word => word && !STOP.has(word)).map(singular)
       .map(word => SYNONYMS[word] ?? word));
-    portions.push({ amount: parsed.amount, words, marked, grams: grams / parsed.amount, text });
+    // "1 can or bottle (12 fl oz)": "can" and "bottle" name the same portion, so neither qualifies the other.
+    const alts = new Set([...rest.matchAll(/\b([a-z]+) or ([a-z]+)\b/g)].flatMap(([, left, right]) => [left!, right!])
+      .map(singular).map(word => SYNONYMS[word] ?? word));
+    portions.push({ amount: parsed.amount, words, marked, grams: grams / parsed.amount, text, alts });
   }
   return portions;
 }
@@ -202,9 +205,9 @@ const typicalGrams = (row: UsdaRow) => row.m.find(([text]) => /^quantity not spe
 // Words a portion may carry without changing what the unit means ("1 cup, cooked", "1 piece, NFS").
 const NEUTRAL = new Set(['cooked', 'nfs', 'medium', 'regular', 'size', 'any', 'whole', 'fluid']);
 
-function pickPortion(candidates: Portion[], size: string | null): Portion | null {
+function pickPortion(candidates: Portion[], size: string | null, typical: number | null = null): Portion | null {
   if (!candidates.length) return null;
-  const extra = (portion: Portion, unit: Set<string>) => [...portion.words].filter(word => !unit.has(word) && !NEUTRAL.has(word) && word !== size).length;
+  const extra = (portion: Portion, unit: Set<string>) => [...portion.words].filter(word => !unit.has(word) && !NEUTRAL.has(word) && !portion.alts.has(word) && word !== size).length;
   const scored = candidates.map(portion => ({
     portion,
     score: (size && portion.words.has(size) ? 0 : size ? 100 : 0)
@@ -215,7 +218,10 @@ function pickPortion(candidates: Portion[], size: string | null): Portion | null
   const best = scored[0]!;
   if (size && !best.portion.words.has(size)) return null;
   const tied = scored.filter(candidate => candidate.score === best.score);
-  return tied.every(candidate => Math.abs(candidate.portion.grams - best.portion.grams) < 0.5) ? best.portion : null;
+  if (tied.every(candidate => Math.abs(candidate.portion.grams - best.portion.grams) < 0.5)) return best.portion;
+  // "a bottle of beer" fits 12, 16 and 40 fl oz bottles: USDA's own typical amount says which one people mean.
+  const usual = typical ? tied.filter(candidate => candidate.portion.amount === 1 && Math.abs(candidate.portion.grams - typical) < 0.5) : [];
+  return usual.length === 1 ? usual[0]!.portion : null;
 }
 
 export type UsdaAmount = { quantity: number; unit: string | null; size: string | null; stated: boolean; name?: string };
@@ -257,7 +263,7 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
   }
   if (unit && !SIZES.has(unit)) {
     const word = SYNONYMS[singular(unit)] ?? singular(unit);
-    const portion = pickPortion(portions.filter(candidate => candidate.words.has(word)), size);
+    const portion = pickPortion(portions.filter(candidate => candidate.words.has(word)), size, typicalGrams(row));
     if (portion) return done(portion.grams, singular(unit), portion.text);
     // "1 burger" of a cheeseburger, "2 dogs" of hot dogs: the unit is the food itself.
     const head = foodWords(row.n.split(',')[0] ?? '');

@@ -147,7 +147,7 @@ sliced deli smoked cured uncured hickory mesquite barbecue bbq buffalo ranch hon
 italian mexican asian thai japanese chinese indian french vanilla bean family size party pack value
 `;
 const units = `oz fl ml liter litre g gram grams kg lb lbs pound cup cups tbsp tsp tablespoon teaspoon serving
-servings piece pieces can cans bottle bottles bag bags box boxes packet packets pack packs count ct each`;
+servings piece pieces can cans bottle bottles bag bags box boxes packet packets pack packs count ct each item items pc pcs`;
 
 const unitWords = new Set(units.split(/\s+/).filter(Boolean));
 let foodWordSet: Set<string> | null = null;
