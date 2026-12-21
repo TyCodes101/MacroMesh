@@ -454,7 +454,8 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+      // Safari, including iOS, can drop the download if the URL is revoked in the same tick as the click.
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 30_000);
       setDataActionNotice('Export downloaded. It has your profile, meals, favorites and weigh-ins as a JSON file.');
     } catch {
       setDataActionNotice('We couldn’t export your data right now. Please try again.');
