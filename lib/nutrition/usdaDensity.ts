@@ -58,12 +58,24 @@ export function withoutUnsaidRaw(name: string, modifiers: string[] = []) {
   return method && !new RegExp(`\\b${method}\\b`, 'i').test(bare) ? `${bare}, ${method}` : bare;
 }
 
+// Per 100 g, the model's guess and USDA's default row this far apart (either way) means the guess is wrong.
+const FAR_RATIO = 1.4;
+
+function modelFarFromRow(row: UsdaRow, calories?: number | null, grams?: number | null) {
+  if (!calories || !grams || !(calories > 0) || !(grams > 0)) return false;
+  const model = (calories / grams) * 100;
+  const usda = row.p[0];
+  return usda > 20 && Math.max(model, usda) > FAR_RATIO * Math.min(model, usda);
+}
+
 export function usdaDensityEstimate(input: {
   name: string;
   brand?: string | null;
   quantity: number;
   unit?: string | null;
   modelGrams?: number | null;
+  /** The model's own calories for the item, to tell a rough guess from a wrong one. */
+  modelCalories?: number | null;
   /** The parser's notes on the item ("preparation: scrambled"). */
   modifiers?: string[] | null;
 }): UsdaDensityEstimate | null {
@@ -76,7 +88,10 @@ export function usdaDensityEstimate(input: {
   if (!choice) return null;
   // USDA's default rows ("Sweet potato, NFS", "NS as to fat") assume a preparation, often added fat,
   // that the person never said. They are not a safer number than the model's own.
-  if (/(?:^|,\s*)(?:nfs|ns as to [^,]+|fat added)(?:,|$)/i.test(choice.row.n)) return null;
+  // Unless the model's own number is far from USDA's for that food: "1.5 cups chili" at 240 kcal
+  // is 63 kcal/100 g against USDA's 119 for chili, which is a wrong guess, not a preparation choice.
+  const defaultRow = /(?:^|,\s*)(?:nfs|ns as to [^,]+|fat added)(?:,|$)/i.test(choice.row.n);
+  if (defaultRow && !modelFarFromRow(choice.row, input.modelCalories, input.modelGrams)) return null;
   if (uncookedRowForCookedFood(choice.row.n, input.name, input.modifiers ?? [])) return null;
   const kcalPer100 = (row: UsdaRow) => row.p[0];
   const mine = kcalPer100(choice.row);

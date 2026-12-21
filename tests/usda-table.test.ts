@@ -73,13 +73,13 @@ describe('bundled USDA table', () => {
   });
 });
 
-// A 2026-12-21 sweep of everyday foods found these left to a model guess (1.5 cups plain spaghetti 375,
-// 1% cottage cheese 206, a tablespoon of Nutella 80). Reviewed names now price them from USDA.
+// A 2026-12-21 sweep of everyday foods found these left to a model guess (plain spaghetti 375 for 1.5 cups,
+// 1% cottage cheese 206). Reviewed names now price them from USDA.
 describe('everyday staples by their plain name', () => {
   it.each([
-    ['1.5 cups of cooked spaghetti, plain', 300, 360],
+    ['1.5 cups plain cooked spaghetti', 300, 360],
     ['1 cup 1% cottage cheese', 150, 175],
-    ['a tablespoon of nutella', 95, 115],
+    ['2 tbsp chocolate hazelnut spread', 190, 230],
     ['2 scrambled eggs', 180, 220],
     ['a cup of black coffee', 0, 5],
     ['8 oz orange juice', 105, 125],
@@ -95,5 +95,31 @@ describe('everyday staples by their plain name', () => {
 
   it('still leaves bare "spaghetti" alone (it is often a sauced dish)', () => {
     expect(matchUsdaTable('a plate of spaghetti')).toBeNull();
+  });
+});
+
+// FNDDS names a food two ways ("Chicken tenders or strips") or under its kind ("Fish, salmon",
+// "Beef, steak, sirloin"). Either reading names the row; a looser reading never casts doubt on a direct one.
+describe('USDA rows by the name people use', () => {
+  it.each([
+    ['chicken tenders', /^Chicken tenders or strips, NFS$/],
+    ['chicken strips', /^Chicken tenders or strips, NFS$/],
+    ['baked salmon', /^Fish, salmon, baked or broiled$/],
+    ['grilled salmon', /^Fish, salmon, grilled$/],
+    ['sirloin steak', /^Beef, steak, sirloin/],
+    ['2% milk', /^Milk, reduced fat \(2%\)$/],
+    ['1% milk', /^Milk, low fat \(1%\)$/],
+    ['bacon', /^Bacon, NS as to type of meat, cooked$/],
+  ])('%s', (name, row) => {
+    const choice = findUsdaRowChoice(name);
+    expect(choice?.row.n).toMatch(row);
+    expect(choice?.rivals ?? []).toHaveLength(0);
+  });
+
+  it('prices a measured amount from that row', () => {
+    expect(kcal('1 cup 2% milk')).toBeGreaterThanOrEqual(115);
+    expect(kcal('1 cup 2% milk')).toBeLessThanOrEqual(130);
+    expect(kcal('6 oz sirloin steak')).toBeGreaterThanOrEqual(330);
+    expect(kcal('6 oz sirloin steak')).toBeLessThanOrEqual(420);
   });
 });

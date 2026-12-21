@@ -68,4 +68,14 @@ describe('a model estimate takes its nutrients from USDA when the food is one US
     expect(usdaDensityEstimate({ name: 'Egg, whole, raw', quantity: 1, unit: 'large', modelGrams: 50, modifiers: ['preparation: raw'] })).not.toBeNull();
     expect(usdaDensityEstimate({ name: 'pear', quantity: 1, unit: 'large', modelGrams: 230 })).not.toBeNull();
   });
+
+  it("uses USDA's default row only when the model's own number is far from it", () => {
+    // Live: "1.5 cups of chili" came back at 240 kcal (about 63 kcal per 100 g); USDA chili is about 119.
+    const wrong = usdaDensityEstimate({ name: 'chili', quantity: 1.5, unit: 'cup', modelGrams: 380, modelCalories: 240 });
+    expect(wrong?.rowName).toMatch(/chili/i);
+    expect(wrong!.calories).toBeGreaterThan(400);
+    // A guess near USDA's default keeps the model's own number (a preparation it may know about).
+    expect(usdaDensityEstimate({ name: 'chili', quantity: 1.5, unit: 'cup', modelGrams: 380, modelCalories: 430 })).toBeNull();
+    expect(usdaDensityEstimate({ name: 'chili', quantity: 1.5, unit: 'cup', modelGrams: 380 })).toBeNull();
+  });
 });

@@ -115,7 +115,6 @@
     "beef chili with beans": 2706375,
     "chili con carne with beans": 2706375,
     "beef and bean chili": 2706375,
-    "nutella": 2710289,
     "chocolate hazelnut spread": 2710289,
     "scrambled eggs": 2707198,
     "scrambled egg": 2707198,
@@ -133,6 +132,15 @@
     "coffee": 2710375,
     "broccoli cheddar soup": 2709659,
     "broccoli cheese soup": 2709659,
-    "1% milkfat cottage cheese": 173417
+    "1% milkfat cottage cheese": 173417,
+    "2% milk": 2705386,
+    "2 percent milk": 2705386,
+    "reduced fat milk": 2705386,
+    "2% reduced fat milk": 2705386,
+    "1% milk": 2705387,
+    "1 percent milk": 2705387,
+    "low fat milk": 2705387,
+    "lowfat milk": 2705387,
+    "whole milk": 2705385
   }
 }

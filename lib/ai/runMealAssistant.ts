@@ -9263,7 +9263,7 @@ function buildModelEstimateItem(item: MealAssistantItem, reason: string): Parsed
   const namedWithBrand = brand && !cleanItem.name.toLowerCase().includes(brand.toLowerCase())
     ? `${brand} ${cleanItem.name}`
     : cleanItem.name;
-  const usda = usdaDensityEstimate({ name: cleanItem.name, brand, quantity: cleanItem.quantity, unit: cleanItem.unit, modelGrams: estimate.grams, modifiers: item.modifiers });
+  const usda = usdaDensityEstimate({ name: cleanItem.name, brand, quantity: cleanItem.quantity, unit: cleanItem.unit, modelGrams: estimate.grams, modelCalories: estimate.calories, modifiers: item.modifiers });
   if (usda) {
     const amount = usda.gramsFrom === 'usda_portion' ? `USDA portion: ${usda.portionText}, ${usda.grams} g total.` : `About ${usda.grams} g from your description.`;
     return {
