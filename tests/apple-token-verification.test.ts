@@ -1,5 +1,5 @@
 import { generateKeyPairSync, sign as signJwt } from 'crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appleIssuer, verifyAppleIdentityToken } from '@/lib/auth/apple-token-verification';
 
@@ -128,6 +128,23 @@ describe('Apple identity token verification', () => {
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('Expected Apple identity verification to fail.');
     expect(result.code).toBe('APPLE_TOKEN_INVALID');
+  });
+
+  it('refetches Apple keys uncached when a cached key set misses a rotated kid', async () => {
+    const { privateKey, jwks } = createKeyFixture();
+    const token = createAppleJwt({ privateKey });
+    const fetchJwks = vi.fn(async (options?: { fresh?: boolean }) => (options?.fresh ? jwks : { keys: [] }));
+
+    const result = await verifyAppleIdentityToken({
+      identityToken: token,
+      expectedAudience: 'com.tycodes.macromate',
+      fetchJwks,
+      nowSeconds: 1_800_000_000,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(fetchJwks).toHaveBeenCalledTimes(2);
+    expect(fetchJwks).toHaveBeenLastCalledWith({ fresh: true });
   });
 
   it('verifies a valid mocked Apple JWT with JWKS and returns verified identity only', async () => {

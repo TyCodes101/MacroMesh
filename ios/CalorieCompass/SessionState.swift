@@ -170,7 +170,11 @@ final class SessionStore: ObservableObject {
                 self.isRefreshing = false
                 switch result {
                 case .success(let response):
-                    if response.user == nil && self.storage.readBackendSessionToken() == nil {
+                    if response.user == nil {
+                        // No user means the stored token is expired or revoked. Keeping it would
+                        // leave the app stuck, so start a fresh guest session. Continue with Apple
+                        // in Profile restores a signed-in account.
+                        self.storage.clearSessionToken()
                         self.bootstrapGuestSession()
                     } else {
                         self.state = NativeSessionState.fromSessionResponse(response)

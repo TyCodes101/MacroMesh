@@ -201,6 +201,9 @@ struct AccountSignInEntryPoint: View {
                 case .success:
                     interactionState = .idle
                     onSessionChanged()
+                case .failure(.appleSignInCancelled):
+                    // Closing Apple's sheet is a choice, not an error.
+                    interactionState = .idle
                 case .failure(let error):
                     interactionState = .error(error.localizedDescription)
                 }
