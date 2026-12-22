@@ -1,5 +1,6 @@
-// Moved verbatim from components/meal-logger-client.tsx. Pure helpers, types and constants for the logger.
+// Pure helpers, types and constants for the logger.
 
+import { calendarDayInTimeZone } from '@/lib/calendar-day';
 import type { MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import { type AssistantMemorySnapshot } from '@/lib/assistant-memory';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -45,14 +46,19 @@ export type QuickLogProps = {
   remainingFat?: number | null;
   remainingCalories?: number | null;
   todayMealCount?: number | null;
+  /** The meal for the person's local hour, worked out on the server so both renders agree. */
+  defaultMealType?: MealTypeValue;
+  /** The person's calendar day, `YYYY-MM-DD`. */
+  today?: string | null;
 };
+
+export type MealTypeValue = (typeof mealTypeOptions)[number]['value'];
 
 export type ChatMessage = {
   id: string;
   role: 'assistant' | 'user';
   text: string;
   tone?: 'default' | 'success' | 'warning';
-  compact?: boolean;
 };
 
 export type EntryMode = 'chat' | 'barcode' | 'label';
@@ -151,53 +157,6 @@ export function buildCorrectionReference(prompt: string, items: ParsedFoodItem[]
   }
 
   return buildMealReference(prompt, items);
-}
-
-export function getUtcDayStamp(timestamp: string) {
-  const parsed = Date.parse(timestamp);
-  if (!Number.isFinite(parsed)) {
-    return null;
-  }
-
-  const date = new Date(parsed);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
-
-export function getRecentMealDay(meal: RecentMealQuickLog) {
-  return meal.date ?? meal.createdAt;
-}
-
-export function getRecentLoggingStreak(recentMeals: RecentMealQuickLog[]) {
-  const uniqueDays = Array.from(
-    new Set(
-      recentMeals
-        .map((meal) => getUtcDayStamp(getRecentMealDay(meal)))
-        .filter((value): value is number => value !== null),
-    ),
-  ).sort((left, right) => right - left);
-
-  if (!uniqueDays.length) {
-    return 0;
-  }
-
-  const today = new Date();
-  const todayStamp = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-  const firstDay = uniqueDays[0];
-  const normalizedDays = firstDay === todayStamp || firstDay === todayStamp - 86400000 ? uniqueDays : [todayStamp - 86400000, ...uniqueDays];
-
-  let streak = 0;
-  let expected = normalizedDays[0];
-
-  for (const day of normalizedDays) {
-    if (day !== expected) {
-      break;
-    }
-
-    streak += 1;
-    expected -= 86400000;
-  }
-
-  return streak;
 }
 
 export function buildTrustSentence(items: ParsedFoodItem[], estimatedCount: number) {
@@ -374,6 +333,7 @@ export function buildQuickSuggestions(args: {
   assistantMemory?: AssistantMemorySnapshot;
   remainingProtein?: number | null;
   remainingCalories?: number | null;
+  today?: string | null;
 }) {
   const suggestions = [] as { id: string; label: string; prompt: string }[];
   const seen = new Set<string>();
@@ -391,18 +351,10 @@ export function buildQuickSuggestions(args: {
   const favorite = args.favoriteMeals[0];
   const recent = args.recentMeals[0];
   const remembered = args.assistantMemory?.recurringMeals?.[0];
-  const yesterdayMeal = args.recentMeals.find((meal) => {
-    const createdAt = Date.parse(getRecentMealDay(meal));
-    if (!Number.isFinite(createdAt)) {
-      return false;
-    }
-
-    const now = new Date();
-    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    const candidate = new Date(createdAt);
-    const candidateDay = Date.UTC(candidate.getUTCFullYear(), candidate.getUTCMonth(), candidate.getUTCDate());
-    return Math.round((today - candidateDay) / 86400000) === 1;
-  });
+  // Meals are filed under the person's calendar day, so compare day with day and not with the clock.
+  const today = args.today ?? calendarDayInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const yesterdayMeal = args.recentMeals.find((meal) => (meal.date ?? meal.createdAt).slice(0, 10) === yesterday);
 
   if (favorite) {
     pushSuggestion(shorten(cleanMealShortcut(favorite.rawText ?? favorite.title) || 'Same as usual', 26), buildShortcutPrompt(favorite.rawText ?? favorite.title));
@@ -513,13 +465,12 @@ export function waitForAssistantBeat(ms: number) {
   });
 }
 
-export function createChatMessage(role: ChatMessage['role'], text: string, options?: Pick<ChatMessage, 'tone' | 'compact'>): ChatMessage {
+export function createChatMessage(role: ChatMessage['role'], text: string, options?: Pick<ChatMessage, 'tone'>): ChatMessage {
   return {
     id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     role,
     text: sanitizeChatText(text),
     tone: options?.tone ?? 'default',
-    compact: options?.compact ?? role === 'assistant',
   };
 }
 
@@ -527,8 +478,6 @@ export function buildInitialAssistantMessage(options: {
   firstName?: string | null;
   editingMealId?: string | null;
   sourceReusableMealId?: string | null;
-  recentMeals?: RecentMealQuickLog[];
-  todayMealCount?: number | null;
 }) {
   if (options.editingMealId) {
     return 'I pulled up that saved meal. Make any changes you want, then save it again.';
@@ -538,22 +487,7 @@ export function buildInitialAssistantMessage(options: {
     return 'I pulled up that favorite. You can log it as-is or tweak it first.';
   }
 
-  const streak = getRecentLoggingStreak(options.recentMeals ?? []);
-  const intro = `Hey${options.firstName ? ` ${options.firstName}` : ''}, what'd you eat today?`;
-
-  if ((options.todayMealCount ?? 0) >= 1) {
-    return `${intro} You’re already checked in today, so we can just keep building from there.`;
-  }
-
-  if (streak >= 4) {
-    return `${intro} You’ve been pretty steady lately, so let’s keep this one easy.`;
-  }
-
-  if ((options.recentMeals ?? []).length >= 4) {
-    return `${intro} I can keep the week-level patterns light and helpful while you log.`;
-  }
-
-  return intro;
+  return `Hey${options.firstName ? ` ${options.firstName}` : ''}, what'd you eat today?`;
 }
 
 export function buildInitialAssistantState(args: {
@@ -686,20 +620,31 @@ export function buildNutritionLabelPayload(label: NutritionLabelDraft) {
   };
 }
 
-export function getDefaultMealType() {
-  const hour = new Date().getHours();
+/** The meal people usually log at this hour, in `timeZone` or on this device's clock. */
+export function getDefaultMealType(timeZone?: string | null): MealTypeValue {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone ?? undefined }).format(new Date()));
 
-  if (hour >= 5 && hour < 11) {
-    return 'breakfast' as const;
+  if (hour >= 5 && hour < 11) return 'breakfast';
+  if (hour >= 11 && hour < 16) return 'lunch';
+  if (hour >= 16 && hour < 22) return 'dinner';
+  return 'snack';
+}
+
+const unsentTextKey = 'macromesh.unsent-meal';
+
+export function readUnsentText() {
+  try {
+    return window.sessionStorage.getItem(unsentTextKey) ?? '';
+  } catch {
+    return '';
   }
+}
 
-  if (hour >= 11 && hour < 16) {
-    return 'lunch' as const;
+export function writeUnsentText(text: string) {
+  try {
+    if (text.trim()) window.sessionStorage.setItem(unsentTextKey, text);
+    else window.sessionStorage.removeItem(unsentTextKey);
+  } catch {
+    // Storage is blocked or full. The text stays in the box.
   }
-
-  if (hour >= 16 && hour < 22) {
-    return 'dinner' as const;
-  }
-
-  return 'snack' as const;
 }

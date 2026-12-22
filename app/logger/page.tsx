@@ -2,8 +2,10 @@ import { MealLoggerClient } from '@/components/meal-logger-client';
 import { getPreferredUserName } from '@/lib/auth-session';
 import { seedAssistantMemoryFromSavedMeals } from '@/lib/assistant-memory';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
+import { getDefaultMealType } from '@/components/meal-logger/logger-helpers';
 import { getDayBudget } from '@/lib/dashboard';
 import { getRecentMealsForQuickLog } from '@/lib/history';
+import { calendarDayInTimeZone, getRequestTimeZone } from '@/lib/request-day';
 import { getFavoriteMeals, getLoggerDraft } from '@/lib/reusable-meals';
 
 type LoggerPageProps = {
@@ -28,7 +30,7 @@ export default async function LoggerPage({ searchParams }: LoggerPageProps) {
   const reusableMealId = pickFirst(params?.favorite);
   const editMealId = pickFirst(params?.editMealId);
   const currentUser = getCurrentUserWithProfile();
-  const [initialDraft, favoriteMeals, recentMeals, user, dashboard] = await Promise.all([
+  const [initialDraft, favoriteMeals, recentMeals, user, dashboard, timeZone] = await Promise.all([
     getLoggerDraft({
       mealId,
       reusableMealId,
@@ -38,6 +40,7 @@ export default async function LoggerPage({ searchParams }: LoggerPageProps) {
     getRecentMealsForQuickLog(12),
     currentUser,
     currentUser.then(getDayBudget),
+    getRequestTimeZone(),
   ]);
   const seedAssistantMemory = seedAssistantMemoryFromSavedMeals({ favoriteMeals, recentMeals });
 
@@ -61,6 +64,8 @@ export default async function LoggerPage({ searchParams }: LoggerPageProps) {
       remainingFat={dashboard ? Math.max(0, Math.round(dashboard.macroGoals.fat - dashboard.totals.fat)) : null}
       remainingCalories={dashboard?.remainingCalories ?? null}
       todayMealCount={dashboard?.mealCount ?? 0}
+      defaultMealType={getDefaultMealType(timeZone)}
+      today={calendarDayInTimeZone(new Date(), timeZone)}
     />
   );
 }
