@@ -86,7 +86,7 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
-import { answersToName, brandNotSaid, everydayFoodWords, saysAnotherDish, unheardOfDish, unknownNameIn } from '@/lib/nutrition/unknownFood';
+import { answersToName, brandNotSaid, everydayFoodWords, isEverydayWord, saysAnotherDish, unheardOfDish, unknownNameIn } from '@/lib/nutrition/unknownFood';
 import { readSpokenOrder, sharesItemName, sizeNotOnFile } from '@/lib/nutrition/spokenMenu';
 import { namesAFood } from '@/lib/nutrition/usdaLoose';
 import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
@@ -2570,10 +2570,6 @@ function itemCoversTerm(items: ParsedFoodItem[], term: string) {
 }
 
 function shouldTryOnlineHydration(item: ParsedFoodItem) {
-  if (process.env.NODE_ENV === 'test' && !process.env.USDA_FDC_API_KEY) {
-    return false;
-  }
-
   return (
     item.source_type === 'AI_ESTIMATE' &&
     !/\b(?:pizza|little caesars|chipotle bowl|wendy|coke zero|diet coke|rice cakes?|blueberries|greek yogurt|peanut butter|asparagus|chives|butter|jam|hash browns?|turkey sausage|fairlife|core power|guac(?:amole)?|chips with guac|chips with guacamole)\b/i.test(`${item.food_name} ${item.source_name ?? ''}`)
@@ -2641,6 +2637,23 @@ function saidAsOwnFood(said: string, message: string) {
   return false;
 }
 
+/**
+ * The lookup only sees the guess ("1 chicken"), so its record can hide what the guess had left out:
+ * grilled chicken breast for "chicken tamal", any protein bar for "a Krevlin protein bar", whole milk
+ * for "1% milk". Every word of the food has to be in the record, in the amount already read.
+ */
+function answersWhatWasSaid(record: ParsedFoodItem, guess: ParsedFoodItem, message?: string) {
+  if (record.quantity !== guess.quantity || normalizeText(record.unit ?? '') !== normalizeText(guess.unit ?? '')) return false;
+  const guessed = usdaFoodWords(guess.food_name);
+  const part = message && splitFoods(message, pairJoiner).find(text => usdaFoodWords(text).some(word => guessed.includes(word)));
+  if (!part) return true;
+  const named = usdaFoodWords(record.food_name);
+  const said = usdaFoodWords(readAmount(part.toLowerCase().trim()).name).filter(word => !isEverydayWord(word) && !/^(?:\d+|g|gram|oz|ounce|lb|cup|tbsp|tsp|tablespoon|teaspoon|ml|serving|slice|piece|can|bottle)$/.test(word));
+  // "Almond milk" said nothing about being unsweetened.
+  const added = named.filter(word => /^(?:unsweetened|sweetened|fried|breaded|flavored|chocolate|vanilla|strawberry)$/.test(word) && !said.includes(word));
+  return !added.length && (part.match(/\d+%/g) ?? []).every(share => record.food_name.includes(share)) && said.every(word => answersToName(record.food_name, word) || named.includes(word));
+}
+
 async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType'], message?: string) {
   return mapInOrderWithConcurrency(items, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     // USDA data beats a built-in number: when the bundled table knows this exact food, use it.
@@ -2661,7 +2674,7 @@ async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealT
     });
     const resolvedItem = resolved?.items[0] ?? null;
 
-    if (resolvedItem && itemCoversTerm([resolvedItem], item.food_name) && !isNoisyHydrationMatch(item, resolvedItem)) {
+    if (resolvedItem && itemCoversTerm([resolvedItem], item.food_name) && !isNoisyHydrationMatch(item, resolvedItem) && answersWhatWasSaid(resolvedItem, item, message)) {
       return resolvedItem;
     }
 

@@ -16,6 +16,9 @@ const EVERYDAY = new Set(('about actually after again all almost also amazing an
   + 'afternoon alongside asked basket between birthday boiled canteen change cheesy dollop dozen during elote entry fave five finish footlong forgot four glass grande hold handful keep label laptop list lunchtime main measured '
   + 'meant fifth fourth half negative quarter third unknown  nothing noon overnight remember remove running scoop scratch six skip smashed snacked station swap switch take tall ten tinned tracked tray twelve waiting weighed').split(' '));
 
+/** Says when, where or how much, never what. */
+export const isEverydayWord = (word: string) => EVERYDAY.has(word);
+
 /**
  * A made-up or unheard-of name in front of a food word: "flombo" in "two flombo wraps", "krevlin" in
  * "a krevlin protein bar". Nothing we have knows it, so an average wrap or bar would be a different food.
@@ -101,10 +104,10 @@ export function saysAnotherDish(item: { food_name: string; source_type?: string 
   const next = words[last + 1];
   const before = words[last - 1];
   if (last < 0) return false;
-  // "Jollof rice" is not plain rice.
-  if (before && !own.has(before) && heardOfByNobody(before)) return true;
+  // "Jollof rice" is not plain rice, and a "fish burger" is not a beef one.
+  if (before && !own.has(before) && (heardOfByNobody(before) || (before !== 'beef' && MEAT.test(before)))) return true;
   // The word after the food is the dish: one nobody knows ("kabsa"), or another food ("butter chicken").
-  return Boolean(next && !own.has(next) && !EVERYDAY.has(next) && (isFoodNoun(next) || MEAT.test(next) || heardOfByNobody(next)));
+  return Boolean(next && !own.has(next) && !EVERYDAY.has(next) && (isFoodNoun(next) || MEAT.test(next) || heardOfByNobody(next) || dishWord(next)));
 }
 
 /** "Chipotle bowl" for "chipotle salad". The chain's bare name is also a pepper, so the lexicon alone won't call it a brand. */
@@ -115,6 +118,9 @@ const MEAT = /^(?:chicken|beef|pork|lamb|turkey|fish|shrimp|tofu)$/;
 let brandWords: string[] | null = null;
 /** "Ceasers" is Little Caesars misspelled. */
 const nearBrand = (word: string) => (brandWords ??= [...new Set(brandLexicon.flatMap(entry => [entry.canonical, ...entry.aliases]).flatMap(letters).filter(part => part.length > 4))]).some(part => word.length > 4 && edits(word, part) <= 2);
+
+/** A misspelled dish is still a dish: "chicken tamal", "potato latke". "Chicken brest" is only chicken. */
+const dishWord = (word: string) => !isFoodWord(word) && closest(word).some(isFoodNoun);
 
 const heardOfByNobody = (word: string) => /^[a-z]{4,}$/.test(word) && !EVERYDAY.has(word) && !isFoodWord(word) && !usdaNameWords().has(word)
   && !closest(word).length && !detectBrands(word).length && !nearBrand(word);

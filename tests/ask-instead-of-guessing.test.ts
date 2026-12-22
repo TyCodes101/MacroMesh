@@ -84,6 +84,15 @@ describe('a reply that is only an amount', () => {
   });
 });
 
+describe('a dish that shares a word with a plain food', () => {
+  // The app looks a guess up a second time, which vitest used to skip, and that hid these.
+  it.each(['chicken kabsa', 'a chicken tamal', '2 potato latkes', 'a fish burger'])('%s is asked about', async (message) => {
+    const response = await chat(message);
+    expect(response.meal.items).toEqual([]);
+    expect(response.next_state.pendingClarification).toBeTruthy();
+  });
+});
+
 describe('thick and thin slices', () => {
   it('counts them, and says the weight is a guess', async () => {
     const message = '2 thick slices of bread';
