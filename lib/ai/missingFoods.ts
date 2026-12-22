@@ -10,6 +10,7 @@ import { everydayFoodWords } from '@/lib/nutrition/unknownFood';
 import { foodWords, readAmount, singular, usdaRowById } from '@/lib/nutrition/usdaTable';
 import { plainAmounts } from '@/lib/ai/messageAmounts';
 import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { edits } from '@/lib/nutrition/foodSpelling';
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { isRestaurantPortionAside } from '@/lib/nutrition/menuPortion';
@@ -101,6 +102,21 @@ function splitPlainFoods(part: string): string[] {
 export const saysNothingEaten = (part: string) =>
   /^\s*(?:i\s+)?(?:(?:did\s*n?[o'’]?t|have\s*n?[o'’]?t)\s+(?:eat|eaten|have|had)|skipped|no)\s+(?:any\s+|my\s+)?(?:breakfast|lunch|dinner|snacks?|food|anything|much)(?:\s+(?:today|yet|this morning|tonight))?\s*$/i.test(part);
 
+/** "Movie night, ate 2 tacos": what comes before the eating verb sets the scene when it names an occasion and no food. */
+const ateVerb = /^\s*(?:i\s+)?(?:just\s+)?(?:had|ate|drank|crushed|smashed|demolished|devoured|finished|killed|inhaled|downed|grabbed|snacked on|munched on)\b/i;
+const occasion = /\b(?:morning|afternoon|evening|night|day|party|shift|trip|game|gym|workout|work|class|practice|school|weekend|holiday|birthday)$/i;
+const setsTheScene = (part: string, next: string | undefined) => Boolean(next && ateVerb.test(next)) && occasion.test(part) && !amountCue.test(part)
+  && !detectBrands(part).length && !words(part).some(isCommonFoodWord);
+
+/** "Before cooking" and "nothing else in it" describe the food beside them. */
+const asideAboutFood = /^\s*(?:(?:weighed |measured )?(?:before|after) (?:cooking|baking|frying|boiling|draining)|(?:and )?(?:nothing|not(?:hing)? (?:much|anything)) else(?: (?:in|on|with) (?:it|them|that))?)[.!]*\s*$/i;
+
+/** "Bannana" is the banana already logged. A word that is itself a food is never taken for a typo of another. */
+function misspells(word: string, logged: string) {
+  if (word.length < 5 || logged.length < 5 || isCommonFoodWord(word) || everydayFoodWords().has(singular(word))) return false;
+  return edits(stem(word), logged) <= (word.length >= 8 ? 2 : 1);
+}
+
 /** Parts of the message that name a food no logged item covers, as the person wrote them. */
 export function findMissingFoods(message: string, itemTexts: string[]): string[] {
   if (correctionCue.test(message)) return [];
@@ -131,7 +147,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const dishParts = built ? built[2]!.toLowerCase() : '';
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
-    if (saysNothingEaten(part)) return false;
+    if (saysNothingEaten(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
     // A comma often separates a product from its scale reading. Keep
     // named sides ("40 g nuts after work") in the missing-food check.
     if (index && readWeight(mealDescription(part))) return false;
@@ -160,6 +176,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
       const forms = [stem(word), ...(sameFood[word] ?? sameFood[stem(word)] ?? sameFood[word.replace(/s$/, '')] ?? [])];
       if (forms.some((form) => covered.includes(form))) return true;
       if (word.length >= 5 && coveredCompact.includes(stem(word))) return true;
+      if (covered.some((logged) => misspells(word, logged))) return true;
       // "nugget" inside "mcnuggets", "strawberr" inside "strawberries".
       return covered.some((logged) => logged.length >= 4 && (word.includes(logged) || logged.includes(stem(word)) && stem(word).length >= 4));
     });

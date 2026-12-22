@@ -10355,7 +10355,7 @@ export async function runMealAssistant(
   }
   const response = await runMealClauses(input, { ...dependencies, trace });
   if (trace.decisionPath !== 'model' && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
-  return trace.decisionPath === 'model' ? response : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+  return trace.decisionPath === 'model' ? preferRecordsOverModelGuess(input, response) : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
 }
 
 /** The person taught the app their own crackers, so the usual amount doesn't replace theirs. */
@@ -10575,7 +10575,7 @@ async function runWholeMeal(rawInput: MealAssistantRunInput, dependencies: MealA
  * replace those guesses. A row the first answer already found for the same food and amount stays,
  * a menu order is left alone, and so is everything a model named.
  */
-function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
+function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse, isGuess = isFlatGuess) {
   const { state } = input;
   const found = response.meal.items;
   if (state.currentMealItems.length && !state.saved) return addUsdaOverGuess(input, response);
@@ -10586,10 +10586,30 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   if (found.some(item => isLearnedFoodItem(item) || ((item.source_type === 'OFFICIAL_RESTAURANT' || item.brand) && !brandNotSaid(item.catalog_food_id, input.message)))) return response;
   const foods = readSpokenMeal(input.message);
   if (!foods) return response;
-  const kept = foods.map(food => found.find(item => !isFlatGuess(item) && !brandNotSaid(item.catalog_food_id, input.message) && answersSpokenFood(item, food)));
+  const kept = foods.map(food => found.find(item => !isGuess(item) && !brandNotSaid(item.catalog_food_id, input.message) && answersSpokenFood(item, food)));
   if (found.length === foods.length && kept.every(Boolean)) return response;
   const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/**
+ * The model reads the meal, and its calories are the last resort. When USDA's table or the chain's own
+ * menu reads every food in the message, those records replace the model's guesses. The model still
+ * decides how many foods there are, and a reading far from its estimate ("cooked buckwheat" read as dry)
+ * is treated as the wrong record.
+ */
+function preferRecordsOverModelGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  const found = response.meal.items;
+  if (response.intent !== 'new_food_item' || response.should_ask_clarification) return response;
+  const preferred = preferMenuOverGuess(input, preferUsdaOverGuess(input, response, item => item.source_type === 'AI_ESTIMATE'));
+  const rows = preferred.meal.items;
+  if (preferred === response || rows.length !== found.length) return response;
+  const agrees = rows.every((row, index) => {
+    const guess = found[index]!;
+    return sharesItemName(guess.food_name, row.food_name)
+      && (guess.calories <= 0 || Math.max(row.calories, guess.calories) <= 3 * Math.min(row.calories, guess.calories));
+  });
+  return agrees ? preferred : response;
 }
 
 /** "Add cheese and crackers" to a meal under review: USDA's rows, when the first answer added nothing it could count. */
