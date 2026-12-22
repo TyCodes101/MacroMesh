@@ -141,6 +141,7 @@ function orReadings(description: string): string[] {
 }
 
 export const usdaRows = (): readonly UsdaRow[] => rows;
+export const usdaRowById = (id: number) => rows.find(row => row.f === id) ?? null;
 
 let nameWords: Set<string> | null = null;
 /** Every word (singular) in USDA's food names, for telling a typo from a real food word. */

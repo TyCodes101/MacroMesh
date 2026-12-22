@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appFetch } from '@/lib/client-request';
+import { appFetch, MEAL_REPLY_TIMEOUT_MS } from '@/lib/client-request';
 
 describe('web request recovery', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -27,5 +27,13 @@ describe('web request recovery', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(appFetch('/api/meals', { method: 'POST' })).rejects.toMatchObject({ kind: 'network' });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a meal reply as long as the iPhone app does, and still reports one that never comes', async () => {
+    expect(MEAL_REPLY_TIMEOUT_MS).toBe(45_000);
+    vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => new Promise((_resolve, reject) => {
+      options.signal!.addEventListener('abort', () => reject(options.signal!.reason));
+    })));
+    await expect(appFetch('/api/meal-assistant', { method: 'POST' }, 20)).rejects.toMatchObject({ kind: 'timeout' });
   });
 });
