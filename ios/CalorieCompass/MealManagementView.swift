@@ -461,6 +461,12 @@ struct DecimalField: View {
             }
             .onChange(of: focused) { _, isFocused in
                 onFocusChange?(isFocused)
+                if isFocused {
+                    // Typing replaces the number. The caret can land before it, which turned "2" over "1" into "21".
+                    DispatchQueue.main.async {
+                        UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                    }
+                }
                 // An empty or unreadable entry goes back to the number that is really saved.
                 if !isFocused { text = DecimalInput.text(value) }
             }

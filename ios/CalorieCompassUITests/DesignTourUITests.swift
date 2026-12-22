@@ -396,8 +396,8 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor
     private func replaceText(in field: XCUIElement, with text: String) {
         field.tap()
-        let current = (field.value as? String) ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+        // No deletes: tapping an amount selects it, so typing replaces it.
+        field.typeText(text)
         XCTAssertEqual(field.value as? String, text)
     }
 
