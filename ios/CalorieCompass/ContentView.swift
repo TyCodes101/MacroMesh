@@ -60,10 +60,10 @@ struct ContentView: View {
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
-                    LogChatView(showingOnboarding: showingSetup) {
+                    LogChatView(showingOnboarding: showingSetup) { opensToday in
                         completedSaveCount += 1
                         showMealSaveConfirmation = true
-                        selectedTab = .today
+                        if opensToday { selectedTab = .today }
                     }
                         .id(dataOwnerID)
                         .tabItem { Label("Log", systemImage: "plus.bubble") }
