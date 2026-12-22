@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HistoryClient, formatHistoryCounts } from '@/components/history-client';
+import { HistoryClient } from '@/components/history-client';
+import { averageCalories, buildHistoryWeek, formatWeekTitle } from '@/components/history-week';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -13,11 +14,36 @@ afterEach(() => {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
 });
 
-describe('history client copy helpers', () => {
-  it('formats history counts without awkward plurals', () => {
-    expect(formatHistoryCounts(0, 0)).toBe('0 favorites, 0 logged meals');
-    expect(formatHistoryCounts(1, 1)).toBe('1 favorite, 1 logged meal');
-    expect(formatHistoryCounts(2, 3)).toBe('2 favorites, 3 logged meals');
+const meal = (title: string, totalCalories: number) => ({
+  id: title, title, mealType: 'lunch', time: '2026-12-20T17:00:00.000Z', totalCalories,
+  totalProtein: 20, totalCarbs: 30, totalFat: 10, trustedCount: 1, estimatedCount: 0,
+});
+
+describe('history client', () => {
+  it('averages a week over the days with meals', () => {
+    const days = buildHistoryWeek([{ date: '2026-12-20', meals: [meal('a', 600), meal('b', 400)] }, { date: '2026-12-18', meals: [meal('c', 500)] }], '2026-12-22');
+    expect(days.map((day) => day.calories)).toEqual([0, 0, 500, 0, 1000, 0, 0]);
+    expect(averageCalories(days)).toBe(750);
+    expect(averageCalories(buildHistoryWeek([], '2026-12-22'))).toBeNull();
+  });
+
+  it('names a week inside one month and across two', () => {
+    expect(formatWeekTitle('2026-12-16', '2026-12-22')).toBe('Dec 16 to 22');
+    expect(formatWeekTitle('2026-11-28', '2026-12-04')).toBe('Nov 28 to Dec 4');
+  });
+
+  it('opens on today, shows a day when its bar is tapped, and moves by week', () => {
+    render(<HistoryClient today="2026-12-22" calorieGoal={2200} initialFavorites={[]} initialNotice={null}
+      initialHistory={[{ date: '2026-12-20', meals: [meal('Chicken bowl', 440)] }, { date: '2026-12-10', meals: [meal('Oatmeal', 320)] }]} />);
+    expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sunday, December 20, 440 calories' }));
+    expect(screen.getByText('Chicken bowl')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(screen.getByText('Oatmeal')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
   });
 
   it('labels a saved meal with its source counts and prints its time in the given zone', () => {

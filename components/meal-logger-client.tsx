@@ -218,6 +218,8 @@ export function MealLoggerClient({
   const totals = useMemo(() => sumTotals(items), [items]);
   const trustSummary = useMemo(() => summarizeParsedItems(items), [items]);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const screenRef = useRef<HTMLDivElement | null>(null);
+  const composerShellRef = useRef<HTMLDivElement | null>(null);
   const saveAttempt = useRef<{ draft: string; key: string } | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const lastMessageRef = useRef<HTMLDivElement | null>(null);
@@ -267,6 +269,15 @@ export function MealLoggerClient({
         : assistantState.activeMode === 'recommendation_mode'
           ? 'Ask for ideas naturally.'
           : null;
+
+  // The review total sticks just above the text box, whose height changes with its text and messages.
+  useEffect(() => {
+    const shell = composerShellRef.current;
+    if (!shell || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => screenRef.current?.style.setProperty('--composer-height', `${shell.offsetHeight}px`));
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, []);
 
   // Everything only this device knows is read after the first render, so that render matches the server's page.
   useEffect(() => {
@@ -1512,7 +1523,7 @@ export function MealLoggerClient({
   }
 
   return (
-    <div className="logger-assistant-screen flex min-w-0 flex-col">
+    <div ref={screenRef} className="logger-assistant-screen flex min-w-0 flex-col">
       <header className="logger-assistant-topbar app-screen">
         <Link href="/" aria-label="Back to Today" className="logger-topbar-button">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -1533,7 +1544,7 @@ export function MealLoggerClient({
           ))}
 
           {showStarterPanel ? (
-            <p className="max-w-[34rem] px-1 text-[0.9375rem] leading-6 mm-secondary">
+            <p className="max-w-[34rem] text-[0.9375rem] leading-6 mm-secondary">
               Say it the way you’d tell a friend, like “half a Chipotle chicken bowl and a Fairlife shake.” You check every food before it saves.
             </p>
           ) : null}
@@ -1584,6 +1595,7 @@ export function MealLoggerClient({
               trustSummary={trustSummary}
               estimateMode={assistantEstimateMode}
               editing={Boolean(editingMealId)}
+              remainingCalories={remainingCalories}
               unsentText={composerText.trim()}
               expandedIndex={expandedIndex}
               onToggleExpanded={(index) => setExpandedIndex((current) => (current === index ? null : index))}
@@ -1610,7 +1622,7 @@ export function MealLoggerClient({
         </div>
       </section>
 
-      <div className="app-chat-composer-shell">
+      <div ref={composerShellRef} className="app-chat-composer-shell">
         <div className="app-screen">
           {!isOnline ? (
             <p role="status" className="mb-2 rounded-[10px] px-3 py-2 text-sm text-slate-900" style={{ background: 'var(--estimated-surface)' }}>
@@ -1919,7 +1931,7 @@ export function MealLoggerClient({
             <button type="button" onClick={() => setConfirmQuickListAction(null)} className="app-button-secondary px-4 text-sm font-medium">
               Cancel
             </button>
-            <button type="button" onClick={clearRecents} className="inline-flex items-center gap-2 min-h-11 rounded-[16px] bg-rose-600 px-4 text-sm font-semibold text-white">
+            <button type="button" onClick={clearRecents} className="inline-flex items-center gap-2 min-h-11 rounded-2xl bg-rose-600 px-4 text-sm font-semibold text-white">
               <Trash2 className="h-4 w-4" />
               Clear recents
             </button>

@@ -31,27 +31,26 @@ const faqs = [
 
 export default function SupportPage() {
   return (
-    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-6 py-6">
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <p className="app-section-label">Support</p>
+    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-7 py-6">
+      <section className="app-section min-w-0">
         <h1 className="mt-2 text-3xl font-semibold text-slate-950">How can we help?</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
           Email{' '}
-          <a className="font-medium text-teal-700 hover:text-teal-600" href={`mailto:${SUPPORT_EMAIL}`}>
+          <a className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
           </a>{' '}
           with what happened and, if you can, the app version from Profile. We usually reply within two business days.
         </p>
       </section>
       {faqs.map((faq) => (
-        <section key={faq.question} className="app-card min-w-0 rounded-[32px] p-6">
+        <section key={faq.question} className="app-section min-w-0">
           <h2 className="text-lg font-semibold text-slate-950">{faq.question}</h2>
           <p className="mt-3 text-sm leading-6 text-slate-700">{faq.answer}</p>
         </section>
       ))}
       <p className="text-sm text-slate-600">
         Read the{' '}
-        <Link className="font-medium text-teal-700 hover:text-teal-600" href={PRIVACY_POLICY_PATH}>
+        <Link className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={PRIVACY_POLICY_PATH}>
           privacy policy
         </Link>
         {' '}and <Link className="font-medium underline" href={TERMS_PATH}>Terms of Service</Link>.

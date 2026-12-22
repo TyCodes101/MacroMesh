@@ -186,10 +186,8 @@ describe('profile settings client flows', () => {
       />,
     );
 
-    expect(screen.getByText(/guest mode is active/i)).toBeInTheDocument();
-    expect(screen.getByText(/live guest session with saved history/i)).toBeInTheDocument();
-    expect(screen.getByText(/continue with apple/i)).toBeInTheDocument();
-    expect(screen.getByText(/continue with google/i)).toBeInTheDocument();
+    expect(screen.getByText('You’re using a guest profile')).toBeInTheDocument();
+    expect(screen.queryByText(/continue with/i)).not.toBeInTheDocument();
   });
 
   it('frames reset as meal-history cleanup instead of demo data', async () => {

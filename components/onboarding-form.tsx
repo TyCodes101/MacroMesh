@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft } from 'lucide-react';
 
 import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 
@@ -114,7 +114,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             <span
               key={label}
               className="h-1 rounded-full transition-colors duration-300 motion-reduce:transition-none"
-              style={{ background: index <= step ? 'var(--mm-accent)' : 'rgba(120, 120, 128, 0.2)' }}
+              style={{ background: index <= step ? 'var(--mm-accent)' : 'var(--border)' }}
             />
           ))}
         </div>
@@ -123,7 +123,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 0 ? (
         <section className="space-y-6">
           <div className="space-y-2">
-            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Log meals by describing them</h2>
+            <h2 className="text-xl font-bold text-slate-950">Log meals by describing them</h2>
             <p className="max-w-xl text-[0.9375rem] leading-6 mm-secondary">
               Restaurant meals, brands and partial servings all work. You check every food before it counts toward your day.
             </p>
@@ -152,7 +152,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 1 ? (
         <section className="space-y-4">
           <div>
-            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">What feels most important right now?</h2>
+            <h2 className="text-xl font-bold text-slate-950">What feels most important right now?</h2>
             <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Pick the goal that best matches how you want the app to guide your day.</p>
           </div>
           <div className="grid gap-3">
@@ -164,7 +164,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
                   type="button"
                   onClick={() => setForm((current) => ({ ...current, goal: option.value }))}
                   aria-pressed={active}
-                  className="flex min-h-16 items-center justify-between gap-4 rounded-[16px] border px-4 py-3.5 text-left transition"
+                  className="flex min-h-16 items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 text-left transition"
                   style={{ borderColor: active ? 'var(--mm-accent)' : 'var(--border)', background: active ? 'var(--surface-muted)' : 'var(--surface)', boxShadow: active ? 'inset 0 0 0 1px var(--mm-accent)' : 'none' }}
                 >
                   <span className="min-w-0">
@@ -188,7 +188,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 2 ? (
         <section className="space-y-5">
           <div>
-            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Set your daily targets</h2>
+            <h2 className="text-xl font-bold text-slate-950">Set your daily targets</h2>
             <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Change these anytime in Profile.</p>
             <p className="mt-2 text-[0.8125rem] leading-5 mm-secondary">
               Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.
@@ -204,7 +204,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
                 type="number"
                 value={form.dailyCalorieGoal}
                 onChange={(event) => setForm((current) => ({ ...current, dailyCalorieGoal: Number(event.target.value) }))}
-                className="app-input mm-numeric px-4 py-3 text-[2rem] font-extrabold"
+                className="app-input mm-numeric px-4 py-3 text-[2rem] font-bold"
               />
             </label>
             <label className="block space-y-2 text-sm font-medium text-slate-700">
@@ -213,8 +213,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
                 type="number"
                 value={form.proteinGoal}
                 onChange={(event) => setForm((current) => ({ ...current, proteinGoal: Number(event.target.value) }))}
-                className="app-input mm-numeric px-4 py-3 text-[2rem] font-extrabold"
-                style={{ color: 'var(--mm-protein)' }}
+                className="app-input mm-numeric px-4 py-3 text-[2rem] font-bold"
               />
             </label>
           </div>
@@ -224,7 +223,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 3 ? (
         <section className="space-y-5">
           <div>
-            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Add the basics</h2>
+            <h2 className="text-xl font-bold text-slate-950">Add the basics</h2>
             <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Change these anytime in Profile.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -265,19 +264,19 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 4 ? (
         <section className="space-y-5">
           <div>
-            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">You’re ready to log your first meal</h2>
+            <h2 className="text-xl font-bold text-slate-950">You’re ready to log your first meal</h2>
             <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">
               Next, just talk naturally. Try “half a Chipotle bowl and a Fairlife shake,” then adjust portions or save it as a favorite. You’ll always get a review step before anything saves.
             </p>
           </div>
-          <div className="rounded-[16px] p-4 text-sm mm-secondary" style={{ background: 'var(--surface-muted)' }}>
+          <div className="rounded-2xl p-4 text-sm mm-secondary" style={{ background: 'var(--surface-muted)' }}>
             <p><span className="font-medium text-slate-900">Goal:</span> {goalOptions.find((option) => option.value === form.goal)?.label}</p>
             <p className="mt-1"><span className="font-medium text-slate-900">Targets:</span> {Math.max(1200, form.dailyCalorieGoal)} calories, {form.proteinGoal}g protein</p>
             {form.nutritionPreferences.trim() ? (
               <p className="mt-1"><span className="font-medium text-slate-900">Preferences:</span> {form.nutritionPreferences.trim()}</p>
             ) : null}
           </div>
-          <label className="flex items-start gap-3 rounded-[16px] border border-slate-200 p-4 text-sm leading-6 text-slate-700">
+          <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm leading-6 text-slate-700">
             <input
               type="checkbox"
               checked={agreed}
@@ -290,17 +289,17 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             </span>
           </label>
           <div className="flex flex-col gap-2.5" aria-label="Example conversation">
-            <div className="ml-auto max-w-[85%] rounded-[18px] px-4 py-3 text-sm" style={{ background: 'var(--mm-accent)', color: 'var(--mm-on-accent)' }}>
+            <div className="ml-auto max-w-[85%] rounded-2xl px-4 py-3 text-sm" style={{ background: 'var(--mm-accent)', color: 'var(--mm-on-accent)' }}>
               half a Chipotle bowl and a Fairlife shake
             </div>
-            <div className="max-w-[92%] rounded-[18px] px-4 py-3 text-sm leading-6 text-slate-800" style={{ background: 'var(--surface-muted)' }}>
-              Got it. I’ll keep the partial serving and branded shake separate, then show calories, macros, verification, and sources before saving.
+            <div className="max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 text-slate-800" style={{ background: 'var(--surface-muted)' }}>
+              Got it. I’ll keep the partial serving and branded shake separate, then show calories, macros, and sources before saving.
             </div>
           </div>
         </section>
       ) : null}
 
-      {error ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+      {error ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         {step > 0 ? (
@@ -318,12 +317,10 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
         {step < steps.length - 1 ? (
           <button type="button" onClick={goNext} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto">
             Continue
-            <ArrowRight className="h-4 w-4" />
           </button>
         ) : (
           <button type="button" onClick={finish} disabled={saving || !agreed} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto">
             {saving ? 'Saving...' : 'Start logging'}
-            <ArrowRight className="h-4 w-4" />
           </button>
         )}
       </div>

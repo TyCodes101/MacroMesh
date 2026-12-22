@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
-import { Archivo } from 'next/font/google';
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { FoodIcon } from '@/components/food-icon';
 import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, SUPPORT_PATH, TERMS_PATH } from '@/lib/legal';
 import { sampleMeal } from '@/lib/sample-meal';
 import { appStoreUrl, siteOrigin } from '@/lib/site';
 
 import styles from './start.module.css';
-
-const archivo = Archivo({ subsets: ['latin'], display: 'swap' });
 
 const title = 'MacroMesh: see where every calorie came from';
 const description = 'Type what you ate. MacroMesh lists each food with its calories and the source of the number, and tells you when it is an estimate.';
@@ -51,22 +49,20 @@ function MealFacts() {
     <figure className={styles.proof}>
       <TypedMeal />
       <div className={styles.facts}>
-        <h2>Meal Facts</h2>
-        <p className={styles.count}>{items.length} foods</p>
-        <p className={styles.calories}><span>Calories</span> <strong>{totals.calories}</strong></p>
         <ul>
           {items.map((item) => (
             <li key={item.name}>
-              <p className={styles.food}><b>{item.name}</b> <span>{item.calories}</span></p>
-              <p className={styles.source}><span data-label={item.label}>{item.label}</span> {item.source}, {item.portion}</p>
+              <FoodIcon name={item.name} />
+              <p className={styles.food}>
+                <b>{item.name}</b>
+                <span className={styles.source}><span data-label={item.label}>{item.label}</span>, {item.source}, {item.portion}</span>
+              </p>
+              <span className={styles.count} data-label={item.label}>{item.label === 'Estimated' ? '~' : ''}{item.calories}</span>
             </li>
           ))}
         </ul>
-        <dl className={styles.macros}>
-          <div><dt>Protein</dt><dd>{totals.protein}g</dd></div>
-          <div><dt>Carbs</dt><dd>{totals.carbs}g</dd></div>
-          <div><dt>Fat</dt><dd>{totals.fat}g</dd></div>
-        </dl>
+        <p className={styles.calories}>{totals.calories.toLocaleString('en-US')} calories</p>
+        <p className={styles.source}>{totals.protein} g protein, {totals.carbs} g carbs, {totals.fat} g fat</p>
       </div>
       <figcaption>What MacroMesh returns for that sentence. The apple is an estimate because no size was given.</figcaption>
     </figure>
@@ -75,7 +71,7 @@ function MealFacts() {
 
 export default function StartPage() {
   return (
-    <div className={`${archivo.className} ${styles.page}`}>
+    <div className={styles.page}>
       <header className={styles.header}>
         <Image src="/macromesh.svg" alt="" width={32} height={32} />
         <span>MacroMesh</span>

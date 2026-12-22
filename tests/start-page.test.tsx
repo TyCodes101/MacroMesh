@@ -5,7 +5,6 @@ import StartPage from '@/app/start/page';
 import { sampleMeal } from '@/lib/sample-meal';
 import { buildQaState } from './utils/assistantQaHarness';
 
-vi.mock('next/font/google', () => ({ Archivo: () => ({ className: 'archivo' }) }));
 vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: vi.fn(async () => null), hasDatabaseConnectionString: () => false }));
 vi.mock('@/lib/prisma', () => ({ prisma: { reusableMeal: { findMany: async () => [] }, meal: { findMany: async () => [] } } }));
 vi.mock('@/lib/learned-foods', () => ({ getLearnedFoods: vi.fn(async () => []), rememberFoodChoice: vi.fn(async () => false) }));

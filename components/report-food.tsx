@@ -25,7 +25,7 @@ export function ReportFood({ mealId, foods }: { mealId:string; foods:string[] })
       </select>
       <fieldset className="min-w-0 flex flex-wrap gap-2">
         <legend className="mb-2 font-semibold">What went wrong?</legend>
-        {Object.entries(reasons).map(([value,title]) => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 has-checked:bg-emerald-50">
+        {Object.entries(reasons).map(([value,title]) => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 has-checked:bg-slate-100 has-checked:border-[var(--mm-accent)]">
           <input required type="radio" name="reason" value={value} />{title}
         </label>)}
       </fieldset>

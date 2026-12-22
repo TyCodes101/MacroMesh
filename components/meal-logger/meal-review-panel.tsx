@@ -2,8 +2,9 @@
 
 import { useState, type Ref } from 'react';
 import clsx from 'clsx';
-import { BookmarkPlus, ChevronDown, MoreHorizontal, Plus, Star, X } from 'lucide-react';
+import { BookmarkPlus, ChevronDown, Minus, MoreHorizontal, Plus, Star, X } from 'lucide-react';
 
+import { FoodIcon } from '@/components/food-icon';
 import { TrustBadge } from '@/components/trust-badge';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { formatFoodAmount } from '@/lib/food-amount';
@@ -18,6 +19,8 @@ export type MealReviewPanelProps = {
   trustSummary: ReturnType<typeof summarizeParsedItems>;
   estimateMode: 'initial' | 'correction';
   editing: boolean;
+  /** Calories left today before this meal. Null when that number would mislead, such as while editing a saved meal. */
+  remainingCalories?: number | null;
   /** Text still in the box, so the person knows it is not part of what they are about to save. */
   unsentText: string;
   expandedIndex: number | null;
@@ -47,6 +50,12 @@ const macroFields = [
   ['fat', 'Fat (g)'],
 ] as const;
 
+/** The same steps as the iPhone app. */
+function servingStep(quantity: number, unit: string) {
+  if (/^(?:g|grams?|ml|milliliters?)$/i.test(unit.trim())) return quantity <= 10 ? 1 : 10;
+  return quantity < 1 ? 0.25 : 0.5;
+}
+
 export function MealReviewPanel({
   ref,
   items,
@@ -54,6 +63,7 @@ export function MealReviewPanel({
   trustSummary,
   estimateMode,
   editing,
+  remainingCalories = null,
   unsentText,
   expandedIndex,
   onToggleExpanded,
@@ -83,65 +93,54 @@ export function MealReviewPanel({
         ? 'Update favorite'
         : 'Saved as favorite';
 
+  const leftAfter = remainingCalories === null || hasSaved || editing ? null : Math.round(remainingCalories - totals.calories);
+
   return (
     <section ref={ref} className="review-card" aria-labelledby="review-heading">
-      <div className="review-summary">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h2 id="review-heading" className="text-[0.8125rem] font-medium mm-secondary">
-              {hasSaved ? 'Saved meal' : estimateMode === 'correction' ? 'Updated meal' : 'Check your meal'}
-            </h2>
-            <p className="mm-numeric text-[1.75rem] font-bold leading-tight text-slate-950">
-              {Math.round(totals.calories)} <span className="text-base font-semibold">cal</span>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={!canSave}
-            className="app-button-primary shrink-0 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {hasSaved ? 'Saved' : saving ? 'Saving…' : editing ? 'Save changes' : 'Save meal'}
-          </button>
-        </div>
-        <p className="mm-numeric mt-1 flex flex-wrap gap-x-4 text-sm font-medium text-slate-700">
-          <span>Protein {Math.round(totals.protein)}g</span>
-          <span>Carbs {Math.round(totals.carbs)}g</span>
-          <span>Fat {Math.round(totals.fat)}g</span>
-        </p>
-        <p className="mt-1 text-[0.8125rem] mm-secondary" role="group" aria-label="Review source and verification summary">
-          {trustSummary.coverageSummary}
-        </p>
-        {unsentText && !hasSaved ? (
-          <p role="status" className="mt-3 rounded-[10px] px-3 py-2 text-sm text-slate-900" style={{ background: 'var(--estimated-surface)' }}>
-            Not in this meal yet: “{unsentText}”. Send it first to include it.
-          </p>
-        ) : null}
-      </div>
+      <h2 id="review-heading" className="mm-title">
+        {hasSaved ? 'Saved meal' : estimateMode === 'correction' ? 'Updated. Does this look right?' : 'Does this look right?'}
+      </h2>
+      <p className="mb-4 mt-1 mm-secondary" role="group" aria-label="Review source and verification summary">
+        {trustSummary.coverageSummary}
+      </p>
 
       <ul>
         {items.map((item, index) => {
           const expanded = expandedIndex === index;
           const trust = getItemTrustPresentation(item);
           const favorited = isFavorited(item);
+          const sourceLine = getItemSourceLine(item);
+          const step = servingStep(item.quantity, item.unit);
+          const changeQuantity = (change: number) => onUpdateItem(index, 'quantity', Math.round((item.quantity + change) * 100) / 100);
 
           return (
             <li key={index} className="review-food">
               <button type="button" onClick={() => onToggleExpanded(index)} aria-expanded={expanded} className="review-food-row">
+                <FoodIcon name={item.food_name} size={40} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.9375rem] font-semibold leading-5 text-slate-950">{item.food_name}</span>
-                  <span className="mm-numeric mt-0.5 block text-sm mm-secondary">{formatFoodAmount(item.quantity, item.unit)}</span>
-                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] mm-secondary">
-                    <TrustBadge trusted={trust.trusted} label={trust.confidenceLabel} tone={trust.badgeTone} />
-                    <span>{getItemSourceLine(item)}</span>
+                  <span className="block text-[1.0625rem] font-medium leading-snug text-slate-950">{item.food_name}</span>
+                  <span className="block text-sm mm-secondary">
+                    <TrustBadge trusted={trust.trusted} label={trust.confidenceLabel} tone={trust.badgeTone} />{sourceLine.endsWith('.') ? '. ' : ', '}<span>{sourceLine}</span>
                   </span>
                 </span>
-                <span className="mm-numeric shrink-0 text-[0.9375rem] font-semibold text-slate-950">{Math.round(item.calories)} cal</span>
-                <ChevronDown className={clsx('mt-0.5 h-4 w-4 shrink-0 transition-transform mm-tertiary', expanded && 'rotate-180')} aria-hidden="true" />
+                <span className={clsx('mm-numeric shrink-0 text-[1.0625rem]', trust.trusted ? 'font-medium text-slate-950' : 'mm-secondary')}>
+                  {trust.trusted ? '' : '~'}{Math.round(item.calories)}
+                  <span className="sr-only"> calories</span>
+                </span>
+                <ChevronDown className={clsx('h-4 w-4 shrink-0 transition-transform mm-tertiary', expanded && 'rotate-180')} aria-hidden="true" />
               </button>
+              <div className="review-stepper" role="group" aria-label={`Amount of ${item.food_name}`}>
+                <button type="button" aria-label={`Less ${item.food_name}`} disabled={item.quantity <= step} onClick={() => changeQuantity(-step)}>
+                  <Minus className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <span aria-live="polite">{formatFoodAmount(item.quantity, item.unit)}</span>
+                <button type="button" aria-label={`More ${item.food_name}`} onClick={() => changeQuantity(step)}>
+                  <Plus className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
 
               {expanded ? (
-                <div className="grid gap-4 px-4 pb-4 pt-1">
+                <div className="grid gap-4 pb-4 pt-3">
                   <label className="grid gap-1.5 text-[0.8125rem] mm-secondary">
                     <span>Food</span>
                     <input value={item.food_name} onChange={(event) => onUpdateItem(index, 'food_name', event.target.value)} className="app-input px-3" />
@@ -217,8 +216,8 @@ export function MealReviewPanel({
         })}
       </ul>
 
-      <div className="flex items-center justify-between p-2">
-        <button type="button" onClick={onAddItem} className="mm-link gap-2 px-3 text-sm">
+      <div className="flex items-center justify-between border-t py-1" style={{ borderColor: 'var(--separator)' }}>
+        <button type="button" onClick={onAddItem} className="mm-link gap-2 text-[0.9375rem]">
           <Plus className="h-4 w-4" aria-hidden="true" />
           Add item
         </button>
@@ -226,14 +225,14 @@ export function MealReviewPanel({
           type="button"
           onClick={() => setMoreOpen((current) => !current)}
           aria-expanded={moreOpen}
-          className="inline-flex min-h-11 items-center gap-2 rounded-[10px] px-3 text-sm font-medium text-slate-700"
+          className="inline-flex min-h-11 items-center gap-2 rounded-[10px] text-[0.9375rem] font-medium text-slate-700"
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           More
         </button>
       </div>
       {moreOpen ? (
-        <div className="border-t p-2" style={{ borderColor: 'var(--separator)' }}>
+        <div className="pb-2">
           <button type="button" onClick={onSaveFavorite} disabled={!canSaveFavorite} className="review-more-item">
             <Star className="h-4 w-4" aria-hidden="true" />
             {favoriteLabel}
@@ -250,6 +249,33 @@ export function MealReviewPanel({
           ) : null}
         </div>
       ) : null}
+
+      <div className="review-summary">
+        {unsentText && !hasSaved ? (
+          <p role="status" className="mb-3 rounded-2xl px-4 py-3 text-sm" style={{ background: 'var(--estimated-surface)' }}>
+            Not in this meal yet: “{unsentText}”. Send it first to include it.
+          </p>
+        ) : null}
+        <div className="mm-numeric flex items-baseline justify-between gap-4">
+          <p className="text-xl font-bold">{Math.round(totals.calories).toLocaleString('en-US')} calories</p>
+          {leftAfter === null ? null : (
+            <p className="text-[0.9375rem] mm-secondary">
+              {leftAfter < 0 ? `${Math.abs(leftAfter).toLocaleString('en-US')} over after` : `${leftAfter.toLocaleString('en-US')} left after`}
+            </p>
+          )}
+        </div>
+        <p className="mm-numeric mt-0.5 text-[0.9375rem] mm-secondary">
+          {Math.round(totals.protein)} g protein, {Math.round(totals.carbs)} g carbs, {Math.round(totals.fat)} g fat
+        </p>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!canSave}
+          className="app-button-primary mt-3 min-h-[3.25rem] w-full text-[1.0625rem] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {hasSaved ? 'Saved' : saving ? 'Saving…' : editing ? 'Save changes' : 'Save meal'}
+        </button>
+      </div>
     </section>
   );
 }

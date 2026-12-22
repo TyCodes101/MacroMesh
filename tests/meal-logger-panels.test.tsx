@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BarcodeEntryPanel, LoggerSessionStrip, NutritionLabelPanel } from '@/components/meal-logger/entry-panels';
@@ -145,10 +145,9 @@ describe('meal review panel', () => {
   it('shows rounded totals, every item and the review headline', () => {
     renderReview();
 
-    expect(screen.getByText('Check your meal')).toBeInTheDocument();
-    expect(screen.getByText('1130')).toBeInTheDocument();
-    expect(screen.getByText('Protein 98g')).toBeInTheDocument();
-    expect(screen.getByText('Fat 37g')).toBeInTheDocument();
+    expect(screen.getByText('Does this look right?')).toBeInTheDocument();
+    expect(screen.getByText('1,130 calories')).toBeInTheDocument();
+    expect(screen.getByText(/^98 g protein, .* 37 g fat$/)).toBeInTheDocument();
     expect(screen.getByText('Chipotle chicken bowl')).toBeInTheDocument();
     expect(screen.getByText('Fairlife shake')).toBeInTheDocument();
     expect(screen.getByLabelText('Review source and verification summary')).toBeInTheDocument();
@@ -157,7 +156,7 @@ describe('meal review panel', () => {
   it('labels a correction as an updated meal and an edit as saving changes', () => {
     renderReview({ estimateMode: 'correction', editing: true });
 
-    expect(screen.getByText('Updated meal')).toBeInTheDocument();
+    expect(screen.getByText('Updated. Does this look right?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
   });
 
@@ -176,12 +175,28 @@ describe('meal review panel', () => {
   it('shows each food as one row that opens for editing', () => {
     const props = renderReview();
 
-    const row = screen.getByRole('button', { name: /Fairlife shake/ });
-    expect(row).toHaveTextContent('1 bowl');
-    expect(row).toHaveTextContent('150 cal');
+    const row = screen.getByRole('button', { name: /^Fairlife shake/ });
+    expect(screen.getByRole('group', { name: 'Amount of Fairlife shake' })).toHaveTextContent('1 bowl');
+    expect(row).toHaveTextContent('150 calories');
     expect(row).toHaveTextContent('Official nutrition');
     fireEvent.click(row);
     expect(props.onToggleExpanded).toHaveBeenCalledWith(1);
+  });
+
+  it('steps an amount up and down, and stops before zero', () => {
+    const props = renderReview();
+    fireEvent.click(screen.getByRole('button', { name: 'More Fairlife shake' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Less Fairlife shake' }));
+    expect(props.onUpdateItem).toHaveBeenNthCalledWith(1, 1, 'quantity', 1.5);
+    expect(props.onUpdateItem).toHaveBeenNthCalledWith(2, 1, 'quantity', 0.5);
+  });
+
+  it('says what is left after this meal, except while editing a saved one', () => {
+    renderReview({ remainingCalories: 1000 });
+    expect(screen.getByText('130 over after')).toBeInTheDocument();
+    cleanup();
+    renderReview({ remainingCalories: 1000, editing: true });
+    expect(screen.queryByText(/after$/)).not.toBeInTheDocument();
   });
 
   it('says which text is not part of the meal until it is saved', () => {

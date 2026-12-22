@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Clock3, House, Plus, UserRound } from 'lucide-react';
+import { AlignLeft, Calendar, Plus, TrendingUp, UserRound } from 'lucide-react';
 import clsx from 'clsx';
 
 const items = [
-  { href: '/', label: 'Today', icon: House },
-  { href: '/history', label: 'History', icon: Clock3 },
-  { href: '/insights', label: 'Insights', icon: BarChart3 },
+  { href: '/', label: 'Today', icon: Calendar },
+  { href: '/history', label: 'History', icon: AlignLeft },
+  { href: '/insights', label: 'Insights', icon: TrendingUp },
   { href: '/profile', label: 'Profile', icon: UserRound },
 ] as const;
 
@@ -39,7 +39,7 @@ export function MobileNav() {
         aria-current={active ? 'page' : undefined}
         className={clsx('mobile-nav-item', active && 'mobile-nav-item-active')}
       >
-        <Icon className="h-5 w-5" aria-hidden="true" />
+        <Icon className="h-6 w-6" aria-hidden="true" />
         {label}
       </Link>
     );
@@ -48,10 +48,8 @@ export function MobileNav() {
   return (
     <nav className="mobile-nav" aria-label="Primary">
       {items.slice(0, 2).map(tab)}
-      <Link href="/logger" onClick={triggerHapticFeedback} className="mobile-nav-fab">
-        <span className="mobile-nav-fab-icon" aria-hidden="true">
-          <Plus className="h-5 w-5" />
-        </span>
+      <Link href="/logger" onClick={triggerHapticFeedback} className="mobile-nav-item">
+        <Plus className="h-6 w-6" aria-hidden="true" />
         Log meal
       </Link>
       {items.slice(2).map(tab)}

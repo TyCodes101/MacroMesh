@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, CheckCircle2, ChevronRight, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
 import type { AccountFoundationSnapshot } from '@/lib/auth-session';
@@ -79,7 +79,7 @@ function AiConsentControl() {
   const consent = useSyncExternalStore(subscribeAiConsent, () => readAiConsent(), () => 'undecided' as const);
   const on = consent === 'granted';
   return (
-    <div className="rounded-[24px] border border-slate-200 bg-white p-4 text-sm text-slate-600">
+    <div className="app-section text-[0.9375rem] text-slate-600">
       <label className="flex items-start justify-between gap-4">
         <span>
           <span className="block font-semibold text-slate-900">AI meal logging</span>
@@ -106,28 +106,11 @@ function AiConsentControl() {
 }
 
 function SaveState({ saving, savedLabel, error }: { saving: boolean; savedLabel: string; error: string | null }) {
-  if (saving) {
-    return (
-      <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600">
-        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-        Saving
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">
-        {error}
-      </div>
-    );
-  }
-
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">
-      <CheckCircle2 className="h-3.5 w-3.5" />
-      {savedLabel}
-    </div>
+    <p role="status" className={`inline-flex min-h-6 items-center gap-1.5 text-sm ${error && !saving ? 'text-rose-700' : 'mm-secondary'}`}>
+      {saving ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+      {saving ? 'Saving' : (error ?? savedLabel)}
+    </p>
   );
 }
 
@@ -143,21 +126,18 @@ function SectionLayout({
   badge?: ReactNode;
 }) {
   return (
-    <div className="app-page app-screen-narrow flex min-w-0 flex-col gap-6 py-6">
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <Link href="/profile" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-700">
-              <ArrowLeft className="h-4 w-4" />
-              Back to profile
-            </Link>
-            <p className="app-section-label mt-4">Settings</p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-950">{title}</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">{description}</p>
-          </div>
+    <div className="app-page app-screen-narrow flex min-w-0 flex-col gap-7 py-6">
+      <header>
+        <Link href="/profile" className="mm-link gap-1.5 text-[0.9375rem]">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Profile
+        </Link>
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4">
+          <h1 className="mm-title">{title}</h1>
           {badge ?? null}
         </div>
-      </section>
+        <p className="mt-1 leading-6 mm-secondary">{description}</p>
+      </header>
       {children}
     </div>
   );
@@ -203,12 +183,12 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
   return (
     <SectionLayout
       title="Goals"
-      description="Keep the app’s guidance aligned with what matters most right now, without reopening the full onboarding flow."
+      description="What you’re working toward, and how much you move."
       badge={<SaveState saving={saving} savedLabel={saved ? 'Saved' : 'Unsaved'} error={error} />}
     >
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <p className="app-section-label">Primary goal</p>
-        <div className="mt-5 grid gap-3">
+      <section className="app-section min-w-0">
+        <h2 className="mm-headline">Goal</h2>
+        <div className="mt-3 grid gap-2.5">
           {goalOptions.map((option) => {
             const active = goal === option.value;
             return (
@@ -219,7 +199,8 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
                   setGoal(option.value);
                   setSaved(false);
                 }}
-                className={`rounded-[24px] border px-5 py-4 text-left transition active:scale-[0.99] ${active ? 'border-teal-300 bg-teal-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'}`}
+                aria-pressed={active}
+                className={`rounded-2xl border px-4 py-3.5 text-left ${active ? 'border-[var(--mm-accent)] bg-slate-50' : 'border-slate-200'}`}
               >
                 <p className="font-semibold text-slate-950">{option.label}</p>
                 <p className="mt-1 text-sm text-slate-600">{option.description}</p>
@@ -229,9 +210,9 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
         </div>
       </section>
 
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <p className="app-section-label">Daily activity pace</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <section className="app-section min-w-0">
+        <h2 className="mm-headline">How active you are</h2>
+        <div className="mt-3 grid gap-2.5">
           {activityOptions.map((option) => {
             const active = activityLevel === option.value;
             return (
@@ -242,7 +223,8 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
                   setActivityLevel(option.value);
                   setSaved(false);
                 }}
-                className={`rounded-[24px] border px-5 py-4 text-left transition active:scale-[0.99] ${active ? 'border-sky-300 bg-sky-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'}`}
+                aria-pressed={active}
+                className={`rounded-2xl border px-4 py-3.5 text-left ${active ? 'border-[var(--mm-accent)] bg-slate-50' : 'border-slate-200'}`}
               >
                 <p className="font-semibold text-slate-950">{option.label}</p>
                 <p className="mt-1 text-sm text-slate-600">{option.description}</p>
@@ -252,7 +234,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
         </div>
 
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 rounded-[18px] px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving...' : 'Save goals'}
           </button>
         </div>
@@ -285,10 +267,10 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
   return (
     <SectionLayout
       title="Nutrition targets"
-      description="Make your calorie and protein targets easy to tune as your schedule, appetite, or training changes."
+      description="Your calories and protein for each day."
       badge={<SaveState saving={saving} savedLabel={saved ? 'Saved' : 'Unsaved'} error={error} />}
     >
-      <section className="app-card min-w-0 rounded-[32px] p-6">
+      <section className="app-section min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-2 text-sm text-slate-600">
             <span>Daily calorie target</span>
@@ -316,12 +298,8 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
           </label>
         </div>
 
-        <div className="mt-5 rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
-          Keep targets realistic. A trustworthy app feels better when the numbers are maintainable, not aspirational noise.
-        </div>
-
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 rounded-[18px] px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving...' : 'Save targets'}
           </button>
         </div>
@@ -358,7 +336,7 @@ export function PreferencesSettingsForm() {
 
   return (
     <SectionLayout title="Start screen" description="Choose which screen opens first in this browser." badge={badge}>
-      <section className="app-card min-w-0 rounded-[32px] p-6">
+      <section className="app-section min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-2 text-sm text-slate-600">
             <span>Default start screen</span>
@@ -370,7 +348,7 @@ export function PreferencesSettingsForm() {
               }}
               className="app-select px-4 py-3"
             >
-              <option value="dashboard">Dashboard</option>
+              <option value="dashboard">Today</option>
               <option value="logger">Log Meal</option>
               <option value="history">History</option>
               <option value="insights">Insights</option>
@@ -378,12 +356,8 @@ export function PreferencesSettingsForm() {
           </label>
         </div>
 
-        <div className="mt-5 rounded-[24px] border border-sky-100 bg-sky-50/70 p-4 text-sm text-slate-600">
-          This choice is saved in this browser only.
-        </div>
-
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 rounded-[18px] px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving...' : 'Save preferences'}
           </button>
         </div>
@@ -489,10 +463,10 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
   return (
     <SectionLayout
       title="Account"
-      description="Keep your display name, nutrition preferences, and data controls tidy without cluttering this area with settings you do not need every day."
+      description="Your name, food preferences, and what MacroMesh does with your data."
       badge={<SaveState saving={saving} savedLabel={saved ? 'Saved' : 'Unsaved'} error={error} />}
     >
-      <section className="app-card min-w-0 rounded-[32px] p-6">
+      <section className="app-section min-w-0">
         <div className="grid gap-4">
           <label className="space-y-2 text-sm text-slate-600">
             <span>Display name</span>
@@ -518,72 +492,56 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             />
           </label>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Profile status</p>
-              <p className="mt-3 text-base font-semibold text-slate-950">{account?.title ?? 'Ready for everyday use'}</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{account?.description ?? 'Your name and nutrition preferences feed the live dashboard, logger, and history flows across the app.'}</p>
-            </div>
-            <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Persistence</p>
-              <p className="mt-3 text-base font-semibold text-slate-950">{account?.persistenceLabel ?? 'Meal data saves live'}</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Your meal history, favorites, and profile values continue to save through the live database-backed flow.</p>
-            </div>
-          </div>
-
-          {account ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {account.providers.map((provider) => (
-                <div key={provider.id} className="rounded-[24px] border border-slate-200 bg-white p-4">
-                  <p className="text-sm font-semibold text-slate-950">{provider.label}</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">{provider.detail}</p>
-                  <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{provider.status === 'planned' ? 'planned provider architecture' : provider.status}</p>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            <Link href="/onboarding" className="app-button-secondary inline-flex items-center justify-between rounded-[20px] px-4 py-4 text-sm font-medium transition hover:border-teal-200 hover:text-teal-700">
-              <span>Revisit onboarding basics</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-            <Link href="/profile/goals" className="app-button-secondary inline-flex items-center justify-between rounded-[20px] px-4 py-4 text-sm font-medium transition hover:border-teal-200 hover:text-teal-700">
-              <span>Review goals and activity</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="mt-4 flex justify-end">
-            <button type="button" onClick={save} disabled={saving || saved || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 rounded-[18px] px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+          <div className="flex justify-end">
+            <button type="button" onClick={save} disabled={saving || saved || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
               {saving ? 'Saving...' : 'Save account changes'}
             </button>
           </div>
 
+          <div className="app-section">
+            <p className="font-semibold text-slate-900">{account?.mode === 'guest' ? 'You’re using a guest profile' : 'You’re signed in'}</p>
+            <p className="mt-1 text-[0.9375rem] leading-6 mm-secondary">
+              {account?.mode === 'guest'
+                ? 'Your meals, favorites and goals are saved to this browser’s session. Clearing cookies can cut off access to them, so export first.'
+                : 'Your meals, favorites and goals are saved to your account.'}
+            </p>
+          </div>
+
+          <nav className="app-section mm-list" aria-label="Related settings">
+            <Link href="/onboarding" className="flex min-h-12 items-center justify-between font-medium">
+              <span>Revisit onboarding basics</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <Link href="/profile/goals" className="flex min-h-12 items-center justify-between font-medium">
+              <span>Review goals and activity</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </nav>
+
           <AiConsentControl />
 
-          <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
-            <p className="font-semibold text-slate-900">Privacy and data note</p>
+          <div className="app-section text-[0.9375rem] text-slate-600">
+            <p className="font-semibold text-slate-900">Your data</p>
             <p className="mt-2 leading-6">Export gives you a JSON backup. Reset clears logged meals and keeps your profile, goals and preferences. Resetting your history does not delete your account.</p>
             <Link className="mt-2 inline-block underline" href="/privacy#data-collection">What MacroMesh collects and why</Link>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={exportData} disabled={exporting || resetting} className="app-button-secondary inline-flex items-center justify-center gap-2 rounded-[20px] px-4 py-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={exportData} disabled={exporting || resetting} className="app-button-secondary inline-flex items-center justify-center gap-2 px-4 py-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60">
               {exporting ? 'Preparing export...' : 'Export meal history'}
             </button>
-            <button type="button" onClick={() => setResetConfirmOpen(true)} disabled={resetting || exporting} className="inline-flex items-center justify-center gap-2 rounded-[20px] border border-rose-200 bg-rose-50 px-4 py-4 text-sm font-medium text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={() => setResetConfirmOpen(true)} disabled={resetting || exporting} className="inline-flex items-center min-h-11 justify-center gap-2 rounded-2xl bg-rose-50 px-4 text-sm font-medium text-rose-700 transition disabled:cursor-not-allowed disabled:opacity-60">
               {resetting ? 'Resetting...' : 'Reset meal history'}
             </button>
           </div>
 
           {account?.mode === 'guest' && (
-            <button type="button" onClick={() => { setGuestDeleteError(false); setGuestDeleteOpen(true); }} className="min-h-11 rounded-[20px] border border-rose-200 px-4 py-3 text-sm font-medium text-rose-700">
+            <button type="button" onClick={() => { setGuestDeleteError(false); setGuestDeleteOpen(true); }} className="min-h-11 rounded-2xl bg-rose-50 px-4 text-sm font-medium text-rose-700">
               Delete my data
             </button>
           )}
           {dataActionNotice ? (
-            <div className={`rounded-[20px] border px-4 py-3 text-sm ${dataActionNotice.includes('couldn’t') ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-sky-800'}`}>
+            <div className={`rounded-2xl px-4 py-3 text-sm ${dataActionNotice.includes('couldn’t') ? 'bg-rose-50 text-rose-700' : 'bg-slate-100'}`}>
               {dataActionNotice}
             </div>
           ) : null}
@@ -596,7 +554,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
         onClose={() => { if (!deletingGuest) setGuestDeleteOpen(false); }}
         footer={<>
           <button type="button" className="app-button-secondary px-4 py-2" disabled={deletingGuest} onClick={() => setGuestDeleteOpen(false)}>Cancel</button>
-          <button type="button" className="rounded-full bg-rose-600 px-4 py-2 font-semibold text-white disabled:opacity-70" disabled={deletingGuest} onClick={deleteGuestData}>{deletingGuest ? 'Deleting…' : 'Delete my data'}</button>
+          <button type="button" className="min-h-11 rounded-2xl bg-rose-600 px-4 py-2 font-semibold text-white disabled:opacity-70" disabled={deletingGuest} onClick={deleteGuestData}>{deletingGuest ? 'Deleting…' : 'Delete my data'}</button>
         </>}
       >
         {guestDeleteError && <p role="alert" className="text-sm text-rose-700">We couldn’t delete your guest data. Try again.</p>}
@@ -613,13 +571,13 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             <button type="button" onClick={() => setResetConfirmOpen(false)} disabled={resetting} className="app-button-secondary px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70">
               Cancel
             </button>
-            <button type="button" onClick={resetMealHistory} disabled={resetting} className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-70">
+            <button type="button" onClick={resetMealHistory} disabled={resetting} className="inline-flex items-center gap-2 min-h-11 rounded-2xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-70">
               {resetting ? 'Resetting...' : 'Reset history'}
             </button>
           </>
         }
       >
-        <div className="rounded-[20px] border border-rose-100 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800">
+        <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800">
           Reset is permanent for saved meal history. Export first if you want a JSON backup.
         </div>
       </AppModal>

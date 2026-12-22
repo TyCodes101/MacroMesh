@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 export type TrendPoint = {
   date: string;
@@ -24,7 +24,6 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
       <div className="h-56 w-full min-w-0" role="img" aria-label={`Calories by day against a goal of ${goal}: ${summary}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} accessibilityLayer={false}>
-            <CartesianGrid stroke="var(--separator)" vertical={false} />
             <XAxis dataKey="date" tickFormatter={(value: string) => dayName(value, 'short')} tick={axisTick} axisLine={false} tickLine={false} interval={0} />
             <YAxis
               width={44}
@@ -38,10 +37,10 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
               cursor={{ fill: 'var(--separator)' }}
               labelFormatter={(value) => dayName(String(value), 'long')}
               formatter={(value) => [`${Math.round(Number(value)).toLocaleString('en-US')} cal`, 'Logged']}
-              contentStyle={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', borderRadius: 10, color: 'var(--foreground)' }}
+              contentStyle={{ backgroundColor: 'var(--background)', borderColor: 'var(--border)', borderRadius: 10, color: 'var(--foreground)' }}
               itemStyle={{ color: 'var(--foreground)' }}
             />
-            <Bar dataKey="calories" fill="var(--mm-accent)" radius={[6, 6, 0, 0]} maxBarSize={36} isAnimationActive={false} />
+            <Bar dataKey="calories" fill="var(--mm-accent)" radius={8} maxBarSize={32} isAnimationActive={false} />
             <ReferenceLine y={goal} stroke="var(--muted-foreground)" strokeDasharray="5 5" />
           </BarChart>
         </ResponsiveContainer>
