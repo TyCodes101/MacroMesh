@@ -17,7 +17,7 @@ on:
         description: Optional comma-separated user ids (for example u101,u102)
         required: false
       suite:
-        description: simulate (100 users), adversarial (Food Search + chat collision sweep), branded (10,000 Open Food Facts foods), chat1000 (1,000 paced chat conversations), or all
+        description: simulate (100 users), adversarial (Food Search + chat collision sweep), branded (10,000 Open Food Facts foods), chat1000 (1,000 paced chat conversations), match (food matching panels, `only` picks them, like chats,holdout or diets/4 for every fourth case), or all
         required: false
         default: simulate
 
@@ -61,8 +61,13 @@ jobs:
             echo "Commit did not opt in with [simulate-users]; skipping."
           fi
       - name: Run simulated users
-        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial' && github.event.inputs.suite != 'branded' && github.event.inputs.suite != 'chat1000'
+        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial' && github.event.inputs.suite != 'branded' && github.event.inputs.suite != 'chat1000' && github.event.inputs.suite != 'match'
         run: node scripts/simulate-users.mjs
+      - name: Food matching panels
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.suite == 'match'
+        env:
+          MATCH_ONLY: ${{ github.event.inputs.only }}
+        run: node scripts/sweep-match.mjs
 
   # Several hundred adversarial queries: name collisions (Mike and Ike vs Jersey Mike's), exact
   # protein variants, typos, size words, restaurant plates and clarification follow-ups.

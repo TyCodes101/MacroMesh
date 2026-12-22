@@ -7564,6 +7564,7 @@ async function defaultResolveItemNutrition({
     mealType,
     trace,
     foodIntelligenceUserData: userData,
+    alreadyRead: Boolean(item.estimate),
   });
 
   if (resolved?.items.length) {
@@ -9760,8 +9761,21 @@ async function resolveAssistantItemsWithClarification(
   // Look every item up concurrently, then apply the same per-item rules in the original order.
   // "A bag of popcorn" already has a usual size on file, so it needs no search and no question.
   const packages = new Map(safeItems.map((item) => [item, prepared.learned.has(item) ? null : packageNamedFor(item.name, item.quantity, message)]));
+  // The second search by USDA's name starts as soon as a food needs it, not after every other food is done.
+  const secondSearches = new Map<MealAssistantItem, Promise<ParsedFoodItem[] | null>>();
+  const secondSearch = (item: MealAssistantItem) => {
+    const started = secondSearches.get(item) ?? searchByDatabaseName(item, mealType, resolveItemNutrition);
+    secondSearches.set(item, started);
+    return started;
+  };
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     if (prepared.learned.has(item) || packages.get(item)) return null;
+    const response = await firstLookup(item);
+    if (safeItems.length > 1 && needsSecondSearch(item, response)) await secondSearch(item);
+    return response;
+  });
+
+  async function firstLookup(item: MealAssistantItem) {
     const resolverItem = removeInternalGuardrailModifiers(item);
     const lookupText = [resolverItem.brand ?? '', ...resolverItem.modifiers, resolverItem.name].filter(Boolean).join(' ');
     const forcedTrustedResponse = (messageNeedsForcedTrustedCatalogMatch(lookupText) || (!options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)))
@@ -9771,7 +9785,14 @@ async function resolveAssistantItemsWithClarification(
       ? getSafeTrustedPackagedResponse(lookupText || message, mealType)
       : null) ?? forcedTrustedResponse;
     return trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
-  });
+  }
+
+  function needsSecondSearch(item: MealAssistantItem, response: ParsedMealResponse | null) {
+    if (response?.needs_clarification || statedWeightReference(message, item)) return false;
+    if (!response?.items.length) return Boolean(options.forceFoodItems || item.estimate);
+    const repaired = reconcileWithModelEstimate(item, response.items.map((row) => repairResolvedNutritionItem(item, row)));
+    return Boolean(resolvedItemsViolateGuardrails(item, repaired)) || repaired.every((row) => row.source_type === 'AI_ESTIMATE');
+  }
 
   // Items given a standard portion or split from a homemade dish say so in their notes.
   let pendingNote: { note: string; start: number } | null = null;
@@ -9830,7 +9851,7 @@ async function resolveAssistantItemsWithClarification(
         }
       }
       if (rejected) {
-        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        const second = await secondSearch(item);
         const fallback = second ? null : buildGuardrailFallbackEstimate(item);
         if (second) resolved.push(...second);
         else if (fallback) resolved.push(fallback);
@@ -9838,7 +9859,7 @@ async function resolveAssistantItemsWithClarification(
       }
 
       if (repairedItems.every((repairedItem) => repairedItem.source_type === 'AI_ESTIMATE')) {
-        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        const second = await secondSearch(item);
         if (second) {
           resolved.push(...second);
           continue;
@@ -9851,7 +9872,7 @@ async function resolveAssistantItemsWithClarification(
         resolved.push(local);
         continue;
       }
-      const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+      const second = await secondSearch(item);
       if (second) {
         resolved.push(...second);
         continue;
@@ -10334,7 +10355,7 @@ export async function runMealAssistant(
   }
   const response = await runMealClauses(input, { ...dependencies, trace });
   if (trace.decisionPath !== 'model' && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
-  return trace.decisionPath === 'model' ? response : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+  return trace.decisionPath === 'model' ? preferRecordsOverModelGuess(input, response) : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
 }
 
 /** The person taught the app their own crackers, so the usual amount doesn't replace theirs. */
@@ -10554,7 +10575,7 @@ async function runWholeMeal(rawInput: MealAssistantRunInput, dependencies: MealA
  * replace those guesses. A row the first answer already found for the same food and amount stays,
  * a menu order is left alone, and so is everything a model named.
  */
-function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
+function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse, isGuess = isFlatGuess) {
   const { state } = input;
   const found = response.meal.items;
   if (state.currentMealItems.length && !state.saved) return addUsdaOverGuess(input, response);
@@ -10565,10 +10586,37 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   if (found.some(item => isLearnedFoodItem(item) || ((item.source_type === 'OFFICIAL_RESTAURANT' || item.brand) && !brandNotSaid(item.catalog_food_id, input.message)))) return response;
   const foods = readSpokenMeal(input.message);
   if (!foods) return response;
-  const kept = foods.map(food => found.find(item => !isFlatGuess(item) && !brandNotSaid(item.catalog_food_id, input.message) && answersSpokenFood(item, food)));
+  // Each row answers one food, the one it shares the most words with: white rice never stands in for the brown rice beside it.
+  const left = found.filter(item => !isGuess(item) && !brandNotSaid(item.catalog_food_id, input.message));
+  const shared = (item: ParsedFoodItem, food: ParsedFoodItem) => usdaFoodWords(food.food_name).filter(word => usdaFoodWords(item.food_name).includes(word)).length;
+  const kept = foods.map(food => {
+    const best = left.filter(item => answersSpokenFood(item, food)).sort((a, b) => shared(b, food) - shared(a, food))[0];
+    if (best) left.splice(left.indexOf(best), 1);
+    return best;
+  });
   if (found.length === foods.length && kept.every(Boolean)) return response;
   const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/**
+ * The model reads the meal, and its calories are the last resort. When USDA's table or the chain's own
+ * menu reads every food in the message, those records replace the model's guesses. The model still
+ * decides how many foods there are, and a reading far from its estimate ("cooked buckwheat" read as dry)
+ * is treated as the wrong record.
+ */
+function preferRecordsOverModelGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  const found = response.meal.items;
+  if (response.intent !== 'new_food_item' || response.should_ask_clarification) return response;
+  const preferred = preferMenuOverGuess(input, preferUsdaOverGuess(input, response, item => item.source_type === 'AI_ESTIMATE'));
+  const rows = preferred.meal.items;
+  if (preferred === response || rows.length !== found.length) return response;
+  const agrees = rows.every((row, index) => {
+    const guess = found[index]!;
+    return sharesItemName(guess.food_name, row.food_name)
+      && (guess.calories <= 0 || Math.max(row.calories, guess.calories) <= 3 * Math.min(row.calories, guess.calories));
+  });
+  return agrees ? preferred : response;
 }
 
 /** "Add cheese and crackers" to a meal under review: USDA's rows, when the first answer added nothing it could count. */

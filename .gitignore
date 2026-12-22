@@ -51,3 +51,4 @@ tmp/
 
 # Replay sweep store (lives in the Actions cache)
 .replay-store/
+match-live.json

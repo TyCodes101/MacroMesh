@@ -9,6 +9,7 @@ import { consistentPortion, sourcePortion, matchesDefaultPanel, matchesReference
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
@@ -30,6 +31,8 @@ import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
 export const statedAmountReason = "That's far more than one sitting usually holds. Check the amount before saving.";
+const communityDatabase = 'Open Food Facts community database';
+const communityMenuReason = "This number comes from other people's entries, not the restaurant.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
@@ -193,6 +196,10 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, 'Check the product and serving against the source.'].filter(Boolean).join(' ') };
     }
+  }
+  // Anyone can type a chain's menu item into the community database. Only the chain's own numbers are trusted for it.
+  if (trusted && item.source_name === communityDatabase && item.food_name && detectBrands(item.food_name).some(brand => brand.kind === 'restaurant')) {
+    return { ...item, confidence_label: 'Estimated', is_trusted: false, notes: [item.notes, communityMenuReason].filter(Boolean).join(' ') };
   }
   return item;
 }

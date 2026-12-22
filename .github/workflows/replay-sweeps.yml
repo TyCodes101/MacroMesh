@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, or all
+        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, match, or all
         required: true
         default: chat1000
       only:
@@ -159,6 +159,12 @@ jobs:
           SIM_CONCURRENCY: '1'
         run: node scripts/simulate-users.mjs
 
+      - name: Food matching panels
+        if: steps.plan.outputs.skip != 'true' && env.SUITE == 'match'
+        env:
+          MATCH_ONLY: ${{ github.event.inputs.only }}
+        run: node scripts/sweep-match.mjs
+
       - name: Replay report (fails if any OpenAI call was blocked)
         if: always() && steps.plan.outputs.skip != 'true'
         run: node scripts/replay-report.mjs .replay-store/stats.json
@@ -176,6 +182,7 @@ jobs:
           name: replay-results
           path: |
             chat-1000-replay.jsonl
+            match-live.json
             .replay-store/stats.json
             app.log
           if-no-files-found: ignore

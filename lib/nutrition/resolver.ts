@@ -10,6 +10,8 @@ import { lookupNutrition } from '@/lib/nutrition/nutritionLookup';
 import type { NutritionLabelInput } from '@/lib/nutrition/types';
 import type { FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { resolveBarcodeNutrition } from '@/lib/nutrition/barcodeResolver';
+import { createFoodSearchDiagnostics } from '@/lib/food-search';
+import { log } from '@/lib/observability/log';
 import { cachedFoodSearchAi } from '@/lib/ai/cachedFoodSearchAi';
 
 export type { NutritionLabelInput } from '@/lib/nutrition/types';
@@ -22,7 +24,11 @@ export type NutritionResolverInput = {
   trace?: FoodPipelineTrace;
   foodIntelligenceUserData?: FoodIntelligenceUserData;
   foodIntelligenceDependencies?: FoodIntelligenceDependencies;
+  /** The chat's AI already split the meal and named this food, so the search doesn't ask AI to reword or rank it. */
+  alreadyRead?: boolean;
 };
+
+const noSearchAi = { resolveQuery: async () => null, rankCandidates: async () => null };
 
 function normalizeLookupText(text: string) {
   return text
@@ -56,6 +62,7 @@ export async function resolveNutritionEstimate({
   trace,
   foodIntelligenceUserData,
   foodIntelligenceDependencies,
+  alreadyRead = false,
 }: NutritionResolverInput) {
   // If the user includes add-ons/modifiers ("with butter", "with ranch", etc.), avoid returning a
   // single-item deterministic estimate that can silently drop the modifier. Let the LLM parse
@@ -84,7 +91,9 @@ export async function resolveNutritionEstimate({
 
   }
 
-  return resolveFoodIntelligenceItem({
+  const diagnostics = foodIntelligenceDependencies?.search?.diagnostics ?? createFoodSearchDiagnostics('');
+  const startedAt = Date.now();
+  const answer = await resolveFoodIntelligenceItem({
     query: text,
     mealType,
     origin: 'chat',
@@ -92,10 +101,20 @@ export async function resolveNutritionEstimate({
   }, {
     ...foodIntelligenceDependencies,
     search: {
-      // Every chat item runs the search resolver; share its answers across requests and instances.
-      ai: cachedFoodSearchAi,
+      ai: alreadyRead ? noSearchAi : cachedFoodSearchAi,
+      bundledAnswerIsEnough: true,
       ...foodIntelligenceDependencies?.search,
       trace,
+      diagnostics,
     },
   });
+  // Which database a slow reply waited on. Names no food.
+  const waits = diagnostics.providers.filter(provider => provider.durationMs >= 50);
+  if (waits.length) {
+    log.info('food.lookup', {
+      elapsedMs: Date.now() - startedAt,
+      providers: waits.map(({ provider, durationMs, queryCount, outcome, reason }) => `${provider} ${durationMs}ms x${queryCount} ${reason ?? outcome}`).join(', '),
+    });
+  }
+  return answer;
 }

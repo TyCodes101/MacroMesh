@@ -18,6 +18,8 @@ export function gradeCase(panelCase, result) {
   if (!turn) return { pass: false, reason: 'no_result', falseTrust: false };
   const rows = turn.actual;
   const fail = (reason, falseTrust = false) => ({ pass: false, reason, falseTrust });
+  // A request that failed says nothing about the food, so it is never a pass.
+  if (result.turns.some((each) => each.error)) return fail('request_failed');
 
   if (panelCase.mode === 'no_match') {
     if (rows.some(isTrusted)) return fail('trusted_row_for_unmatchable', true);
