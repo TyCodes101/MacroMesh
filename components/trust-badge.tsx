@@ -1,20 +1,11 @@
-import clsx from 'clsx';
-
 type TrustBadgeTone = 'verified' | 'branded' | 'generic' | 'estimated';
 
+/** The trust label as plain words. Estimates carry the only color, because they are the ones to look at. */
 export function TrustBadge({ trusted, label, tone }: { trusted: boolean; label?: string; tone?: TrustBadgeTone }) {
-  const resolvedTone = tone ?? (trusted ? 'verified' : 'estimated');
+  const estimated = (tone ?? (trusted ? 'verified' : 'estimated')) === 'estimated';
 
   return (
-    <span
-      className={clsx(
-        'inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
-        resolvedTone === 'verified' && 'bg-emerald-50 text-emerald-700',
-        resolvedTone === 'branded' && 'bg-sky-50 text-sky-700',
-        resolvedTone === 'generic' && 'bg-slate-100 text-slate-700',
-        resolvedTone === 'estimated' && 'bg-amber-50 text-amber-800',
-      )}
-    >
+    <span className="font-medium" style={estimated ? { color: 'var(--estimated)' } : undefined}>
       {label ?? (trusted ? 'Verified' : 'Estimated')}
     </span>
   );

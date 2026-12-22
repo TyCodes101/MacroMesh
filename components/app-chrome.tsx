@@ -12,6 +12,8 @@ import { TimeZoneCookie } from '@/components/time-zone-cookie';
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const immersiveLogger = pathname.startsWith('/logger');
+  // Setup is one path with its own buttons, and the tab bar would cover them on a phone.
+  const showNav = !immersiveLogger && pathname !== '/onboarding';
 
   // The landing page is for people who have not used the app yet, so it carries its own header and no app navigation.
   if (pathname === '/start') return <main>{children}</main>;
@@ -19,10 +21,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <div className={clsx('app-shell text-slate-900', immersiveLogger ? 'app-shell-immersive' : 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8')}>
       {!immersiveLogger ? (
-        <header className="border-b bg-white" style={{ borderColor: 'var(--separator)' }}>
-          <div className="app-screen-wide flex min-w-0 items-center justify-between gap-4 py-3.5 md:py-2">
-            <p className="text-[0.9375rem] font-semibold tracking-[-0.02em] text-slate-950">MacroMesh</p>
-            <TopNav />
+        <header className="md:border-b" style={{ borderColor: 'var(--separator)' }}>
+          <div className="app-screen-wide flex min-w-0 items-center justify-between gap-4 pt-4 md:py-2">
+            <p className="font-bold tracking-[-0.02em]" style={{ color: 'var(--mm-accent)' }}>MacroMesh</p>
+            {showNav ? <TopNav /> : null}
           </div>
         </header>
       ) : null}
@@ -36,7 +38,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <Link className="inline-flex min-h-11 items-center underline" href={CONSUMER_HEALTH_DATA_PATH}>Consumer Health Data</Link>
         </footer>
       )}
-      {!immersiveLogger ? <MobileNav /> : null}
+      {showNav ? <MobileNav /> : null}
     </div>
   );
 }

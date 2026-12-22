@@ -38,11 +38,11 @@ export function AppModal({ open, title, description, children, footer, onClose }
         onCancel={(event) => { event.preventDefault(); onClose(); }}
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="fixed inset-x-0 bottom-4 top-auto mx-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md rounded-[24px] bg-white p-5 text-slate-950 shadow-2xl backdrop:bg-black/45 sm:inset-y-0 sm:my-auto"
+        className="fixed inset-x-0 bottom-4 top-auto mx-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-[var(--background)] p-5 text-slate-950 backdrop:bg-black/45 sm:inset-y-0 sm:my-auto"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-slate-950">
+            <h2 id={titleId} className="text-xl font-bold text-slate-950">
               {title}
             </h2>
             {description ? (

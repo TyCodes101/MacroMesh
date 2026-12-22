@@ -359,11 +359,11 @@ struct OfflineStatusBanner: View {
     var body: some View {
         if !network.isOnline {
             Label("Offline. Reconnect to refresh or save.", systemImage: "wifi.slash")
-                .font(.footnote)
+                .font(.mm(.footnote))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .background(MacroMeshTokens.field, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
         }
     }
 }

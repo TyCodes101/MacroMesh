@@ -47,7 +47,7 @@ struct FoodSearchSheet: View {
                         .accessibilityLabel("Search foods")
                     Button(action: submitSearch) {
                         Image(systemName: "magnifyingglass")
-                            .font(.headline.weight(.semibold))
+                            .font(.mm(.headline, .semibold))
                     }
                     .buttonStyle(LogToolButtonStyle.primary)
                     .frame(width: 54)
@@ -56,12 +56,12 @@ struct FoodSearchSheet: View {
                 }
                 if let message {
                     Text(message)
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
                 if let clarificationQuestion {
                     Label(clarificationQuestion, systemImage: "questionmark.circle")
-                        .font(.caption.weight(.semibold))
+                        .font(.mm(.caption, .semibold))
                         .foregroundColor(MacroMeshTheme.primaryDark)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,7 +70,7 @@ struct FoodSearchSheet: View {
                 if let errorMessage {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(errorMessage)
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.warning)
                         Button("Retry") {
                             retrySearch()
@@ -136,7 +136,7 @@ struct FoodSearchSheet: View {
                     .buttonStyle(LogToolButtonStyle.secondary)
                 }
             }
-            .padding(18)
+            .padding(MacroMeshTokens.margin)
             .logToolSheetChrome("Food Search")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
@@ -244,15 +244,14 @@ struct FoodSearchEmptyState: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.mm(.subheadline, .semibold))
                 .foregroundStyle(MacroMeshTokens.textPrimary)
             Text(message)
-                .font(.caption)
+                .font(.mm(.caption))
                 .foregroundStyle(MacroMeshTokens.textSecondary)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-        .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge))
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -272,17 +271,18 @@ struct FoodSearchResultRow: View {
             HStack(spacing: 0) {
                 Button(action: action) {
                     layout {
+                        if !stacked { FoodIcon(name: result.name).padding(.trailing, 6) }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(result.name)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.mm(.subheadline, .semibold))
                             Text(servingSummary)
-                                .font(.caption)
+                                .font(.mm(.caption))
                                 .foregroundStyle(MacroMeshTokens.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: stacked ? .leading : .trailing, spacing: 3) {
                             Text("\(result.calories.displayWhole) cal")
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .font(.mm(.subheadline, .semibold).monospacedDigit())
                             FoodTrustBadge(presentation: trustPresentation)
                         }
                     }
@@ -311,7 +311,7 @@ struct FoodSearchResultRow: View {
                         Text(reason)
                     }
                 }
-                .font(.caption)
+                .font(.mm(.caption))
                 .foregroundStyle(MacroMeshTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -324,7 +324,7 @@ struct FoodSearchResultRow: View {
         let portion = "\(quantity) \(result.servingUnit)"
         guard let subtitle = result.restaurant ?? result.brand ?? result.sourceName,
               !subtitle.isEmpty, !result.name.localizedCaseInsensitiveContains(subtitle) else { return portion }
-        return "\(portion) · \(subtitle)"
+        return "\(portion), \(subtitle)"
     }
 
     private var trustPresentation: FoodTrustPresentation {
@@ -354,21 +354,5 @@ struct FoodSearchResultRow: View {
             parts.append("Needs review")
         }
         return parts.joined(separator: ", ")
-    }
-}
-
-struct FoodSearchBadge: View {
-    let text: String
-    let emphasized: Bool
-
-    var body: some View {
-        Text(text)
-            .font(.caption2.weight(.bold))
-            .foregroundColor(emphasized ? MacroMeshTheme.primaryDark : MacroMeshTheme.muted)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(emphasized ? MacroMeshTheme.cardSubtle : MacroMeshTheme.card)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(MacroMeshTheme.border, lineWidth: 1))
     }
 }

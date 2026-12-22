@@ -1,34 +1,37 @@
 @import 'tailwindcss';
 
 :root {
-  /* Clean Apple Health tokens, matched to the iOS MacroMeshTokens. */
-  --background: #f2f2f7;
+  /* The MacroMesh look, matched to MacroMeshTokens on iPhone. See docs/design-system-refresh.md. */
+  --background: #ffffff;
   --surface: #ffffff;
-  --surface-strong: #ffffff;
-  --surface-muted: #f5f5f8;
-  --foreground: #0e1a14;
-  --muted-foreground: #575963;
-  --text-tertiary: #696a72;
-  --border: rgba(60, 60, 67, 0.12);
-  --separator: rgba(60, 60, 67, 0.14);
-  --mm-accent: #0a4d2e;
+  --surface-muted: #f2f4f8;
+  --foreground: #1c2130;
+  --muted-foreground: #5f6474;
+  --text-tertiary: #5f6474;
+  --border: #e6e8ee;
+  --separator: #e6e8ee;
+  --mm-accent: #1f47b8;
   --mm-on-accent: #ffffff;
-  --mm-protein: #1f63c2;
-  --mm-carbs: #6347bd;
-  --mm-fat: #8a4a00;
-  --mm-radius-large: 24px;
+  --mm-accent-quiet: #cfd6e8;
+  --mm-protein: #d5475c;
+  --mm-carbs: #d99a2b;
+  --mm-fat: #6f9a52;
   --mm-radius-medium: 16px;
   --mm-radius-small: 10px;
-  --accent: #0ca878;
-  --accent-soft: rgba(224, 250, 238, 0.94);
-  --verified: #087b5e;
-  --verified-surface: #e9f9f0;
-  --estimated: #a65b13;
-  --estimated-surface: #fff7e8;
-  --brand-ink: #071518;
-  --brand-teal: #00d8b7;
-  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
-  --shadow-strong: 0 24px 54px rgba(23, 64, 48, 0.14), 0 10px 24px rgba(23, 64, 48, 0.10);
+  --estimated: #8a5200;
+  --estimated-surface: #fdf3e0;
+
+  /* Tailwind's slate scale carries the same text, line and field colors. */
+  --color-slate-950: #1c2130;
+  --color-slate-900: #1c2130;
+  --color-slate-800: #1c2130;
+  --color-slate-700: #434959;
+  --color-slate-600: #5f6474;
+  --color-slate-500: #5f6474;
+  --color-slate-300: #cfd6e8;
+  --color-slate-200: #e6e8ee;
+  --color-slate-100: #f2f4f8;
+  --color-slate-50: #f2f4f8;
 }
 
 * {
@@ -48,7 +51,6 @@ body {
   width: 100%;
   background: var(--background);
   color: var(--foreground);
-  font-feature-settings: 'ss01' 1, 'cv01' 1;
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
 }
@@ -83,7 +85,7 @@ a,
 }
 
 ::selection {
-  background: rgba(45, 212, 191, 0.24);
+  background: var(--mm-accent-quiet);
 }
 
 .app-shell {
@@ -103,11 +105,15 @@ a,
   min-height: 100dvh;
 }
 
-.app-card {
+.app-section {
   min-width: 0;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow-soft);
+  border-top: 1px solid var(--separator);
+  padding-top: 1.25rem;
+}
+
+.app-section:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .app-screen-wide,
@@ -116,11 +122,11 @@ a,
   width: min(100%, 100vw);
   min-width: 0;
   margin-inline: auto;
-  padding-inline: 1rem;
+  padding-inline: 1.25rem;
 }
 
 .app-screen-wide {
-  max-width: 72rem;
+  max-width: 46rem;
 }
 
 .app-screen {
@@ -131,37 +137,14 @@ a,
   max-width: 40rem;
 }
 
-.app-section-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-
-.app-brand-mark {
-  display: inline-block;
-  height: 2.25rem;
-  width: 2.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0.72rem;
-  background: var(--brand-ink) url('/macromesh.svg') center / cover no-repeat;
-  box-shadow: 0 8px 18px rgba(7, 21, 24, 0.18);
-}
-
-.app-stat-card {
-  border: 1px solid transparent;
-  border-radius: var(--mm-radius-medium);
-  background: var(--surface-muted);
-  padding: 0.9rem 1rem;
-}
-
 .app-input,
 .app-select,
 .app-textarea {
   width: 100%;
   min-height: 2.75rem;
   border-radius: var(--mm-radius-medium);
-  border: 1px solid var(--border);
-  background: var(--surface-strong);
+  border: 1px solid transparent;
+  background: var(--surface-muted);
   color: var(--foreground);
   outline: none;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, transform 0.18s ease;
@@ -193,24 +176,17 @@ a,
 .app-button-secondary {
   border-radius: var(--mm-radius-medium);
   min-height: 2.75rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-muted);
   color: var(--foreground);
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  transition: transform 0.18s ease, background 0.18s ease;
 }
 
 .app-button-secondary:hover {
-  background: var(--surface-muted);
+  background: var(--border);
 }
 
 .app-button-secondary:active {
   transform: translateY(1px) scale(0.99);
-}
-
-.app-empty-state {
-  border: 0;
-  background: var(--surface-muted);
-  box-shadow: none;
 }
 
 /* Navigation. A tab bar on phones, and the same destinations in the header from 768 px. */
@@ -229,16 +205,17 @@ a,
 }
 
 .mobile-nav-item,
-.mobile-nav-fab {
+
+.mobile-nav-item {
   display: flex;
   min-height: 3.25rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
+  gap: 0.375rem;
   border-radius: var(--mm-radius-medium);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   color: var(--muted-foreground);
 }
@@ -247,22 +224,7 @@ a,
   color: var(--mm-accent);
 }
 
-.mobile-nav-fab {
-  color: var(--mm-accent);
-}
-
-.mobile-nav-fab-icon {
-  display: grid;
-  height: 1.75rem;
-  width: 2.75rem;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--mm-accent);
-  color: var(--mm-on-accent);
-}
-
-.mobile-nav-item:active,
-.mobile-nav-fab:active {
+.mobile-nav-item:active {
   opacity: 0.7;
 }
 
@@ -342,35 +304,30 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 }
 
 .logger-session-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 1rem;
-  border-radius: var(--mm-radius-medium);
-  background: var(--surface);
-  padding: 0.75rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--separator);
+  padding-bottom: 0.875rem;
 }
 
 .logger-session-pill {
-  min-width: 0;
-  padding-inline: 1rem;
-}
-
-.logger-session-pill + .logger-session-pill {
-  border-left: 1px solid var(--separator);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 0.3125rem;
 }
 
 .logger-session-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
 
 .logger-session-value {
-  margin-top: 0.125rem;
-  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 0.9375rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
   color: var(--foreground);
 }
 
@@ -392,9 +349,9 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 .chat-bubble {
   width: fit-content;
   max-width: min(88%, 34rem);
-  border-radius: 1.25rem;
+  border-radius: var(--mm-radius-medium);
   padding: 0.75rem 1rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
   animation: chat-bubble-in 200ms ease-out;
@@ -406,7 +363,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 }
 
 .chat-bubble-assistant {
-  background: var(--surface);
+  padding-inline: 0;
   color: var(--foreground);
 }
 
@@ -416,7 +373,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 }
 
 .chat-bubble-success {
-  background: var(--verified-surface);
+  background: var(--surface-muted);
   color: var(--foreground);
 }
 
@@ -455,40 +412,70 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   gap: 1rem;
 }
 
-/* Review. The total and Save stay in view while a long meal scrolls under them. */
+/* Review. The total and Save stay in view while a long meal scrolls above them. */
 .review-card {
   scroll-margin-top: 4.5rem;
-  border-radius: var(--mm-radius-large);
-  background: var(--surface);
-  animation: chat-bubble-in 200ms ease-out;
 }
 
 .review-summary {
   position: sticky;
-  top: calc(3.5rem + env(safe-area-inset-top));
+  bottom: var(--composer-height, 0px);
   z-index: 10;
-  border-radius: var(--mm-radius-large) var(--mm-radius-large) 0 0;
-  border-bottom: 1px solid var(--separator);
-  background: var(--surface);
-  padding: 1rem;
+  border-top: 1px solid var(--separator);
+  background: var(--background);
+  padding-block: 0.875rem;
+}
+
+/* With the keyboard up there is no room for both, so the total scrolls with the meal. */
+.logger-assistant-screen:has(input:focus, textarea:focus) .review-summary {
+  position: static;
 }
 
 .review-food {
-  border-bottom: 1px solid var(--separator);
+  border-top: 1px solid var(--separator);
+  padding-block: 0.75rem 0.25rem;
 }
 
 .review-food-row {
   display: flex;
   width: 100%;
-  min-height: 4rem;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.875rem;
+  border-radius: var(--mm-radius-small);
   text-align: left;
 }
 
-.review-food-row:hover {
+.review-stepper {
+  display: flex;
+  align-items: center;
+  margin-left: 3.375rem;
+}
+
+.review-stepper button {
+  display: grid;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--mm-accent);
+}
+
+.review-stepper button:hover:not(:disabled) {
   background: var(--surface-muted);
+}
+
+.review-stepper button:disabled {
+  opacity: 0.35;
+}
+
+.review-stepper span {
+  min-width: 5.5rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .review-more-item {
@@ -518,7 +505,6 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   position: sticky;
   bottom: 0;
   z-index: 30;
-  border-top: 1px solid var(--separator);
   background: var(--background);
   padding-block: 0.5rem calc(0.75rem + env(safe-area-inset-bottom));
 }
@@ -526,9 +512,9 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 .chat-suggestion-row {
   display: flex;
   gap: 0.5rem;
-  margin-inline: -1rem;
+  margin-inline: -1.25rem;
   overflow-x: auto;
-  padding-inline: 1rem;
+  padding-inline: 1.25rem;
   padding-bottom: 0.5rem;
   scrollbar-width: none;
 }
@@ -595,10 +581,9 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 .chat-meal-type-select {
   min-height: 2.75rem;
   flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--mm-radius-medium);
-  background: var(--surface);
-  padding-inline: 0.75rem;
+  border: 0;
+  border-radius: var(--mm-radius-small);
+  background: transparent;
   font-size: 1rem;
   font-weight: 500;
   color: var(--foreground);
@@ -610,9 +595,9 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   flex: 1;
   align-items: flex-end;
   gap: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 1.5rem;
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--mm-radius-medium);
+  background: var(--surface-muted);
   padding: 0.125rem 0.125rem 0.125rem 1rem;
 }
 
@@ -657,15 +642,13 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 
 .chat-send-button:disabled {
   cursor: not-allowed;
-  background: var(--surface-muted);
+  background: transparent;
   color: var(--text-tertiary);
 }
 
 .chat-utility-toggle {
   margin-bottom: 0.1875rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
+  color: var(--mm-accent);
 }
 
 .chat-utility-toggle svg {
@@ -711,9 +694,6 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
     font-size: 16px;
   }
 
-  .app-card {
-    border-radius: var(--mm-radius-large);
-  }
 }
 
 @media (min-width: 768px) {
@@ -724,6 +704,11 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   }
 
   .mobile-nav {
+    display: none;
+  }
+
+  /* The header already has Log meal. */
+  .log-field {
     display: none;
   }
 
@@ -752,23 +737,23 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   }
 }
 
-/* Clean Apple Health helpers shared by the redesigned web screens. */
+/* Helpers shared by every screen. */
 .mm-numeric {
-  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
 .mm-title {
-  font-size: 1.75rem;
+  font-size: 1.625rem;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--foreground);
 }
 
 .mm-headline {
-  font-size: 1.0625rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--foreground);
 }
@@ -781,6 +766,114 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   color: var(--text-tertiary);
 }
 
+.food-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 29%;
+  background: var(--tile);
+}
+
+.day-total {
+  font-size: 3.625rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.043em;
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-row {
+  display: grid;
+  grid-template-columns: 3.75rem 1fr minmax(5.75rem, auto);
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+/* A saved meal. The row opens to its details and actions. */
+.meal-row > summary {
+  display: flex;
+  min-height: 4rem;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  gap: 0.875rem;
+  border-radius: var(--mm-radius-small);
+}
+
+.meal-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.meal-row-details {
+  margin-left: 3.875rem;
+  padding-bottom: 1rem;
+}
+
+/* Today's way in to logging, pinned above the tab bar like the iPhone app. */
+.log-field {
+  position: sticky;
+  bottom: calc(4rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  margin-inline: -1.25rem;
+  background: var(--background);
+  padding: 0.75rem 1.25rem;
+}
+
+.log-field a {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  border-radius: var(--mm-radius-medium);
+  background: var(--surface-muted);
+  padding-inline: 1rem;
+  color: var(--muted-foreground);
+}
+
+.week-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.week-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.week-bar-space {
+  display: flex;
+  height: 9rem;
+  width: 2rem;
+  align-items: flex-end;
+}
+
+.week-bar-fill {
+  width: 100%;
+  border-radius: 8px;
+  background: var(--mm-accent-quiet);
+}
+
+.week-bar[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.week-bar[aria-pressed='true'] .week-bar-fill {
+  background: var(--mm-accent);
+}
+
+.week-goal {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--muted-foreground);
+  pointer-events: none;
+}
+
 .mm-list > * + * {
   border-top: 1px solid var(--separator);
 }
@@ -789,7 +882,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(120, 120, 128, 0.14);
+  background: var(--border);
 }
 
 .mm-fill {
@@ -817,89 +910,44 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   }
 }
 
-/* Dark mode. Gray roles flip to the iOS dark grouped palette; Tailwind's slate scale and the
-   tinted status colors are remapped so existing utility classes read correctly on dark surfaces. */
+/* Dark mode. Tailwind's slate and red scales are remapped so utility classes read correctly on dark. */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --background: #000000;
-    --surface: #1c1c1e;
-    --surface-strong: #1c1c1e;
-    --surface-muted: #2c2c2e;
-    --foreground: #f2f2f7;
-    --muted-foreground: #aeaeb2;
-    --text-tertiary: #9d9da3;
-    --border: rgba(255, 255, 255, 0.1);
-    --separator: rgba(84, 84, 88, 0.65);
-    --mm-accent: #8cffad;
-    --mm-on-accent: #000000;
-    --mm-protein: #66b8ff;
-    --mm-carbs: #b399ff;
-    --mm-fat: #ffb847;
-    --verified: #8cffad;
-    --verified-surface: rgba(140, 255, 173, 0.12);
-    --estimated: #ffb847;
-    --estimated-surface: rgba(255, 184, 71, 0.12);
-    --shadow-soft: none;
-    --shadow-strong: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --background: #11131a;
+    --surface: #11131a;
+    --surface-muted: #1e222c;
+    --foreground: #f1f3f8;
+    --muted-foreground: #a6acbb;
+    --text-tertiary: #a6acbb;
+    --border: #2b303c;
+    --separator: #2b303c;
+    --mm-accent: #9db7ff;
+    --mm-on-accent: #10162a;
+    --mm-accent-quiet: #333d59;
+    --mm-protein: #ec6b7e;
+    --mm-carbs: #e9b04a;
+    --mm-fat: #8dbb6e;
+    --estimated: #f0b765;
+    --estimated-surface: #2e2618;
 
-    --color-slate-950: #f2f2f7;
-    --color-slate-900: #e5e5ea;
-    --color-slate-800: #d1d1d6;
-    --color-slate-700: #c7c7cc;
-    --color-slate-600: #aeaeb2;
-    --color-slate-500: #98989d;
-    --color-slate-400: #8e8e93;
-    --color-slate-300: #636366;
-    --color-slate-200: #3a3a3c;
-    --color-slate-100: #2c2c2e;
-    --color-slate-50: #1c1c1e;
+    --color-slate-950: #f1f3f8;
+    --color-slate-900: #f1f3f8;
+    --color-slate-800: #f1f3f8;
+    --color-slate-700: #cdd2dd;
+    --color-slate-600: #a6acbb;
+    --color-slate-500: #a6acbb;
+    --color-slate-300: #333d59;
+    --color-slate-200: #2b303c;
+    --color-slate-100: #1e222c;
+    --color-slate-50: #1e222c;
 
-    --color-emerald-50: rgba(52, 199, 89, 0.14);
-    --color-emerald-100: rgba(52, 199, 89, 0.2);
-    --color-emerald-200: rgba(52, 199, 89, 0.32);
-    --color-emerald-700: #7ee2a0;
-    --color-emerald-800: #a6eebf;
-    --color-emerald-900: #c8f5d8;
-    --color-teal-50: rgba(48, 176, 199, 0.14);
-    --color-teal-100: rgba(48, 176, 199, 0.2);
-    --color-teal-200: rgba(48, 176, 199, 0.32);
-    --color-teal-700: #8cffad;
-    --color-sky-50: rgba(10, 132, 255, 0.14);
-    --color-sky-100: rgba(10, 132, 255, 0.2);
-    --color-sky-200: rgba(10, 132, 255, 0.32);
-    --color-sky-700: #8cc8ff;
-    --color-sky-800: #add8ff;
-    --color-sky-900: #cfe7ff;
-    --color-amber-50: rgba(255, 159, 10, 0.14);
-    --color-amber-100: rgba(255, 159, 10, 0.2);
-    --color-amber-200: rgba(255, 159, 10, 0.32);
-    --color-amber-700: #ffc970;
-    --color-amber-800: #ffd796;
-    --color-amber-900: #ffe6bd;
-    --color-rose-50: rgba(255, 69, 58, 0.14);
-    --color-rose-100: rgba(255, 69, 58, 0.22);
-    --color-rose-200: rgba(255, 69, 58, 0.34);
-    --color-rose-700: #ff8e86;
-    --color-rose-800: #ffaba5;
+    --color-rose-50: #331c22;
+    --color-rose-700: #ff8e9c;
+    --color-rose-800: #ffabb5;
   }
 
-  .bg-white,
-  .bg-white\/78,
-  .bg-white\/80,
-  .bg-white\/85,
-  .bg-white\/90,
-  .from-white {
-    background-color: var(--surface);
-    --tw-gradient-from: var(--surface);
-  }
-
-  .border-white,
-  .border-white\/80 {
-    border-color: var(--border);
-  }
-
-  .app-empty-state {
-    background: var(--surface-muted);
+  .food-icon {
+    background: color-mix(in srgb, var(--tile) 16%, transparent);
   }
 }

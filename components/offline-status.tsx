@@ -1,8 +1,9 @@
 'use client';
 
+import { Notice } from '@/components/notice';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
 export function OfflineStatus() {
   const online = useOnlineStatus();
-  return !online ? <p role="status" className="app-card p-3 text-sm">Offline. Reconnect to refresh or save.</p> : null;
+  return !online ? <Notice tone="warning">Offline. Reconnect to refresh or save.</Notice> : null;
 }

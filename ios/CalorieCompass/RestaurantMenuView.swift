@@ -150,10 +150,10 @@ struct RestaurantMenuSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("What fits your day?")
-                .font(.title2.weight(.bold))
+                .font(.mm(.title2, .bold))
                 .foregroundColor(MacroMeshTheme.text)
             Text("Snap a menu and MacroMesh ranks the dishes by your remaining calories and protein.")
-                .font(.subheadline)
+                .font(.mm(.subheadline))
                 .foregroundColor(MacroMeshTheme.muted)
         }
     }
@@ -161,17 +161,17 @@ struct RestaurantMenuSheet: View {
     private var consentCard: some View {
         AppCard {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Uses AI", systemImage: "sparkles")
-                    .font(.headline)
+                Text("Uses AI")
+                    .font(.mm(.headline))
                     .foregroundColor(MacroMeshTheme.text)
                 Text(AIMealLoggingConsent.disclosure)
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
                 Text(Self.photoDisclosure)
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
                 Link("Privacy policy", destination: AppConfig.privacyPolicyURL)
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                 Button("Allow AI logging") {
                     aiConsent = .granted
                     Telemetry.shared.record(.consent, ["granted": .flag(true)])
@@ -205,7 +205,7 @@ struct RestaurantMenuSheet: View {
                 }
                 .buttonStyle(SecondaryCTAButtonStyle())
                 Text(Self.photoDisclosure)
-                    .font(.footnote)
+                    .font(.mm(.footnote))
                     .foregroundColor(MacroMeshTheme.muted)
             }
         }
@@ -217,10 +217,10 @@ struct RestaurantMenuSheet: View {
                 ProgressView()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Reading the menu…")
-                        .font(.headline)
+                        .font(.mm(.headline))
                         .foregroundColor(MacroMeshTheme.text)
                     Text("This can take up to 20 seconds.")
-                        .font(.footnote)
+                        .font(.mm(.footnote))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
             }
@@ -233,16 +233,16 @@ struct RestaurantMenuSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             if let restaurant = result.restaurant {
                 Text(restaurant)
-                    .font(.headline)
+                    .font(.mm(.headline))
                     .foregroundColor(MacroMeshTheme.text)
             }
             if let remaining = result.remaining {
                 Text("\(Int(remaining.calories.rounded())) cal and \(Int(remaining.protein.rounded()))g protein left today")
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
             } else {
                 Text("Set a calorie goal in Profile to rank by fit. For now, dishes are sorted by protein per calorie.")
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
             }
         }
@@ -256,7 +256,7 @@ struct RestaurantMenuSheet: View {
             .accessibilityHint("Opens meal review for this dish")
         }
         Text(result.notice)
-            .font(.footnote)
+            .font(.mm(.footnote))
             .foregroundColor(MacroMeshTheme.muted)
         Button("Scan Another Menu") {
             self.result = nil
@@ -266,9 +266,9 @@ struct RestaurantMenuSheet: View {
     }
 
     private func errorCard(_ message: String) -> some View {
-        AppCard(padding: 14) {
+        NoticeBox {
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.subheadline)
+                .font(.mm(.subheadline))
                 .foregroundColor(MacroMeshTheme.text)
         }
     }
@@ -325,37 +325,34 @@ struct MenuDishRow: View {
     var body: some View {
         AppCard(padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(spacing: 12) {
+                    FoodIcon(name: dish.name)
                     Text(dish.name)
-                        .font(.headline)
+                        .font(.mm(.headline))
                         .foregroundColor(MacroMeshTheme.text)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
                     Text(dish.calorieText)
-                        .font(.headline.monospacedDigit())
+                        .font(.mm(.headline).monospacedDigit())
                         .foregroundColor(MacroMeshTheme.text)
                 }
                 HStack(spacing: 8) {
                     Text(dish.fitLabel)
-                        .font(.caption.weight(.bold))
+                        .font(.mm(.caption, .bold))
                         .foregroundColor(fitColor)
                     Text(dish.confidenceLabel)
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(MacroMeshTheme.cardSubtle)
-                        .foregroundColor(dish.isOfficial ? MacroMeshTheme.primaryDark : MacroMeshTheme.muted)
-                        .clipShape(Capsule())
+                        .font(.mm(.caption, .semibold))
+                        .foregroundColor(MacroMeshTheme.muted)
                 }
                 Text(dish.reason)
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
                 Text(dish.macroText)
-                    .font(.caption.monospacedDigit())
+                    .font(.mm(.caption).monospacedDigit())
                     .foregroundColor(MacroMeshTheme.muted)
                 if let portion = dish.portion, !dish.isOfficial {
                     Text("Assumes \(portion)")
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
             }

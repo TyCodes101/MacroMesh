@@ -58,7 +58,7 @@ struct ContentView: View {
                         dismissSessionStatus: { showSessionPill = false },
                         showMealSaveConfirmation: showMealSaveConfirmation)
                         .id(dataOwnerID)
-                        .tabItem { Label("Today", systemImage: "house") }
+                        .tabItem { Label("Today", systemImage: "calendar") }
                         .tag(MainTab.today)
                     LogChatView(showingOnboarding: showingSetup) { opensToday in
                         completedSaveCount += 1
@@ -66,15 +66,15 @@ struct ContentView: View {
                         if opensToday { selectedTab = .today }
                     }
                         .id(dataOwnerID)
-                        .tabItem { Label("Log", systemImage: "plus.bubble") }
+                        .tabItem { Label("Log", systemImage: "plus") }
                         .tag(MainTab.log)
                     HistoryView()
                         .id(dataOwnerID)
-                        .tabItem { Label("History", systemImage: "clock") }
+                        .tabItem { Label("History", systemImage: "list.bullet") }
                         .tag(MainTab.history)
                     ProgressScreenView()
                         .id(dataOwnerID)
-                        .tabItem { Label("Progress", systemImage: "chart.bar") }
+                        .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
                         .tag(MainTab.progress)
                     ProfileView()
                         .tabItem { Label("Profile", systemImage: "person") }
@@ -255,20 +255,12 @@ struct ContentView: View {
     private func configureTabBarAppearance() {
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0.035, green: 0.07, blue: 0.08, alpha: 0.98)
-                : UIColor(red: 0.98, green: 0.99, blue: 0.98, alpha: 0.98)
-        }
-        appearance.shadowColor = UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor.white.withAlphaComponent(0.08)
-                : UIColor.black.withAlphaComponent(0.08)
-        }
+        appearance.backgroundColor = UIColor(MacroMeshTokens.background)
+        appearance.shadowColor = UIColor(MacroMeshTokens.line)
         appearance.stackedLayoutAppearance.selected.iconColor = MacroMeshTokens.accentUIColor
-        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: MacroMeshTokens.accentUIColor]
+        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: MacroMeshTokens.accentUIColor, .font: MacroMeshFont.tabTitle]
         appearance.stackedLayoutAppearance.normal.iconColor = .secondaryLabel
-        appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel]
+        appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel, .font: MacroMeshFont.tabTitle]
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
     }

@@ -49,53 +49,24 @@ struct HistoryMealCardModel: Equatable {
     }
 }
 
-struct MMSavedMealDetail: View {
-    let model: HistoryMealCardModel
+extension HistoryMealCardModel {
+    var isEstimate: Bool { ["Estimated", "Mixed"].contains(trustBadgeText) }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-            Text(model.title)
-                .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
-                .foregroundStyle(MacroMeshTokens.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: MacroMeshTokens.Space.xs) {
-                    energy.fixedSize()
-                    trust.fixedSize()
-                }
-                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                    energy
-                    trust
-                }
-            }
-            if model.isZeroCalorie {
-                Label("Needs review", systemImage: "info.circle")
-                    .font(MacroMeshTokens.TypeStyle.footnote.weight(.medium))
-                    .foregroundStyle(MacroMeshTokens.estimated)
-                    .accessibilityLabel("Missing nutrition details")
-            }
+    /// "Lunch, estimated". A meal with one guessed food says so, even when the rest is verified.
+    func detailText(mealType: String) -> String {
+        if isZeroCalorie { return "\(mealType), needs review" }
+        let trust = switch trustBadgeText {
+        case "Mixed": "partly estimated"
+        case "Restaurant": "restaurant match"
+        case "Brand": "brand match"
+        case "USDA": "USDA match"
+        default: trustBadgeText.lowercased()
         }
-    }
-
-    private var energy: some View {
-        Text("\(model.caloriesText) kcal")
-            .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
-            .foregroundStyle(MacroMeshTokens.textSecondary)
-            .accessibilityLabel("\(model.caloriesText) calories")
-    }
-
-    @ViewBuilder
-    private var trust: some View {
-        if !(model.isZeroCalorie && model.trustBadgeText == "Verified") {
-            let estimated = ["Estimated", "Mixed"].contains(model.trustBadgeText)
-            Label(model.trustBadgeText, systemImage: estimated ? "info.circle" : "checkmark.seal")
-                .font(MacroMeshTokens.TypeStyle.footnote.weight(.medium))
-                .foregroundStyle(estimated ? MacroMeshTokens.estimated : MacroMeshTokens.verified)
-                .accessibilityLabel("Trust level \(model.trustBadgeText)")
-        }
+        return "\(mealType), \(trust)"
     }
 }
 
+/// A saved meal in Today and History. Tap to open it, press and hold for everything else.
 struct HistoryMealCard: View {
     let meal: MealResponse
     var onFavorite: (() -> Void)? = nil
@@ -103,67 +74,30 @@ struct HistoryMealCard: View {
     var onOpen: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
 
-    private var model: HistoryMealCardModel {
-        HistoryMealCardModel.build(meal: meal)
-    }
+    private var model: HistoryMealCardModel { HistoryMealCardModel.build(meal: meal) }
 
     var body: some View {
-        MMCard(padding: MacroMeshTokens.Space.sm) {
-            HStack(alignment: .top, spacing: MacroMeshTokens.Space.xs) {
-                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                    MMSavedMealDetail(model: model)
-                    Text(model.subtitleText)
-                        .font(MacroMeshTokens.TypeStyle.footnote)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                    Text(model.macroLineText ?? "This meal is missing nutrition details.")
-                        .font(MacroMeshTokens.TypeStyle.footnote)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-
-                if onFavorite != nil || onRepeat != nil || onOpen != nil || onDelete != nil {
-                    Menu {
-                        if let onOpen {
-                            Button(action: onOpen) {
-                                Label("Edit meal", systemImage: "pencil")
-                            }
-                        }
-                        if let onFavorite {
-                            Button(action: onFavorite) {
-                                Label("Add to Favorites", systemImage: "star")
-                            }
-                        }
-                        if let onRepeat {
-                            Button(action: onRepeat) {
-                                Label("Log again", systemImage: "arrow.clockwise")
-                            }
-                        }
-                        if let onDelete {
-                            Button(role: .destructive, action: onDelete) {
-                                Label("Delete meal", systemImage: "trash")
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(MacroMeshTokens.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                            .background(MacroMeshTokens.surfaceRaised)
-                            .clipShape(Circle())
-                            .accessibilityLabel("Meal actions")
-                    }
-                }
-            }
+        let model = model
+        Button { onOpen?() } label: {
+            FoodRow(
+                name: model.title,
+                detail: model.detailText(mealType: meal.displayMealType),
+                calories: meal.safeTotalCalories.displayWhole,
+                isEstimate: model.isEstimate,
+                needsAttention: model.isZeroCalorie
+            )
         }
-        .contentShape(Rectangle())
-        .onTapGesture { onOpen?() }
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .disabled(onOpen == nil && onRepeat == nil)
+        .contextMenu {
+            if let onOpen { Button("Open meal", systemImage: "pencil", action: onOpen) }
+            if let onRepeat { Button("Log again", systemImage: "arrow.clockwise", action: onRepeat) }
+            if let onFavorite { Button("Add to Favorites", systemImage: "star", action: onFavorite) }
+            if let onDelete { Button("Delete meal", systemImage: "trash", role: .destructive, action: onDelete) }
+        }
         .accessibilityIdentifier("History meal \(model.title)")
         .accessibilityLabel(model.accessibilityLabelText)
-        .accessibilityHint(onOpen == nil ? "" : "Double tap to view or edit. Swipe up or down for more actions.")
-        .accessibilityAddTraits(onOpen == nil ? [] : .isButton)
-        .accessibilityAction { onOpen?() }
+        .accessibilityHint(onOpen == nil ? "" : "Opens the meal")
         .accessibilityActions {
             if let onRepeat { Button("Log again", action: onRepeat) }
             if let onFavorite { Button("Add to Favorites", action: onFavorite) }
@@ -187,36 +121,5 @@ private enum MealTrustBadgeBuilder {
         // Without any record of a source, "Verified" would be a promise nobody checked.
         let hasEvidence = hasTrusted || (meal.coverageSummary ?? "").localizedCaseInsensitiveContains("verified")
         return hasEvidence ? "Verified" : "Estimated"
-    }
-}
-
-struct HistoryActionButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.caption.weight(.semibold))
-            .foregroundColor(MacroMeshTheme.primaryDark)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(MacroMeshTheme.cardSubtle.opacity(configuration.isPressed ? 0.65 : 1))
-            .clipShape(Capsule())
-    }
-}
-
-struct HistoryMacroChip: View {
-    let label: String
-    let value: Int
-    let color: Color
-    var body: some View {
-        HStack(spacing: 4) {
-            Text(label)
-                .font(.caption2.weight(.bold))
-            Text("\(value)g")
-                .font(.caption2)
-        }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
-        .background(color.opacity(0.14))
-        .clipShape(Capsule())
-        .foregroundColor(color)
     }
 }

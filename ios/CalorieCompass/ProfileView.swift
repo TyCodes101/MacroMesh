@@ -48,10 +48,10 @@ struct ProfileView: View {
                     VStack(spacing: 12) {
                         ProgressView()
                         Text("Preparing your profile…")
-                            .font(.headline)
+                            .font(.mm(.headline))
                             .foregroundStyle(MacroMeshTokens.textPrimary)
                         Text("MacroMesh is loading your guest defaults.")
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                     .padding()
@@ -110,7 +110,7 @@ struct ProfileView: View {
                             }
                             if let profileActionMessage {
                                 Text(profileActionMessage)
-                                    .font(.footnote)
+                                    .font(.mm(.footnote))
                                     .foregroundStyle(MacroMeshTokens.textSecondary)
                             }
                             if showSuccess {
@@ -302,32 +302,15 @@ struct ProfileFallbackView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "person.crop.circle")
-                .font(.largeTitle)
-                .foregroundColor(.accentColor)
-            Text("Guest profile")
-                .font(.title3)
-                .fontWeight(.semibold)
-            Text(message)
-                .font(.subheadline)
-                .foregroundColor(MacroMeshTheme.muted)
-                .multilineTextAlignment(.center)
-            Button("Reload profile", action: retry)
-                .buttonStyle(PrimaryCTAButtonStyle())
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity)
-        .background(MacroMeshTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding()
+        EmptyStateCard(title: "Profile unavailable", message: message, buttonTitle: "Reload profile", action: retry)
+            .padding(MacroMeshTokens.margin)
     }
 }
 
 struct GuestProfileNote: View {
     var body: some View {
         Text("You can keep using MacroMesh as a guest. Edit Profile lets you tune local defaults without changing sign-in or account settings.")
-            .font(.footnote)
+            .font(.mm(.footnote))
             .foregroundColor(MacroMeshTheme.muted)
             .padding(.top, 4)
     }

@@ -65,7 +65,7 @@ struct NutritionLabelSheet: View {
                     case .form: formContent
                     }
                 }
-                .padding(18)
+                .padding(MacroMeshTokens.margin)
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: selectedItem) { _, item in loadPhoto(item) }
@@ -92,10 +92,10 @@ struct NutritionLabelSheet: View {
         VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
             VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
                 Text("Snap the nutrition label")
-                    .font(.title3.weight(.bold))
+                    .font(.mm(.title3, .bold))
                     .foregroundStyle(MacroMeshTokens.textPrimary)
                 Text("MacroMesh reads serving size, calories, fat, carbs, fiber and protein. You check every number before it's logged.")
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }
 
@@ -103,19 +103,19 @@ struct NutritionLabelSheet: View {
                 MMCard(padding: 14) {
                     HStack(spacing: MacroMeshTokens.Space.sm) {
                         Image(systemName: "barcode.viewfinder")
-                            .font(.title3)
+                            .font(.mm(.title3))
                             .foregroundStyle(MacroMeshTokens.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Packaged food? Try the barcode first.")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.mm(.subheadline, .semibold))
                                 .foregroundStyle(MacroMeshTokens.textPrimary)
                             Text("It's one tap when we have it.")
-                                .font(.caption)
+                                .font(.mm(.caption))
                                 .foregroundStyle(MacroMeshTokens.textSecondary)
                         }
                         Spacer(minLength: 0)
                         Button("Scan barcode", action: onScanBarcode)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.mm(.subheadline, .semibold))
                             .frame(minHeight: 44)
                     }
                 }
@@ -131,7 +131,7 @@ struct NutritionLabelSheet: View {
             } else if NutritionLabelCameraSupport.cameraDenied {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
                     Text("Camera access is off for MacroMesh. Turn it on in Settings to scan labels, or choose a photo.")
-                        .font(.footnote)
+                        .font(.mm(.footnote))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -157,7 +157,7 @@ struct NutritionLabelSheet: View {
 
     private var privacyNote: some View {
         Label("The photo is read on your iPhone. It's never uploaded or saved.", systemImage: "lock.fill")
-            .font(.caption)
+            .font(.mm(.caption))
             .foregroundStyle(MacroMeshTokens.textSecondary)
     }
 
@@ -165,10 +165,10 @@ struct NutritionLabelSheet: View {
         MMCard(padding: 14) {
             HStack(alignment: .top, spacing: MacroMeshTokens.Space.sm) {
                 Image(systemName: "barcode")
-                    .font(.headline)
+                    .font(.mm(.headline))
                     .foregroundStyle(MacroMeshTokens.accent)
                 Text("We don't have barcode \(barcode) yet. Snap the label and MacroMesh will remember it the next time you scan.")
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundStyle(MacroMeshTokens.textPrimary)
             }
         }
@@ -182,7 +182,7 @@ struct NutritionLabelSheet: View {
             HStack(spacing: MacroMeshTokens.Space.xs) {
                 ProgressView()
                 Text("Reading the label…")
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }
             .accessibilityElement(children: .combine)
@@ -217,7 +217,7 @@ struct NutritionLabelSheet: View {
 
             fieldGroup {
                 Text("Per serving")
-                    .font(.caption.weight(.semibold))
+                    .font(.mm(.caption, .semibold))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .padding(.vertical, MacroMeshTokens.Space.xs)
                 numberRow(.calories, text: $form.calories, unit: "kcal", emphasized: true)
@@ -249,9 +249,9 @@ struct NutritionLabelSheet: View {
                 Toggle(isOn: $confirmedMismatch) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("These match the package")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.mm(.subheadline, .semibold))
                         Text("Some labels (sugar alcohols, allulose, fiber) don't add up exactly.")
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
@@ -261,16 +261,16 @@ struct NutritionLabelSheet: View {
             Toggle(isOn: $saveForNextTime) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Save for next time")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.mm(.subheadline, .semibold))
                     Text(barcode == nil ? "Find it in search without scanning again." : "Scanning this barcode will find it next time.")
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
             }
 
             if let saveError {
                 Text(saveError)
-                    .font(.footnote)
+                    .font(.mm(.footnote))
                     .foregroundStyle(MacroMeshTokens.destructive)
             }
 
@@ -324,14 +324,14 @@ struct NutritionLabelSheet: View {
             HStack(alignment: .top, spacing: MacroMeshTokens.Space.sm) {
                 Image(systemName: icon)
                     .foregroundStyle(tint)
-                    .font(.headline)
+                    .font(.mm(.headline))
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
                     Text(title)
-                        .font(.subheadline.weight(.bold))
+                        .font(.mm(.subheadline, .bold))
                         .foregroundStyle(MacroMeshTokens.textPrimary)
                     ForEach(lines, id: \.self) { line in
                         Text(line)
-                            .font(.footnote)
+                            .font(.mm(.footnote))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -352,10 +352,10 @@ struct NutritionLabelSheet: View {
         let flagged = flaggedFields.contains(field)
         return VStack(alignment: .leading, spacing: 4) {
             Text(field.title)
-                .font(.caption.weight(.semibold))
+                .font(.mm(.caption, .semibold))
                 .foregroundStyle(flagged ? MacroMeshTokens.warning : MacroMeshTokens.textSecondary)
             TextField(field.title, text: text, prompt: Text(prompt).foregroundColor(MacroMeshTokens.textTertiary))
-                .font(.body)
+                .font(.mm(.body))
                 .textInputAutocapitalization(field == .name ? .words : .never)
                 .focused($focusedField, equals: field)
                 .accessibilityLabel(field.title)
@@ -379,21 +379,21 @@ struct NutritionLabelSheet: View {
                     .accessibilityHidden(true)
             }
             Text(field.title)
-                .font(emphasized ? .headline : (indented ? .subheadline : .body))
+                .font(emphasized ? .mm(.headline) : (indented ? .mm(.subheadline) : .mm(.body)))
                 .foregroundStyle(MacroMeshTokens.textPrimary)
                 .padding(.leading, indented ? MacroMeshTokens.Space.md : 0)
             Spacer(minLength: MacroMeshTokens.Space.xs)
             TextField(optional ? "–" : "0", text: text)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .font((emphasized ? Font.title3 : Font.body).monospacedDigit().weight(emphasized ? .bold : .regular))
+                .font(.mm(emphasized ? .title3 : .body, emphasized ? .bold : .regular).monospacedDigit())
                 .frame(maxWidth: 110)
                 .focused($focusedField, equals: field)
                 .accessibilityLabel(field.title + (unit.isEmpty ? "" : ", \(unit == "kcal" ? "calories" : unit == "g" ? "grams" : unit == "mg" ? "milligrams" : unit)"))
                 .accessibilityHint(flagged ? "Check this number against the label" : "")
             if !unit.isEmpty {
                 Text(unit)
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .frame(minWidth: 30, alignment: .leading)
             }

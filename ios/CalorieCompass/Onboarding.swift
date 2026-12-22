@@ -167,15 +167,15 @@ struct GoalAboutFields: View {
                 if !draft.metric { input("Height (inches)", text: $draft.inches, field: .inches, type: .decimalPad) }
                 input("Current weight (\(draft.weightUnit))", text: $draft.weight, field: .weight, type: .decimalPad)
                 Picker("Activity", selection: $draft.activity) {
-                    Text("Low · Mostly seated").tag("LOW")
-                    Text("Moderate · Walks and some exercise").tag("MODERATE")
-                    Text("High · Hard exercise most days").tag("HIGH")
-                    Text("Very high · Athletic workload").tag("VERY_HIGH")
+                    Text("Low: Mostly seated").tag("LOW")
+                    Text("Moderate: Walks and some exercise").tag("MODERATE")
+                    Text("High: Hard exercise most days").tag("HIGH")
+                    Text("Very high: Athletic workload").tag("VERY_HIGH")
                 }
             }
         } footer: {
             Text("Age, height, weight and activity help estimate your daily energy needs. Edit them anytime in Profile. Your answer for sex stays on this device.")
-                .foregroundStyle(DesignTokens.readableSecondary)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
     }
 
@@ -197,7 +197,7 @@ struct GoalAboutFields: View {
 
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.footnote).foregroundStyle(DesignTokens.readableSecondary).accessibilityHidden(true)
+            Text(label).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).accessibilityHidden(true)
             TextField(
                 label,
                 text: text,
@@ -250,7 +250,7 @@ struct GoalTargetFields: View {
                     }
                 }
             }
-            Section { Text(GoalSetupDraft.guidance).font(.footnote).foregroundStyle(.secondary) }
+            Section { Text(GoalSetupDraft.guidance).font(.mm(.footnote)).foregroundStyle(.secondary) }
         }
     }
 }
@@ -276,7 +276,6 @@ struct FirstRunSetup: View {
     @State private var saving = false
     @State private var saveError: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var keyboardField: GoalSetupField?
     /// Same flag the launch age check writes. An under-13 age typed in setup withdraws it.
     @AppStorage(MacroMeshApp.ageEligibilityKey) private var ageEligible = false
@@ -329,6 +328,8 @@ struct FirstRunSetup: View {
                         if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
                     }
                 }
+                .plainFormBackground()
+                .font(.mm(.body))
                 .id(step)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
@@ -368,17 +369,9 @@ struct FirstRunSetup: View {
         VStack(spacing: 4) {
             if saving { ProgressView("Saving your targets…") }
             if !draft.isUnderage {
-                Button(action: advance) {
-                    Text(primaryTitle)
-                        .font(.headline)
-                        .foregroundStyle(MacroMeshTokens.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(MacroMeshTokens.accent, in: .rect(cornerRadius: 16))
-                }
-                .buttonStyle(.plain)
+                Button(primaryTitle, action: advance)
+                    .buttonStyle(PrimaryCTAButtonStyle())
                 .disabled(primaryUnavailable)
-                .opacity(primaryUnavailable ? 0.55 : 1)
             }
             if step == .reminders {
                 Button(saveError == nil ? "Not now" : "Continue with targets on this iPhone") {
@@ -397,13 +390,8 @@ struct FirstRunSetup: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background {
-            if reduceTransparency || dynamicTypeSize.isAccessibilitySize {
-                MacroMeshTokens.surface.ignoresSafeArea(edges: .bottom)
-            } else {
-                Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
-            }
-        }
+        .background(MacroMeshTokens.background.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Hairline() }
     }
 
     private var setupProgress: some View {

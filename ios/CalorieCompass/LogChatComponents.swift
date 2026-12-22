@@ -18,7 +18,7 @@ extension TextField where Label == Text {
 struct LogToolTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration
-            .font(.body)
+            .font(.mm(.body))
             .padding(.horizontal, MacroMeshTokens.Space.sm)
             .frame(minHeight: 44)
             .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
@@ -34,7 +34,7 @@ struct LogToolButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .font(.mm(.subheadline, .semibold))
             .foregroundStyle(prominent ? MacroMeshTokens.onAccent : MacroMeshTokens.accent)
             .multilineTextAlignment(.center)
             .padding(.horizontal, MacroMeshTokens.Space.xs)
@@ -62,7 +62,7 @@ struct UnsavedMeal: Identifiable {
 
     var summary: String {
         let calories = items.reduce(0) { $0 + $1.calories }
-        return "\(items.map(\.name).joined(separator: ", ")) · \(calories.displayWhole) cal"
+        return "\(items.map(\.name).joined(separator: ", ")), \(calories.displayWhole) cal"
     }
 }
 
@@ -71,17 +71,17 @@ struct UnsavedMealCard: View {
     let onOpen: () -> Void
 
     var body: some View {
-        AppCard(padding: 12) {
+        NoticeBox {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Your \(meal.mealType) isn't saved yet")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.mm(.subheadline, .semibold))
                     .foregroundStyle(MacroMeshTokens.textPrimary)
                 Text(meal.summary)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Go back to it", action: onOpen)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.mm(.subheadline, .semibold))
                     .tint(MacroMeshTokens.accent)
                     .frame(minHeight: 44)
                     .accessibilityLabel("Go back to your unsaved \(meal.mealType)")
@@ -96,27 +96,22 @@ struct LearnedMealSuggestionCard: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        AppCard(padding: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.primary)
-                    .frame(width: 32, height: 32)
-                    .background(MacroMeshTheme.cardSubtle)
-                    .clipShape(Circle())
+        NoticeBox {
+            HStack(alignment: .top, spacing: 12) {
+                FoodIcon(name: suggestion.item.food_name, size: 40)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(suggestion.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.mm(.subheadline, .semibold))
                         .foregroundColor(MacroMeshTheme.text)
                     Text(suggestion.detail)
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button(action: onAdd) {
-                        Label("Add to review", systemImage: "plus")
-                    }
-                    .buttonStyle(HistoryActionButtonStyle())
+                    Button("Add to review", action: onAdd)
+                        .font(.mm(.subheadline, .semibold))
+                        .foregroundStyle(MacroMeshTokens.accent)
+                        .frame(minHeight: 44)
                     .accessibilityHint("Adds this previously confirmed food to the pending meal. Nothing is saved yet.")
                 }
 
@@ -124,7 +119,7 @@ struct LearnedMealSuggestionCard: View {
 
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
+                        .font(.mm(.caption, .bold))
                         .foregroundColor(MacroMeshTheme.muted)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -140,73 +135,20 @@ struct LogActionGlyph: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 18, weight: .semibold))
+            .font(.mm(size: 18, .semibold, relativeTo: .body))
             .foregroundStyle(MacroMeshTokens.accent)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }
 }
 
-struct CitrusMark: View {
-    var body: some View {
-        ZStack {
-            Circle().stroke(MacroMeshTokens.orange, lineWidth: 3)
-            ForEach(0..<8, id: \.self) { index in
-                Path { path in
-                    path.move(to: CGPoint(x: 33, y: 27))
-                    path.addLine(to: CGPoint(x: 25, y: 6))
-                    path.addQuadCurve(to: CGPoint(x: 41, y: 6), control: CGPoint(x: 33, y: 3))
-                    path.closeSubpath()
-                }
-                .fill(MacroMeshTokens.orange.opacity(index == 1 ? 0.45 : 0.85))
-                .rotationEffect(.degrees(Double(index) * 45))
-            }
-            Ellipse()
-                .fill(MacroMeshTokens.accent)
-                .frame(width: 30, height: 12)
-                .rotationEffect(.degrees(-32))
-                .offset(x: 19, y: -34)
-        }
-        .frame(width: 66, height: 66)
-        .rotationEffect(.degrees(-14))
-        .padding(8)
-        .accessibilityHidden(true)
-    }
-}
-
 struct QuickRepeatMealButton: View {
     let meal: ReusableMealSummary
     let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let layout = dynamicTypeSize >= .xxLarge
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(spacing: 12))
         Button(action: action) {
-            layout {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(meal.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(MacroMeshTokens.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    Text("\(meal.totalCalories.displayWhole) cal")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(MacroMeshTokens.accent)
-            }
-            .frame(minHeight: 48)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            FoodRow(name: meal.title, detail: detail, calories: meal.totalCalories.displayWhole)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Review \(meal.title)")
@@ -216,7 +158,7 @@ struct QuickRepeatMealButton: View {
     private var detail: String {
         let type = meal.mealType.capitalized
         guard let protein = meal.totalProtein else { return type }
-        return "\(type) · \(protein.displayWhole) g protein"
+        return "\(type), \(protein.displayWhole) g protein"
     }
 }
 
@@ -258,14 +200,14 @@ struct ChatBubble: View {
         HStack(spacing: 0) {
             if isUser { Spacer(minLength: 24) }
             Text(text)
-                .font(.body)
-                .foregroundStyle(isUser ? MacroMeshTokens.onAccent : MacroMeshTokens.textPrimary)
+                .font(.mm(.body))
+                .foregroundStyle(isUser ? MacroMeshTokens.textPrimary : MacroMeshTokens.textSecondary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, isUser ? 14 : 0)
                 .padding(.vertical, isUser ? 10 : 0)
                 .background(
-                    isUser ? MacroMeshTokens.accent : Color.clear,
-                    in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium)
+                    isUser ? MacroMeshTokens.field : Color.clear,
+                    in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge, style: .continuous)
                 )
                 .accessibilityLabel((isUser ? "You: " : "MacroMesh: ") + text)
             if !isUser { Spacer(minLength: 24) }
@@ -279,7 +221,7 @@ struct AssistantTypingCard: View {
             ProgressView()
                 .tint(MacroMeshTheme.primary)
             Text("Looking that up…")
-                .font(.subheadline)
+                .font(.mm(.subheadline))
                 .foregroundStyle(MacroMeshTokens.textSecondary)
         }
         .padding(.vertical, 8)
@@ -290,7 +232,7 @@ struct AssistantTypingCard: View {
 struct NutritionDisclaimerView: View {
     var body: some View {
         Text("Nutrition estimates are approximate and not medical advice. Review before saving.")
-            .font(.caption2)
+            .font(.mm(.caption2))
             .foregroundColor(MacroMeshTheme.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel("Nutrition estimates are approximate and not medical advice. Review before saving.")
@@ -322,10 +264,10 @@ struct FoodReportSheet: View {
                         }
                         .pickerStyle(.menu)
                     } else if let item = items.first {
-                        Text(item.food_name).font(.headline)
+                        Text(item.food_name).font(.mm(.headline))
                     }
                     Text("What's wrong?")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.mm(.subheadline, .semibold))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: MacroMeshTokens.Space.xs)], spacing: MacroMeshTokens.Space.xs) {
                         ForEach(FoodReportReason.allCases) { option in
                             Button(option.title) { reason = option }
@@ -340,16 +282,16 @@ struct FoodReportSheet: View {
                         }
                     if sendFailed {
                         Text("Couldn't send the report. Check your connection and try again, or email it instead.")
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                         Link("Email the report", destination: AppConfig.estimateReportURL(mealID: mealID))
-                            .font(.caption)
+                            .font(.mm(.caption))
                     }
                     Button(isSending ? "Sending…" : "Send report", action: send)
                         .buttonStyle(LogToolButtonStyle.primary)
                         .disabled(reason == nil || isSending || items.isEmpty)
                 }
-                .padding(MacroMeshTokens.Space.md)
+                .padding(MacroMeshTokens.margin)
             }
             .logToolSheetChrome("Report a wrong food")
             .toolbar {
@@ -437,7 +379,7 @@ struct MealChoiceButtons: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(MacroMeshTokens.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                        .background(MacroMeshTokens.field, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
                 }
                 .accessibilityLabel("Choose " + option)
             }
@@ -445,7 +387,7 @@ struct MealChoiceButtons: View {
                 Text("Something else").frame(minHeight: 44)
             }
         }
-        .font(.body)
+        .font(.mm(.body))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -26,7 +26,7 @@ vi.mock('next/link', () => ({
 }));
 
 describe('mobile navigation', () => {
-  it('shows the centered Log Meal action with the primary destinations', () => {
+  it('shows Log meal with the primary destinations', () => {
     render(<MobileNav />);
 
     expect(screen.getByText('Today')).toBeInTheDocument();
@@ -43,11 +43,10 @@ describe('mobile navigation', () => {
     expect(historyLink.className).toMatch(/mobile-nav-item-active/);
   });
 
-  it('keeps Log Meal as the prominent floating action', () => {
+  it('opens the logger from the tab bar', () => {
     render(<MobileNav />);
 
-    const logMealLink = screen.getByRole('link', { name: /log meal/i });
-    expect(logMealLink.className).toMatch(/mobile-nav-fab/);
+    expect(screen.getByRole('link', { name: /log meal/i })).toHaveAttribute('href', '/logger');
   });
 
   it('renders the Insights tab on the right side of the logger action', () => {

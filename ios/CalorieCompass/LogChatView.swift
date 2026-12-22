@@ -88,6 +88,8 @@ enum RepeatedMeal {
 enum LogRequest: Equatable {
     case tool(LogToolLaunch)
     case repeatMeal(MealResponse)
+    /// Put the cursor in the composer.
+    case describe
 }
 
 final class LogHandoff {
@@ -322,7 +324,6 @@ struct LogChatView: View {
     @State private var initialReviewItems: [MealRequestItem] = []
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var showFavorites = false
     @State private var replyPreviews: [Int: String] = [:]
     @State private var messages: [MealAssistantTranscriptMessage] = []
@@ -363,6 +364,7 @@ struct LogChatView: View {
     @State private var unsavedMeals: [UnsavedMeal] = []
     @State private var saveError: String? = nil
     @State private var saveAttempt: (signature: String, key: String)?
+    @State private var keyboardShown = false
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
     private let showingOnboarding: Bool
@@ -432,6 +434,9 @@ struct LogChatView: View {
                                 quickRepeatSection
                             }
                             if showReviewCard {
+                                if dynamicTypeSize.isAccessibilitySize, !reviewItems.isEmpty {
+                                    MealReviewTotals(items: reviewItems)
+                                }
                                 MealReviewCard(
                                     items: $reviewItems,
                                     onFindExact: { item in
@@ -451,11 +456,11 @@ struct LogChatView: View {
                                     .frame(minHeight: 44)
                                     .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
                                 }
-                                .font(.subheadline)
+                                .font(.mm(.subheadline))
                                 .tint(MacroMeshTokens.accent)
                                 if let recipeStatus {
                                     Text(recipeStatus)
-                                        .font(.caption)
+                                        .font(.mm(.caption))
                                         .foregroundColor(MacroMeshTheme.muted)
                                 }
                                 if let saveError {
@@ -478,7 +483,7 @@ struct LogChatView: View {
                             if let meal = recentSavedMeal,
                                let mealID = meal.id, !mealID.hasPrefix("local-"), !meal.items.isEmpty {
                                 Button("Report a wrong food") { foodReportMeal = meal }
-                                    .font(.caption)
+                                    .font(.mm(.caption))
                                     .frame(minHeight: 44)
                             }
                             if let error, !showReviewCard || saveError == nil {
@@ -489,7 +494,7 @@ struct LogChatView: View {
                                 .frame(height: 1)
                                 .id(bottomAnchorID)
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, MacroMeshTokens.margin)
                         .padding(.top, 12)
                         .padding(.bottom, 12)
                     }
@@ -505,16 +510,21 @@ struct LogChatView: View {
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         VStack(spacing: MacroMeshTokens.Space.xs) {
                             if showsSaveBar {
+                                Hairline()
+                                if !dynamicTypeSize.isAccessibilitySize {
+                                    MealReviewTotals(items: reviewItems, showsMacros: !keyboardShown)
+                                        .padding(.horizontal, MacroMeshTokens.margin)
+                                        .padding(.top, 4)
+                                }
                                 if hasUnsentText && !isSavingMeal {
                                     Text("Send or clear your message to save this meal.")
-                                        .font(.footnote)
+                                        .font(.mm(.footnote))
                                         .foregroundStyle(MacroMeshTokens.textSecondary)
                                 }
                                 saveMealBar
                             }
                             composer.disabled(isSavingMeal)
                         }
-                        // Solid backing so review text and buttons never show through the glass composer.
                         .background(MacroMeshTokens.background.ignoresSafeArea(edges: .bottom))
                     }
                 }
@@ -530,9 +540,11 @@ struct LogChatView: View {
                 } else if showReviewCard && !isLoading {
                     ToolbarItem(placement: .principal) { mealPicker }
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
+                        Button {
                             discardActiveMeal()
                             openLastUnsavedMeal(after: "Dropped that meal.")
+                        } label: {
+                            Image(systemName: "xmark").font(.system(size: 16, weight: .semibold))
                         }
                             .disabled(isSavingMeal)
                             .accessibilityLabel("Cancel meal")
@@ -549,6 +561,8 @@ struct LogChatView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
             .onAppear {
                 isOnScreen = true
                 refreshDefaultMealTypeIfIdle()
@@ -611,7 +625,7 @@ struct LogChatView: View {
                 case .aiConsent:
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Allow AI meal logging?")
-                            .font(.title2.bold())
+                            .font(.mm(.title2, .bold))
                         Text(AIMealLoggingConsent.disclosure)
                         Link("Privacy policy", destination: AppConfig.privacyPolicyURL)
                         Button("Allow AI logging") {
@@ -698,22 +712,22 @@ struct LogChatView: View {
             DispatchQueue.main.async { activeSheet = tool.sheet }
         case .repeatMeal(let meal):
             repeatSavedMeal(meal)
+        case .describe:
+            guard !isLoading, !showReviewCard, aiConsent != .denied else { return }
+            // The field can't take focus until the tab has finished appearing.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                if isOnScreen, activeSheet == nil { mealInputFocused = true }
+            }
         }
     }
 
     private var logStart: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Text("What did you have?")
-                    .font(.title.weight(.semibold))
-                    .foregroundStyle(MacroMeshTokens.accent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                if dynamicTypeSize < .xxLarge {
-                    CitrusMark().scaleEffect(0.6).frame(width: 50, height: 50)
-                }
-            }
+            Text("What did you have?")
+                .font(.mm(size: 26, .bold, relativeTo: .title))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             if sessionStore.state.isPreparingSession {
                 Text("You can type while I get things ready.")
                     .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -728,10 +742,10 @@ struct LogChatView: View {
     private var setupExamples: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Try an example").font(.headline)
+                Text("Try an example").font(.mm(.headline))
                 Spacer()
                 Button("Dismiss") { showSetupExamples = false }
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .frame(minHeight: 44)
             }
             ForEach(["2 eggs and toast", "Chipotle chicken bowl", "Greek yogurt with berries"], id: \.self) { example in
@@ -760,9 +774,10 @@ struct LogChatView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(selectedMealType.capitalized)
-                Image(systemName: "chevron.down").font(.caption2)
+                Image(systemName: "chevron.down").font(.mm(.caption2))
             }
-            .font(.subheadline.weight(.medium))
+            .font(.mm(.headline))
+            .foregroundStyle(MacroMeshTokens.textPrimary)
             .frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Meal type")
@@ -782,7 +797,7 @@ struct LogChatView: View {
                     text: $inputText
                 )
                     .textFieldStyle(.plain)
-                    .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .body)
+                    .font(dynamicTypeSize.isAccessibilitySize ? .mm(.footnote) : .mm(.body))
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
                     .disabled(isLoading || sessionStore.state.isActionBlocked)
                     .focused($mealInputFocused)
@@ -797,7 +812,7 @@ struct LogChatView: View {
                             Image(systemName: "arrow.up")
                         }
                     }
-                        .font(.body.weight(.semibold))
+                        .font(.mm(.body, .semibold))
                         .frame(width: 34, height: 34)
                         .foregroundStyle(MacroMeshTokens.onAccent)
                         .background(MacroMeshTokens.accent, in: Circle())
@@ -810,13 +825,10 @@ struct LogChatView: View {
                 .accessibilityLabel(isLoading ? "Updating meal" : "Send meal description")
             }
         }
-        .padding(6)
-        .background { composerSurface }
-        .padding(.horizontal, MacroMeshTokens.Space.xs)
-        .padding(.vertical, MacroMeshTokens.Space.xxs)
-        .background {
-            if dynamicTypeSize.isAccessibilitySize || reduceTransparency { MacroMeshTokens.groupedBackground }
-        }
+        .padding(4)
+        .background(MacroMeshTokens.field, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge, style: .continuous))
+        .padding(.horizontal, MacroMeshTokens.margin)
+        .padding(.vertical, 10)
     }
 
     private var showsSaveBar: Bool {
@@ -838,13 +850,10 @@ struct LogChatView: View {
                     ProgressView().tint(MacroMeshTokens.onAccent)
                     Text("Saving…")
                 } else {
-                    Text("Save meal")
-                    Text("· \(total.displayWhole) cal")
-                        .monospacedDigit()
-                        .opacity(0.75)
+                    Text("Save \(selectedMealType)")
                 }
             }
-            .font(.headline)
+            .font(.mm(.headline))
             .foregroundStyle(MacroMeshTokens.onAccent)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(MacroMeshTokens.accent, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge, style: .continuous))
@@ -856,8 +865,7 @@ struct LogChatView: View {
         .accessibilityLabel("Save meal")
         .accessibilityValue("\(total.displayWhole) calories")
         .accessibilityHint(hasUnsentText ? "Send or clear your change first." : "")
-        .padding(.horizontal, MacroMeshTokens.Space.xs)
-        .padding(.top, MacroMeshTokens.Space.xs)
+        .padding(.horizontal, MacroMeshTokens.margin)
     }
 
     private var hasUnsentText: Bool {
@@ -866,18 +874,6 @@ struct LogChatView: View {
 
     private var composerSendDisabled: Bool {
         isLoading || isSavingMeal || sessionStore.state.isActionBlocked || !hasUnsentText
-    }
-
-    @ViewBuilder
-    private var composerSurface: some View {
-        let shape = RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge)
-        if dynamicTypeSize.isAccessibilitySize || reduceTransparency {
-            shape.fill(MacroMeshTokens.surface)
-        } else if #available(iOS 26, *) {
-            Color.clear.glassEffect(.regular, in: shape)
-        } else {
-            shape.fill(.regularMaterial)
-        }
     }
 
     private var mealTypeChoices: some View {
@@ -955,21 +951,20 @@ struct LogChatView: View {
                     }
                     .pickerStyle(.segmented)
                 } else {
-                    Text(favorites ? "Favorites" : "Recently logged").font(.headline)
+                    Text(favorites ? "Favorites" : "Recently logged").font(.mm(.headline))
                 }
                 ForEach(meals.prefix(mealInputFocused ? 2 : messages.isEmpty ? 8 : 4)) { meal in
                     QuickRepeatMealButton(meal: meal) {
                         reviewReusableMeal(meal, label: favorites ? "favorite" : "recent")
                     }
                     .disabled(isLoading || isSavingMeal)
-                    Divider()
                 }
             } else if showsSearchShortcut {
                 Button {
                     activeSheet = .foodSearch
                 } label: {
                     Label("Search foods", systemImage: "magnifyingglass")
-                        .font(.subheadline.weight(.medium))
+                        .font(.mm(.subheadline, .medium))
                         .frame(minHeight: 44)
                 }
                 .accessibilityLabel("Food Search")
@@ -977,7 +972,7 @@ struct LogChatView: View {
             }
             if let quickActionMessage {
                 Text(quickActionMessage)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(MacroMeshTheme.primaryDark)
             }
         }

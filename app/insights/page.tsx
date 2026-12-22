@@ -9,13 +9,13 @@ export const dynamic = 'force-dynamic';
 
 function FactList({ title, facts }: { title: string; facts: ReadonlyArray<readonly [string, string]> }) {
   return (
-    <section className="app-card min-w-0 self-start rounded-[24px] p-5 md:p-6">
+    <section className="app-section min-w-0 self-start">
       <h2 className="mm-headline">{title}</h2>
       <dl className="mm-list mt-2">
         {facts.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 py-2.5">
-            <dt className="shrink-0 text-sm mm-secondary">{label}</dt>
-            <dd className="mm-numeric min-w-0 break-words text-right text-sm font-semibold text-slate-950">{value}</dd>
+          <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 py-3">
+            <dt className="shrink-0">{label}</dt>
+            <dd className="mm-numeric min-w-0 break-words text-right font-medium text-slate-950">{value}</dd>
           </div>
         ))}
       </dl>
@@ -59,10 +59,10 @@ export default async function InsightsPage() {
   ] as const;
 
   return (
-    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-5 py-6 md:gap-6">
+    <div className="app-page app-screen flex min-w-0 flex-col gap-5 py-6 md:gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="mm-title md:text-[2rem]">Insights</h1>
+          <h1 className="mm-title">Insights</h1>
           <p className="mt-1 max-w-xl text-sm mm-secondary">Patterns from the meals you’ve saved.</p>
         </div>
         {hasMeals ? (
@@ -74,17 +74,17 @@ export default async function InsightsPage() {
 
       {hasMeals ? (
         <>
-          <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="insights-chart-heading">
-            <h2 id="insights-chart-heading" className="mm-headline mb-4">Calories vs goal</h2>
+          <section className="app-section min-w-0" aria-labelledby="insights-chart-heading">
+            <h2 id="insights-chart-heading" className="mm-headline mb-4">Calories by day</h2>
             <TrendChartPanel data={weeklyTrends.chart} />
           </section>
-          <div className="grid min-w-0 gap-5 md:gap-6 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-5 md:gap-6">
             <FactList title="This week" facts={week} />
             <FactList title="Today" facts={today} />
           </div>
         </>
       ) : (
-        <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6">
+        <section className="app-section min-w-0">
           <p className="text-[0.9375rem] font-semibold text-slate-950">No meals in the last 7 days</p>
           <p className="mt-1 max-w-xl text-sm leading-6 mm-secondary">
             Averages and your calorie chart start with the first meal. A consistency score needs 3 logged days.

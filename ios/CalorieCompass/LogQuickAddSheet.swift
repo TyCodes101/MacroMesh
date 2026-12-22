@@ -32,13 +32,13 @@ struct QuickAddSheet: View {
                 if let barcode, !barcode.isEmpty {
                     Section("Barcode") {
                         Text(barcode)
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
                 if let error {
                     Text(error)
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.warning)
                 }
             }
@@ -124,7 +124,7 @@ struct CustomFoodEditorSheet: View {
                 }
                 if let error {
                     Text(error)
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.warning)
                 }
             }

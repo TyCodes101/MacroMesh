@@ -1,28 +1,17 @@
 export default function DashboardLoading() {
   return (
-    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-6 py-6" aria-busy="true">
-      <section className="grid min-w-0 gap-6 xl:grid-cols-[1.35fr_0.95fr]">
-        <div className="app-card min-w-0 rounded-[32px] p-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-3 w-20 rounded-full bg-slate-200" />
-            <div className="h-8 w-64 rounded-full bg-slate-200" />
-            <div className="h-5 w-full max-w-xl rounded-full bg-slate-200" />
-            <div className="grid gap-4 pt-4 sm:grid-cols-3">
-              <div className="h-32 rounded-[28px] bg-slate-200" />
-              <div className="h-32 rounded-[28px] bg-slate-200" />
-              <div className="h-32 rounded-[28px] bg-slate-200" />
-            </div>
+    <div className="app-page app-screen flex min-w-0 animate-pulse flex-col gap-6 py-4 md:py-8" aria-busy="true">
+      <div className="h-7 w-44 rounded-lg bg-slate-100" />
+      <div className="h-14 w-64 rounded-lg bg-slate-100" />
+      <div className="h-24 rounded-lg bg-slate-100" />
+      <div className="app-section space-y-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div key={index} className="flex items-center gap-3.5">
+            <div className="h-12 w-12 rounded-2xl bg-slate-100" />
+            <div className="h-5 flex-1 rounded-lg bg-slate-100" />
           </div>
-        </div>
-        <div className="app-card min-w-0 rounded-[32px] p-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-3 w-24 rounded-full bg-slate-200" />
-            <div className="h-16 rounded-[22px] bg-slate-200" />
-            <div className="h-16 rounded-[22px] bg-slate-200" />
-            <div className="h-16 rounded-[22px] bg-slate-200" />
-          </div>
-        </div>
-      </section>
+        ))}
+      </div>
     </div>
   );
 }

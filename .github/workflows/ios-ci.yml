@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'lib/food-icons/**'
       - 'scripts/ios/**'
       - 'scripts/food-intelligence-ui-mock-server.mjs'
       - 'lib/ai/foodItemContract.ts'
@@ -21,6 +22,7 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'lib/food-icons/**'
       - 'scripts/ios/**'
       - 'scripts/food-intelligence-ui-mock-server.mjs'
       - 'lib/ai/foodItemContract.ts'

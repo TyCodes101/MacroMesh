@@ -274,11 +274,11 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         If this policy changes, we will update the date above. Questions or requests:{' '}
-        <a className="font-medium text-teal-700 hover:text-teal-600" href={`mailto:${SUPPORT_EMAIL}`}>
+        <a className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={`mailto:${SUPPORT_EMAIL}`}>
           {SUPPORT_EMAIL}
         </a>{' '}
         or the{' '}
-        <Link className="font-medium text-teal-700 hover:text-teal-600" href={SUPPORT_PATH}>
+        <Link className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={SUPPORT_PATH}>
           support page
         </Link>
         .
@@ -289,16 +289,15 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
 
 export default function PrivacyPage() {
   return (
-    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-6 py-6">
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <p className="app-section-label">Privacy</p>
+    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-7 py-6">
+      <section className="app-section min-w-0">
         <h1 className="mt-2 text-3xl font-semibold text-slate-950">MacroMesh Privacy Policy</h1>
         <p className="mt-3 text-sm text-slate-600">Last updated {POLICY_LAST_UPDATED}</p>
         <p className="mt-3 text-sm text-slate-700">MacroMesh is operated by {OPERATOR}.</p>
         <Link className="mt-3 inline-block text-sm font-medium underline" href={TERMS_PATH}>Terms of Service</Link>
       </section>
       {sections.map((section) => (
-        <section id={section.id} key={section.heading} className="app-card min-w-0 rounded-[32px] p-6">
+        <section id={section.id} key={section.heading} className="app-section min-w-0">
           <h2 className="text-lg font-semibold text-slate-950">{section.heading}</h2>
           <div className="mt-3 text-sm leading-6 text-slate-700">{section.body}</div>
         </section>
