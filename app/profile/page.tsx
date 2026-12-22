@@ -34,8 +34,8 @@ export default async function ProfilePage() {
         <h2 id="profile-targets-heading" className="text-[0.8125rem] font-semibold mm-secondary">Daily targets</h2>
         <div className="mt-2 grid grid-cols-2 gap-4">
           <div>
-            <p className="mm-numeric text-[2.5rem] font-extrabold leading-none text-slate-950">{profile.dailyCalorieGoal}</p>
-            <p className="mt-1.5 text-sm mm-secondary">kcal a day</p>
+            <p className="mm-numeric text-[2.5rem] font-extrabold leading-none text-slate-950">{profile.dailyCalorieGoal.toLocaleString('en-US')}</p>
+            <p className="mt-1.5 text-sm mm-secondary">calories a day</p>
           </div>
           <div>
             <p className="mm-numeric text-[2.5rem] font-extrabold leading-none" style={{ color: 'var(--mm-protein)' }}>

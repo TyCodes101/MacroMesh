@@ -19,10 +19,6 @@ export default async function OnboardingPage() {
         </p>
       </header>
       <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6">
-        <p className="mb-5 rounded-2xl px-4 py-3 text-[0.8125rem] leading-5 mm-secondary" style={{ background: 'var(--surface-muted)' }}>
-          Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition,
-          or a history of disordered eating.
-        </p>
         <OnboardingForm
           initial={{
             name: getPreferredUserName(user) ?? undefined,

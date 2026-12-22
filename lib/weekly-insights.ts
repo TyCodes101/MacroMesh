@@ -17,6 +17,9 @@ export type WeeklyInsights = {
   proteinTrend: WeeklyTrendComparison;
 };
 
+/** Fewer days than this always look perfectly consistent, so no score is shown. */
+export const minimumConsistencyDays = 3;
+
 export type WeeklyTrendComparison = {
   direction: 'up' | 'down' | 'flat' | 'none';
   delta: number;

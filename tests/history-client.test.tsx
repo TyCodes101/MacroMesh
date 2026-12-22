@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HistoryClient, formatHistoryCounts, formatMealSourceSummary } from '@/components/history-client';
+import { HistoryClient, formatHistoryCounts } from '@/components/history-client';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -20,9 +20,15 @@ describe('history client copy helpers', () => {
     expect(formatHistoryCounts(2, 3)).toBe('2 favorites, 3 logged meals');
   });
 
-  it('describes structured source coverage clearly', () => {
-    expect(formatMealSourceSummary(1, 0)).toBe('1 structured match, 0 estimates');
-    expect(formatMealSourceSummary(2, 1)).toBe('2 structured matches, 1 estimate');
+  it('labels a saved meal with its source counts and prints its time in the given zone', () => {
+    render(<HistoryClient timeZone="America/New_York" initialFavorites={[]} initialNotice={null} initialHistory={[{ date: '2026-12-20', meals: [{
+      id: 'm1', title: 'Eggs and toast', mealType: 'dinner', time: '2026-12-21T01:05:00.000Z', totalCalories: 300,
+      totalProtein: 20, totalCarbs: 30, totalFat: 10, trustedCount: 1, estimatedCount: 1,
+    }] }]} />);
+    expect(screen.getByText('1 matched, 1 estimated')).toBeInTheDocument();
+    expect(screen.queryByText('Verified')).not.toBeInTheDocument();
+    expect(screen.getByText('8:05 PM')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sunday, December 20' })).toBeInTheDocument();
   });
 
   it('does not show the offline banner when navigator is stale but the app can reach production assets', async () => {

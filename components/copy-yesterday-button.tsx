@@ -67,12 +67,12 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
         type="button"
         onClick={openConfirmation}
         disabled={disabled || loading}
-        className="app-button-secondary inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium hover:border-teal-200 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-70"
+        className="app-button-secondary inline-flex items-center justify-center gap-2 px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
       >
-        {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+        {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
         Copy yesterday
       </button>
-      {message ? <p className="text-xs leading-5 text-slate-500">{message}</p> : null}
+      {message ? <p className="text-xs leading-5 mm-secondary">{message}</p> : null}
       <AppModal
         open={confirmOpen}
         title="Copy yesterday"
@@ -82,17 +82,17 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
         }}
         footer={
           <>
-            <button type="button" onClick={() => setConfirmOpen(false)} disabled={loading} className="app-button-secondary px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70">
+            <button type="button" onClick={() => setConfirmOpen(false)} disabled={loading} className="app-button-secondary px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70">
               Cancel
             </button>
-            <button type="button" onClick={handleCopy} disabled={loading} className="app-button-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70">
-              {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
-              {loading ? 'Copying...' : 'Copy meals'}
+            <button type="button" onClick={handleCopy} disabled={loading} className="app-button-primary inline-flex items-center gap-2 px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70">
+              {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+              {loading ? 'Copying…' : 'Copy meals'}
             </button>
           </>
         }
       >
-        <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+        <div className="text-sm leading-6 mm-secondary">
           <p className="font-medium text-slate-900">The copied meals save right away and today’s totals update.</p>
           <p className="mt-2">You can edit or delete any of them afterward. If you already logged today, nothing is copied.</p>
         </div>

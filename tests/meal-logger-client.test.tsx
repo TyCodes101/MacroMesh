@@ -116,6 +116,7 @@ describe('meal logger client', () => {
     refreshMock.mockReset();
     vi.restoreAllMocks();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     // Existing flows assume AI logging was already allowed; the consent tests clear this.
     writeAiConsent('granted');
     Object.defineProperty(window.HTMLElement.prototype, 'scrollIntoView', {
@@ -139,13 +140,13 @@ describe('meal logger client', () => {
     expect(screen.getByText(/tonight idea/i)).toBeInTheDocument();
     expect(screen.getByText(/sent to OpenAI to estimate nutrition/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy#data-collection');
-    expect(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/)).toBeInTheDocument();
     expect(screen.queryByText(/^log meal$/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/assistant/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Log a meal' })).toBeInTheDocument();
   });
 
 
-  it('shows a polished starter panel with fast logging actions and today snapshot', () => {
+  it('opens on a short greeting with today snapshot, and keeps the other ways to log behind the + button', () => {
     render(
       <MealLoggerClient
         favoriteMeals={[]}
@@ -157,17 +158,115 @@ describe('meal logger client', () => {
     );
 
     const todaySnapshot = screen.getByLabelText(/today snapshot/i);
-
-    expect(todaySnapshot).toBeInTheDocument();
     expect(within(todaySnapshot).getByText(/calories left/i)).toBeInTheDocument();
     expect(within(todaySnapshot).getByText(/protein left/i)).toBeInTheDocument();
-    expect(screen.getByText(/log like you’d text a coach/i)).toBeInTheDocument();
-    expect(screen.getByText(/partial serving/i)).toBeInTheDocument();
-    expect(screen.getByText(/handles restaurants/i)).toBeInTheDocument();
     expect(screen.getByText(/half a Chipotle chicken bowl and a Fairlife shake/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /try example/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^barcode$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /nutrition label/i })).toBeInTheDocument();
+    expect(screen.queryByText('Favorites')).not.toBeInTheDocument();
+    // Opening the page must not scroll it past the greeting.
+    expect(window.HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
+    for (const name of ['Barcode', 'Nutrition label', 'Saved foods', 'Try example']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('puts a message that failed to send back in the box, keeps it after a reload, and says it is not in the meal', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse() })
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse({ assistant_reply: 'Added the coke.' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    const box = () => screen.getByLabelText('Meal description');
+
+    fireEvent.change(box(), { target: { value: 'chipotle bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByRole('button', { name: 'Save meal' });
+
+    fireEvent.change(box(), { target: { value: 'and a can of coke' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByRole('alert');
+    expect(box()).toHaveValue('and a can of coke');
+    expect(screen.getByText(/Not in this meal yet: “and a can of coke”/)).toBeInTheDocument();
+
+    view.unmount();
+    const reloaded = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    expect(box()).toHaveValue('and a can of coke');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByText('Added the coke.');
+    expect(box()).toHaveValue('');
+    reloaded.unmount();
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    expect(box()).toHaveValue('');
+  });
+
+  it('brings back a checked meal after a reload until it is saved', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse() })
+      .mockResolvedValue({ ok: true, json: async () => ({ mealId: 'meal-1' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.change(screen.getByLabelText('Meal description'), { target: { value: 'chipotle bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByRole('button', { name: 'Save meal' });
+
+    view.unmount();
+    const reloaded = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save meal' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    reloaded.unmount();
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument();
+  });
+
+  it('retries a failed message once, without repeating it in the chat', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Try again in a minute.' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse() });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+
+    fireEvent.change(screen.getByLabelText('Meal description'), { target: { value: 'my lunch bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in a minute.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('button', { name: 'Save meal' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).message).toBe('my lunch bowl');
+    expect(screen.getAllByText('my lunch bowl')).toHaveLength(1);
+    expect(screen.getByLabelText('Meal description')).toHaveValue('');
+  });
+
+  it('asks before a barcode entry drops a meal that is not saved', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => buildAssistantResponse() }));
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.change(screen.getByLabelText('Meal description'), { target: { value: 'chipotle bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByRole('button', { name: 'Save meal' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Barcode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep reviewing' }));
+    expect(screen.getByRole('button', { name: 'Save meal' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Barcode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear and start new' }));
+    expect(screen.getByLabelText('Barcode digits')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument();
+  });
+
+  it('offers to repeat yesterday by the calendar day a meal was filed under', () => {
+    const meal = (date: string) => [buildRecentMeal({ date: `${date}T00:00:00.000Z`, createdAt: '2026-12-21T02:30:00.000Z' })];
+    const { rerender } = render(<MealLoggerClient key="a" favoriteMeals={[]} recentMeals={meal('2026-12-20')} today="2026-12-20" />);
+    expect(screen.queryByText('Repeat yesterday')).not.toBeInTheDocument();
+    rerender(<MealLoggerClient key="b" favoriteMeals={[]} recentMeals={meal('2026-12-20')} today="2026-12-21" />);
+    expect(screen.getByText('Repeat yesterday')).toBeInTheDocument();
   });
 
   it('hydrates assistant memory from server-seeded saved meals', async () => {
@@ -213,7 +312,7 @@ describe('meal logger client', () => {
 
     expect(screen.getByText(/fairlife elite 42g shake/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'same as usual' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
@@ -230,7 +329,7 @@ describe('meal logger client', () => {
     });
   });
 
-  it('adds a gentle consistency note on first load when recent logging is steady', () => {
+  it('keeps the greeting short however much was logged lately', () => {
     render(
       <MealLoggerClient
         favoriteMeals={[]}
@@ -244,7 +343,7 @@ describe('meal logger client', () => {
     );
 
     expect(screen.getByText(/what'd you eat today\?/i)).toBeInTheDocument();
-    expect(screen.getByText(/pretty steady lately/i)).toBeInTheDocument();
+    expect(screen.queryByText(/steady|patterns/i)).not.toBeInTheDocument();
   });
 
   it('surfaces the week check-in quick action when enough recent meals exist', () => {
@@ -325,7 +424,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[buildRecentMeal()]} />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'scan a barcode' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
@@ -350,7 +449,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[buildRecentMeal()]} />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: message },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
@@ -426,7 +525,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[buildRecentMeal()]} userName="Tyler Cox" />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'I had a Chipotle bowl with white rice, double chicken, corn salsa, cheese, and lettuce.' },
     });
 
@@ -457,9 +556,9 @@ describe('meal logger client', () => {
       mealType: 'dinner',
     });
     expect(screen.getAllByText(/980/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /^save it$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save meal' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /^save it$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenNthCalledWith(
@@ -522,7 +621,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} userName="Tyler Cox" />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'hi' },
     });
 
@@ -546,7 +645,7 @@ describe('meal logger client', () => {
 
     expect(screen.getAllByText(/what'd you eat today\?/i)).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open helper actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
 
     expect(screen.getAllByText(/what'd you eat today\?/i)).toHaveLength(1);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -559,7 +658,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[buildRecentMeal()]} />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'repeat my last meal' },
     });
 
@@ -591,7 +690,7 @@ describe('meal logger client', () => {
       items: [riceCakes, topping], confidenceScore: 0.9, sourceReusableMealId: null, editingMealId: 'meal-1',
     }} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust items' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Rice cakes/ }));
     const quantity = screen.getByRole('spinbutton', { name: 'Quantity' });
     fireEvent.change(quantity, { target: { value: '' } });
     fireEvent.blur(quantity);
@@ -602,8 +701,8 @@ describe('meal logger client', () => {
     expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
     expect(screen.getByRole('spinbutton', { name: 'Calories' })).toHaveValue(35);
 
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Protein' }), { target: { value: '0.9' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save it' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Protein (g)' }), { target: { value: '0.9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
 
     const [path, request] = fetchMock.mock.calls[0];
@@ -662,7 +761,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} userName="Tyler Cox" />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'Chipotle bowl with chicken' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
@@ -671,7 +770,7 @@ describe('meal logger client', () => {
       expect(screen.getAllByText(/chipotle chicken bowl/i).length).toBeGreaterThan(0);
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'actually it was two' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
@@ -706,16 +805,16 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} userName="Tyler Cox" />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'chipotle bowl' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^save it$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save meal' })).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct anything/), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell me what you ate|Add, remove, or correct/), {
       target: { value: 'save it' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
@@ -769,7 +868,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open helper actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Barcode' }).at(-1)!);
     fireEvent.change(screen.getByLabelText('Barcode digits'), {
       target: { value: '5449000000996' },
@@ -789,7 +888,8 @@ describe('meal logger client', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ code: 'NOT_FOUND', items: [] }) });
     vi.stubGlobal('fetch', fetchMock);
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Barcode' }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Barcode' }));
     fireEvent.change(screen.getByLabelText('Barcode digits'), { target: { value: '049000028911' } });
     fireEvent.click(screen.getByRole('button', { name: /use barcode/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/parse-meal', expect.anything()));
@@ -837,7 +937,7 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open helper actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Nutrition label' }).at(-1)!);
     fireEvent.change(screen.getByLabelText('Product name'), {
       target: { value: 'Fairlife Core Power Elite' },
@@ -891,6 +991,8 @@ describe('meal logger client', () => {
 
     render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saved foods' }));
     fireEvent.click(screen.getAllByRole('button', { name: /rename/i })[0]!);
 
     expect(promptSpy).not.toHaveBeenCalled();

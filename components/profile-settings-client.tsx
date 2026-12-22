@@ -98,7 +98,7 @@ function AiConsentControl() {
             const next = event.target.checked ? 'granted' : 'denied';
             writeAiConsent(next);
           }}
-          className="mt-1 h-5 w-5 shrink-0 accent-teal-600"
+          className="mt-1 h-5 w-5 shrink-0 accent-[var(--mm-accent)]"
         />
       </label>
     </div>

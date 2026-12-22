@@ -1,3 +1,4 @@
+import { nameForAmount, pluralUnit } from '@/lib/food-amount';
 import type { MealAssistantState, PendingMeal } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 
@@ -158,6 +159,22 @@ export function syncPendingMealWithCurrentItems(state: MealAssistantState) {
     mealType: state.mealType,
     replace: false,
   });
+}
+
+/**
+ * The state to send with a message: the foods on the card, including any the person added, changed or
+ * removed by hand. The pending meal wins on the server, so it has to hold the same foods.
+ */
+export function withReviewedItems(state: MealAssistantState, items: ParsedFoodItem[]): MealAssistantState {
+  const next = { ...state, currentMealItems: items };
+  if (!items.length) return getActivePendingMeal(state)?.items.length ? { ...next, pendingMeal: null } : next;
+  return {
+    ...syncPendingMealWithCurrentItems(next),
+    // An open question stays open.
+    pendingClarification: state.pendingClarification,
+    pendingClarificationDetails: state.pendingClarificationDetails,
+    lastAssistantQuestion: state.lastAssistantQuestion,
+  };
 }
 
 export function updatePendingMealType(state: MealAssistantState, mealType: MealAssistantState['mealType'], now = new Date()) {
@@ -462,7 +479,7 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
   const lowerUnit = unit.toLowerCase();
 
   if (!quantity || quantity === 1) {
-    return name;
+    return quantity ? nameForAmount(name, 1, unit) : name;
   }
 
   if (/^(?:g|gram|grams)$/.test(lowerUnit)) {
@@ -479,15 +496,16 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
   }
 
   // Abbreviations don't take an s: "300 ml", "6.8 fl oz", "2 tbsp".
-  const pluralUnit = quantity === 1 || lowerUnit.endsWith('s') || /^(?:ml|l|fl oz|tbsp|tsp|kg|lb|mg)$/.test(lowerUnit) ? unit : `${unit}s`;
+  const units = pluralUnit(unit);
   const lowerName = name.toLowerCase();
-  if (lowerName === pluralUnit.toLowerCase() || lowerName.includes(` ${pluralUnit.toLowerCase()}`) || lowerName.startsWith(`${pluralUnit.toLowerCase()} `)) {
+  if (lowerName === units.toLowerCase() || lowerName.includes(` ${units.toLowerCase()}`) || lowerName.startsWith(`${units.toLowerCase()} `)) {
     return `${formatQuantity(quantity)} ${name}`;
   }
   if (lowerName === lowerUnit || lowerName.includes(` ${lowerUnit}`) || lowerName.startsWith(`${lowerUnit} `)) {
-    return `${formatQuantity(quantity)} ${name}`;
+    // The unit is the food itself: "2 Bananas", "3 Large eggs".
+    return `${formatQuantity(quantity)} ${nameForAmount(name, quantity, unit)}`;
   }
-  return `${formatQuantity(quantity)} ${pluralUnit} of ${name}`;
+  return `${formatQuantity(quantity)} ${units} of ${name}`;
 }
 
 function formatQuantity(value: number) {

@@ -1195,6 +1195,29 @@ describe('meal assistant conversational coverage', () => {
     expect(response.next_state.mealType).toBe('dinner');
   });
 
+  it('goes by the person\'s calendar when it is already tomorrow in UTC', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-21T02:30:00.000Z'), toFake: ['Date'] });
+    try {
+      const meal = (id: string, food: string, day: string, createdAt: string) => ({
+        id, title: food, rawText: food, mealType: 'dinner' as const, totalCalories: 500, confidenceScore: 0.96,
+        date: `${day}T00:00:00.000Z`, createdAt, items: [createItem({ food_name: food, calories: 500 })],
+      });
+      // 9:30 PM on Dec 20 in New York. Tonight's dinner is not yesterday's.
+      const [response] = await runConversation(['repeat yesterday dinner'], {
+        context: buildContext({
+          timeZone: 'America/New_York',
+          recentMeals: [
+            meal('tonight', 'Salmon Plate', '2026-12-20', '2026-12-21T00:30:00.000Z'),
+            meal('last-night', 'Turkey Chili', '2026-12-19', '2026-12-20T00:30:00.000Z'),
+          ],
+        }),
+      });
+      expect(response.meal.items.map((item) => item.food_name)).toEqual(['Turkey Chili']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('handles the exact phrase same as yesterday gracefully', async () => {
     const yesterday = new Date(Date.now() - 86400000).toISOString();
     const yesterdayMeal = createItem({

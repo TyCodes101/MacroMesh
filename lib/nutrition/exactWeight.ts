@@ -38,6 +38,8 @@ export function exactWeight(text: string): ParsedFoodItem | null {
   const name = key(portion.name);
   const food = catalog.get(name);
   const evidence = { normalizedGrams: grams, original_user_text: text, userTextSpan: text };
+  // "16 oz coke" is fluid ounces, not a weight.
+  if (food?.servingUnit === 'can' && unit === 'oz') return null;
   if (food?.servingGrams) return { ...scaleCatalogFood(food, quantity, unit), ...evidence };
   // A count-only catalog row cannot change a weighed request into a piece
   // count. Prefer a reviewed mass reference for the exact same label.

@@ -38,7 +38,7 @@ export function AppModal({ open, title, description, children, footer, onClose }
         onCancel={(event) => { event.preventDefault(); onClose(); }}
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="fixed inset-x-0 bottom-4 mx-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md rounded-[28px] border border-slate-200 bg-white p-5 shadow-2xl backdrop:bg-slate-950/35 backdrop:backdrop-blur-sm sm:inset-y-0 sm:my-auto"
+        className="fixed inset-x-0 bottom-4 top-auto mx-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md rounded-[24px] bg-white p-5 text-slate-950 shadow-2xl backdrop:bg-black/45 sm:inset-y-0 sm:my-auto"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -46,7 +46,7 @@ export function AppModal({ open, title, description, children, footer, onClose }
               {title}
             </h2>
             {description ? (
-              <p id={descriptionId} className="mt-2 text-sm leading-6 text-slate-600">
+              <p id={descriptionId} className="mt-2 text-sm leading-6 mm-secondary">
                 {description}
               </p>
             ) : null}
@@ -54,10 +54,10 @@ export function AppModal({ open, title, description, children, footer, onClose }
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 transition hover:border-slate-300 hover:bg-white hover:text-slate-700"
+            className="-mr-3 -mt-2 inline-grid h-11 w-11 shrink-0 place-items-center rounded-full mm-secondary"
             aria-label="Close dialog"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

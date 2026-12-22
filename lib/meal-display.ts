@@ -27,7 +27,8 @@ function titleCaseWord(word: string, index: number) {
   const lower = word.toLowerCase();
   if (index > 0 && lowerCaseWords.has(lower)) return lower;
   if (sentenceStarters.has(lower)) return index === 0 ? lower[0]?.toUpperCase() + lower.slice(1) : lower;
-  if (/^[A-Z]{2,}$/.test(word)) return word;
+  // USDA and McDonald's already carry their own capitals.
+  if (/^[A-Z]{2,}$/.test(word) || /^[A-Z][a-z]+[A-Z][a-z]/.test(word)) return word;
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 

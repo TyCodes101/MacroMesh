@@ -1,4 +1,5 @@
 import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
+import { calendarDayInTimeZone } from '@/lib/calendar-day';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
 import { exactWeight } from '@/lib/nutrition/exactWeight';
 import { scalePortion } from '@/lib/nutrition/scaling';
@@ -106,7 +107,9 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
+import { nameForAmount } from '@/lib/food-amount';
 import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
+import { countedDrinks, drinkLabel, namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -2286,7 +2289,7 @@ function formatParsedItemLabel(item: ParsedFoodItem) {
   }
 
   if (normalizedFoodName.includes(normalizeText(normalizedUnit)) || normalizedFoodName.includes(normalizeText(unit))) {
-    return `${quantity} ${item.food_name}`;
+    return `${quantity} ${nameForAmount(item.food_name, item.quantity, unit)}`;
   }
 
   if (['slice', 'slices', 'piece', 'pieces'].includes(normalizedUnit)) {
@@ -2391,6 +2394,11 @@ function inferNormalizedGrams(item: ParsedFoodItem) {
   if (item.source_type === 'GENERIC_REFERENCE' && item.source_name?.startsWith('USDA FoodData Central SR Legacy ')
       && /^(slice|piece|bottle|can)$/.test(normalizedUnit ?? '') && item.normalizedGrams && item.normalizedGrams > 0) {
     return item.normalizedGrams;
+  }
+  // A label states what its own can or bar weighs; the general guess below can't know.
+  const label = item.catalog_food_id ? findCatalogFoodById(item.catalog_food_id) : null;
+  if (label && 'servingGrams' in label && label.servingGrams && item.unit === label.servingUnit) {
+    return Number((item.quantity * label.servingGrams / label.servingQuantity).toFixed(1));
   }
   const gramsPerUnit = estimateGramsPerUnit(item, normalizedUnit);
 
@@ -4861,7 +4869,7 @@ function buildCompanionInsight(args: { response: MealAssistantResponse; input: M
 
   const yesterdayMatch = findSimilarMealPattern(
     response.meal.items,
-    (context.recentMeals ?? []).filter((meal) => isYesterday(getRecentMealOccurredAt(meal))),
+    (context.recentMeals ?? []).filter((meal) => isYesterday(getRecentMealOccurredAt(meal), context.timeZone)),
   );
 
   if (yesterdayMatch && response.intent !== 'repeat_meal' && !repeatCueRegex.test(normalized)) {
@@ -4920,18 +4928,17 @@ function parseIsoTime(value: string | null | undefined) {
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-function isYesterday(value: string | null | undefined) {
+/** A meal's `date` is already the person's calendar day at midnight UTC. Any other time is placed on their clock. */
+function isYesterday(value: string | null | undefined, timeZone: string | null | undefined) {
   const timestamp = parseIsoTime(value);
-  if (timestamp === null) {
+  if (!value || timestamp === null) {
     return false;
   }
 
-  const now = new Date();
-  const candidate = new Date(timestamp);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const candidateDay = new Date(candidate.getFullYear(), candidate.getMonth(), candidate.getDate()).getTime();
-  const diffDays = Math.round((today - candidateDay) / 86400000);
-  return diffDays === 1;
+  const isCalendarDay = /^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.000)?Z)?$/.test(value);
+  const mealDay = isCalendarDay ? value.slice(0, 10) : calendarDayInTimeZone(new Date(timestamp), timeZone ?? null);
+  const today = calendarDayInTimeZone(new Date(), timeZone ?? null);
+  return Date.parse(today) - Date.parse(mealDay) === 86400000;
 }
 
 function extractMealTypeHint(message: string) {
@@ -4968,12 +4975,12 @@ function getEntrySortTimestamp(entry: MemoryEntry) {
   return parseIsoTime(entry.lastUsedAt) ?? parseIsoTime(entry.createdAt) ?? 0;
 }
 
-function scoreMemoryEntry(entry: MemoryEntry, options: { targetText: string; mealTypeHint: string | null; preferFavorite: boolean; requireYesterday: boolean }) {
+function scoreMemoryEntry(entry: MemoryEntry, options: { targetText: string; mealTypeHint: string | null; preferFavorite: boolean; requireYesterday: boolean; timeZone?: string | null }) {
   if (!entry.items.length) {
     return Number.NEGATIVE_INFINITY;
   }
 
-  if (options.requireYesterday && !isYesterday(entry.createdAt)) {
+  if (options.requireYesterday && !isYesterday(entry.date ?? entry.createdAt, options.timeZone)) {
     return Number.NEGATIVE_INFINITY;
   }
 
@@ -4988,7 +4995,7 @@ function scoreMemoryEntry(entry: MemoryEntry, options: { targetText: string; mea
     score += 6;
   }
 
-  if (options.requireYesterday && isYesterday(entry.createdAt)) {
+  if (options.requireYesterday && isYesterday(entry.date ?? entry.createdAt, options.timeZone)) {
     score += 8;
   }
 
@@ -5037,6 +5044,7 @@ function findMatchingMemoryMeal(input: MealAssistantRunInput, context: MealAssis
         mealTypeHint,
         preferFavorite,
         requireYesterday,
+        timeZone: context.timeZone,
       }),
     }))
     .filter((entry) => Number.isFinite(entry.score))
@@ -5116,7 +5124,7 @@ function buildMemoryLoadReply(match: MemoryMatch, message: string) {
 
 function findYesterdayMemoryEntry(context: MealAssistantContext, mealTypeHint?: string | null) {
   const recentEntries = (context.recentMeals ?? [])
-    .filter((entry) => entry.items.length > 0 && isYesterday(getRecentMealOccurredAt(entry)))
+    .filter((entry) => entry.items.length > 0 && isYesterday(getRecentMealOccurredAt(entry), context.timeZone))
     .filter((entry) => !mealTypeHint || entry.mealType === mealTypeHint)
     .sort((left, right) => (parseIsoTime(getRecentMealOccurredAt(right)) ?? 0) - (parseIsoTime(getRecentMealOccurredAt(left)) ?? 0));
 
@@ -9014,6 +9022,8 @@ function buildReviewableFallbackFoodResponse(
   if (!fallbackEstimate) {
     return null;
   }
+  const drinks = countedDrinks(foodText);
+  if (drinks) return buildDirectFoodEstimateResponse({ input, state: input.state, items: [drinks], context, intent: 'new_food_item' });
   // A placeholder is not an estimate of the named food: ask instead, unless a meal under review would be lost.
   if (placeholderEstimates.has(fallbackEstimate) && !namesKnownFoodKind(fallbackEstimate.food_name) && !(input.state.currentMealItems.length && !input.state.saved)) {
     return buildInitialClarificationResponse(input, unknownFoodQuestion(fallbackEstimate.food_name));
@@ -10367,6 +10377,8 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
     // "A coke" is a can of cola in the everyday list, not one chain's fountain drink.
     const known = otherBrand ? detectKnownFoodEstimates(said) : [];
     if (known.length === 1 && about(known[0]!, said) && !brandNotSaid(known[0]!.catalog_food_id, said)) return known[0]!;
+    const labeled = namedLabelRow(said);
+    if (labeled) return labeled;
     return notCountedRow(nameSaid(said) || item.food_name, said, input.message, otherBrand ? undefined : { quantity: item.quantity, unit: item.unit });
   });
   // "Beef bulgogi with rice" logged only the rice, and the bread beside a soup had been read as a bread bowl.
@@ -10374,11 +10386,22 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
   for (const part of parts) {
     const lost = items.length < response.meal.items.length ? usdaFoodWords(part).some(word => everydayFoodWords().has(word)) : !/[?\n]/.test(input.message) && unheardOfDish(part);
     if (!lost || checked.some(row => about(row, part))) continue;
-    checked.push(notCountedRow(nameSaid(part), part, input.message));
+    checked.push(namedLabelRow(part) ?? notCountedRow(nameSaid(part), part, input.message));
     changed = true;
   }
+  // "A Whopper with a Coke": the drink after "with" is its own food, not a topping, and neither one hides the other.
+  const [, dish, drink] = input.message.toLowerCase().match(/^(.+?) with ((?:an?|\d+|two|three) [a-z .']+?)[.!]?$/) ?? [];
+  if (dish && drink && drinkLabel(readAmount(drink).name)) {
+    const label = drinkLabel(readAmount(drink).name)!;
+    const isDrink = (row: ParsedFoodItem) => row.catalog_food_id === label.id || about(row, drink);
+    // "Chicken wrap with a large Dr Pepper" as one row is the wrap's estimate under both names.
+    const merged = checked.findIndex(row => row.source_type === 'AI_ESTIMATE' && row.food_name.toLowerCase().endsWith(` with ${drink}`));
+    if (merged >= 0) checked[merged] = { ...checked[merged]!, food_name: titleCaseFoodLabel(nameSaid(dish)) };
+    if (!checked.some(isDrink)) { checked.push(namedLabelRow(drink) ?? notCountedRow(nameSaid(drink), drink, input.message)); changed = true; }
+    if (checked.every(isDrink) && !about(checked[0]!, dish)) { checked.unshift(notCountedRow(nameSaid(dish), dish, input.message)); changed = true; }
+  }
   if (!changed) return response;
-  if (items.length === 1 && isMissedFoodRow(checked[0]!)) return buildInitialClarificationResponse(input, unknownFoodQuestion(checked[0]!.food_name));
+  if (items.length === 1 && checked.length === 1 && isMissedFoodRow(checked[0]!)) return buildInitialClarificationResponse(input, unknownFoodQuestion(checked[0]!.food_name));
   return buildDirectFoodEstimateResponse({ input, state, items: checked, context: input.context ?? emptyContext, intent: 'new_food_item' });
 }
 
@@ -10608,7 +10631,7 @@ async function runMealAssistantTurn(
     // A complete counted order has an authoritative serving already.
     // Only exact official rows bypass classification. Keep customizations,
     // mixed orders and historical menu estimates on the normal path.
-    const packaged = !mixedIntent.followUpMessage && (statedCaloriePack(text) ?? explicitPackagedPortion(text));
+    const packaged = !mixedIntent.followUpMessage && (statedCaloriePack(text) ?? explicitPackagedPortion(text) ?? countedDrinks(text));
     const exactOrderItems = packaged ? [packaged] : !mixedIntent.followUpMessage
       && (countedMenuWithMeasuredSides(text) ?? exactRestaurantMeal(text) ?? restaurantOrderWithMeasuredSide(text));
     if (exactOrderItems) {
@@ -10640,7 +10663,7 @@ async function runMealAssistantTurn(
     if (labelQuestion) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, labelQuestion), workingInput, context);
     }
-    const portion = labelText.match(/^(\d+(?:\.\d+)?|one|two|three|an|a)\s+(?:(g|grams?|oz|pieces?|bars?|cookies?|chips?|crackers?|cakes?|donuts?|bags?|packs?|sleeves?|servings?)\s+(?:of )?)?(.+)$/i);
+    const portion = labelText.match(/^(\d+(?:\.\d+)?|one|two|three|an|a)\s+(?:(g|grams?|oz|pieces?|bars?|cookies?|chips?|crackers?|cakes?|donuts?|bags?|packs?|sleeves?|servings?|cans?)\s+(?:of )?)?(.+)$/i);
     const packageSize = labelText.match(/^(.+?) (?:king size|share size|family size|bag|sleeve|pack)$/i);
     if (packageSize && snackLabel(packageSize[1].replace(/^(?:a|one|1) /i, ''))) {
       return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams did you have from that package?'), workingInput, context);
@@ -10658,7 +10681,7 @@ async function runMealAssistantTurn(
       }
       if (count > 0 && count <= (weight ? 1000 : 50)) {
         const item = scaleCatalogFood(label, serving ? label.servingQuantity * count : count, weight ? unit : label.servingUnit);
-        if (exact || article || (!unit && label.servingQuantity > 1)) {
+        if (exact || article || (!unit && (label.servingQuantity > 1 || (label.servingUnit === 'can' && label.calories > 0)))) {
           item.confidence_label = 'Estimated';
           item.is_trusted = false;
           item.notes = 'Assumed ' + item.quantity + ' ' + item.unit + (item.quantity === 1 ? '' : 's') + ' of ' + label.canonicalName + '.';

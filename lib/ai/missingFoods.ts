@@ -8,6 +8,7 @@ import { isCommonFoodWord, oneFood } from '@/lib/nutrition/trust/foodVocabulary'
 import { respelledNote } from '@/lib/nutrition/spokenMeal';
 import { everydayFoodWords } from '@/lib/nutrition/unknownFood';
 import { singular } from '@/lib/nutrition/usdaTable';
+import { namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { isRestaurantPortionAside } from '@/lib/nutrition/menuPortion';
 
 /**
@@ -212,27 +213,31 @@ export function noteMissingFoods(response: MealAssistantResponse, message: strin
   const logged = items.filter((item) => !isMissedFoodRow(item));
   const stillMissing = placeholders.filter((row) => findMissingFoods(`${row.userTextSpan ?? row.food_name}, x`, logged.map((item) => loggedItemText(item, message))).length > 0);
   // A not-counted row already on the card stands for its food, so the same words never get a second row.
-  const missing = missedFoodParts({ ...response, meal: { ...response.meal, items: [...logged, ...stillMissing] } }, message)
+  const missed = missedFoodParts({ ...response, meal: { ...response.meal, items: [...logged, ...stillMissing] } }, message)
     // A not-counted row already standing for this food (by its words or its name) covers it: never two rows for one food.
     .filter((part) => !stillMissing.some((row) => row.userTextSpan === part
       || words(row.food_name).join(' ') === words(part).filter((word) => !['a', 'an', 'some', 'the'].includes(word)).join(' ')));
-  if (!missing.length && stillMissing.length === placeholders.length) return response;
-  const nextItems = [...logged, ...stillMissing, ...missing.map((part) => missedFoodRow(part, message))];
+  // "Burger and a Sprite": a drink with its own label is counted, not left for the person to fix.
+  const labeled = missed.map(namedLabelRow).filter((row) => row !== null);
+  const missing = missed.filter((part) => !namedLabelRow(part));
+  if (!missed.length && stillMissing.length === placeholders.length) return response;
+  const nextItems = [...logged, ...labeled, ...stillMissing, ...missing.map((part) => missedFoodRow(part, message))];
   const note = missing.length
     ? `I couldn't look up ${listNames(missing)}, so ${missing.length === 1 ? "it's" : "they're"} on the card as Needs Review and not counted yet. Pick ${missing.length === 1 ? 'it' : 'them'} or send ${missing.length === 1 ? 'it' : 'them'} again with an amount.`
     : '';
-  const reply = [response.assistant_reply, note].filter(Boolean).join(' ');
   // Rows only go on a meal under review that is the meal shown; otherwise the note alone says it.
   const state = response.next_state;
   const sameMeal = !state.saved && state.currentMealItems.length === items.length
     && state.currentMealItems.every((item, index) => item.food_name === items[index]?.food_name);
   if (!sameMeal) {
-    if (!missing.length) return response;
-    const older = `I missed ${listNames(missing)}. Send ${missing.length === 1 ? 'it' : 'them'} again and I'll add ${missing.length === 1 ? 'it' : 'them'}.`;
+    if (!missed.length) return response;
+    const older = `I missed ${listNames(missed)}. Send ${missed.length === 1 ? 'it' : 'them'} again and I'll add ${missed.length === 1 ? 'it' : 'them'}.`;
     const text = [response.assistant_reply, older].filter(Boolean).join(' ');
     return { ...response, assistant_reply: text, next_state: { ...state, lastAssistantReply: text } };
   }
   const synced = syncPendingMealWithCurrentItems({ ...state, currentMealItems: nextItems });
+  const review = labeled.length ? buildPendingReviewReply({ ...synced, lastAssistantReply: null }) : null;
+  const reply = [review ?? response.assistant_reply, note].filter(Boolean).join(' ');
   return {
     ...response,
     assistant_reply: reply,
