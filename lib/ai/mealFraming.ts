@@ -42,10 +42,13 @@ export function cleanMealFrame(message: string, lookup = false) {
   return source.replace(lead, '');
 }
 
+/** "2 thick slices of bread" is 2 slices. No source has a thick one, so the exit check calls the amount an estimate. */
+const sliceCut = new RegExp(String.raw`(?<=(?:^|\s)(?:\d+|an?|one|two|three|four|five|six)\s+)(?:really\s+|very\s+)?(?:thick|thin)(?:[- ]cut)?\s+(?=slices?\b)`, 'gi');
+
 /** The route retains the original user message for evidence and draft history. */
 export function frameMealMessage(message: string): string {
   // The measured-side resolver uses each clause's own source and amount.
   if (!message.includes('?') && measuredSideFrame(message.trim())) return message.trim();
-  const clean = cleanMealFrame(message).replace(/^(?:the (?:entry|log) should omit|leave off|scratch|take out)\s+(?:the\s+)?(?=\p{L})/iu, 'remove ');
+  const clean = cleanMealFrame(message).replace(sliceCut, '').replace(/^(?:the (?:entry|log) should omit|leave off|scratch|take out)\s+(?:the\s+)?(?=\p{L})/iu, 'remove ');
   return normalizeMealPhrasing(expandFoodNicknames(tidyMessyMeal(correctMealFoodTypos(clean))));
 }

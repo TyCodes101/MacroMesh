@@ -1,7 +1,8 @@
+import { dietConflict } from '@/lib/nutrition/dietWords';
 import { closest, edits } from '@/lib/nutrition/foodSpelling';
 import { findCatalogFoodById, queryNamesChain } from '@/lib/nutrition/catalog';
-import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
-import { isFoodWord, namedWordsInQuery, normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
+import { brandLexicon, detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { isFoodNoun, isFoodWord, namedWordsInQuery, normalizeKnownFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 import { foodWords, singular, usdaNameWords, usdaRows } from '@/lib/nutrition/usdaTable';
 
 /** Said around a food without being part of its name. */
@@ -84,3 +85,39 @@ export function brandNotSaid(catalogId: string | null | undefined, message: stri
     return words.every(word => said.has(word) || said.has(singular(word)) || (/^[a-z]{4,}$/.test(word) && [...said].some(typed => sameWord(typed, word)))) && namesOnly(alias, food.brand!) && (detectBrands(alias).length > 0 || words.some(word => ownWord(word, food.canonicalName)));
   });
 }
+
+/**
+ * True when a one-line guess ("Taco", "Butter") is only part of the dish that was named: "gluten free
+ * pepperoni pizza" is not pizza, "beef bulgogi" is not beef and "butter chicken" is not butter.
+ */
+export function saysAnotherDish(item: { food_name: string; source_type?: string | null}, said: string) {
+  if (item.source_type !== 'AI_ESTIMATE') return false;
+  if (dietConflict(said, item.food_name)) return true;
+  // A chain order's own builder already read the parts ("Chipotle" with a salad's toppings).
+  if (detectBrands(item.food_name).length || chainsOwnItem(item.food_name, said)) return false;
+  const own = new Set(foodWords(item.food_name));
+  const words = foodWords(said.split(/\s(?:from|at|on|in|for)\s/)[0]!);
+  const last = words.findLastIndex(word => own.has(word));
+  const next = words[last + 1];
+  const before = words[last - 1];
+  if (last < 0) return false;
+  // "Jollof rice" is not plain rice.
+  if (before && !own.has(before) && heardOfByNobody(before)) return true;
+  // The word after the food is the dish: one nobody knows ("kabsa"), or another food ("butter chicken").
+  return Boolean(next && !own.has(next) && !EVERYDAY.has(next) && (isFoodNoun(next) || MEAT.test(next) || heardOfByNobody(next)));
+}
+
+/** "Chipotle bowl" for "chipotle salad". The chain's bare name is also a pepper, so the lexicon alone won't call it a brand. */
+const chainsOwnItem = (name: string, said: string) => brandLexicon.some(entry => entry.kind === 'restaurant'
+  && name.toLowerCase().startsWith(`${entry.canonical.toLowerCase()} `) && queryNamesChain(said, entry.canonical));
+
+const MEAT = /^(?:chicken|beef|pork|lamb|turkey|fish|shrimp|tofu)$/;
+let brandWords: string[] | null = null;
+/** "Ceasers" is Little Caesars misspelled. */
+const nearBrand = (word: string) => (brandWords ??= [...new Set(brandLexicon.flatMap(entry => [entry.canonical, ...entry.aliases]).flatMap(letters).filter(part => part.length > 4))]).some(part => word.length > 4 && edits(word, part) <= 2);
+
+const heardOfByNobody = (word: string) => /^[a-z]{4,}$/.test(word) && !EVERYDAY.has(word) && !isFoodWord(word) && !usdaNameWords().has(word)
+  && !closest(word).length && !detectBrands(word).length && !nearBrand(word);
+
+/** "Beef bulgogi" names a food and a word nobody knows, so it is a dish of its own. */
+export const unheardOfDish = (text: string) => foodWords(text).some(heardOfByNobody) && foodWords(text).some(isFoodWord);

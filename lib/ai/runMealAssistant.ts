@@ -86,7 +86,7 @@ import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { isUncertainIdentity, pendingChoicePhrase } from '@/lib/ai/foodChoice';
 import { measuredLookupText, preparedReference, usdaAskItem, usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
-import { answersToName, brandNotSaid, everydayFoodWords, unknownNameIn } from '@/lib/nutrition/unknownFood';
+import { answersToName, brandNotSaid, everydayFoodWords, saysAnotherDish, unheardOfDish, unknownNameIn } from '@/lib/nutrition/unknownFood';
 import { readSpokenOrder, sharesItemName, sizeNotOnFile } from '@/lib/nutrition/spokenMenu';
 import { namesAFood } from '@/lib/nutrition/usdaLoose';
 import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
@@ -96,7 +96,7 @@ import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
-import { isCommonFoodWord, namedWordsInQuery, splitFoods } from '@/lib/nutrition/trust/foodVocabulary';
+import { isCommonFoodWord, isFoodWord, namedWordsInQuery, splitFoods } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { isCountableServingUnit, normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, learnedFoodMatchKey, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -10218,10 +10218,10 @@ function answerWithItsFood(input: MealAssistantRunInput): MealAssistantRunInput 
   const { state, message } = input;
   const food = state.pendingClarification?.match(/^(?:How much (.+) did you have|What kind of (.+) was it, and about how much did you have)\?$/)?.slice(1).find(Boolean);
   if (!food || state.currentMealItems.length || /^(?:no|nah|never ?mind|forget|cancel|skip|actually|wait|idk|not sure|i (?:don'?t|do not) know)\b/i.test(message.trim()) || isQuestionLikeText(message)) return input;
-  const answer = message.trim().replace(/^(?:(?:about|around|like|maybe|just|i had|it was)\s+)+/i, '').replace(/[.!]+$/, '');
+  const answer = message.trim().replace(/^(?:(?:about|around|like|maybe|just|i had|it was)\s+)+/i, '').replace(/[.!]+$/, '').replace(/\s+(?:of (?:it|them|that)|please|pls|thanks)$/i, '');
   const said = usdaFoodWords(answer);
   const kind = state.pendingClarification!.startsWith('What kind');
-  const complete = usdaFoodWords(food).some(word => said.includes(word)) || detectBrands(answer).length > 0 || (!kind && namesAFood(readAmount(answer).name));
+  const complete = usdaFoodWords(food).some(word => said.includes(word)) || detectBrands(answer).length > 0 || (!kind && usdaFoodWords(readAmount(answer).name).some(word => isCommonFoodWord(word) && !/^(?:slice|piece|bowl|cup|plate|loaf|glass|handful|serving)s?$/.test(word)));
   return { ...input, message: complete ? answer : `${answer} ${food}`, state: { ...state, pendingClarification: null, pendingClarificationDetails: null } };
 }
 
@@ -10271,7 +10271,9 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   const { state } = input;
   const found = response.meal.items;
   if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
-  if (response.should_save_meal || response.should_ask_clarification || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message)) || detectBrands(input.message).length) return response;
+  // Asking what a food is most like helps only when USDA doesn't have it either.
+  const asksWhatItIs = response.should_ask_clarification && !/^I don't have nutrition for /.test(response.assistant_reply);
+  if (response.should_save_meal || asksWhatItIs || isQuestionLikeText(input.message) || messageHasRestaurantCue(normalizeFoodText(input.message)) || detectBrands(input.message).length) return response;
   if (found.some(item => isLearnedFoodItem(item) || ((item.source_type === 'OFFICIAL_RESTAURANT' || item.brand) && !brandNotSaid(item.catalog_food_id, input.message)))) return response;
   const foods = readSpokenMeal(input.message);
   if (!foods) return response;
@@ -10317,6 +10319,10 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
   if (!items.length && response.assistant_reply.startsWith('I need a recognizable food') && only.split(' ').length <= 3 && namesAFood(only) && only.split(' ').every(word => everydayFoodWords().has(singularFood(word)))) {
     return buildInitialClarificationResponse(input, amount.stated ? unknownFoodQuestion(only) : `How much ${only} did you have?`);
   }
+  // "Pork schnitzel": a food word beside one we don't know is still a food to ask about.
+  if (!items.length && response.assistant_reply.startsWith('I need a recognizable food') && !isQuestionLikeText(input.message) && only.split(' ').length <= 5 && usdaFoodWords(only).some(isFoodWord)) {
+    return buildInitialClarificationResponse(input, unknownFoodQuestion(nameSaid(input.message)));
+  }
   // "I can log lemon tart, but I need more detail" gave no way to answer.
   if (!items.length && response.assistant_reply.startsWith('I can log ') && usdaFoodWords(only).some(word => everydayFoodWords().has(word))) return buildInitialClarificationResponse(input, unknownFoodQuestion(nameSaid(input.message)));
   if (!items.length) return response;
@@ -10342,18 +10348,21 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
     const unheardOf = name && (isFlatGuess(item) || !answersToName(item.food_name, name));
     // "Soup" at 300 kcal is a number for nothing in particular. "Kimchi fried rice" at least names one dish.
     const onlyKind = isPlaceholder(item) && !item.food_name.trim().includes(' ');
-    if (!otherBrand && !unheardOf && !guessedFromChainName(item, items.length === 1 ? input.message : said) && !onlyKind) return item;
+    const lostWord = !otherBrand && !/[?\n]/.test(input.message) && saysAnotherDish(item, said);
+    if (!otherBrand && !unheardOf && !lostWord && !guessedFromChainName(item, items.length === 1 ? input.message : said) && !onlyKind) return item;
     changed = true;
     // "A coke" is a can of cola in the everyday list, not one chain's fountain drink.
     const known = otherBrand ? detectKnownFoodEstimates(said) : [];
     if (known.length === 1 && about(known[0]!, said) && !brandNotSaid(known[0]!.catalog_food_id, said)) return known[0]!;
     return notCountedRow(nameSaid(said) || item.food_name, said, input.message, otherBrand ? undefined : { quantity: item.quantity, unit: item.unit });
   });
-  // The bread in "broccoli cheddar soup and bread" had been read as a bread bowl.
-  if (items.length < response.meal.items.length) {
-    for (const part of parts) {
-      if (usdaFoodWords(part).some(word => everydayFoodWords().has(word)) && !items.some(row => usdaFoodWords(part).some(word => usdaFoodWords(row.food_name).includes(word)))) checked.push(notCountedRow(readAmount(part).name, part, input.message));
-    }
+  // "Beef bulgogi with rice" logged only the rice, and the bread beside a soup had been read as a bread bowl.
+  const about = (row: ParsedFoodItem, part: string) => usdaFoodWords(part).some(word => usdaFoodWords(`${row.food_name} ${row.userTextSpan ?? ''}`).includes(word));
+  for (const part of parts) {
+    const lost = items.length < response.meal.items.length ? usdaFoodWords(part).some(word => everydayFoodWords().has(word)) : !/[?\n]/.test(input.message) && unheardOfDish(part);
+    if (!lost || checked.some(row => about(row, part))) continue;
+    checked.push(notCountedRow(nameSaid(part), part, input.message));
+    changed = true;
   }
   if (!changed) return response;
   if (items.length === 1 && isMissedFoodRow(checked[0]!)) return buildInitialClarificationResponse(input, unknownFoodQuestion(checked[0]!.food_name));

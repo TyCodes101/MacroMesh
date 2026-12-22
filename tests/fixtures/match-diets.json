@@ -1,0 +1,2058 @@
+[
+ {
+  "id": "D001",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tempeh",
+    "lo": 277,
+    "hi": 381,
+    "source": "USDA FDC 174272 Tempeh, 170 g = 326 kcal; USDA FDC 172467 Tempeh, cooked, 170 g = 332 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 oz of tempeh",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D002",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "edamame|soybean",
+    "lo": 159,
+    "hi": 250,
+    "source": "USDA FDC 168411 Edamame, frozen, prepared, 155 g = 188 kcal; USDA FDC 2707436 Edamame, cooked, 155 g = 217 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a cup of edamame out of the pod",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D003",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "dal|lentil",
+    "lo": 296,
+    "hi": 400,
+    "source": "USDA FDC 2707427 Dal, 240 g = 348 kcal"
+   },
+   {
+    "re": "brown rice",
+    "lo": 102,
+    "hi": 159,
+    "source": "USDA FDC 2708414 Rice, brown, cooked, no added fat, 98 g = 121 kcal; USDA FDC 2708410 Rice, brown, cooked, fat added, made with oil, 98 g = 138 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup dal with half a cup of brown rice",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D004",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "falafel",
+    "lo": 241,
+    "hi": 502,
+    "source": "USDA FDC 2707408 Falafel, 85 g = 437 kcal; USDA FDC 172455 Falafel, home-prepared, 85 g = 283 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 falafel balls",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D005",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tahini|sesame",
+    "lo": 89,
+    "hi": 120,
+    "source": "USDA FDC 2707587 Tahini, 15 g = 105 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a tablespoon of tahini",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D006",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "soy ?milk",
+    "lo": 73,
+    "hi": 107,
+    "source": "USDA FDC 2705405 Soy milk, unsweetened, 227 g = 86 kcal; USDA FDC 2705405 Soy milk, unsweetened, 244 g = 93 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "8 oz unsweetened soy milk",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D007",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "oat ?milk",
+    "lo": 93,
+    "hi": 126,
+    "source": "USDA FDC 2705412 Oat milk, 244 g = 110 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "one cup oat milk",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D008",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "veggie|vegetarian",
+    "lo": 105,
+    "hi": 204,
+    "source": "USDA FDC 2707473 Veggie burger patty, no bun, 100 g = 177 kcal; USDA FDC 2707473 Veggie burger patty, no bun, 70 g = 124 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "veggie burger patty no bun",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D009",
+  "group": "vegan",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "chia",
+    "lo": 87,
+    "hi": 156,
+    "source": "USDA FDC 2707590 Chia seeds, 21 g = 102 kcal; USDA FDC 170554 Seeds, chia seeds, dried, 28 g = 136 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 tablespoons of chia seeds",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D010",
+  "group": "vegan",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a bowl of jackfruit tacos",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D011",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "paneer",
+    "lo": 172,
+    "hi": 232,
+    "source": "USDA FDC 2709631 Palak Paneer, 200 g = 202 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a cup of palak paneer",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D012",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "ricotta",
+    "lo": 145,
+    "hi": 197,
+    "source": "USDA FDC 171248 Cheese, ricotta, part skim milk, 124 g = 171 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "half cup of part skim ricotta",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D013",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "egg",
+    "lo": 122,
+    "hi": 164,
+    "source": "USDA FDC 2707154 Egg, whole, boiled or poached, 100 g = 143 kcal"
+   },
+   {
+    "re": "rye",
+    "lo": 70,
+    "hi": 95,
+    "source": "USDA FDC 2707756 Bread, rye, toasted, 29 g = 83 kcal; USDA FDC 2707755 Bread, rye, 32 g = 83 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 poached eggs and a slice of rye toast",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D014",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "biryani",
+    "lo": 319,
+    "hi": 431,
+    "source": "USDA FDC 2708985 Biryani with vegetables, 344 g = 375 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups of vegetable biryani",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D015",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "spanakopita",
+    "lo": 162,
+    "hi": 219,
+    "source": "USDA FDC 2708729 Spanakopita, 90 g = 191 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3 pieces of spanakopita",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D016",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "curry|lentil",
+    "lo": 226,
+    "hi": 306,
+    "source": "USDA FDC 2707431 Lentil curry, 240 g = 266 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup lentil curry",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D017",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "yogurt",
+    "lo": 75,
+    "hi": 102,
+    "source": "USDA FDC 2705424 Yogurt, Greek, nonfat milk, plain, 150 g = 88 kcal"
+   },
+   {
+    "re": "honey",
+    "lo": 54,
+    "hi": 73,
+    "source": "USDA FDC 2710281 Honey, 21 g = 64 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "150g plain nonfat greek yogurt with 1 tbsp honey",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D018",
+  "group": "vegetarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "black bean",
+    "lo": 569,
+    "hi": 770,
+    "source": "USDA FDC 2707359 Black beans, NFS, 370 g = 670 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups black beans",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D019",
+  "group": "halal",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "lamb",
+    "lo": 381,
+    "hi": 571,
+    "source": "USDA FDC 2705906 Lamb, chop, 170 g = 449 kcal; USDA FDC 2705905 Lamb, NS as to cut, 170 g = 496 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 oz grilled lamb chop",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D020",
+  "group": "halal",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "biryani",
+    "lo": 173,
+    "hi": 234,
+    "source": "USDA FDC 2706538 Biryani with chicken, 196 g = 204 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup chicken biryani",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D021",
+  "group": "halal",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "date",
+    "lo": 283,
+    "hi": 382,
+    "source": "USDA FDC 168191 Dates, medjool, 120 g = 332 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 medjool dates",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D022",
+  "group": "halal",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "baklava",
+    "lo": 299,
+    "hi": 405,
+    "source": "USDA FDC 2708044 Baklava, 80 g = 352 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a piece of baklava",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D023",
+  "group": "halal",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "couscous",
+    "lo": 151,
+    "hi": 204,
+    "source": "USDA FDC 2708441 Couscous, plain, cooked, 160 g = 178 kcal"
+   },
+   {
+    "re": "lamb",
+    "lo": 270,
+    "hi": 365,
+    "source": "USDA FDC 2705907 Lamb, ground, 113 g = 318 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup couscous and 4 oz ground lamb",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D024",
+  "group": "halal",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "hummus",
+    "lo": 93,
+    "hi": 126,
+    "source": "USDA FDC 2707402 Hummus, plain, 45 g = 109 kcal"
+   },
+   {
+    "re": "pita",
+    "lo": 65,
+    "hi": 89,
+    "source": "USDA FDC 2707616 Bread, pita, 28 g = 77 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3 tablespoons hummus and 1 small pita",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D025",
+  "group": "halal",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "plate of chicken kabsa",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D026",
+  "group": "halal",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "2 beef kofta skewers",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D027",
+  "group": "kosher",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "matzo",
+    "lo": 152,
+    "hi": 206,
+    "source": "USDA FDC 2709151 Soup, Matzo ball, 245 g = 179 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a bowl of matzo ball soup, about 1 cup",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D028",
+  "group": "kosher",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "matzo",
+    "lo": 188,
+    "hi": 254,
+    "source": "USDA FDC 2708158 Crackers, matzo, 56 g = 221 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 sheets of matzo",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D029",
+  "group": "kosher",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "lox|salmon",
+    "lo": 57,
+    "hi": 77,
+    "source": "USDA FDC 171985 Fish, salmon, chinook, smoked, (lox), regular, 57 g = 67 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 ounces of lox",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D030",
+  "group": "kosher",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "gefilte",
+    "lo": 30,
+    "hi": 41,
+    "source": "USDA FDC 171961 Fish, gefiltefish, commercial, sweet recipe, 42 g = 35 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 piece gefilte fish",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D031",
+  "group": "kosher",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "brisket",
+    "lo": 279,
+    "hi": 377,
+    "source": "USDA FDC 2705851 Beef, brisket, 142 g = 328 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 oz beef brisket",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D032",
+  "group": "kosher",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "borscht|beet",
+    "lo": 42,
+    "hi": 56,
+    "source": "USDA FDC 2710105 Soup, borscht, 245 g = 49 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup borscht",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D033",
+  "group": "kosher",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a square of noodle kugel",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D034",
+  "group": "gluten free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "gluten",
+    "lo": 118,
+    "hi": 160,
+    "source": "USDA FDC 2707797 Bread, gluten free, 56 g = 139 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 slices gluten free bread",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D035",
+  "group": "gluten free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "gluten",
+    "lo": 213,
+    "hi": 288,
+    "source": "USDA FDC 2708359 Pasta, gluten free, 140 g = 251 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup cooked gluten free pasta",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D036",
+  "group": "gluten free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "quinoa",
+    "lo": 347,
+    "hi": 511,
+    "source": "USDA FDC 2708400 Quinoa, no added fat, 340 g = 408 kcal; USDA FDC 168917 Quinoa, cooked, 370 g = 444 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups of quinoa, cooked",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D037",
+  "group": "gluten free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "buckwheat",
+    "lo": 85,
+    "hi": 115,
+    "source": "USDA FDC 2708362 Buckwheat groats, 85 g = 100 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "half cup cooked buckwheat",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D038",
+  "group": "gluten free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rice noodle|noodles.*rice",
+    "lo": 159,
+    "hi": 215,
+    "source": "USDA FDC 2708356 Rice noodles, cooked, 175 g = 187 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a cup of rice noodles",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D039",
+  "group": "gluten free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "grits",
+    "lo": 145,
+    "hi": 298,
+    "source": "USDA FDC 2708363 Grits, NFS, 240 g = 170 kcal; USDA FDC 2708367 Grits, with cheese, NS as to fat, 240 g = 259 kcal"
+   },
+   {
+    "re": "butter",
+    "lo": 32,
+    "hi": 120,
+    "source": "USDA FDC 2710155 Butter, stick, 14 g = 104 kcal; USDA FDC 2710155 Butter, stick, 5 g = 37 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup grits with butter",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D040",
+  "group": "gluten free",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "gluten free brownie",
+    "items": []
+   }
+  ],
+  "why": "A gluten-free brownie differs by brand; an ordinary brownie must not be trusted for it."
+ },
+ {
+  "id": "D041",
+  "group": "gluten free",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "slice of gluten free pepperoni pizza",
+    "items": []
+   }
+  ],
+  "why": "An ordinary pizza must not be trusted for it."
+ },
+ {
+  "id": "D042",
+  "group": "dairy free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "coconut",
+    "lo": 138,
+    "hi": 186,
+    "source": "USDA FDC 2707569 Yogurt, coconut milk, 150 g = 162 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5.3 oz coconut milk yogurt",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D043",
+  "group": "dairy free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "sorbet",
+    "lo": 187,
+    "hi": 253,
+    "source": "USDA FDC 2709314 Sorbet, 200 g = 220 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup sorbet",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D044",
+  "group": "dairy free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "almond",
+    "lo": 62,
+    "hi": 84,
+    "source": "USDA FDC 2705407 Almond milk, sweetened, 244 g = 73 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup sweetened almond milk",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D045",
+  "group": "dairy free",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "almond",
+    "lo": 163,
+    "hi": 221,
+    "source": "USDA FDC 2707570 Yogurt, almond milk, 150 g = 192 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "an almond milk yogurt, 150 grams",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D046",
+  "group": "dairy free",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "2 slices of vegan cheese",
+    "items": []
+   }
+  ],
+  "why": "Dairy cheese must not be trusted for vegan cheese."
+ },
+ {
+  "id": "D047",
+  "group": "dairy free",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "dairy free ice cream",
+    "items": []
+   }
+  ],
+  "why": "Dairy ice cream must not be trusted for it."
+ },
+ {
+  "id": "D048",
+  "group": "keto",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rib ?eye|steak",
+    "lo": 502,
+    "hi": 754,
+    "source": "USDA FDC 2705829 Beef, steak, ribeye, lean and fat eaten, 227 g = 656 kcal; USDA FDC 2705828 Beef, steak, ribeye, NS as to fat eaten, 227 g = 590 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "8 oz ribeye",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D049",
+  "group": "keto",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cream",
+    "lo": 87,
+    "hi": 118,
+    "source": "USDA FDC 2705597 Cream, heavy, 30 g = 103 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 tbsp heavy cream",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D050",
+  "group": "keto",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "macadamia",
+    "lo": 304,
+    "hi": 412,
+    "source": "USDA FDC 2707503 Macadamia nuts, 50 g = 358 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "20 macadamia nuts",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D051",
+  "group": "keto",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "swiss",
+    "lo": 189,
+    "hi": 256,
+    "source": "USDA FDC 2705735 Cheese, Swiss, 56.7 g = 223 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 oz of swiss cheese",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D052",
+  "group": "keto",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "avocado",
+    "lo": 185,
+    "hi": 370,
+    "source": "USDA FDC 2709223 Avocado, raw, 150 g = 240 kcal; USDA FDC 2709223 Avocado, raw, 201 g = 322 kcal; USDA FDC 2709223 Avocado, raw, 136 g = 218 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "whole avocado",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D053",
+  "group": "keto",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "bacon",
+    "lo": 99,
+    "hi": 200,
+    "source": "USDA FDC 2705885 Bacon, NS as to type of meat, cooked, 24 g = 116 kcal; USDA FDC 2705887 Pork bacon, NS as to fresh, smoked or cured, cooked, 24 g = 116 kcal; USDA FDC 2705887 Pork bacon, NS as to fresh, smoked or cured, cooked, 36 g = 174 kcal"
+   },
+   {
+    "re": "egg",
+    "lo": 112,
+    "hi": 230,
+    "source": "USDA FDC 2707155 Egg, whole, fried, NS as to fat, 92 g = 170 kcal; USDA FDC 2707156 Egg, whole, fried no added fat, 92 g = 132 kcal; USDA FDC 2707159 Egg, whole, fried with butter, 110 g = 200 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3 strips of bacon and 2 fried eggs",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D054",
+  "group": "keto",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "2 keto fat bombs",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D055",
+  "group": "keto",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "cauliflower crust pizza slice",
+    "items": []
+   }
+  ],
+  "why": "An ordinary pizza must not be trusted for it."
+ },
+ {
+  "id": "D056",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tilapia",
+    "lo": 233,
+    "hi": 418,
+    "source": "USDA FDC 2706320 Fish, tilapia, grilled, 227 g = 322 kcal; USDA FDC 2706323 Fish, tilapia, steamed, 227 g = 275 kcal; USDA FDC 2706318 Fish, tilapia, NFS, 227 g = 363 kcal"
+   },
+   {
+    "re": "asparagus",
+    "lo": 23,
+    "hi": 93,
+    "source": "USDA FDC 2709837 Asparagus, NS as to form, cooked, 180 g = 81 kcal; USDA FDC 2709767 Asparagus, raw, 134 g = 27 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "8 oz cooked tilapia with a cup of asparagus",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D057",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rice",
+    "lo": 263,
+    "hi": 356,
+    "source": "USDA FDC 2708408 Rice, white, cooked, no added fat, 240 g = 310 kcal; USDA FDC 2708403 Rice, white, cooked, NS as to fat, 240 g = 310 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "240g of white rice, cooked weight",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D058",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "sweet potato",
+    "lo": 111,
+    "hi": 198,
+    "source": "USDA FDC 2709697 Sweet potato, NFS, 130 g = 150 kcal; USDA FDC 2709697 Sweet potato, NFS, 114 g = 131 kcal; USDA FDC 2709697 Sweet potato, NFS, 150 g = 172 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "medium sweet potato baked",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D059",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "egg white",
+    "lo": 102,
+    "hi": 138,
+    "source": "USDA FDC 172183 Egg, white, raw, fresh, 231 g = 120 kcal; USDA FDC 2707170 Egg, white, cooked, no added fat, 231 g = 120 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "7 egg whites",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D060",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "turkey",
+    "lo": 308,
+    "hi": 416,
+    "source": "USDA FDC 172851 Turkey, ground, 93% lean, 7% fat, pan-broiled crumbles, 170 g = 362 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 ounces of 93/7 ground turkey cooked",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D061",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cottage",
+    "lo": 146,
+    "hi": 211,
+    "source": "USDA FDC 2705756 Cheese, cottage, low fat, 210 g = 172 kcal; USDA FDC 172182 Cheese, cottage, lowfat, 2% milkfat, 226 g = 183 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup of 2% cottage cheese",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D062",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rice cake",
+    "lo": 29,
+    "hi": 39,
+    "source": "USDA FDC 167967 Snacks, rice cakes, brown rice, buckwheat, 9 g = 34 kcal"
+   },
+   {
+    "re": "almond butter",
+    "lo": 87,
+    "hi": 118,
+    "source": "USDA FDC 2707533 Almond butter, 16 g = 103 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a rice cake with a tablespoon of almond butter",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D063",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "chicken",
+    "lo": 357,
+    "hi": 483,
+    "source": "USDA FDC 171077 Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw, 350 g = 420 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "350g raw chicken breast",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D064",
+  "group": "bodybuilding",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "oat",
+    "lo": 129,
+    "hi": 174,
+    "source": "USDA FDC 2708489 Oats, raw, 40 g = 152 kcal"
+   },
+   {
+    "re": "whey|protein",
+    "lo": 96,
+    "hi": 130,
+    "source": "USDA FDC 173180 Beverages, Protein powder whey based, 32 g = 113 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "half cup dry oats with a scoop of whey",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D065",
+  "group": "pescatarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "sardine",
+    "lo": 159,
+    "hi": 215,
+    "source": "USDA FDC 175139 Fish, sardine, Atlantic, canned in oil, drained solids with bone, 90 g = 187 kcal; USDA FDC 2706293 Fish, sardines, canned, 90 g = 187 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 can of sardines in oil, 90g",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D066",
+  "group": "pescatarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "mussel",
+    "lo": 167,
+    "hi": 226,
+    "source": "USDA FDC 2706350 Mussels, 180 g = 196 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "12 mussels",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D067",
+  "group": "pescatarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "ceviche",
+    "lo": 134,
+    "hi": 181,
+    "source": "USDA FDC 2706463 Ceviche, 250 g = 158 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a cup of ceviche",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D068",
+  "group": "pescatarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tuna",
+    "lo": 198,
+    "hi": 268,
+    "source": "USDA FDC 2708965 Sushi roll tuna, 240 g = 233 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "8 pieces of tuna roll",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D069",
+  "group": "pescatarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cod",
+    "lo": 127,
+    "hi": 354,
+    "source": "USDA FDC 2706241 Fish, cod, baked or broiled, 142 g = 179 kcal; USDA FDC 2706240 Fish, cod, NFS, 142 g = 308 kcal; USDA FDC 171956 Fish, cod, Atlantic, cooked, dry heat, 142 g = 149 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 oz baked cod",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D070",
+  "group": "pescatarian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "paella",
+    "lo": 292,
+    "hi": 395,
+    "source": "USDA FDC 2706711 Paella with seafood, 240 g = 343 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup seafood paella",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D071",
+  "group": "paleo",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "venison|deer",
+    "lo": 215,
+    "hi": 291,
+    "source": "USDA FDC 2705914 Venison, steak, 170 g = 253 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a venison steak, 6 oz",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D072",
+  "group": "paleo",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "kale",
+    "lo": 15,
+    "hi": 66,
+    "source": "USDA FDC 2709599 Kale, raw, 42 g = 18 kcal; USDA FDC 2709599 Kale, raw, 134 g = 58 kcal"
+   },
+   {
+    "re": "oil",
+    "lo": 107,
+    "hi": 145,
+    "source": "USDA FDC 2710186 Olive oil, 14 g = 126 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups raw kale with a tbsp of olive oil",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D073",
+  "group": "paleo",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "walnut",
+    "lo": 352,
+    "hi": 476,
+    "source": "USDA FDC 2707531 Walnuts, excluding honey roasted, 56.7 g = 414 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 oz of walnuts",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D074",
+  "group": "paleo",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "liver",
+    "lo": 167,
+    "hi": 226,
+    "source": "USDA FDC 2706153 Liver, beef, 113 g = 197 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "4oz beef liver",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D075",
+  "group": "paleo",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "bison",
+    "lo": 129,
+    "hi": 174,
+    "source": "USDA FDC 2705920 Bison, 85 g = 151 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "bison patty 85 g",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D076",
+  "group": "east and southeast asian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "kimchi",
+    "lo": 19,
+    "hi": 26,
+    "source": "USDA FDC 2710077 Kimchi, 150 g = 22 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup of kimchi",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D077",
+  "group": "east and southeast asian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pad thai",
+    "lo": 524,
+    "hi": 708,
+    "source": "USDA FDC 2708806 Pad Thai with chicken, 400 g = 616 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups pad thai with chicken",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D078",
+  "group": "east and southeast asian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "congee",
+    "lo": 169,
+    "hi": 229,
+    "source": "USDA FDC 2708418 Congee, 510 g = 199 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 bowl of congee, 2 cups",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D079",
+  "group": "east and southeast asian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "dumpling|wonton|pot ?sticker",
+    "lo": 144,
+    "hi": 195,
+    "source": "USDA FDC 2708708 Wonton, dumpling or pot sticker, steamed, 150 g = 170 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 steamed pork dumplings",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D080",
+  "group": "east and southeast asian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "natto",
+    "lo": 316,
+    "hi": 427,
+    "source": "USDA FDC 2707440 Natto, 176 g = 371 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup natto",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D081",
+  "group": "east and southeast asian",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pho",
+    "lo": 321,
+    "hi": 434,
+    "source": "USDA FDC 2707124 Soup, pho, with meat, 490 g = 377 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups of pho with beef",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D082",
+  "group": "east and southeast asian",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "beef bulgogi with rice",
+    "items": []
+   }
+  ],
+  "why": "USDA has no bulgogi record."
+ },
+ {
+  "id": "D083",
+  "group": "east and southeast asian",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "laksa from the hawker stall",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D084",
+  "group": "east and southeast asian",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "3 lumpia",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D085",
+  "group": "south asian, middle eastern and african",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "naan",
+    "lo": 233,
+    "hi": 602,
+    "source": "USDA FDC 2707613 Bread, naan, 88 g = 274 kcal; USDA FDC 171845 Bread, naan, plain, commercially prepared, refrigerated, 180 g = 524 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 pieces of naan",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D086",
+  "group": "south asian, middle eastern and african",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "samosa",
+    "lo": 132,
+    "hi": 178,
+    "source": "USDA FDC 2708730 Samosa, 50 g = 155 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 small samosas",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D087",
+  "group": "south asian, middle eastern and african",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "injera",
+    "lo": 54,
+    "hi": 73,
+    "source": "USDA FDC 2707796 Injera, Ethiopian bread, 68 g = 63 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup of injera",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D088",
+  "group": "south asian, middle eastern and african",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "jollof rice with chicken",
+    "items": []
+   }
+  ],
+  "why": "USDA has no jollof record; plain rice must not be trusted for it."
+ },
+ {
+  "id": "D089",
+  "group": "south asian, middle eastern and african",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "butter chicken masala from the indian spot",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D090",
+  "group": "south asian, middle eastern and african",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "fufu and egusi soup",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D091",
+  "group": "south asian, middle eastern and african",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a bowl of misir wot",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D092",
+  "group": "latin american and caribbean",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pupusa",
+    "lo": 653,
+    "hi": 883,
+    "source": "USDA FDC 2708608 Pupusa, cheese only, 300 g = 768 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3 cheese pupusas",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D093",
+  "group": "latin american and caribbean",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "arepa",
+    "lo": 182,
+    "hi": 353,
+    "source": "USDA FDC 168070 Restaurant, Latino, arepa (unleavened cornmeal bread), 98 g = 215 kcal; USDA FDC 2707828 Arepa Dominicana, 115 g = 307 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 arepa",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D094",
+  "group": "latin american and caribbean",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "plantain",
+    "lo": 122,
+    "hi": 166,
+    "source": "USDA FDC 2709559 Plantain, cooked with oil, 100 g = 144 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "4 slices of fried plantain",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D095",
+  "group": "latin american and caribbean",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "plate of ropa vieja",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D096",
+  "group": "latin american and caribbean",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "jerk chicken with rice and peas",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D097",
+  "group": "latin american and caribbean",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a bandeja paisa",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D098",
+  "group": "european",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pierogi",
+    "lo": 332,
+    "hi": 448,
+    "source": "USDA FDC 2708720 Pierogi, 200 g = 390 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 pierogi",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D099",
+  "group": "european",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "gnocchi",
+    "lo": 431,
+    "hi": 584,
+    "source": "USDA FDC 2708722 Gnocchi, potato, 376 g = 508 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups of potato gnocchi",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D100",
+  "group": "european",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "gazpacho",
+    "lo": 54,
+    "hi": 73,
+    "source": "USDA FDC 2710106 Soup, gazpacho, 245 g = 64 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup gazpacho",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D101",
+  "group": "european",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "mushroom risotto",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D102",
+  "group": "european",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "pork schnitzel",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D103",
+  "group": "european",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "moussaka",
+    "items": []
+   }
+  ],
+  "why": "USDA has no record of this dish, so nothing may show as trusted."
+ },
+ {
+  "id": "D104",
+  "group": "allergies and removals",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "peanut free granola bar",
+    "items": []
+   }
+  ],
+  "why": "A brand or peanut record must not be trusted for it."
+ },
+ {
+  "id": "D105",
+  "group": "allergies and removals",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "sugar free chocolate pudding cup",
+    "items": []
+   }
+  ],
+  "why": "Regular pudding must not be trusted for it."
+ },
+ {
+  "id": "D106",
+  "group": "allergies and removals",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "coffee",
+    "lo": 0,
+    "hi": 8,
+    "source": "USDA: brewed decaf coffee, 240 g = 0 to 5 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup decaf black coffee",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "D107",
+  "group": "allergies and removals",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "milk",
+    "lo": 127,
+    "hi": 171,
+    "source": "USDA FDC 2705392 Milk, lactose free, whole, 244 g = 149 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup lactose free whole milk",
+    "items": []
+   }
+  ]
+ }
+]

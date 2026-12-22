@@ -13,7 +13,7 @@ import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
-import { amountAssumed, assumedAmountReason, unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
+import { amountAssumed, assumedAmountReason, sliceCutAssumed, sliceCutReason, unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
 import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, sizeUnproven, unsizedReason, statedCountMiss, statedCountMissReason, restaurantCountBecameWeight } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
@@ -244,8 +244,9 @@ function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null |
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && unusedAmountMiss(item, text, siblings)) {
     return demote(unusedAmountReason);
   }
-  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && amountAssumed(item, text)) {
-    return { ...item, confidence_label: 'Estimated' as const, ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, assumedAmountReason].filter(Boolean).join(' ') };
+  const assumed = amountAssumed(item, text) ? assumedAmountReason : sliceCutAssumed(item, text) ? sliceCutReason : null;
+  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && assumed) {
+    return { ...item, confidence_label: 'Estimated' as const, ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, assumed].filter(Boolean).join(' ') };
   }
   return item;
 }

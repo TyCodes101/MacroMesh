@@ -27,7 +27,11 @@ const readAs = (food: ParsedFoodItem, typed: string): ParsedFoodItem => ({
 /** "A bag of chips" could be 1 oz or 10: the size is a question, not something to read off a table. */
 const unknownSize = /^(?:an?|one|two|three|\d+)?\s*(?:bag|box|package|pack|container|jar|tub|plate|bowl|order)s?\b/;
 
-function readPlainFood(text: string): ParsedFoodItem | null {
+/** "A bowl of congee, 2 cups": the measure after the container is the amount. */
+const containerThenMeasure = /^(?:(?:an?|one|1) )?(?:bowl|plate|can|tin|glass|mug|bag|box|container|tub) of ([a-z' ]+?),? (?:about |around |roughly )?(\d+(?:\.\d+)?|an?|one|half a|two|three)\s?(cups?|tbsp|tablespoons?|g|grams?|oz|ounces?|ml)$/;
+
+function readPlainFood(typed: string): ParsedFoodItem | null {
+  const text = typed.replace(containerThenMeasure, '$2 $3 $1');
   if (unknownSize.test(text) || !namesAFood(readAmount(text).name)) return null;
   const exact = readName(text) ?? readLoosely(text);
   if (exact || !readAmount(text).amount.stated) return exact;
@@ -76,6 +80,11 @@ const slang: Array<[RegExp, string]> = [
   [/\bmayo\b/g, 'mayonnaise'],
   [/\bnugg?(?:ie)?s\b/g, 'nuggets'],
   [/\bavo\b/g, 'avocado'],
+  [/\blox\b/g, 'smoked salmon'],
+  [/\bout of the (?:pod|shell)\b/g, ''],
+  [/^(\d+(?:\.\d+)?\s*(?:g|oz|grams?|ounces?|lbs?)) (?:of )?(.+?),? (cooked|raw) weight$/g, '$1 $3 $2'],
+  [/^(?:an?|one|1) (?:whole|entire) (?!wheat|grain|milk|egg)/g, '1 '],
+  [/^(?:whole|entire) (?!wheat|grain|milk|egg)/g, '1 '],
   [/\bveggies\b/g, 'vegetables'],
   [/\bmarg\b/g, 'margarita'],
   [/\b(?:spag|spaghet)\b/g, 'spaghetti'],
@@ -84,7 +93,7 @@ const slang: Array<[RegExp, string]> = [
   [/\b(?:tater|spud)(s?)\b/g, 'potato$1'],
   [/\bcuke(s?)\b/g, 'cucumber$1'],
 ];
-const plainWords = (text: string) => slang.reduce((said, [pattern, name]) => said.replace(pattern, name), text);
+const plainWords = (text: string) => slang.reduce((said, [pattern, name]) => said.replace(pattern, name).trim(), text);
 
 const dozens: Record<string, number> = { half: 0.5, a: 1, one: 1, two: 2, three: 3 };
 const countDozens = (text: string) => text.replace(/\b(?:(half)\s+an?|(an?|one|two|three|\d))\s+dozen\s+(?:of\s+)?/g,

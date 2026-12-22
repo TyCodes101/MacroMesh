@@ -1,5 +1,6 @@
 import { isFoodWord } from './foodVocabulary';
 import catalog from '@/data/nutrition-catalog.json';
+import { dietConflict } from '@/lib/nutrition/dietWords';
 import { snackConflict } from '../snackIdentity';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { detectBrands, normalizeBrandText, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
@@ -498,6 +499,10 @@ export function checkIdentity(input: {
   let strictest: IdentityCheck | null = null;
   for (const phrase of phrasings) {
     const result = checkOnePhrasing(phrase, input.query, input);
+    if (result.verdict !== 'conflict' && !result.matchedBrand && dietConflict(phrase, input.recordName)) {
+      result.verdict = 'conflict';
+      result.violations.push({ code: 'ID', detail: 'record is not the diet version that was named' });
+    }
     if (!strictest || verdictRank[result.verdict] > verdictRank[strictest.verdict]) strictest = result;
   }
   return strictest ?? { verdict: 'compatible', violations: [], matchedBrand: null };

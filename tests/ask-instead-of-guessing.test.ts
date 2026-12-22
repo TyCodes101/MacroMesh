@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { countFirst, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { readSpokenMeal } from '@/lib/nutrition/spokenMeal';
 import { readSpokenOrder, sizeNotOnFile } from '@/lib/nutrition/spokenMenu';
 import { amountAssumed } from '@/lib/nutrition/trust/amountEvidence';
+import { finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
 import { restaurantItemMiss, sizeMiss, sizeUnproven } from '@/lib/nutrition/trust/restaurantIdentity';
 import { splitFoods } from '@/lib/nutrition/trust/foodVocabulary';
-import { brandNotSaid, unknownNameIn } from '@/lib/nutrition/unknownFood';
+import { brandNotSaid, saysAnotherDish, unknownNameIn } from '@/lib/nutrition/unknownFood';
 import { findMissingFoods } from '@/lib/ai/missingFoods';
 import { buildQaState } from './utils/assistantQaHarness';
 
@@ -74,7 +76,42 @@ describe('questions that can be answered', () => {
   });
 });
 
+describe('a reply that is only an amount', () => {
+  it.each(['2 slices of it', '2 thick slices', '100 grams please', 'about 2 slices'])('"%s" is still about the bread', async (reply) => {
+    const { meal } = await chat('bread', reply);
+    expect(meal.items.map(item => item.food_name)).toEqual([expect.stringMatching(/bread/i)]);
+    expect(meal.items[0]!.calories).toBeGreaterThan(0);
+  });
+});
+
+describe('thick and thin slices', () => {
+  it('counts them, and says the weight is a guess', async () => {
+    const message = '2 thick slices of bread';
+    const [item] = finalizeAssistantResponse(await chat(message), message, message).meal.items;
+    expect(item).toMatchObject({ quantity: 2, unit: 'slice', confidence_label: 'Estimated' });
+    expect(item!.notes).toContain('regular slices');
+  });
+});
+
+describe('raw, dry and cooked', () => {
+  it.each([['100 g dry pasta', 371], ['100 g cooked pasta', 157], ['100 g cooked oats', null]])('%s', (text, calories) => {
+    const items = readSpokenMeal(text);
+    if (calories === null) expect(items).toBeNull();
+    else expect(items!.map(item => item.calories)).toEqual([calories]);
+  });
+});
+
 describe('chain orders', () => {
+  it('counts repeated items and single pieces', () => {
+    expect(readSpokenOrder('1 big mac and 2 big macs')!.map(item => item.quantity)).toEqual([1, 2]);
+    expect(readSpokenOrder('1 mcnugget')![0]!.calories).toBeLessThan(60);
+    expect(readSpokenOrder('10 piece mcnuggets')![0]!.calories).toBe(410);
+  });
+
+  it('keeps the chain\'s own bowl for a salad order', () => {
+    expect(saysAnotherDish({ food_name: 'Chipotle bowl with chicken, lettuce', source_type: 'AI_ESTIMATE' }, 'chipotle salad')).toBe(false);
+  });
+
   it('reads "and" inside a menu name once', () => {
     expect(readSpokenOrder('panera mac and cheese')!.map(item => item.food_name)).toEqual(['Panera Mac and Cheese']);
     expect(splitFoods('mac and cheese and a pear', /\s+and\s+/)).toEqual(['mac and cheese', 'a pear']);
@@ -117,6 +154,8 @@ describe('amounts', () => {
     expect(amountAssumed(pear, 'pear')).toBe(true);
     expect(amountAssumed(pear, 'a pear')).toBe(false);
     expect(amountAssumed(pear, 'vanilla')).toBe(false);
+    expect(amountAssumed({ ...pear, original_user_text: '100 g pear' }, 'tell me about the pear')).toBe(false);
+    expect(amountAssumed(pear, 'how many calories are in the pear?')).toBe(false);
   });
 
   it.each([['bread and jam', ['Jam'], ['bread']], ['3 rolls and butter', ['Butter'], ['3 rolls']], ['bread and butter pickles', ['Bread and butter pickles'], []]])(

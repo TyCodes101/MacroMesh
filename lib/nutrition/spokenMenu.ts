@@ -59,10 +59,10 @@ function readPublished(text: string, chain: BrandEntry): ParsedFoodItem | null {
   const item = best[0];
   if (!item || (said.size && !item.size && !readName(name, chain).size)) return null;
   // "10 mcnuggets" and "10 piece mcnuggets" are one 10 piece order. "6" of it is part of that order.
-  const pieces = item.count ? said.count ?? (amount.stated && amount.quantity > 1 ? amount.quantity : null) : null;
+  const pieces = item.count ? said.count ?? (amount.stated && (amount.quantity > 1 || (/[a-rt-z]$/.test(name) && !/\borders?\b/.test(text))) ? amount.quantity : null) : null;
   const orders = pieces ? pieces / item.count! * (said.count && amount.stated && amount.quantity !== said.count ? amount.quantity : 1) : amount.quantity;
   const row = { ...scaleCatalogFood(item.food, orders), original_user_text: text, userTextSpan: text };
-  const assumed = (item.size && !said.size && named.length > 1) || (said.size && !item.size) || (pieces && pieces % item.count!);
+  const assumed = (item.size && !said.size && named.length > 1) || (said.size && !item.size) || (pieces && pieces % item.count!) || (item.count && !pieces && !amount.stated);
   return assumed ? { ...row, is_trusted: false, confidence_label: 'Estimated', notes: `${row.notes}. The size wasn't clear, so check it.` } : row;
 }
 
@@ -137,7 +137,8 @@ export function readSpokenOrder(message: string): ParsedFoodItem[] | null {
   const chain = brands[0] ?? chainByProduct(text);
   if (!chain) return null;
   const read = (part: string) => readPublished(part, chain) ?? readMeasured(part, chain);
-  const whole = read(text);
+  // "1 big mac and 2 big macs" is two orders; "broccoli soup, a cup" is one. "Mac and cheese" and "whopper with cheese" are one name.
+  const whole = splitFoods(text, separator).slice(1).some(part => { const { amount, name } = readAmount(part.trim()); return amount.stated && name; }) ? null : read(text);
   if (whole) return [whole];
   // "Mac and cheese and an apple": the first "and" is inside the item's name.
   const items = splitFoods(text, separator).map(part => part.trim()).filter(Boolean).map(read);

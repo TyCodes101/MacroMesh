@@ -120,8 +120,18 @@ const anyAmount = /\d|[¼½¾⅓⅔⅛]|\b(?:an?|one|two|three|four|five|six|sev
 
 /** "Soup and bread" names no amount at all, so one slice of bread is a guess however sure the food is. */
 export function amountAssumed(item: Partial<ParsedFoodItem>, message: string | null | undefined) {
+  // "How many calories are in the apple?" is about a row whose amount was given earlier.
+  // `userTextSpan` can't tell: readers fill it with the amount they assumed ("1 cup Rice" for "rice").
+  const earlier = item.original_user_text;
+  if (/\?|^\s*(?:how|what|why|is|are|does|did)\b/i.test(message ?? '') || (earlier && earlier !== message && anyAmount.test(earlier))) return false;
   // A reply about another food ("vanilla") says nothing about this one's amount.
   const said = ` ${(message ?? '').toLowerCase().replace(/[^a-z]+/g, ' ')} `;
   const named = (item.food_name ?? '').toLowerCase().split(/[^a-z]+/).some(word => word.length > 2 && said.includes(` ${word}`));
   return named && item.source_type === 'GENERIC_REFERENCE' && !anyAmount.test(message!);
 }
+
+export const sliceCutReason = 'Counted as regular slices. Change it if yours were thicker or thinner.';
+
+/** "2 thick slices": the count is right, but a regular slice is only near the real weight. */
+export const sliceCutAssumed = (item: Partial<ParsedFoodItem>, message: string | null | undefined) =>
+  /\bslices?\b/i.test(item.unit ?? '') && /\b(?:thick|thin)(?:[- ]cut)?\s+slices?\b/i.test(message ?? '');

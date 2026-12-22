@@ -10,7 +10,7 @@ import { findUsdaRowChoice, foodWords, portionsOf, readAmount, usdaPortion, usda
  */
 
 const SAME_WORD: Record<string, string> = {
-  frosting: 'icing', toasted: 'toast', homemade: 'home', veggie: 'vegetable', leave: 'leaf',
+  frosting: 'icing', toasted: 'toast', homemade: 'home', veggie: 'vegetable', leave: 'leaf', nuts: 'nut',
 };
 const canonical = (word: string) => SAME_WORD[word] ?? word;
 /** The words of a name. "No bun" becomes one word, so a row without a bun never answers for a bun. */
@@ -24,10 +24,14 @@ const DRY_HEAT = new Set(['grilled', 'baked', 'roasted', 'broiled', 'smoked', 's
 /** Words that say how a food was made. On their own ("grilled") they name no food. */
 const HOW_MADE = new Set([...DRY_HEAT, ...PREPARATION, 'fried', 'poached', 'sauteed', 'scrambled', 'chopped', 'sliced', 'diced', 'minced', 'crispy', 'homemade', 'frozen']);
 /** Extra USDA words that don't change which food it is. */
-const NEUTRAL = new Set(['raw', 'cooked', 'plain', 'regular', 'filled', 'fresh', 'white', 'meat', 'fat', 'lean', 'separable', 'drained', 'solid', 'boiled', 'no', 'added', 'salt', 'from', 'dried', 'made', 'as', 'to']);
+const NEUTRAL = new Set(['raw', 'cooked', 'plain', 'regular', 'filled', 'fresh', 'white', 'meat', 'fat', 'lean', 'separable', 'drained', 'solid', 'boiled', 'no', 'added', 'salt', 'from', 'dried', 'made', 'as', 'to', 'canned']);
 /** "Celery juice" is not celery: a row about one of these is only an answer when the person said the word. */
 const OTHER_FOOD = new Set(['juice', 'pie', 'mix', 'sauce', 'soup', 'salad', 'sandwich', 'cake', 'bread', 'bar', 'drink', 'powder', 'dip', 'dressing', 'flavored',
   'roll', 'dessert', 'candy', 'baby', 'infant', 'syrup', 'butter', 'oil', 'flour', 'replacement', 'substitute', 'nonalcoholic', 'topping', 'gravy', 'casserole', 'spread', 'rice', 'cookie', 'wrap', 'burger', 'pizza', 'taco', 'burrito', 'omelet', 'stew', 'yogurt', 'milk', 'cereal', 'pudding', 'muffin', 'chip', 'steak', 'wine', 'leaf', 'reduced', 'imitation', 'diet', 'sprouted', 'condensed', 'unprepared']);
+
+const MEATS = new Set(['beef', 'chicken', 'pork', 'turkey', 'lamb']);
+/** Cuts people name without "steak". */
+const CUTS = /^(?:(?:grilled|cooked) )?(ribeye|rib eye|sirloin|filet mignon|flank|skirt|t-bone|porterhouse|new york strip)$/;
 
 type Indexed = { row: UsdaRow; words: Set<string>; head: Set<string> };
 let indexed: { source: readonly UsdaRow[]; byWord: Map<string, Indexed[]> } | null = null;
@@ -52,7 +56,10 @@ function distance(entry: Indexed, said: Set<string>) {
   for (const word of entry.words) {
     if (said.has(word) || /^\d+$/.test(word)) continue;
     // The kind a food is filed under ("Cookie, brownie") is not a different food.
+    if (/^(?:baby|infant|toddler)$/.test(word)) return null;
     if (entry.head.has(word)) total += 0.5;
+    // "Part skim ricotta" is filed as "Cheese, ricotta, part skim milk".
+    else if (word === 'milk' && (entry.head.has('cheese') || entry.head.has('yogurt'))) total += 0.5;
     else if (OTHER_FOOD.has(word)) return null;
     else total += NEUTRAL.has(word) || word.startsWith('no0') ? 0.5 : 1;
   }
@@ -70,6 +77,15 @@ export const namesAFood = (text: string) => nameWords(text).some(namesFood);
 
 type Found = { row: UsdaRow; /** The person didn't say raw or cooked, and it matters. */ assumedRaw?: boolean };
 
+/** 100 g of dry pasta has over twice the calories of cooked, so a state that was said has to be the row's. */
+function stateFits(row: UsdaRow, said: Set<string>) {
+  const uncooked = /\b(?:raw|dry|uncooked|unprepared)\b/i.test(row.n) && !/\bcooked\b/i.test(row.n);
+  if (said.has('raw') || said.has('uncooked')) return uncooked;
+  // Boxed cereal is always dry. Pasta and rice without a state are filed as eaten, so cooked.
+  if (said.has('dry')) return uncooked || (!/\b(?:cooked|prepared|boiled)\b/i.test(row.n) && (row.t === 'S' || /^cereal\b/i.test(row.n)));
+  return !said.has('cooked') || !uncooked;
+}
+
 const isRaw = (row: UsdaRow) => /, raw$/.test(row.n);
 
 function findRow(said: Set<string>): Found | null {
@@ -78,15 +94,17 @@ function findRow(said: Set<string>): Found | null {
   const plain = [...said].filter(word => !PREPARATION.has(word));
   // USDA files "vegetable lo mein" as "Lo mein, meatless".
   const meatless = plain.includes('vegetable') && plain.length > 1 ? plain.map(word => (word === 'vegetable' ? 'meatless' : word)) : [];
-  const attempts = [said, new Set(plain), new Set(meatless)].filter(set => set.size);
+  // USDA files "pho with beef" as "Soup, pho, with meat".
+  const anyMeat = plain.length > 1 && plain.some(word => MEATS.has(word)) ? plain.map(word => (MEATS.has(word) ? 'meat' : word)) : [];
+  const attempts = [said, new Set(plain), new Set(meatless), new Set(anyMeat)].filter(set => set.size);
   const plainCooked = new Set(plain.filter(word => !DRY_HEAT.has(word)));
   // FNDDS is food as people eat it. SR Legacy is ingredient data, so it answers only when FNDDS doesn't.
   for (const [words, dataset] of [...[...attempts, ...(plainCooked.size < plain.length ? [plainCooked] : [])].map(set => [set, 'F'] as const), ...attempts.map(set => [set, 'S'] as const)]) {
     const [first] = words;
     // Reviewed and exact names ("mac and cheese") hold once the preparation words are set aside.
     const exact = findUsdaRowChoice([...words].join(' '));
-    if (exact && !exact.rivals.length && !(words === plainCooked && isRaw(exact.row))) return { row: exact.row };
-    const pool = rowsWith(first!).filter(entry => entry.row.t === dataset && [...words].every(word => entry.words.has(word)))
+    if (exact && !exact.rivals.length && stateFits(exact.row, said) && !(words === plainCooked && isRaw(exact.row))) return { row: exact.row };
+    const pool = rowsWith(first!).filter(entry => entry.row.t === dataset && stateFits(entry.row, said) && [...words].every(word => entry.words.has(word)))
       .flatMap(entry => { const far = distance(entry, said); return far === null || far > 3 ? [] : [{ row: entry.row, far }]; })
       .filter(fit => !isBranded(fit.row) && !(words === plainCooked && isRaw(fit.row)));
     if (!pool.length) continue;
@@ -140,7 +158,7 @@ export function matchUsdaLoosely(text: string): UsdaTableMatch | null {
   const size = amount.size ?? spoken.match(/,?\s*\b(small|medium|large|regular)[- ]sized?$/)?.[1] ?? null;
   const name = spoken.replace(/,?\s*\b(?:small|medium|large|regular)[- ]sized?$/, '').replace(/,?\s*\b(?:meat|lean) only\b/, '');
   if (!name || !(amount.quantity > 0)) return null;
-  const said = nameWords(name);
+  const said = nameWords(CUTS.test(name) ? `${name} steak` : name);
   for (const part of [null, ...said]) {
     const words = new Set(said.filter(word => word !== part));
     const { row, assumedRaw } = (words.size ? findRow(words) : null) ?? {};
