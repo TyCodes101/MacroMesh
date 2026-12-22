@@ -12,6 +12,9 @@ import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-displ
 import { buildDashboardStreaks } from '@/lib/growth-metrics';
 import { buildWeeklyInsights } from '@/lib/weekly-insights';
 
+const historyDays = 13;
+const longestCountedStreak = 730;
+
 type DashboardWriteClient = PrismaClient | Prisma.TransactionClient;
 
 export async function upsertDailyLogForDate(userId: string, inputDate: Date | string, db: DashboardWriteClient = prisma) {
@@ -194,7 +197,7 @@ export async function getDashboardData(inputDate?: Date | string) {
     where: {
       userId: user.id,
       date: {
-        gte: addDaysUtc(date, -13),
+        gte: addDaysUtc(date, -historyDays),
         lt: date,
       },
     },
@@ -203,6 +206,16 @@ export async function getDashboardData(inputDate?: Date | string) {
 
   // Today is already loaded with its full food details. Reuse those rows in the trend.
   const weeklyMeals = [...historyMeals, ...todayMeals];
+
+  // Only a streak that fills the whole window can be longer than it, so most days skip this read.
+  const windowIsFull = new Set(historyMeals.map((meal) => meal.date.toISOString().slice(0, 10))).size === historyDays;
+  const olderLoggedDays = windowIsFull
+    ? (await prisma.meal.findMany({
+        where: { userId: user.id, date: { gte: addDaysUtc(date, -longestCountedStreak), lt: addDaysUtc(date, -historyDays) } },
+        distinct: ['date'],
+        select: { date: true },
+      })).map((meal) => meal.date)
+    : [];
 
   const weeklyTrend = buildWeeklyTrendFromMeals(weeklyMeals, date, profile.dailyCalorieGoal);
   const weeklyInsights = buildWeeklyInsights({
@@ -289,6 +302,7 @@ export async function getDashboardData(inputDate?: Date | string) {
     streaks: buildDashboardStreaks({
       currentDate: date,
       proteinGoal: profile.proteinGoal,
+      olderLoggedDays,
       meals: weeklyMeals.map((meal) => ({
         date: meal.date,
         totalCalories: meal.totalCalories,

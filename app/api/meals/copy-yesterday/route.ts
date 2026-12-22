@@ -1,4 +1,5 @@
 import { finalizeStoredFoods } from '@/lib/nutrition/trust/finalize';
+import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 
@@ -61,6 +62,8 @@ export async function POST(request: Request) {
         await tx.meal.create({
           data: {
             userId: user.id,
+            // Two taps at once both see an empty day. The key lets only one of them write.
+            idempotencyKey: `copy-yesterday:${today.toISOString().slice(0, 10)}:${meal.id}`,
             mealType: meal.mealType,
             date: today,
             rawText: meal.rawText,
@@ -108,6 +111,9 @@ export async function POST(request: Request) {
     const dashboard = await getDashboardData(today);
     return NextResponse.json(finalizeStoredFoods({ copied: true, mealCount: filteredYesterday.length, dashboard }));
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json({ copied: false, reason: 'alreadyHasMeals' });
+    }
     logWriteFailure('meal.copyYesterday', error);
     return NextResponse.json({ copied: false, reason: 'error' }, { status: 500 });
   }

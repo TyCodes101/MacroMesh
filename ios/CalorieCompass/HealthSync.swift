@@ -15,6 +15,7 @@ final class HealthSyncStore: ObservableObject {
         static let writeDietaryEnergy = "macroMesh.health.writeDietaryEnergy"
         static let weightAnchor = "macroMesh.health.weightAnchor"
         static let lastSync = "macroMesh.health.lastSync"
+        static let owner = "macroMesh.health.owner"
     }
 
     /// Weigh-ins this far back are imported on first connect.
@@ -75,6 +76,15 @@ final class HealthSyncStore: ObservableObject {
         defaults.removeObject(forKey: Keys.weightAnchor)
     }
 
+    /// The anchor records what one account already received. Another account on this phone starts from a fresh import.
+    func prepareOwner(_ userID: String) {
+        let previous = defaults.string(forKey: Keys.owner)
+        guard previous != userID else { return }
+        defaults.set(userID, forKey: Keys.owner)
+        // No recorded owner means an update from an older version, where the anchor belongs to the current account.
+        if previous != nil { defaults.removeObject(forKey: Keys.weightAnchor) }
+    }
+
     /// Sends new, changed and deleted Apple Health weigh-ins to MacroMesh. Safe to call often: it resumes from the
     /// last anchor and the server ignores samples it already has.
     @discardableResult
@@ -83,6 +93,7 @@ final class HealthSyncStore: ObservableObject {
         isSyncing = true
         defer { isSyncing = false }
 
+        let owner = defaults.string(forKey: Keys.owner)
         let anchor = loadAnchor()
         let start = Calendar.current.date(byAdding: .day, value: -Self.initialImportDays, to: Date()) ?? Date()
         let predicate = anchor == nil ? HKQuery.predicateForSamples(withStart: start, end: nil) : nil
@@ -90,12 +101,12 @@ final class HealthSyncStore: ObservableObject {
         do {
             let (added, deleted, newAnchor) = try await anchoredWeights(store: store, predicate: predicate, anchor: anchor)
             let bodyFat = try await bodyFatReadings(store: store, near: added)
-            let samples = added.map { HealthWeightMapper.sample(from: $0, bodyFat: bodyFat) }
+            let samples = added.compactMap { HealthWeightMapper.sample(from: $0, bodyFat: bodyFat) }
             var lastResponse: HealthWeightSyncResponse?
 
             let deletedIds = deleted.map { $0.uuid.uuidString }
             if samples.isEmpty && deletedIds.isEmpty {
-                saveAnchor(newAnchor)
+                saveAnchor(newAnchor, owner: owner)
                 markSynced()
                 return nil
             }
@@ -104,7 +115,7 @@ final class HealthSyncStore: ObservableObject {
                 lastResponse = lastResponse?.addingPage(result) ?? result
             }
             // Only move the anchor once every page reached the server, so a failed sync retries next time.
-            saveAnchor(newAnchor)
+            saveAnchor(newAnchor, owner: owner)
             markSynced()
             return lastResponse
         } catch {
@@ -183,7 +194,9 @@ final class HealthSyncStore: ObservableObject {
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
     }
 
-    private func saveAnchor(_ anchor: HKQueryAnchor?) {
+    private func saveAnchor(_ anchor: HKQueryAnchor?, owner: String?) {
+        // The account may have changed, or syncing stopped, while the pages were being sent.
+        guard isConnected, defaults.string(forKey: Keys.owner) == owner else { return }
         guard let anchor, let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) else { return }
         defaults.set(data, forKey: Keys.weightAnchor)
     }
@@ -201,12 +214,16 @@ enum HealthWeightMapper {
     /// Smart scales write weight and body fat at the same moment; anything within 10 minutes is the same weigh-in.
     static let bodyFatMatchWindow: TimeInterval = 10 * 60
 
-    static func localDay(_ date: Date, calendar: Calendar = .current) -> String {
+    /// The ranges the server accepts. Health can hold readings outside them, such as a 0% body fat glitch.
+    static let weightRange = 50.0...1000.0
+    static let bodyFatRange = 2.0...75.0
+
+    static func localDay(_ date: Date, calendar: Calendar = DateParser.userGregorianCalendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    static func sample(from weight: HKQuantitySample, bodyFat: [HKQuantitySample], calendar: Calendar = .current) -> HealthWeightSample {
+    static func sample(from weight: HKQuantitySample, bodyFat: [HKQuantitySample], calendar: Calendar = DateParser.userGregorianCalendar) -> HealthWeightSample? {
         let pounds = weight.quantity.doubleValue(for: .pound())
         let matchedFat = bodyFat
             .filter { abs($0.startDate.timeIntervalSince(weight.startDate)) <= bodyFatMatchWindow }
@@ -221,32 +238,35 @@ enum HealthWeightMapper {
         )
     }
 
-    static func makeSample(id: String, date: Date, pounds: Double, bodyFatPercent: Double?, calendar: Calendar = .current) -> HealthWeightSample {
+    static func makeSample(id: String, date: Date, pounds: Double, bodyFatPercent: Double?, calendar: Calendar = DateParser.userGregorianCalendar) -> HealthWeightSample? {
+        let weight = (pounds * 10).rounded() / 10
+        guard weightRange.contains(weight) else { return nil }
+        let bodyFat = bodyFatPercent.map { ($0 * 10).rounded() / 10 }.flatMap { bodyFatRange.contains($0) ? $0 : nil }
         let formatter = ISO8601DateFormatter()
         formatter.timeZone = calendar.timeZone
         return HealthWeightSample(
             externalId: id,
             day: localDay(date, calendar: calendar),
-            weightLbs: (pounds * 10).rounded() / 10,
-            bodyFatPercent: bodyFatPercent.map { ($0 * 10).rounded() / 10 },
+            weightLbs: weight,
+            bodyFatPercent: bodyFat,
             measuredAt: formatter.string(from: date)
         )
     }
 
-    /// Splits a large first import into server-sized requests. Deletions ride along with the first page.
+    /// Splits a large first import into server-sized requests. Deletions ride along, up to `size` per page.
     static func pages(samples: [HealthWeightSample], deleted: [String], size: Int) -> [HealthWeightSyncRequest] {
         guard size > 0 else { return [] }
         var pages: [HealthWeightSyncRequest] = []
         var index = 0
         repeat {
-            let slice = Array(samples[index..<min(index + size, samples.count)])
-            pages.append(HealthWeightSyncRequest(samples: slice, deletedExternalIds: pages.isEmpty ? Array(deleted.prefix(size)) : []))
+            let slice = Array(samples.dropFirst(index).prefix(size))
+            pages.append(HealthWeightSyncRequest(samples: slice, deletedExternalIds: Array(deleted.dropFirst(index).prefix(size))))
             index += size
-        } while index < samples.count
+        } while index < max(samples.count, deleted.count)
         return pages
     }
 
-    static func dietarySample(for total: DailyIntakeTotal, type: HKQuantityType, calendar: Calendar = .current) -> HKQuantitySample? {
+    static func dietarySample(for total: DailyIntakeTotal, type: HKQuantityType, calendar: Calendar = DateParser.userGregorianCalendar) -> HKQuantitySample? {
         guard total.calories > 0 else { return nil }
         let parts = total.day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3,

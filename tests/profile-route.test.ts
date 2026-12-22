@@ -54,16 +54,12 @@ describe('profile route', () => {
     });
   });
 
-  it('returns guest-safe defaults when profile loading fails', async () => {
+  it('reports a failed load instead of handing out default goals', async () => {
     getCurrentUserWithProfile.mockRejectedValueOnce(new Error('database unavailable'));
 
     const response = await GET();
-    const payload = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(payload.name).toBe('Guest');
-    expect(payload.dailyCalorieGoal).toBe(2200);
-    expect(payload.nutritionPreferences).toBe('');
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: expect.any(String) });
   });
 
   it('merges partial updates with the existing profile snapshot', async () => {

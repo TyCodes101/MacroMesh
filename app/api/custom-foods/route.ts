@@ -30,7 +30,7 @@ export async function GET() {
     return NextResponse.json(finalizeStoredFoods({ customFoods: customFoods.map(customFoodToSearchResult) }));
   } catch (error) {
     logWriteFailure('custom-food.route.get', error);
-    return NextResponse.json(finalizeStoredFoods({ customFoods: [] }));
+    return NextResponse.json({ error: "We couldn't load your foods right now. Please try again." }, { status: 503 });
   }
 }
 

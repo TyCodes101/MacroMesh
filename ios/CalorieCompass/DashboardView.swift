@@ -16,6 +16,16 @@ enum MealCoach {
     }
 }
 
+enum DashboardFreshness: Equatable {
+    case current, refresh, newDay
+
+    static func onReturn(lastLoadedAt: Date?, now: Date, calendar: Calendar = .current) -> DashboardFreshness {
+        guard let lastLoadedAt else { return .current }
+        guard calendar.isDate(lastLoadedAt, inSameDayAs: now) else { return .newDay }
+        return now.timeIntervalSince(lastLoadedAt) >= 30 ? .refresh : .current
+    }
+}
+
 struct DashboardInsight: Equatable {
     let title: String
     let message: String
@@ -89,6 +99,7 @@ struct DashboardView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var dashboard: DashboardResponse? = nil
     @State private var editingMeal: MealResponse?
@@ -163,6 +174,12 @@ struct DashboardView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 if loadedUserID != sessionUserID || (lastLoadedAt.map({ Date().timeIntervalSince($0) >= 30 }) ?? true) { loadDashboard() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { refreshAfterReturning() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+                if scenePhase == .active { refreshAfterReturning() }
             }
             .onChange(of: sessionUserID) { _, _ in
                 dashboard = nil
@@ -454,6 +471,21 @@ struct DashboardView: View {
     }
 
     // Writes and account changes supersede older reads. A tab appearance can reuse the new read.
+    /// The app can sit in memory overnight, so Today must not keep showing the day it was opened on.
+    private func refreshAfterReturning() {
+        switch DashboardFreshness.onReturn(lastLoadedAt: lastLoadedAt, now: Date()) {
+        case .current:
+            // A failed load is worth another try. The very first load starts when the screen appears.
+            if error != nil { loadDashboard() }
+        case .refresh:
+            loadDashboard()
+        case .newDay:
+            dashboard = nil
+            lastLoadedAt = nil
+            startDashboardRequest()
+        }
+    }
+
     private func startDashboardRequest() {
         let request = UUID()
         dashboardRequest = request

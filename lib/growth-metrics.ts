@@ -130,23 +130,29 @@ export function buildDashboardStreaks({
   currentDate = new Date(),
   meals,
   proteinGoal,
+  olderLoggedDays = [],
 }: {
   currentDate?: Date | string;
   meals: MealMetric[];
   proteinGoal: number;
+  /** Logged days before the ones in `meals`, for streaks longer than the loaded window. */
+  olderLoggedDays?: Array<Date | string>;
 }) {
   const byDay = groupMealsByDay(meals);
+  const loggedDays = new Set([...byDay.keys(), ...olderLoggedDays.map((day) => isoDay(day))]);
   const week = daysInWindow(currentDate, 7);
   let currentStreakDays = 0;
+  // Today isn't over: a day not logged yet pauses the streak at yesterday's count instead of ending it.
+  const loggedToday = loggedDays.has(isoDay(startOfDayUtc(currentDate)));
 
-  for (let day = startOfDayUtc(currentDate); ; day = addDaysUtc(day, -1)) {
-    if (!byDay.has(isoDay(day))) break;
+  for (let day = addDaysUtc(currentDate, loggedToday ? 0 : -1); ; day = addDaysUtc(day, -1)) {
+    if (!loggedDays.has(isoDay(day))) break;
     currentStreakDays += 1;
   }
 
   const mealsLoggedThisWeek = week.reduce((sum, day) => sum + (byDay.get(day)?.meals ?? 0), 0);
   const proteinGoalHitDaysThisWeek = week.filter((day) => (byDay.get(day)?.protein ?? 0) >= proteinGoal * 0.85).length;
-  const longestStreakDays = computeLongestStreakFromDays(Array.from(byDay.keys()));
+  const longestStreakDays = computeLongestStreakFromDays([...loggedDays]);
 
   return {
     currentStreakDays,
@@ -154,7 +160,9 @@ export function buildDashboardStreaks({
     mealsLoggedThisWeek,
     proteinGoalHitDaysThisWeek,
     milestone: buildStreakMilestone(currentStreakDays),
-    summary: currentStreakDays > 0 ? `${currentStreakDays} day streak` : 'Start a logging streak today',
+    summary: currentStreakDays > 0
+      ? loggedToday ? `${currentStreakDays} day streak` : `${currentStreakDays} day streak. Log today to keep it going`
+      : 'Start a logging streak today',
   };
 }
 

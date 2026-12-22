@@ -185,6 +185,13 @@ describe('Apple Health weight sync', () => {
     });
   });
 
+  it('keeps the weight and drops a glitched body fat reading', async () => {
+    db.weightEntry.findMany.mockResolvedValue([]);
+    const response = await sync(json({ samples: [sample('1', 180, 0)] }));
+    expect(response.status).toBe(200);
+    expect(db.weightEntry.createMany.mock.calls[0][0].data[0]).toMatchObject({ weightLbs: 180, bodyFatPercent: null });
+  });
+
   it('rejects impossible weights and oversized batches', async () => {
     expect((await sync(json({ samples: [sample('1', 2000)] }))).status).toBe(400);
     const many = Array.from({ length: 401 }, (_, index) => sample(String(index), 180));
