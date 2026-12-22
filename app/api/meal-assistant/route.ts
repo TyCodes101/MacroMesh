@@ -21,6 +21,7 @@ import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
+import { getRequestTimeZone } from '@/lib/request-day';
 import {
   createFoodPipelineTrace,
   finishFoodPipelineTrace,
@@ -165,6 +166,7 @@ async function handleTurn(request: Request) {
         remainingFat: context?.remainingFat ?? null,
         remainingCalories: context?.remainingCalories ?? null,
         todayMealCount: context?.todayMealCount ?? null,
+        timeZone: await getRequestTimeZone(),
       },
       userPreferences: context?.nutritionPreferences ?? user?.profile?.aiPreferenceNotes ?? null,
       conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)

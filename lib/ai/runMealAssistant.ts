@@ -1,4 +1,5 @@
 import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
+import { calendarDayInTimeZone } from '@/lib/calendar-day';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
 import { exactWeight } from '@/lib/nutrition/exactWeight';
 import { scalePortion } from '@/lib/nutrition/scaling';
@@ -4861,7 +4862,7 @@ function buildCompanionInsight(args: { response: MealAssistantResponse; input: M
 
   const yesterdayMatch = findSimilarMealPattern(
     response.meal.items,
-    (context.recentMeals ?? []).filter((meal) => isYesterday(getRecentMealOccurredAt(meal))),
+    (context.recentMeals ?? []).filter((meal) => isYesterday(getRecentMealOccurredAt(meal), context.timeZone)),
   );
 
   if (yesterdayMatch && response.intent !== 'repeat_meal' && !repeatCueRegex.test(normalized)) {
@@ -4920,18 +4921,17 @@ function parseIsoTime(value: string | null | undefined) {
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-function isYesterday(value: string | null | undefined) {
+/** A meal's `date` is already the person's calendar day at midnight UTC. Any other time is placed on their clock. */
+function isYesterday(value: string | null | undefined, timeZone: string | null | undefined) {
   const timestamp = parseIsoTime(value);
-  if (timestamp === null) {
+  if (!value || timestamp === null) {
     return false;
   }
 
-  const now = new Date();
-  const candidate = new Date(timestamp);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const candidateDay = new Date(candidate.getFullYear(), candidate.getMonth(), candidate.getDate()).getTime();
-  const diffDays = Math.round((today - candidateDay) / 86400000);
-  return diffDays === 1;
+  const isCalendarDay = /^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.000)?Z)?$/.test(value);
+  const mealDay = isCalendarDay ? value.slice(0, 10) : calendarDayInTimeZone(new Date(timestamp), timeZone ?? null);
+  const today = calendarDayInTimeZone(new Date(), timeZone ?? null);
+  return Date.parse(today) - Date.parse(mealDay) === 86400000;
 }
 
 function extractMealTypeHint(message: string) {
@@ -4968,12 +4968,12 @@ function getEntrySortTimestamp(entry: MemoryEntry) {
   return parseIsoTime(entry.lastUsedAt) ?? parseIsoTime(entry.createdAt) ?? 0;
 }
 
-function scoreMemoryEntry(entry: MemoryEntry, options: { targetText: string; mealTypeHint: string | null; preferFavorite: boolean; requireYesterday: boolean }) {
+function scoreMemoryEntry(entry: MemoryEntry, options: { targetText: string; mealTypeHint: string | null; preferFavorite: boolean; requireYesterday: boolean; timeZone?: string | null }) {
   if (!entry.items.length) {
     return Number.NEGATIVE_INFINITY;
   }
 
-  if (options.requireYesterday && !isYesterday(entry.createdAt)) {
+  if (options.requireYesterday && !isYesterday(entry.date ?? entry.createdAt, options.timeZone)) {
     return Number.NEGATIVE_INFINITY;
   }
 
@@ -4988,7 +4988,7 @@ function scoreMemoryEntry(entry: MemoryEntry, options: { targetText: string; mea
     score += 6;
   }
 
-  if (options.requireYesterday && isYesterday(entry.createdAt)) {
+  if (options.requireYesterday && isYesterday(entry.date ?? entry.createdAt, options.timeZone)) {
     score += 8;
   }
 
@@ -5037,6 +5037,7 @@ function findMatchingMemoryMeal(input: MealAssistantRunInput, context: MealAssis
         mealTypeHint,
         preferFavorite,
         requireYesterday,
+        timeZone: context.timeZone,
       }),
     }))
     .filter((entry) => Number.isFinite(entry.score))
@@ -5116,7 +5117,7 @@ function buildMemoryLoadReply(match: MemoryMatch, message: string) {
 
 function findYesterdayMemoryEntry(context: MealAssistantContext, mealTypeHint?: string | null) {
   const recentEntries = (context.recentMeals ?? [])
-    .filter((entry) => entry.items.length > 0 && isYesterday(getRecentMealOccurredAt(entry)))
+    .filter((entry) => entry.items.length > 0 && isYesterday(getRecentMealOccurredAt(entry), context.timeZone))
     .filter((entry) => !mealTypeHint || entry.mealType === mealTypeHint)
     .sort((left, right) => (parseIsoTime(getRecentMealOccurredAt(right)) ?? 0) - (parseIsoTime(getRecentMealOccurredAt(left)) ?? 0));
 
