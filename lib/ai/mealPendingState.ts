@@ -1,4 +1,4 @@
-import { pluralUnit } from '@/lib/food-amount';
+import { nameForAmount, pluralUnit } from '@/lib/food-amount';
 import type { MealAssistantState, PendingMeal } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 
@@ -463,7 +463,7 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
   const lowerUnit = unit.toLowerCase();
 
   if (!quantity || quantity === 1) {
-    return name;
+    return quantity ? nameForAmount(name, 1, unit) : name;
   }
 
   if (/^(?:g|gram|grams)$/.test(lowerUnit)) {
@@ -487,7 +487,7 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
   }
   if (lowerName === lowerUnit || lowerName.includes(` ${lowerUnit}`) || lowerName.startsWith(`${lowerUnit} `)) {
     // The unit is the food itself: "2 Bananas", "3 Large eggs".
-    return `${formatQuantity(quantity)} ${quantity > 1 ? name.replace(new RegExp(`\\b${lowerUnit.replace(/[^a-z ]/g, '.')}\\b`, 'i'), pluralUnit) : name}`;
+    return `${formatQuantity(quantity)} ${nameForAmount(name, quantity, unit)}`;
   }
   return `${formatQuantity(quantity)} ${units} of ${name}`;
 }

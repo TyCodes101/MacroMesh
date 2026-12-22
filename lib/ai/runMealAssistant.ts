@@ -107,6 +107,7 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
+import { nameForAmount } from '@/lib/food-amount';
 import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
 import { countedDrinks, drinkLabel, namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
@@ -2288,7 +2289,7 @@ function formatParsedItemLabel(item: ParsedFoodItem) {
   }
 
   if (normalizedFoodName.includes(normalizeText(normalizedUnit)) || normalizedFoodName.includes(normalizeText(unit))) {
-    return `${quantity} ${item.food_name}`;
+    return `${quantity} ${nameForAmount(item.food_name, item.quantity, unit)}`;
   }
 
   if (['slice', 'slices', 'piece', 'pieces'].includes(normalizedUnit)) {
