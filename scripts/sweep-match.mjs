@@ -107,3 +107,8 @@ for (const picked of panels) {
 console.log(`MATCHSUMMARY ${JSON.stringify({ messages: sent, ...summary })}`);
 writeFileSync('match-live.json', JSON.stringify({ summary, rows: all }, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Food matching\n\n\`\`\`json\n${JSON.stringify(summary, null, 2)}\n\`\`\`\n`);
+const failedRequests = all.filter((row) => row.reason === 'request_failed').length;
+if (failedRequests) {
+  console.error(`${failedRequests} of ${all.length} cases had a failed request, so this score can't be used.`);
+  process.exitCode = 1;
+}

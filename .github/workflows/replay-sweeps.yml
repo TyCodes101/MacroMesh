@@ -108,6 +108,8 @@ jobs:
         if: steps.plan.outputs.skip != 'true'
         run: |
           npm ci --no-audit --no-fund
+          # The build only migrates on Vercel, so create the tables in this job's own throwaway Postgres.
+          npx prisma migrate deploy
           npm run build
 
       - name: Start the app with replay on
