@@ -577,6 +577,8 @@ struct LogChatView: View {
                     foodSearchSheet(replacing: name)
                 case .barcode(let prefersCamera):
                     BarcodeLookupSheet(prefersCamera: prefersCamera) { result in
+                        // The lookup can finish after the person closed the sheet. Then they no longer want it.
+                        guard activeSheet?.id == sheet.id else { return }
                         reviewSearchResult(result, source: .barcode, assistantText: "That barcode matches \(result.name).")
                     } onCreateCustomFood: { barcode in
                         activeSheet = .customFood(barcode: barcode)
@@ -601,8 +603,10 @@ struct LogChatView: View {
                     }
                 case .customFood(let barcode, let name):
                     CustomFoodEditorSheet(initialBarcode: barcode, initialName: name) { result in
-                        reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Add it to this meal?")
+                        // Saved either way; it only joins the meal when the sheet is still open.
                         loadReusableMeals()
+                        guard activeSheet?.id == sheet.id else { return }
+                        reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Add it to this meal?")
                     }
                 case .aiConsent:
                     VStack(alignment: .leading, spacing: 16) {
@@ -626,6 +630,7 @@ struct LogChatView: View {
                     .padding(24)
                 case .nutritionLabel(let barcode):
                     NutritionLabelSheet(barcode: barcode) { item in
+                        guard activeSheet?.id == sheet.id else { return }
                         beginReview(
                             items: [item],
                             mealType: selectedMealType,
