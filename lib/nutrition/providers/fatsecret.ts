@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { z } from 'zod';
 
 import type { ParsedMealResponse } from '@/lib/ai/types';
@@ -142,7 +143,10 @@ function namesBrand(food: FatSecretFood, query: NormalizedFoodQuery) {
   const own = words.filter((word) => !companyWords.has(word));
   if (!own.length) return false;
   const said = [query.rawText, query.searchText, query.brandHint ?? ''].map((text) => text.toLowerCase().replace(/['’]/g, ''));
+  // "panera" is "Panera Bread" in the brand list, though "bread" was never said.
+  const known = detectBrands(food.brand_name ?? '');
   return said.some((text) => {
+    if (known.length && detectBrands(text).some((brand) => known.includes(brand))) return true;
     const saidWords = text.split(/[^a-z0-9]+/).filter(Boolean);
     return own.every((word) => saidWords.some((spoken) => spoken === word || spoken === `${word}s` || `${spoken}s` === word))
       || (own.length > 1 && joined(text).includes(own.join('')));

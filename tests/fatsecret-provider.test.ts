@@ -288,6 +288,8 @@ describe('FatSecret provider', () => {
     ["trader joe's orange chicken", "Trader Joe's", 'Orange Chicken', true],
     ['trader joes orange chicken', "Trader Joe's", 'Orange Chicken', true],
     ['quest cookies and cream bar', 'Quest Nutrition', 'Cookies & Cream Bar', true],
+    ['panera creamy tomato soup', 'Panera Bread', 'Creamy Tomato Soup', true],
+    ['bread and creamy tomato soup', 'Panera Bread', 'Creamy Tomato Soup', false],
     ['mcdonalds mcrib', "McDonald's", 'McRib', true],
     ['chick fil a grilled nuggets', 'Chick-fil-A', 'Grilled Nuggets', true],
     ['chickfila grilled nuggets', 'Chick-fil-A', 'Grilled Nuggets', true],
