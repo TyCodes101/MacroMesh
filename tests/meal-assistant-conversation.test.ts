@@ -1200,7 +1200,7 @@ describe('meal assistant conversational coverage', () => {
     try {
       const meal = (id: string, food: string, day: string, createdAt: string) => ({
         id, title: food, rawText: food, mealType: 'dinner' as const, totalCalories: 500, confidenceScore: 0.96,
-        date: `${day}T00:00:00.000Z`, createdAt, items: [createItem({ food_name: food })],
+        date: `${day}T00:00:00.000Z`, createdAt, items: [createItem({ food_name: food, calories: 500 })],
       });
       // 9:30 PM on Dec 20 in New York. Tonight's dinner is not yesterday's.
       const [response] = await runConversation(['repeat yesterday dinner'], {

@@ -82,6 +82,8 @@ const flavorWords = new Set([
   'nacho', 'bbq', 'ranch', 'cheddar', 'sour', 'salted', 'pumpkin', 'cake', 'brownie', 'smores', 'fudge', 'orange',
 ]);
 
+const dietWords = /\b(?:diet|zero|sugar free)\b/;
+
 // Index the static label text once. Never cache user queries or personalized results.
 function indexFood(food: CatalogFoodRecord) {
   const canonical = normalizeSearchText(food.canonicalName);
@@ -105,6 +107,8 @@ function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: Retur
   const { food, canonical, words, flavors, aliases } = entry;
   const { normalized, tokens, proteinSignal } = query;
   if (flavors.some(word => !query.words.has(word)) && query.flavors.some(word => !words.has(word))) return null;
+  // A zero-calorie version answers only when the person asked for one: "coke" is not Coke Zero.
+  if (dietWords.test(canonical) && !dietWords.test(normalized)) return null;
   if (!aliases.length) return null;
 
   // Every alias shares the same brand, canonical name and nutrition adjustments.
