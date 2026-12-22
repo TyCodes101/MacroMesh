@@ -280,4 +280,21 @@ describe('FatSecret provider', () => {
       await expect(lookup('Barebells creamy crisp protein bar')).rejects.toMatchObject({ category });
     });
   });
+
+  it.each([
+    ['a scoop of whey', 'Designer Whey', 'Whey Protein Powder', false],
+    ['cauliflower crust pizza', "Jet's Pizza", 'Cauliflower Crust Pizza', false],
+    ['medium sweet potato baked', undefined, 'Sweet Potato Baked', false],
+    ["trader joe's orange chicken", "Trader Joe's", 'Orange Chicken', true],
+    ['trader joes orange chicken', "Trader Joe's", 'Orange Chicken', true],
+    ['quest cookies and cream bar', 'Quest Nutrition', 'Cookies & Cream Bar', true],
+    ['mcdonalds mcrib', "McDonald's", 'McRib', true],
+    ['chick fil a grilled nuggets', 'Chick-fil-A', 'Grilled Nuggets', true],
+    ['chickfila grilled nuggets', 'Chick-fil-A', 'Grilled Nuggets', true],
+  ])('answers "%s" from %s only when the brand was named', async (said, brand, name, answers) => {
+    vi.stubEnv('FATSECRET_CONSUMER_KEY', 'key-test');
+    vi.stubEnv('FATSECRET_CONSUMER_SECRET', 'consumer-secret-test');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ foods: { food: { ...proteinBarFood(), brand_name: brand, food_name: name } } })));
+    expect(Boolean(await lookup(said))).toBe(answers);
+  });
 });

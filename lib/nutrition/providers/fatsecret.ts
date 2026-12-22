@@ -129,7 +129,28 @@ function throwForFatSecretError(error: z.infer<typeof fatSecretErrorSchema> | un
   throw new NutritionProviderError('provider_unavailable');
 }
 
+/** Words in a company's name that people leave out: "Quest Nutrition" is just "quest". */
+const companyWords = new Set(['bakery', 'bar', 'bars', 'brand', 'brands', 'co', 'coffee', 'company', 'corp', 'farms', 'foods', 'grill', 'inc', 'kitchen', 'llc', 'nutrition', 'pizza', 'restaurant', 'restaurants', 'signature', 'the']);
+const joined = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * FatSecret answers only for a brand the person named. For plain food it put Designer Whey on "a scoop of
+ * whey" and Jet's Pizza on "cauliflower crust pizza"; USDA's records answer those.
+ */
+function namesBrand(food: FatSecretFood, query: NormalizedFoodQuery) {
+  const words = (food.brand_name ?? '').toLowerCase().replace(/['’]s\b/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  const own = words.filter((word) => !companyWords.has(word));
+  if (!own.length) return false;
+  const said = [query.rawText, query.searchText, query.brandHint ?? ''].map((text) => text.toLowerCase().replace(/['’]/g, ''));
+  return said.some((text) => {
+    const saidWords = text.split(/[^a-z0-9]+/).filter(Boolean);
+    return own.every((word) => saidWords.some((spoken) => spoken === word || spoken === `${word}s` || `${spoken}s` === word))
+      || (own.length > 1 && joined(text).includes(own.join('')));
+  });
+}
+
 function identityScore(food: FatSecretFood, query: NormalizedFoodQuery) {
+  if (!namesBrand(food, query)) return null;
   const candidateText = normalizeProviderText(`${food.brand_name ?? ''} ${food.food_name}`);
   const candidateTokens = providerTextTokens(candidateText);
   const queryText = normalizeProviderText(query.searchText);
