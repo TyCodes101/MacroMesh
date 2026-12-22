@@ -95,7 +95,7 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         func model(trusted: Int, estimated: Int, calories: Double = 500) -> HistoryMealCardModel {
             HistoryMealCardModel.build(meal: MealResponse(
                 id: "m", mealType: "lunch", rawText: "Lunch", date: nil, createdAt: nil, confidenceScore: 0.99,
-                totalCalories: calories, totalProtein: 20, totalCarbs: 50, totalFat: 10, itemCount: 2, trustedCount: trusted,
+                totalCalories: calories, totalProtein: calories / 25, totalCarbs: calories / 10, totalFat: calories / 50, itemCount: 2, trustedCount: trusted,
                 estimatedCount: estimated, coverageSummary: nil, items: nil))
         }
         XCTAssertEqual(model(trusted: 2, estimated: 0).detailText(mealType: "Lunch"), "Lunch, verified")
