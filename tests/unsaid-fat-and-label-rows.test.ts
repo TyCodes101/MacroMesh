@@ -7,6 +7,8 @@ import { readSpokenOrder } from '@/lib/nutrition/spokenMenu';
 import { customizationMiss, statedCountMiss } from '@/lib/nutrition/trust/restaurantIdentity';
 import { buildFoodSearchResults } from '@/lib/food-search';
 import { findUsdaRowChoice } from '@/lib/nutrition/usdaTable';
+import { finalizeFoodItem } from '@/lib/nutrition/trust/finalize';
+import { menuBeats } from '@/lib/ai/runMealAssistant';
 
 const row = (name: string, amount: string) => usdaTableItemFor(name, `${amount} ${name}`, `${amount} ${name}`)!;
 
@@ -55,6 +57,22 @@ describe('In-N-Out menu', () => {
     expect(miss('in n out double double with onion')).toBe(false);
     expect(miss('in n out double double with bacon')).toBe(true);
     expect(miss('in n out double double without onion')).toBe(true);
+  });
+});
+
+describe('a menu row against the first answer', () => {
+  const [fries] = readSpokenOrder('in-n-out fries')!;
+  const guess = (food_name: string, calories: number) => [{ ...fries!, food_name, calories, source_type: 'AI_ESTIMATE' as const, confidence_label: 'Estimated' as const, catalog_food_id: null }];
+
+  it('beats a guess, even a close one or one with the same name', () => {
+    expect(menuBeats([fries!], guess('In-N-Out Fries', 395))).toBe(true);
+    expect(menuBeats([fries!], guess(fries!.food_name, 365))).toBe(true);
+    expect(menuBeats([fries!], [fries!])).toBe(false);
+  });
+
+  it.each(['2 in and out cheeseburgers', '2 in-n-out cheeseburgers'])('keeps "%s" verified through the exit check', (said) => {
+    const [item] = readSpokenOrder(said)!;
+    expect(finalizeFoodItem(item!, said, said)).toMatchObject({ confidence_label: 'Verified', calories: 860 });
   });
 });
 

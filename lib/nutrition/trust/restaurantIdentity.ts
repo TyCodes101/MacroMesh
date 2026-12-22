@@ -4,7 +4,7 @@ import { stripCountedLogFraming } from '../quantityText';
 import { cleanMealFrame } from '@/lib/ai/mealFraming';
 import { splitFoodMentionClauses } from '@/lib/ai/foodMentions';
 import catalogData from '@/data/nutrition-catalog.json';
-import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { brandLexicon, normalizeBrandText, oneChainName } from '@/lib/nutrition/trust/brandLexicon';
 
 /**
  * Exit check for chain items: a restaurant record is only trusted when the person named that item.
@@ -267,7 +267,7 @@ function partsNaming(recordName: string, said: string, catalogId?: string | null
   const { lead } = itemWords(recordName);
   const head = lead.at(-1);
   if (!head) return [];
-  return splitFoods(said, separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
+  return splitFoods(oneChainName(said), separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
     const words = stripBrands(part).trim().split(' ').filter(Boolean);
     if (namedInSaid(head, words.join(''), words) || aliasNamed(recordName, catalogId, part)) return true;
     // A follow-up that only names a size ("make it a tall", "oops, small not medium") is about the item.

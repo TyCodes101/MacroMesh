@@ -260,3 +260,11 @@ export function recordHasBrand(entry: BrandEntry, recordText: string) {
   const phrases = [normalizeBrandText(entry.canonical).trim(), ...(target?.phrases ?? [])];
   return phrases.some((phrase) => haystack.includes(` ${phrase} `) || (phrase.length >= 5 && compact.includes(phrase.replace(/\s+/g, ''))));
 }
+
+/** "In and out" and "steak and shake" are one name each, so their "and" must not split an order. */
+const chainsWithAnd = brandLexicon.filter((entry) => entry.kind === 'restaurant').flatMap((entry) => {
+  const phrases = [entry.canonical, ...entry.aliases].map((name) => normalizeBrandText(name).trim());
+  const plain = phrases.find((phrase) => !phrase.includes(' and '));
+  return plain ? phrases.filter((phrase) => phrase.includes(' and ')).map((phrase) => [new RegExp(`\\b${phrase}\\b`, 'gi'), plain] as const) : [];
+});
+export const oneChainName = (text: string) => chainsWithAnd.reduce((said, [name, plain]) => said.replace(name, plain), text);

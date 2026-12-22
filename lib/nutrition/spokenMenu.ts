@@ -1,7 +1,7 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getCatalogFoods, getNutritionSourceById, queryNamesChain, scaleCatalogFood, type CatalogFoodRecord } from '@/lib/nutrition/catalog';
 import { usdaTableItem } from '@/lib/nutrition/providers/usdaTable';
-import { brandLexicon, detectBrands, normalizeBrandText, type BrandEntry } from '@/lib/nutrition/trust/brandLexicon';
+import { brandLexicon, detectBrands, normalizeBrandText, oneChainName, type BrandEntry } from '@/lib/nutrition/trust/brandLexicon';
 import { isFoodWord, splitFoods } from '@/lib/nutrition/trust/foodVocabulary';
 import { everydayFoodWords } from '@/lib/nutrition/unknownFood';
 import { foodWords, readAmount, usdaPortion, usdaRows, type UsdaRow } from '@/lib/nutrition/usdaTable';
@@ -137,7 +137,7 @@ export function readSpokenOrder(message: string): ParsedFoodItem[] | null {
   const chain = brands[0] ?? chainByProduct(lower);
   if (!chain) return null;
   // The "and" in "in and out burger" joins the chain's name, not two foods.
-  const text = chainPhrases(chain).filter(phrase => phrase.includes(' and ')).reduce((all, phrase) => all.replaceAll(phrase, chain.canonical.toLowerCase()), lower);
+  const text = oneChainName(lower);
   const read = (part: string) => readPublished(part, chain) ?? readMeasured(part, chain);
   // "1 big mac and 2 big macs" is two orders; "broccoli soup, a cup" is one. "Mac and cheese" and "whopper with cheese" are one name.
   const whole = splitFoods(text, separator).slice(1).some(part => { const { amount, name } = readAmount(part.trim()); return amount.stated && name; }) ? null : read(text);
