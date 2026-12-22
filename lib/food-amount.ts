@@ -1,9 +1,10 @@
 const neverPlural = new Set([
-  'g', 'gram', 'grams', 'kg', 'mg', 'ml', 'l', 'oz', 'lb', 'lbs', 'tbsp', 'tsp', 'cal', 'kcal',
+  'fl', 'g', 'gram', 'grams', 'kg', 'mg', 'ml', 'l', 'oz', 'lb', 'lbs', 'tbsp', 'tsp', 'cal', 'kcal',
   'small', 'medium', 'large', 'each', 'inch',
 ]);
 
-function pluralUnit(unit: string) {
+/** "slice" becomes "slices". Abbreviations and sizes stay as they are. */
+export function pluralUnit(unit: string) {
   const [, first, rest] = unit.match(/^([a-z]+)(.*)$/i) ?? [];
   // "slice (28 g)" becomes "slices (28 g)". A phrase such as "large bowl" is left alone.
   if (!first || neverPlural.has(first.toLowerCase()) || (rest && !/^\s*[(,]/.test(rest)) || /s$/i.test(first)) return unit;

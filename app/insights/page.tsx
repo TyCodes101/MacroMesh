@@ -23,6 +23,9 @@ function FactList({ title, facts }: { title: string; facts: ReadonlyArray<readon
   );
 }
 
+/** The label already says what is counted: "4 of 7 days". */
+const short = (value: string) => value.replace(/^(\d+ of \d+ days).*$/, '$1');
+
 export default async function InsightsPage() {
   const insights = await getInsightsData();
 
@@ -42,16 +45,16 @@ export default async function InsightsPage() {
   ] as const;
 
   const week = [
-    ['Days logged', weeklyTrends.loggingDays],
-    ['Near calorie target', weeklyTrends.calorieConsistency],
-    ['Near protein target', weeklyTrends.proteinConsistency],
+    ['Days logged', short(weeklyTrends.loggingDays)],
+    ['Near calorie target', short(weeklyTrends.calorieConsistency)],
+    ['Near protein target', short(weeklyTrends.proteinConsistency)],
     ['Consistency score', weeklyTrends.consistencyScore],
-    ['Calories', weeklyTrends.averageCalories],
-    ['Protein', weeklyTrends.averageProtein],
+    ['Average calories', weeklyTrends.averageCalories.replace(' avg calories', '')],
+    ['Average protein', weeklyTrends.averageProtein.replace(' avg protein', '')],
     ['Calorie trend', weeklyTrends.calorieTrend],
     ['Protein trend', weeklyTrends.proteinTrend],
     ['Pace', weeklyTrends.averageMealsPerDay],
-    ['Most logged', weeklyTrends.topMealType],
+    ['Most logged', weeklyTrends.topMealType.replace(' is your most-logged meal', '')],
     ['Food sources', weeklyTrends.sources],
   ] as const;
 

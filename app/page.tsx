@@ -93,10 +93,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               {isOver ? 'Over target' : 'Calories remaining'}
             </h2>
             <p className="mm-numeric mt-2 text-[3.25rem] font-extrabold leading-none text-slate-950 md:text-[3.75rem]">
-              {isOver ? `+${Math.abs(dashboard.remainingCalories)}` : dashboard.remainingCalories}
+              {isOver ? `+${Math.abs(dashboard.remainingCalories).toLocaleString('en-US')}` : dashboard.remainingCalories.toLocaleString('en-US')}
             </p>
             <p className="mm-numeric mt-2 text-sm mm-secondary">
-              {caloriesEaten} of {calorieGoal} kcal logged{isOver ? '. Useful data, not a reset.' : ''}
+              {caloriesEaten.toLocaleString('en-US')} of {calorieGoal.toLocaleString('en-US')} cal logged{isOver ? '. Useful data, not a reset.' : ''}
             </p>
             <div
               className="mm-track mt-4 h-2.5"
@@ -143,7 +143,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </section>
 
           <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-meals-heading">
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="-mt-2.5 flex items-center justify-between gap-3">
               <h2 id="today-meals-heading" className="mm-headline">Meals</h2>
               {dashboard.hasRecentHistory ? (
                 <Link href="/history" className="mm-link text-sm">
@@ -153,7 +153,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </div>
 
             {dashboard.recentMeals.length ? (
-              <ul className="mm-list mt-3">
+              <ul className="mm-list -mt-1">
                 {dashboard.recentMeals.map((meal) => (
                   <li key={meal.id} className="py-3.5">
                     <div className="flex min-w-0 items-start justify-between gap-3">
@@ -225,7 +225,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 </div>
                 <div className="app-stat-card">
                   <dt className="text-[0.8125rem] font-medium mm-secondary">Avg calories</dt>
-                  <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{weeklyInsights.averageCalories}</dd>
+                  <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{weeklyInsights.averageCalories.toLocaleString('en-US')}</dd>
                   <dd className="mt-0.5 text-xs mm-secondary">
                     {trendLabels[weeklyInsights.calorieTrend.direction]}
                   </dd>
@@ -252,7 +252,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </section>
 
             <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-trend-heading">
-              <div className="mb-4 flex items-baseline justify-between gap-3">
+              <div className="-mt-2.5 mb-2 flex items-center justify-between gap-3">
                 <h2 id="today-trend-heading" className="mm-headline">Calories vs goal</h2>
                 <Link href="/history" className="mm-link text-sm">
                   View history

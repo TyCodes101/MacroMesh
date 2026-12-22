@@ -1,3 +1,4 @@
+import { pluralUnit } from '@/lib/food-amount';
 import type { MealAssistantState, PendingMeal } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 
@@ -479,15 +480,16 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
   }
 
   // Abbreviations don't take an s: "300 ml", "6.8 fl oz", "2 tbsp".
-  const pluralUnit = quantity === 1 || lowerUnit.endsWith('s') || /^(?:ml|l|fl oz|tbsp|tsp|kg|lb|mg)$/.test(lowerUnit) ? unit : `${unit}s`;
+  const units = pluralUnit(unit);
   const lowerName = name.toLowerCase();
-  if (lowerName === pluralUnit.toLowerCase() || lowerName.includes(` ${pluralUnit.toLowerCase()}`) || lowerName.startsWith(`${pluralUnit.toLowerCase()} `)) {
+  if (lowerName === units.toLowerCase() || lowerName.includes(` ${units.toLowerCase()}`) || lowerName.startsWith(`${units.toLowerCase()} `)) {
     return `${formatQuantity(quantity)} ${name}`;
   }
   if (lowerName === lowerUnit || lowerName.includes(` ${lowerUnit}`) || lowerName.startsWith(`${lowerUnit} `)) {
-    return `${formatQuantity(quantity)} ${name}`;
+    // The unit is the food itself: "2 Bananas", "3 Large eggs".
+    return `${formatQuantity(quantity)} ${quantity > 1 ? name.replace(new RegExp(`\\b${lowerUnit.replace(/[^a-z ]/g, '.')}\\b`, 'i'), pluralUnit) : name}`;
   }
-  return `${formatQuantity(quantity)} ${pluralUnit} of ${name}`;
+  return `${formatQuantity(quantity)} ${units} of ${name}`;
 }
 
 function formatQuantity(value: number) {

@@ -303,15 +303,17 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {error ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="button"
-          onClick={goBack}
-          disabled={step === 0 || saving}
-          className="app-button-secondary inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Back
-        </button>
+        {step > 0 ? (
+          <button
+            type="button"
+            onClick={goBack}
+            disabled={saving}
+            className="app-button-secondary inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Back
+          </button>
+        ) : <span aria-hidden="true" className="hidden sm:block" />}
 
         {step < steps.length - 1 ? (
           <button type="button" onClick={goNext} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto">
