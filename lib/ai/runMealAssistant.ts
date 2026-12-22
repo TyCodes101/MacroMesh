@@ -8559,6 +8559,9 @@ function tidyFallbackLabel(label: string) {
   return words.slice(start, end).join(' ');
 }
 
+/** One 35 g wing (USDA FNDDS 2706056, 257 kcal per 100 g). */
+const oneWing = { calories: 90, protein: 8, carbs: 0.5, fat: 6.5, fiber: 0, sugar: 0, sodium: 200 };
+
 function inferFallbackNutrition(normalized: string) {
   // McDonald's US nutrition (Quarter Pounder with Cheese 520 kcal; without cheese 420 kcal). Still an estimate.
   if (/\bquarter pounder\b|\bqpc\b/.test(normalized)) {
@@ -8653,11 +8656,8 @@ function inferFallbackNutrition(normalized: string) {
     const isFootlong = /\bfootlong\b/.test(normalized);
     return { calories: isFootlong ? 800 : 430, protein: isFootlong ? 36 : 19, carbs: isFootlong ? 92 : 48, fat: isFootlong ? 32 : 16, fiber: isFootlong ? 8 : 4, sugar: isFootlong ? 12 : 6, sodium: isFootlong ? 1700 : 900 };
   }
-  // Per wing (USDA FNDDS chicken wing, 35 g) when they were counted, an order of them when not.
+  // An order of them. Counted wings are priced one by one below.
   if (/\bwings?\b/.test(normalized)) {
-    if (/\b(?:[2-9]|\d{2,3})\b[a-z\s]*\bwings?\b|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[a-z\s]*\bwings?\b/.test(normalized)) {
-      return { calories: 90, protein: 8, carbs: 0.5, fat: 6.5, fiber: 0, sugar: 0, sodium: 200 };
-    }
     return { calories: 650, protein: 42, carbs: 18, fat: 44, fiber: 1, sugar: 2, sodium: 1450 };
   }
   if (/\bbreadsticks?\b/.test(normalized)) {
@@ -8907,8 +8907,10 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
   const unit = dimension ? 'serving' : primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
+  // Weighed wings have no known piece size here, so they stay uncounted like any other weighed guess.
+  const countedWings = quantity > 1 && /\bwings?\b/.test(normalized) && /^(?:piece|pieces|pc|pcs|wings?|count|ct|serving|servings)$/i.test(unit);
   // Nuggets and counted wings are estimated per piece, so "20 nuggets" is 20 of them (the general factor caps at 8).
-  const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized) || (quantity > 1 && /\bwings?\b/.test(normalized));
+  const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized) || countedWings;
   // A weight ("200 g chicken nuggets") is converted to pieces at about 16 g a nugget, never read as a count.
   const gramsPerUnit: Record<string, number> = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6 };
   const weightGrams = gramsPerUnit[unit.toLowerCase()] ? quantity * gramsPerUnit[unit.toLowerCase()]! : null;
@@ -8918,7 +8920,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     : perPiece && isCountUnit
       ? Math.min(Math.max(quantity, 1), 50)
       : quantityFactorForFallback(primaryItem);
-  const { unmatched, ...nutrition } = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
+  const { unmatched, ...nutrition } = scaleFallbackNutrition(countedWings ? oneWing : inferFallbackNutrition(normalized), factor);
   // USDA's own table may have exactly this food ("nachos" beside a coke), which beats any placeholder.
   const known = unmatched ? usdaNamedRow(mealDescription(message), message) : null;
   if (known) return known;

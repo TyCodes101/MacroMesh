@@ -16,6 +16,8 @@ const rows = (response: Awaited<ReturnType<typeof send>>) => response.meal.items
 describe('amounts people say in words', () => {
   it.each([
     ['a dozen wings', '12 wings'], ['half a dozen eggs', '6 eggs'], ['half dozen donuts', '6 donuts'], ['two dozen of the oysters', '24 oysters'],
+    ['1.5 dozen wings', '18 wings'], ['1/2 dozen eggs', '6 eggs'], ['a half dozen eggs', '6 eggs'], ['one and a half dozen wings', '18 wings'],
+    ['1 1/2 dozen eggs', '1 1/2 dozen eggs'], ['1-2 dozen eggs', '1-2 dozen eggs'], ['1½ dozen eggs', '1½ dozen eggs'],
     ['one or two dozen shrimp', 'one or two dozen shrimp'], ['a dozen or so grapes', 'a dozen or so grapes'],
   ])('%s', (said, read) => {
     expect(countDozens(said)).toBe(read);
@@ -42,6 +44,15 @@ describe('amounts people say in words', () => {
     ['grapes', [['Grapes', 1, 'serving', 62]]],
   ])('%s', async (said, expected) => {
     expect(rows(await send(said))).toEqual(expected);
+  });
+
+  it('keeps the cheese of a dish in the dish', () => {
+    expect(plainAmounts('1 cup macaroni and cheese and crackers')).toBe('1 cup macaroni and cheese and 6 crackers');
+    expect(plainAmounts('i had cheese and crackers')).toBe('i had 1 slice of cheese and 6 crackers');
+  });
+
+  it('leaves weighed wings it has no source for uncounted', async () => {
+    expect(rows(await send('200 g garlic parmesan wings')).map((row) => row[3])).toEqual([0]);
   });
 
   it('counts flavored wings one by one, not as eight orders', async () => {
