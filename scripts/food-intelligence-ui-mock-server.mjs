@@ -69,9 +69,9 @@ function send(request, response, status, payload) {
 
 const server = http.createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
-  const tour = /^\/tour\/(filled|empty|error|setup|export)(\/api\/.*)$/.exec(url.pathname);
+  const tour = /^\/tour\/(filled|empty|error|setup|export|flow-[a-z]+)(\/api\/.*)$/.exec(url.pathname);
   if (tour) {
-    void handleDesignTour(request, response, tour[1], tour[2]).catch(() => {
+    void handleDesignTour(request, response, tour[1], tour[2], url.searchParams.get('q') ?? '').catch(() => {
       response.writeHead(500, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ error: 'Design tour fixture failed.' }));
     });

@@ -75,12 +75,13 @@ struct WeightEntrySheet: View {
     let onSave: (Double) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var weightText: String
+    @State private var weightError: String?
 
     init(weightEntries: WeightEntriesResponse?, latestWeight: Double?, onSave: @escaping (Double) -> Void) {
         self.weightEntries = weightEntries
         self.latestWeight = latestWeight
         self.onSave = onSave
-        _weightText = State(initialValue: latestWeight.map { String(Int($0)) } ?? "")
+        _weightText = State(initialValue: latestWeight.map { DecimalInput.text($0, places: 1) } ?? "")
     }
 
     var body: some View {
@@ -112,6 +113,12 @@ struct WeightEntrySheet: View {
                                     .background(MacroMeshTheme.cardSubtle)
                                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     .accessibilityLabel("Weight in pounds")
+
+                                if let weightError {
+                                    Text(weightError)
+                                        .font(.footnote)
+                                        .foregroundStyle(MacroMeshTokens.warning)
+                                }
 
                                 Button {
                                     save()
@@ -190,7 +197,7 @@ struct WeightEntrySheet: View {
 
     private var latestDateText: String {
         guard let raw = weightEntries?.entries.first?.date,
-              let date = DateParser.parseMealDate(raw) else {
+              let date = DateParser.weighInDate(raw) else {
             return "Most recent entry"
         }
         let formatter = DateFormatter()
@@ -233,9 +240,11 @@ struct WeightEntrySheet: View {
     }
 
     private func save() {
-        if let weight = Double(weightText.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            onSave(weight)
-            dismiss()
+        guard let weight = DecimalInput.parse(weightText), WeightChartSanitizer.validRange.contains(weight) else {
+            weightError = "Enter a weight from 60 to 600 lbs."
+            return
         }
+        onSave(weight)
+        dismiss()
     }
 }

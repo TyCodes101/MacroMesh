@@ -1,11 +1,13 @@
 import Foundation
 
 enum WeightChartSanitizer {
+    static let validRange: ClosedRange<Double> = 60...600
+
     static func sanitize(entries: [WeightEntry], now: Date = Date(), futureToleranceSeconds: TimeInterval = 6 * 3600) -> [(date: Date, weight: Double, id: String)] {
         entries.compactMap { entry in
-            guard let date = DateParser.parseMealDate(entry.date) else { return nil }
+            guard let date = DateParser.weighInDate(entry.date) else { return nil }
             let weight = entry.weightLbs
-            guard weight.isFinite, weight >= 60, weight <= 600 else { return nil }
+            guard weight.isFinite, validRange.contains(weight) else { return nil }
             guard date <= now.addingTimeInterval(futureToleranceSeconds) else { return nil }
             return (date: date, weight: weight, id: entry.id)
         }

@@ -120,6 +120,62 @@ struct MealItem: Identifiable, Codable, Equatable {
         sodium = rounded(sodium * factor)
     }
 
+    /// One tap on + or −. Weights move in tens so 150 g to 200 g is five taps, not a hundred.
+    var servingStep: Double {
+        switch displayUnit {
+        case "g", "ml": return quantity <= 10 ? 1 : 10
+        default: return quantity < 1 ? 0.25 : 0.5
+        }
+    }
+
+    /// Some sources call 100 grams "100 serving". Show those as the grams they are.
+    var displayUnit: String {
+        let cleaned = ServingUnitFormatter.clean(unit)
+        return cleaned == "serving" && quantity >= 50 ? "g" : cleaned
+    }
+
+    /// Units this food can really be converted to. One entry means there is nothing to switch between.
+    var availableUnits: [String] {
+        let current = ServingUnitFormatter.clean(unit)
+        guard let basis = nutritionBasis, displayUnit == current else { return [displayUnit] }
+        var units = [current]
+        for candidate in [ServingUnitFormatter.clean(basis.provider_unit), "g", "oz"]
+        where !units.contains(candidate) && convertedQuantity(to: candidate) != nil {
+            units.append(candidate)
+        }
+        return units
+    }
+
+    /// Shows the same amount of food in another unit: 1 cup becomes 244 g, never 1 g.
+    mutating func changeUnit(to nextUnit: String) {
+        let requested = ServingUnitFormatter.clean(nextUnit)
+        guard requested != ServingUnitFormatter.clean(unit), let converted = convertedQuantity(to: requested) else { return }
+        let places = converted >= 100 ? 1.0 : converted >= 10 ? 10.0 : 100.0
+        applyServing(quantity: (converted * places).rounded() / places, unit: requested)
+    }
+
+    private func convertedQuantity(to requested: String) -> Double? {
+        let current = ServingUnitFormatter.clean(unit)
+        guard let basis = nutritionBasis, quantity > 0,
+              let now = Self.scaleFactor(quantity: quantity, unit: current, currentQuantity: quantity, currentUnit: current, basis: basis),
+              let perUnit = Self.scaleFactor(quantity: 1, unit: requested, currentQuantity: quantity, currentUnit: current, basis: basis),
+              now > 0, perUnit > 0 else { return nil }
+        return now / perUnit
+    }
+
+    var trust: FoodTrustPresentation {
+        FoodTrustPresentation.build(
+            sourceType: sourceType,
+            sourceName: source,
+            providerUsed: providerUsed,
+            matchType: matchType,
+            usedAiFallback: usedAiFallback,
+            isTrusted: isTrusted,
+            reviewStatus: reviewStatus,
+            modifierResolution: modifierResolution
+        )
+    }
+
     func asMealRequestItem() -> MealRequestItem {
         MealRequestItem(
             food_name: name,
@@ -201,6 +257,20 @@ struct MealItem: Identifiable, Codable, Equatable {
     }
 }
 
+enum MealReviewMerge {
+    /// Adds food to the meal under review, or swaps out only the food being replaced. Everything else stays.
+    static func merge(_ added: [MealItem], into current: [MealItem], replacing target: MealItem.ID?) -> [MealItem] {
+        guard !added.isEmpty else { return current }
+        var next = current
+        if let target, let index = next.firstIndex(where: { $0.id == target }) {
+            next.replaceSubrange(index...index, with: added)
+        } else {
+            next.append(contentsOf: added)
+        }
+        return next
+    }
+}
+
 enum ServingUnitFormatter {
     static func clean(_ unit: String) -> String {
         let cleaned = unit.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
@@ -226,6 +296,8 @@ struct FoodTrustPresentation: Equatable {
         case trusted
         case review
     }
+
+    static let userEnteredExplanation = "These are the numbers you entered. Change them if they look off."
 
     let badge: String
     let explanation: String
@@ -261,6 +333,14 @@ struct FoodTrustPresentation: Equatable {
                     badge: "Needs Review",
                     explanation: "Base nutrition was found, but the requested changes still need your review.",
                     systemImage: "exclamationmark.circle.fill",
+                    tone: .review
+                )
+            }
+            if isUserEntered(sourceName: sourceName) {
+                return .init(
+                    badge: "Estimated",
+                    explanation: userEnteredExplanation,
+                    systemImage: "pencil",
                     tone: .review
                 )
             }
@@ -354,6 +434,11 @@ struct FoodTrustPresentation: Equatable {
         )
     }
 
+    static func isUserEntered(sourceName: String?) -> Bool {
+        [ManualQuickAddBuilder.sourceName, "Nutrition label manual entry", MealDraft.userEditSourceName]
+            .contains { normalized($0) == normalized(sourceName) }
+    }
+
     private static func normalized(_ value: String?) -> String {
         value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
     }
@@ -392,12 +477,13 @@ struct MealReviewCard: View {
     private var totalCarbs: Double { items.reduce(0) { $0 + $1.carbs } }
     private var totalFat: Double { items.reduce(0) { $0 + $1.fat } }
     private var trustedCount: Int {
-        items.filter {
-            $0.reviewStatus != "required"
-                && $0.modifierResolution != "unresolved"
-                && $0.modifierResolution != "estimated"
-                && (($0.isTrusted ?? false) || ($0.confidence ?? "").localizedCaseInsensitiveContains("high"))
-        }.count
+        items.filter { $0.trust.tone == .trusted }.count
+    }
+    private var matchSummary: String {
+        let toCheck = items.count - trustedCount
+        return "\(trustedCount) of \(items.count) matched"
+            + (toCheck > 0 ? ", \(toCheck) to check" : "")
+            + " · Tap a food to edit"
     }
 
     var body: some View {
@@ -412,7 +498,7 @@ struct MealReviewCard: View {
             }
             if !items.isEmpty {
                 ReviewMacroSummary(protein: totalProtein, carbs: totalCarbs, fat: totalFat)
-                Text("\(trustedCount) of \(items.count) matched · Tap a food to edit")
+                Text(matchSummary)
                     .font(.footnote)
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }
@@ -454,18 +540,7 @@ private struct MealReviewItemRow: View {
             .foregroundStyle(MacroMeshTokens.textSecondary)
     }
 
-    private var trust: FoodTrustPresentation {
-        FoodTrustPresentation.build(
-            sourceType: item.sourceType,
-            sourceName: item.source,
-            providerUsed: item.providerUsed,
-            matchType: item.matchType,
-            usedAiFallback: item.usedAiFallback,
-            isTrusted: item.isTrusted,
-            reviewStatus: item.reviewStatus,
-            modifierResolution: item.modifierResolution
-        )
-    }
+    private var trust: FoodTrustPresentation { item.trust }
 
     @State private var expanded = false
 
@@ -548,16 +623,14 @@ private struct MealReviewItemRow: View {
     }
 
     private var reviewNote: String? {
-        guard trust.tone == .review,
+        guard trust.tone == .review, trust.explanation != FoodTrustPresentation.userEnteredExplanation,
               let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty else { return nil }
         return notes
     }
 
     private var servingText: String {
         let quantity = item.quantity.formatted(.number.precision(.fractionLength(0...3)))
-        let unit = ServingUnitFormatter.clean(item.unit)
-        if unit == "serving", item.quantity >= 50 { return "\(quantity) g" }
-        return unit.isEmpty ? quantity : "\(quantity) \(unit)"
+        return "\(quantity) \(item.displayUnit)"
     }
 }
 
@@ -593,7 +666,9 @@ private struct ReviewMacroSummary: View {
 
 struct ServingAdjuster: View {
     @Binding var item: MealItem
-    @State private var unitDraft: String = ""
+    // Typing "150" passes through 1 and 15. Each keystroke rescales from the food as it was when typing began,
+    // so rounding never adds up.
+    @State private var typingBaseline: MealItem?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -603,7 +678,7 @@ struct ServingAdjuster: View {
         layout {
             HStack(spacing: MacroMeshTokens.Space.xs) {
                 Button {
-                    item.applyServing(quantity: item.quantity - stepSize)
+                    step(-item.servingStep)
                 } label: {
                     Image(systemName: "minus")
                         .font(.caption.weight(.bold))
@@ -611,20 +686,28 @@ struct ServingAdjuster: View {
                         .background(MacroMeshTokens.accent.opacity(0.10))
                         .clipShape(Circle())
                 }
-                .disabled(item.quantity <= stepSize)
+                .disabled(item.quantity <= item.servingStep)
                 .accessibilityLabel("Decrease \(item.name) serving")
 
-                Text(quantityLabel)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.primaryDark)
-                    .frame(minWidth: 34)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 6)
-                    .background(MacroMeshTheme.cardSubtle.opacity(0.8))
-                    .clipShape(Capsule())
+                DecimalField(
+                    label: "Amount of \(item.name)",
+                    value: Binding(get: { item.quantity }, set: { applyTyped($0) }),
+                    allowsZero: false,
+                    onFocusChange: { typingBaseline = $0 ? item : nil }
+                )
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : 64)
+                    .frame(minHeight: 44)
+                    .background(MacroMeshTheme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(MacroMeshTheme.border, lineWidth: 1)
+                    )
 
                 Button {
-                    item.applyServing(quantity: item.quantity + stepSize)
+                    step(item.servingStep)
                 } label: {
                     Image(systemName: "plus")
                         .font(.caption.weight(.bold))
@@ -636,41 +719,55 @@ struct ServingAdjuster: View {
 
             }
             .buttonStyle(.plain)
-            TextField("Unit", text: $unitDraft)
-                .font(.caption)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .frame(minWidth: 88, idealWidth: 108, maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 120, minHeight: 44)
-                .background(MacroMeshTheme.card)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(MacroMeshTheme.border, lineWidth: 1)
-                )
-                .onSubmit {
-                    item.applyServing(quantity: item.quantity, unit: unitDraft)
-                    unitDraft = item.unit
-                }
-                .onAppear {
-                    if ServingUnitFormatter.clean(item.unit) == "serving", item.quantity >= 50 {
-                        unitDraft = "g"
-                    } else {
-                        unitDraft = item.unit
-                    }
-                }
+            unitControl
         }
         .foregroundStyle(MacroMeshTokens.accent)
     }
 
-    private var stepSize: Double {
-        item.quantity < 1 ? 0.25 : 0.5
+    @ViewBuilder
+    private var unitControl: some View {
+        let units = item.availableUnits
+        if units.count > 1 {
+            Menu {
+                ForEach(units, id: \.self) { unit in
+                    Button {
+                        item.changeUnit(to: unit)
+                        if typingBaseline != nil { typingBaseline = item }
+                    } label: {
+                        if unit == item.displayUnit {
+                            Label(unit, systemImage: "checkmark")
+                        } else {
+                            Text(unit)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(item.displayUnit)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                }
+                .font(.subheadline.weight(.medium))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Unit for \(item.name)")
+            .accessibilityValue(item.displayUnit)
+        } else {
+            Text(item.displayUnit)
+                .font(.subheadline)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+        }
     }
 
-    private var quantityLabel: String {
-        if let whole = Int(exactly: item.quantity) { return String(whole) }
-        return String(format: "%.2f", item.quantity)
-            .replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "\\.$", with: "", options: .regularExpression)
+    private func step(_ change: Double) {
+        item.applyServing(quantity: item.quantity + change)
+        if typingBaseline != nil { typingBaseline = item }
+    }
+
+    private func applyTyped(_ quantity: Double) {
+        var next = typingBaseline ?? item
+        next.applyServing(quantity: quantity)
+        item = next
     }
 }
 

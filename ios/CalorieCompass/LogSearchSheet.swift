@@ -8,11 +8,12 @@ func shouldRequestFoodSearch(_ trimmed: String, submitted: String, inFlight: Str
 
 struct FoodSearchSheet: View {
     let onSelect: (FoodSearchResult) -> Void
-    let onQuickAdd: () -> Void
-    let onCreateCustomFood: (String) -> Void
-    let onScanLabel: () -> Void
-    let onScanBarcode: () -> Void
-    let onDescribeWithAI: (String) -> Void
+    // Other ways to add a food. The saved-meal editor offers search only.
+    var onQuickAdd: (() -> Void)? = nil
+    var onCreateCustomFood: ((String) -> Void)? = nil
+    var onScanLabel: (() -> Void)? = nil
+    var onScanBarcode: (() -> Void)? = nil
+    var onDescribeWithAI: ((String) -> Void)? = nil
     /// "Not right?" on the review card opens search already filled with the food's name.
     var initialQuery: String = ""
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
@@ -91,23 +92,31 @@ struct FoodSearchSheet: View {
                         } else if results.isEmpty && errorMessage == nil {
                             FoodSearchEmptyState(
                                 title: "No matches found",
-                                message: "Packaged food? Scan the barcode, or snap the label if we don't have it."
+                                message: onScanLabel == nil
+                                    ? "Try the brand, or a simpler name."
+                                    : "Packaged food? Scan the barcode, or snap the label if we don't have it."
                             )
                             // Barcode first for packaged foods, then the label, then typing it in.
-                            if BarcodeCameraPermissionState.current != .unavailable {
+                            if let onScanBarcode, BarcodeCameraPermissionState.current != .unavailable {
                                 Button("Scan barcode", action: onScanBarcode)
                                     .buttonStyle(LogToolButtonStyle.primary)
                             }
-                            Button("Snap the label", action: onScanLabel)
-                                .buttonStyle(LogToolButtonStyle.secondary)
-                            Button("Create custom food") { onCreateCustomFood(submittedQuery) }
-                                .buttonStyle(LogToolButtonStyle.secondary)
-                            if aiConsent.canSend {
+                            if let onScanLabel {
+                                Button("Snap the label", action: onScanLabel)
+                                    .buttonStyle(LogToolButtonStyle.secondary)
+                            }
+                            if let onCreateCustomFood {
+                                Button("Create custom food") { onCreateCustomFood(submittedQuery) }
+                                    .buttonStyle(LogToolButtonStyle.secondary)
+                            }
+                            if let onDescribeWithAI, aiConsent.canSend {
                                 Button("Describe it to the assistant") { onDescribeWithAI(submittedQuery) }
                                     .buttonStyle(LogToolButtonStyle.secondary)
                             }
-                            Button("Quick add", action: onQuickAdd)
-                                .buttonStyle(LogToolButtonStyle.secondary)
+                            if let onQuickAdd {
+                                Button("Quick add", action: onQuickAdd)
+                                    .buttonStyle(LogToolButtonStyle.secondary)
+                            }
                         }
                         ForEach(results) { result in
                             FoodSearchResultRow(result: result) {
@@ -120,7 +129,7 @@ struct FoodSearchSheet: View {
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .accessibilityIdentifier("Food search results")
-                if results.isEmpty && !isLoading && (submittedQuery.isEmpty || errorMessage != nil) {
+                if let onQuickAdd, results.isEmpty && !isLoading && (submittedQuery.isEmpty || errorMessage != nil) {
                     Button("Quick Add Calories/Macros") {
                         onQuickAdd()
                     }

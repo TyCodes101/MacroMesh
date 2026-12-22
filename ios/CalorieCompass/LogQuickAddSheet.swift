@@ -4,6 +4,8 @@ struct QuickAddSheet: View {
     let barcode: String?
     let onCreate: (MealRequestItem) -> Void
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var caloriesFocused: Bool
+    @State private var name = ""
     @State private var calories = ""
     @State private var protein = ""
     @State private var carbs = ""
@@ -16,12 +18,16 @@ struct QuickAddSheet: View {
                 Section("Calories and macros") {
                     TextField(logTitle: "Calories required", text: $calories)
                         .keyboardType(.decimalPad)
+                        .focused($caloriesFocused)
                     TextField(logTitle: "Protein optional", text: $protein)
                         .keyboardType(.decimalPad)
                     TextField(logTitle: "Carbs optional", text: $carbs)
                         .keyboardType(.decimalPad)
                     TextField(logTitle: "Fat optional", text: $fat)
                         .keyboardType(.decimalPad)
+                }
+                Section("What was it?") {
+                    TextField(logTitle: "Name optional", text: $name)
                 }
                 if let barcode, !barcode.isEmpty {
                     Section("Barcode") {
@@ -38,12 +44,13 @@ struct QuickAddSheet: View {
             }
             .scrollContentBackground(.hidden)
             .logToolSheetChrome("Quick Add")
+            .onAppear { caloriesFocused = true }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Review") {
                         guard let item = buildItem() else {
-                            error = "Enter non-negative numbers and at least calories."
+                            error = "Enter the calories. Macros can stay blank."
                             return
                         }
                         onCreate(item)
@@ -60,6 +67,7 @@ struct QuickAddSheet: View {
               let carbsValue = Self.parseValue(carbs, optional: true),
               let fatValue = Self.parseValue(fat, optional: true) else { return nil }
         return ManualQuickAddBuilder.build(
+            name: name,
             calories: caloriesValue,
             protein: proteinValue,
             carbs: carbsValue,
@@ -71,8 +79,7 @@ struct QuickAddSheet: View {
     static func parseValue(_ input: String, optional: Bool = false) -> Double? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if optional && text.isEmpty { return 0 }
-        guard let value = Double(text), value.isFinite, value >= 0 else { return nil }
-        return value
+        return DecimalInput.parse(text)
     }
 }
 
@@ -91,6 +98,7 @@ struct CustomFoodEditorSheet: View {
     @State private var carbs = ""
     @State private var fat = ""
     @State private var error: String?
+    @State private var saving = false
 
     var body: some View {
         NavigationView {
@@ -131,9 +139,8 @@ struct CustomFoodEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        save()
-                    }
+                    Button(saving ? "Saving…" : "Save", action: save)
+                        .disabled(saving)
                 }
             }
         }
@@ -141,20 +148,24 @@ struct CustomFoodEditorSheet: View {
 
     private func save() {
         let cleanedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanedName.isEmpty,
-              let servingQuantityValue = Double(servingQuantity),
-              let caloriesValue = Double(calories),
-              let proteinValue = Double(protein),
-              let carbsValue = Double(carbs),
-              let fatValue = Double(fat),
-              servingQuantityValue > 0,
-              caloriesValue >= 0,
-              proteinValue >= 0,
-              carbsValue >= 0,
-              fatValue >= 0 else {
-            error = "Enter a name, serving, and non-negative macro values."
+        guard !cleanedName.isEmpty else {
+            error = "Enter a name for this food."
             return
         }
+        guard let servingQuantityValue = DecimalInput.parse(servingQuantity), servingQuantityValue > 0 else {
+            error = "Enter a serving amount above 0."
+            return
+        }
+        // This food is remembered as yours, so a blank macro is asked for, not saved as 0.
+        guard let caloriesValue = DecimalInput.parse(calories),
+              let proteinValue = DecimalInput.parse(protein),
+              let carbsValue = DecimalInput.parse(carbs),
+              let fatValue = DecimalInput.parse(fat) else {
+            error = "Enter calories, protein, carbs and fat. Use 0 if there is none."
+            return
+        }
+        error = nil
+        saving = true
 
         let cleanedBrand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedBarcode = barcode.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -176,6 +187,7 @@ struct CustomFoodEditorSheet: View {
         )
         BackendService.createCustomFood(request: request) { result in
             DispatchQueue.main.async {
+                saving = false
                 switch result {
                 case .success(let customFood):
                     onCreate(customFood)

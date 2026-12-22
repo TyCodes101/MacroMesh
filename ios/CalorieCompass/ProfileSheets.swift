@@ -129,7 +129,7 @@ private struct WeeklyAtAGlanceCard: View {
 
     private var weightDeltaLast7Days: Double? {
         let parsed = (weightEntries?.entries ?? []).compactMap { entry -> (Date, Double)? in
-            guard let date = DateParser.parseMealDate(entry.date) else { return nil }
+            guard let date = DateParser.weighInDate(entry.date) else { return nil }
             return (date, entry.weightLbs)
         }
         .sorted { $0.0 < $1.0 }

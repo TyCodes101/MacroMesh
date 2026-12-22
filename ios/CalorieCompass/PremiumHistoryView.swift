@@ -144,14 +144,10 @@ struct PremiumHistoryView: View {
                     MealDetailView(
                         meal: meal,
                         isMutating: inFlightMealID != nil,
-                        onSave: { original, request in updateMeal(original, with: request) },
+                        onSave: { updateMeal($0, with: $1, completion: $2) },
                         onDelete: { deleteMeal($0) }
                     )
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { selectedMeal = nil }
-                        }
-                    }
+                    .id(meal.updatedSignature)
                 }
             }
             .confirmationDialog(
@@ -300,7 +296,9 @@ struct PremiumHistoryView: View {
                     error = nil
                 case .failure(let err):
                     sessionStore.apply(err)
-                    error = RetryCopy.nonDestructiveFailure(action: "refresh meals", error: err)
+                    let message = RetryCopy.nonDestructiveFailure(action: "refresh meals", error: err)
+                    // With meals on screen the full-page error never shows, so say it above the list.
+                    if meals.isEmpty { error = message } else { actionMessage = message }
                 }
             }
         }
@@ -327,8 +325,11 @@ struct PremiumHistoryView: View {
         }
     }
 
-    private func updateMeal(_ meal: MealResponse, with request: PostMealRequest) {
-        guard let mealID = meal.id, inFlightMealID == nil else { return }
+    private func updateMeal(_ meal: MealResponse, with request: PostMealRequest, completion: @escaping (String?) -> Void) {
+        guard let mealID = meal.id, inFlightMealID == nil else {
+            completion("Another change is still saving. Try again in a moment.")
+            return
+        }
         inFlightMealID = mealID
         actionMessage = nil
         BackendService.updateMeal(id: mealID, request: request) { result in
@@ -341,10 +342,11 @@ struct PremiumHistoryView: View {
                         if selectedMeal?.id == mealID { selectedMeal = updated }
                     }
                     actionMessage = "Updated \(response.meal?.displayTitle ?? meal.displayTitle)."
+                    completion(nil)
                     NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)
-                    actionMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: err)
+                    completion(RetryCopy.nonDestructiveFailure(action: "save those changes", error: err))
                 }
             }
         }
@@ -399,9 +401,8 @@ struct PremiumHistoryView: View {
     }
 
     private func repeatMeal(_ meal: MealResponse) {
-        let prefill = MealPrefillBuilder.buildPrefill(meal: meal)
-        NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: prefill)
-        actionMessage = "Ready to log \(meal.displayTitle) again. Review it before saving."
+        LogHandoff.shared.send(.repeatMeal(meal))
+        actionMessage = nil
     }
 
     private var dayGroups: [HistorySorting.DayGroup] {

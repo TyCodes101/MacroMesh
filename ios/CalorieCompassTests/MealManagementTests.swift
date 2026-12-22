@@ -73,6 +73,128 @@ final class MealCountFocusTests: XCTestCase {
     }
 }
 
+final class MealReviewEditingTests: XCTestCase {
+    private func food(_ name: String, quantity: Double = 1, unit: String = "serving", calories: Double = 100,
+                      type: String? = "USDA", source: String? = "USDA FoodData Central") -> MealRequestItem {
+        MealRequestItem(food_name: name, quantity: quantity, unit: unit, calories: calories, protein: 10, carbs: 10, fat: 2,
+                        fiber: 0, sugar: 0, sodium: 0, notes: nil, source_type: type, source_name: source, confidence_label: nil)
+    }
+
+    private func milk(quantity: Double = 1, unit: String = "cup") -> MealItem {
+        let nutrition = MealNutritionValues(calories: 150, protein: 8, carbs: 12, fat: 8, fiber: 0, sugar: 12, sodium: 100)
+        var item = food("Milk", quantity: quantity, unit: unit, calories: 150)
+        item.nutrition_basis = MealNutritionBasis(type: "serving", provider_quantity: 1, provider_unit: "cup",
+                                                  provider_weight_grams: 244, scale_factor: 1, base_nutrition: nutrition)
+        return MealItem(from: item)
+    }
+
+    func testFoodToolsAddToTheMealUnderReviewAndReplaceOnlyTheirTarget() {
+        let toast = MealItem(from: food("Toast")), eggs = MealItem(from: food("Eggs")), coffee = MealItem(from: food("Coffee"))
+        XCTAssertEqual(MealReviewMerge.merge([coffee], into: [toast, eggs], replacing: nil), [toast, eggs, coffee])
+        XCTAssertEqual(MealReviewMerge.merge([coffee], into: [toast, eggs], replacing: toast.id), [coffee, eggs])
+        // The food being replaced was removed meanwhile: keep both, lose nothing.
+        XCTAssertEqual(MealReviewMerge.merge([coffee], into: [eggs], replacing: toast.id), [eggs, coffee])
+        XCTAssertEqual(MealReviewMerge.merge([], into: [eggs], replacing: eggs.id), [eggs])
+    }
+
+    func testTypingAnotherFoodKeepsTheMealUnderReview() {
+        let toast = [food("Toast")]
+        for message in ["and a banana", "a coffee too", "one banana", "2 eggs", "chicken bowl", "with butter", "and yogurt for lunch"] {
+            XCTAssertFalse(MealAssistantClientLogic.shouldStartNewMealDraft(message: message, activeItems: toast), message)
+        }
+        for message in ["for dinner i had steak", "new meal: pizza", "tonight i had pizza"] {
+            XCTAssertTrue(MealAssistantClientLogic.shouldStartNewMealDraft(message: message, activeItems: toast), message)
+        }
+    }
+
+    func testAnAnswerWithOnlyTheNewFoodDoesNotDropTheOldOnes() {
+        func names(_ intent: String?, _ message: String, _ response: [MealRequestItem]) -> [String] {
+            MealAssistantClientLogic.itemsKeepingActiveMeal(
+                intent: intent, message: message, currentItems: [food("Toast")], responseItems: response).map(\.food_name)
+        }
+        XCTAssertEqual(names("new_food_item", "chicken bowl", [food("Chicken bowl")]), ["Toast", "Chicken bowl"])
+        XCTAssertEqual(names("new_food_item", "chicken bowl", [food("Toast"), food("Chicken bowl")]), ["Toast", "Chicken bowl"])
+        XCTAssertEqual(names("new_food_item", "actually it was a bagel", [food("Bagel")]), ["Bagel"])
+        XCTAssertEqual(names("replace_item", "bagel", [food("Bagel")]), ["Bagel"])
+        XCTAssertEqual(names("new_food_item", "chicken bowl", []), [])
+    }
+
+    func testLogAgainKeepsPortionsAndNumbersThePersonTyped() {
+        let saved = [food("Rice", quantity: 2, unit: "cups", calories: 410), food("Chicken", quantity: 150, unit: "g", calories: 240),
+                     food("Latte", unit: "entry", calories: 190, type: "AI_ESTIMATE", source: "Manual entry")]
+        let checked = [food("Rice", quantity: 2, unit: "cup", calories: 412), food("Chicken", quantity: 1, unit: "breast", calories: 300),
+                       food("Latte", unit: "entry", calories: 120)]
+        XCTAssertEqual(RepeatedMeal.items(saved: saved, checked: checked).map(\.calories), [412, 240, 190])
+        XCTAssertEqual(RepeatedMeal.items(saved: saved, checked: []), saved)
+    }
+
+    func testServingStepsSuitTheUnit() {
+        XCTAssertEqual(MealItem(from: food("Rice", quantity: 150, unit: "g")).servingStep, 10)
+        XCTAssertEqual(MealItem(from: food("Oil", quantity: 5, unit: "g")).servingStep, 1)
+        XCTAssertEqual(MealItem(from: food("Rice", quantity: 1, unit: "cup")).servingStep, 0.5)
+        XCTAssertEqual(MealItem(from: food("Rice", quantity: 0.5, unit: "cup")).servingStep, 0.25)
+    }
+
+    func testChangingTheUnitKeepsTheSameAmountOfFood() {
+        var item = milk()
+        XCTAssertEqual(item.availableUnits, ["cup", "g", "oz"])
+        item.changeUnit(to: "g")
+        XCTAssertEqual(item.unit, "g")
+        XCTAssertEqual(item.quantity, 244)
+        XCTAssertEqual(item.calories, 150, accuracy: 0.5)
+        item.changeUnit(to: "cup")
+        XCTAssertEqual(item.quantity, 1)
+        XCTAssertEqual(item.calories, 150, accuracy: 0.5)
+
+        var unknown = MealItem(from: food("Soup", unit: "bowl"))
+        XCTAssertEqual(unknown.availableUnits, ["bowl"])
+        unknown.changeUnit(to: "g")
+        XCTAssertEqual(unknown.unit, "bowl", "Never relabel a serving when the conversion can't be proven")
+    }
+
+    func testNumbersThePersonEnteredSaySo() throws {
+        let item = try XCTUnwrap(ManualQuickAddBuilder.build(name: " Latte ", calories: 190, protein: 0, carbs: 0, fat: 0, barcode: nil))
+        XCTAssertEqual(item.food_name, "Latte")
+        let trust = MealItem(from: item).trust
+        XCTAssertEqual(trust.badge, "Estimated")
+        XCTAssertEqual(trust.explanation, FoodTrustPresentation.userEnteredExplanation)
+    }
+
+    func testDecimalInputReadsCommasAndRejectsJunk() {
+        let us = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE")
+        XCTAssertEqual(DecimalInput.parse("150.8", locale: us), 150.8)
+        XCTAssertEqual(DecimalInput.parse("150,8", locale: german), 150.8)
+        XCTAssertEqual(DecimalInput.parse("1,250", locale: us), 1250)
+        XCTAssertEqual(DecimalInput.parse("1,250", locale: german), 1.25)
+        XCTAssertEqual(DecimalInput.parse("0,125", locale: us), 0.125)
+        XCTAssertEqual(DecimalInput.parse("1.", locale: us), 1)
+        for junk in ["", ".", "abc", "1.2.3", "-4"] { XCTAssertNil(DecimalInput.parse(junk, locale: us), junk) }
+        XCTAssertEqual(DecimalInput.text(150.8, places: 1, locale: us), "150.8")
+        XCTAssertEqual(DecimalInput.text(1250, locale: us), "1250")
+    }
+
+    func testMealDraftAddsAndReplacesOnlyTheChosenFood() {
+        var draft = MealDraft(meal: MealResponse(
+            id: "m", mealType: "lunch", rawText: "Toast and eggs", date: nil, createdAt: nil, confidenceScore: 0.9,
+            totalCalories: 200, totalProtein: 20, totalCarbs: 20, totalFat: 4, itemCount: 2, trustedCount: 2, estimatedCount: 0,
+            coverageSummary: nil, items: [food("Toast"), food("Eggs")]))
+        draft.replace(at: 0, with: [food("Bagel", calories: 250)])
+        draft.add([food("Coffee", calories: 5)])
+        XCTAssertEqual(draft.items.map(\.food_name), ["Bagel", "Eggs", "Coffee"])
+        XCTAssertEqual(draft.items[1], food("Eggs"))
+        XCTAssertEqual(draft.totalCalories, 355)
+        draft.replace(at: 9, with: [food("Nothing")])
+        XCTAssertEqual(draft.items.count, 3)
+    }
+
+    @MainActor
+    func testRequestsForLogWaitUntilTakenOnce() {
+        LogHandoff.shared.send(.tool(.quickAdd))
+        XCTAssertEqual(LogHandoff.shared.take(), .tool(.quickAdd))
+        XCTAssertNil(LogHandoff.shared.take())
+    }
+}
+
 final class BackendRetryPolicyTests: XCTestCase {
     func testLostSaveResponseUsesTheAlreadySavedMealOnRetry() {
         let data = Data(#"{"error":"That meal was already saved.","duplicate":true,"mealId":"existing-meal"}"#.utf8)
@@ -931,7 +1053,7 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertNil(QuickAddSheet.parseValue(" "))
         XCTAssertEqual(QuickAddSheet.parseValue(" ", optional: true), 0)
         XCTAssertEqual(QuickAddSheet.parseValue(" 12.5 "), 12.5)
-        for invalid in ["12..5", "-1", "nan", "1e999"] {
+        for invalid in ["12..5", "-1", "nan", "1e999", "1,2,3"] {
             XCTAssertNil(QuickAddSheet.parseValue(invalid, optional: true))
         }
     }
@@ -961,7 +1083,6 @@ final class MealAssistantParityTests: XCTestCase {
 
         XCTAssertEqual(model.normalizedBarcode, "012345678905")
         XCTAssertTrue(model.canLookup)
-        XCTAssertEqual(model.aiDescriptionPrompt, "Barcode 012345678905: describe the food or package so MacroMesh can estimate it for review.")
     }
 
     func testLogToolCatalogShowsMFPAndCameraFoundationActionsTogether() {

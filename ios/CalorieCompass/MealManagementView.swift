@@ -20,317 +20,89 @@ struct MealDraftValidation: Equatable {
     var isValid: Bool { messages.isEmpty }
 }
 
-struct MealManagementView: View {
-    @EnvironmentObject private var sessionStore: SessionStore
-    @State private var meals: [MealResponse] = []
-    @State private var loading = false
-    @State private var refreshing = false
-    @State private var error: String?
-    @State private var mutationMessage: String?
-    @State private var inFlightMealID: String?
-
-    var body: some View {
-        NavigationView {
-            MacroMeshScreen {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        AppCard(padding: 20) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Meal history")
-                                    .font(.largeTitle.weight(.bold))
-                                    .foregroundColor(MacroMeshTheme.text)
-                                Text("Review and manage meals saved from Log.")
-                                    .font(.subheadline)
-                                    .foregroundColor(MacroMeshTheme.muted)
-                            }
-                        }
-
-                        if loading && meals.isEmpty {
-                            EmptyStateCard(icon: "clock.arrow.circlepath", title: "Loading meals", message: "Your saved meals will appear here in a moment.", buttonTitle: nil, action: nil)
-                                .redacted(reason: .placeholder)
-                        } else if let error = error, meals.isEmpty {
-                            EmptyStateCard(icon: "wifi.exclamationmark", title: "Meals unavailable", message: error, buttonTitle: "Retry", action: loadMeals)
-                        } else if meals.isEmpty {
-                            EmptyStateCard(icon: "fork.knife.circle.fill", title: "No saved meals yet", message: "Meals you save from Log will appear here as a clean history of your day.", buttonTitle: "Log a meal", action: openLog)
-                        } else {
-                            VStack(spacing: 12) {
-                                ForEach(meals) { meal in
-                                    NavigationLink(destination: MealDetailView(meal: meal, isMutating: inFlightMealID == meal.stableID, onSave: updateMeal, onDelete: deleteMeal)) {
-                                        MealHistoryCard(meal: meal)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 12)
-                    .padding(.bottom, 88)
-                    .refreshable { refreshMeals() }
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: loadMeals) {
-                        if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
-                    }
-                    .foregroundColor(MacroMeshTheme.primary)
-                    .disabled(loading || refreshing || inFlightMealID != nil)
-                    .accessibilityLabel("Refresh meals")
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if let mutationMessage = mutationMessage {
-                    Text(mutationMessage)
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.primaryDark)
-                        .padding(10)
-                        .frame(maxWidth: .infinity)
-                        .background(MacroMeshTheme.cardSubtle)
-                }
-            }
-            .onAppear(perform: loadMeals)
-        }
-    }
-
-    private func openLog() {
-        NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil)
-    }
-
-    private func loadMeals() {
-        guard !loading else { return }
-        loading = true
-        error = nil
-        BackendService.fetchMeals { result in
-            DispatchQueue.main.async {
-                loading = false
-                applyMealsResult(result)
-            }
-        }
-    }
-
-    private func refreshMeals() {
-        guard !refreshing else { return }
-        refreshing = true
-        BackendService.fetchMeals { result in
-            DispatchQueue.main.async {
-                refreshing = false
-                applyMealsResult(result)
-            }
-        }
-    }
-
-    private func applyMealsResult(_ result: Result<[MealResponse], Error>) {
-        switch result {
-        case .success(let loadedMeals):
-            meals = loadedMeals
-            error = nil
-        case .failure(let err):
-            sessionStore.apply(err)
-            error = err.localizedDescription
-        }
-    }
-
-    private func updateMeal(_ meal: MealResponse, with request: PostMealRequest) {
-        guard let mealID = meal.id, inFlightMealID == nil else { return }
-        inFlightMealID = mealID
-        mutationMessage = nil
-        BackendService.updateMeal(id: mealID, request: request) { result in
-            DispatchQueue.main.async {
-                inFlightMealID = nil
-                switch result {
-                case .success(let response):
-                    if let updated = response.meal, let index = meals.firstIndex(where: { $0.stableID == mealID }) {
-                        meals[index] = updated
-                        if let date = updated.localMealDate {
-                            MealReminderScheduler.shared.didSave(type: updated.mealType, id: mealID, date: date)
-                        }
-                    }
-                    mutationMessage = "Meal updated. Today and History refreshed."
-                    if let kind = MealUsageSource.correction(from: meal.items ?? [], to: request.items) {
-                        Telemetry.shared.record(.corrected, ["kind": .text(kind)])
-                    }
-                    MealRatingPrompt.recordCorrection()
-                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
-                case .failure(let err):
-                    sessionStore.apply(err)
-                    error = err.localizedDescription
-                }
-            }
-        }
-    }
-
-    private func deleteMeal(_ meal: MealResponse) {
-        guard let mealID = meal.id, inFlightMealID == nil else { return }
-        inFlightMealID = mealID
-        mutationMessage = nil
-        BackendService.deleteMeal(id: mealID) { result in
-            DispatchQueue.main.async {
-                inFlightMealID = nil
-                switch result {
-                case .success:
-                    meals.removeAll { $0.stableID == mealID }
-                    MealReminderScheduler.shared.didDelete(id: mealID)
-                    mutationMessage = "Meal deleted. Today and History refreshed."
-                    Telemetry.shared.record(.corrected, ["kind": .text("delete")])
-                    MealRatingPrompt.recordCorrection()
-                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
-                case .failure(let err):
-                    sessionStore.apply(err)
-                    error = err.localizedDescription
-                }
-            }
-        }
-    }
-}
-
-struct MealStateView: View {
-    let systemImage: String
-    let title: String
-    let message: String
-    let buttonTitle: String
-    let action: () -> Void
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: systemImage)
-                .font(.largeTitle)
-                .foregroundColor(.accentColor)
-            Text(title)
-                .font(.title3)
-                .fontWeight(.semibold)
-            Text(message)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-            Button(buttonTitle, action: action)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 18)
-        .padding(.top, 24)
-    }
-}
-
-struct MealHistoryCard: View {
-    let meal: MealResponse
-
-    var body: some View {
-        AppCard(padding: 16) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "fork.knife.circle.fill")
-                    .font(.title2)
-                    .foregroundColor(MacroMeshTheme.primary)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(meal.displayTitle)
-                            .font(.headline)
-                            .foregroundColor(MacroMeshTheme.text)
-                            .lineLimit(1)
-                        Spacer()
-                        Text("\(meal.safeTotalCalories.displayWhole) cal")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundColor(MacroMeshTheme.primary)
-                    }
-                    Text("\(meal.displayMealType) · \(meal.displayDate)")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                    HStack(spacing: 8) {
-                        Text("P \(meal.safeTotalProtein.displayWhole)g")
-                        Text("C \(meal.safeTotalCarbs.displayWhole)g")
-                        Text("F \(meal.safeTotalFat.displayWhole)g")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.primaryDark)
-                }
-            }
-        }
-    }
-}
-
-struct MealRow: View {
-    let meal: MealResponse
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(meal.displayTitle)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer()
-                Text("\(meal.safeTotalCalories.displayWhole) cal")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            HStack(spacing: 8) {
-                Text(meal.displayMealType)
-                Text(meal.displayDate)
-                if let count = meal.itemCount ?? meal.items?.count {
-                    Text("\(count) item\(count == 1 ? "" : "s")")
-                }
-            }
-            .font(.caption)
-            .foregroundColor(.secondary)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-/// Self-contained edit and delete sheet for a saved meal, for screens that don't keep their own meal list (Today).
-/// Saves and deletes post `.macroMeshMealsDidChange`, so Today and History refresh themselves.
 struct SavedMealEditorSheet: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.dismiss) private var dismiss
     @State private var meal: MealResponse
     @State private var isMutating = false
-    @State private var failureMessage: String?
+    @State private var loadFailure: String?
 
     init(meal: MealResponse) {
         _meal = State(initialValue: meal)
     }
 
+    private var hasFoods: Bool { !(meal.items ?? []).isEmpty }
+
     var body: some View {
         NavigationView {
-            VStack(spacing: 0) {
-                if let failureMessage {
-                    Text(failureMessage)
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.orange)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .accessibilityAddTraits(.updatesFrequently)
-                }
+            if hasFoods {
                 MealDetailView(meal: meal, isMutating: isMutating, onSave: save, onDelete: delete)
                     .id(meal.updatedSignature)
+            } else {
+                VStack(spacing: MacroMeshTokens.Space.md) {
+                    if let loadFailure {
+                        Text(loadFailure)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                            .multilineTextAlignment(.center)
+                        Button("Try again", action: loadFoods)
+                            .buttonStyle(SecondaryCTAButtonStyle())
+                    } else {
+                        ProgressView("Loading foods")
+                    }
+                }
+                .padding(MacroMeshTokens.Space.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(meal.displayTitle)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                }
+                .onAppear(perform: loadFoods)
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+        }
+    }
+
+    /// Today's summary carries each meal's totals but not its foods.
+    private func loadFoods() {
+        guard let id = meal.id else {
+            loadFailure = "This meal hasn’t finished saving yet. Try again in a moment."
+            return
+        }
+        loadFailure = nil
+        BackendService.fetchSavedMeal(id: id) { result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let found):
+                    if let found, !(found.items ?? []).isEmpty {
+                        meal = found
+                    } else {
+                        loadFailure = "This meal’s foods aren’t available. Pull down on Today to refresh."
+                    }
+                case .failure(let error):
+                    sessionStore.apply(error)
+                    loadFailure = RetryCopy.nonDestructiveFailure(action: "load this meal", error: error)
                 }
             }
         }
     }
 
-    private func save(_ original: MealResponse, _ request: PostMealRequest) {
-        guard let mealID = original.id, !isMutating else { return }
+    private func save(_ original: MealResponse, _ request: PostMealRequest, completion: @escaping (String?) -> Void) {
+        guard let mealID = original.id, !isMutating else {
+            completion("Another change is still saving. Try again in a moment.")
+            return
+        }
         isMutating = true
-        failureMessage = nil
         BackendService.updateMeal(id: mealID, request: request) { result in
             DispatchQueue.main.async {
                 isMutating = false
                 switch result {
                 case .success(let response):
+                    completion(nil)
                     if let updated = response.meal { meal = updated }
                     NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
                 case .failure(let error):
                     sessionStore.apply(error)
-                    failureMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: error)
+                    completion(RetryCopy.nonDestructiveFailure(action: "save those changes", error: error))
                 }
             }
         }
@@ -361,24 +133,47 @@ struct SavedMealEditorSheet: View {
 extension MealResponse {
     /// Changes whenever the saved values change, so an open detail view resets to the new version after a save.
     var updatedSignature: String {
-        [id ?? "", mealType ?? "", rawText ?? "", date ?? "", String(safeTotalCalories), String(items?.count ?? 0)].joined(separator: "|")
+        let foods = (items ?? []).map { item in
+            "\(item.food_name):\(item.quantity):\(item.unit):\(item.calories):\(item.protein):\(item.carbs):\(item.fat)"
+        }
+        let summary = [id ?? "", mealType ?? "", rawText ?? "", date ?? "", String(safeTotalCalories)]
+        return (summary + foods).joined(separator: "|")
     }
 }
 
 struct MealDetailView: View {
     let meal: MealResponse
     let isMutating: Bool
-    let onSave: (MealResponse, PostMealRequest) -> Void
+    /// Reports nil once saved, or why it failed. Editing stays open until the save is confirmed.
+    let onSave: (MealResponse, PostMealRequest, @escaping (String?) -> Void) -> Void
     let onDelete: (MealResponse) -> Void
+
+    private enum FoodPick: Identifiable {
+        case add
+        case replace(index: Int, name: String)
+
+        var id: String {
+            switch self {
+            case .add: return "add"
+            case .replace(let index, _): return "replace-\(index)"
+            }
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
     @State private var draft: MealDraft
+    @State private var foodPick: FoodPick?
     @State private var showDeleteConfirmation = false
     @State private var showDiscardConfirmation = false
     @State private var validationMessages: [String] = []
 
-    init(meal: MealResponse, isMutating: Bool, onSave: @escaping (MealResponse, PostMealRequest) -> Void, onDelete: @escaping (MealResponse) -> Void) {
+    init(
+        meal: MealResponse,
+        isMutating: Bool,
+        onSave: @escaping (MealResponse, PostMealRequest, @escaping (String?) -> Void) -> Void,
+        onDelete: @escaping (MealResponse) -> Void
+    ) {
         self.meal = meal
         self.isMutating = isMutating
         self.onSave = onSave
@@ -386,116 +181,113 @@ struct MealDetailView: View {
         _draft = State(initialValue: MealDraft(meal: meal))
     }
 
+    private var hasChanges: Bool { editing && draft != MealDraft(meal: meal) }
+
     var body: some View {
         Form {
+            if !validationMessages.isEmpty {
+                Section("Needs attention") {
+                    ForEach(validationMessages, id: \.self) { message in
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(MacroMeshTokens.warning)
+                    }
+                }
+            }
+
             Section("Summary") {
                 if editing {
-                    TextField("Title / notes", text: $draft.title)
-                        .textInputAutocapitalization(.sentences)
+                    LabeledContent("Title") {
+                        TextField("Title", text: $draft.title)
+                            .textInputAutocapitalization(.sentences)
+                            .multilineTextAlignment(.trailing)
+                    }
                     Picker("Meal type", selection: $draft.mealType) {
                         ForEach(MealTypeOption.allCases) { option in
                             Text(option.label).tag(option.rawValue)
                         }
                     }
-                    DatePicker("Date & time", selection: $draft.date, displayedComponents: [.date, .hourAndMinute])
+                    // Only the day is saved, so only the day is offered.
+                    DatePicker("Date", selection: $draft.date, displayedComponents: .date)
                 } else {
                     LabeledContent("Title", value: meal.displayTitle)
                     LabeledContent("Type", value: meal.displayMealType)
                     LabeledContent("Date", value: meal.displayDate)
                 }
                 LabeledContent("Calories", value: "\((editing ? draft.totalCalories : meal.safeTotalCalories).displayWhole)")
-                LabeledContent("Protein", value: "\((editing ? draft.totalProtein : meal.safeTotalProtein).displayWhole)g")
-                LabeledContent("Carbs", value: "\((editing ? draft.totalCarbs : meal.safeTotalCarbs).displayWhole)g")
-                LabeledContent("Fat", value: "\((editing ? draft.totalFat : meal.safeTotalFat).displayWhole)g")
+                LabeledContent("Protein", value: "\((editing ? draft.totalProtein : meal.safeTotalProtein).displayWhole) g")
+                LabeledContent("Carbs", value: "\((editing ? draft.totalCarbs : meal.safeTotalCarbs).displayWhole) g")
+                LabeledContent("Fat", value: "\((editing ? draft.totalFat : meal.safeTotalFat).displayWhole) g")
             }
 
-            Section("Food items") {
+            Section("Foods") {
                 if draft.items.isEmpty {
-                    Text("No item details are available for this meal.")
-                        .foregroundColor(.secondary)
+                    Text(editing ? "Add a food to keep this meal." : "No food details are available for this meal.")
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 } else {
                     // Index identity: an item's own `id` is built from its name, unit and quantity, so it would
                     // change on every keystroke (dropping focus) and collide for two identical items.
                     ForEach(draft.items.indices, id: \.self) { index in
-                        let item = draft.items[index]
-                        VStack(alignment: .leading, spacing: 8) {
-                            if editing {
-                                TextField("Food", text: textBinding(index, \.food_name))
-                                    .textInputAutocapitalization(.words)
-                                HStack {
-                                    TextField("Qty", value: quantityBinding(index), formatter: NumberFormatter.decimal)
-                                        .keyboardType(.decimalPad)
-                                        .accessibilityLabel("Quantity. Changing it rescales calories and macros.")
-                                    TextField("Unit", text: textBinding(index, \.unit))
-                                }
-                                HStack {
-                                    TextField("Calories", value: nutrientBinding(index, \.calories), formatter: NumberFormatter.decimal)
-                                        .keyboardType(.decimalPad)
-                                    TextField("Protein", value: nutrientBinding(index, \.protein), formatter: NumberFormatter.decimal)
-                                        .keyboardType(.decimalPad)
-                                }
-                                HStack {
-                                    TextField("Carbs", value: nutrientBinding(index, \.carbs), formatter: NumberFormatter.decimal)
-                                        .keyboardType(.decimalPad)
-                                    TextField("Fat", value: nutrientBinding(index, \.fat), formatter: NumberFormatter.decimal)
-                                        .keyboardType(.decimalPad)
-                                }
-                                if item.source_name == MealDraft.userEditSourceName {
-                                    Text("Edited by you. Shown as an estimate.")
-                                        .font(.caption2)
-                                        .foregroundColor(.secondary)
-                                }
-                            } else {
-                                Text(item.food_name.capitalized).font(.headline)
-                                Text("\(item.quantity.formatted()) \(item.unit)")
-                                    .foregroundColor(.secondary)
-                            }
-                            Text("\(item.calories.displayWhole) cal · P \(item.protein.displayWhole)g · C \(item.carbs.displayWhole)g · F \(item.fat.displayWhole)g")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                        if draft.items.indices.contains(index) {
+                            if editing { foodEditor(index) } else { foodSummary(draft.items[index]) }
                         }
                     }
                     .onDelete { offsets in
                         guard editing else { return }
                         draft.items.remove(atOffsets: offsets)
                     }
+                    .deleteDisabled(!editing)
                 }
-            }
-
-            if !validationMessages.isEmpty {
-                Section("Needs attention") {
-                    ForEach(validationMessages, id: \.self) { message in
-                        Label(message, systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                }
-            }
-
-            Section {
                 if editing {
-                    Button("Save changes") { validateAndSave() }
-                        .disabled(isMutating)
-                    Button("Discard changes", role: .cancel) {
-                        if draft == MealDraft(meal: meal) {
-                            cancelEditing()
-                        } else {
-                            showDiscardConfirmation = true
-                        }
+                    Button("Add a food", systemImage: "plus") { foodPick = .add }
+                        .frame(minHeight: 44)
+                }
+            }
+            .disabled(isMutating)
+
+            if !editing {
+                Section {
+                    Button("Delete meal", role: .destructive) { showDeleteConfirmation = true }
+                        .disabled(isMutating || meal.id == nil)
+                }
+            }
+        }
+        .navigationTitle(editing ? "Edit meal" : "Meal")
+        .navigationBarTitleDisplayMode(.inline)
+        .interactiveDismissDisabled(hasChanges || isMutating)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                if editing {
+                    Button("Cancel") {
+                        if hasChanges { showDiscardConfirmation = true } else { cancelEditing() }
                     }
+                    .disabled(isMutating)
                 } else {
-                    Button("Edit meal") {
+                    Button("Done") { dismiss() }
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                if isMutating {
+                    ProgressView()
+                } else if editing {
+                    Button("Save", action: validateAndSave)
+                } else {
+                    Button("Edit") {
                         draft = MealDraft(meal: meal)
                         validationMessages = []
                         editing = true
                     }
-                    Button("Delete meal", role: .destructive) { showDeleteConfirmation = true }
-                        .disabled(isMutating || meal.id == nil)
                 }
-                if isMutating { ProgressView("Saving…") }
             }
         }
-        .navigationTitle("Meal detail")
+        .sheet(item: $foodPick) { pick in
+            switch pick {
+            case .add:
+                FoodSearchSheet(onSelect: { draft.add($0.reviewItems) })
+            case .replace(let index, let name):
+                FoodSearchSheet(onSelect: { draft.replace(at: index, with: $0.reviewItems) }, initialQuery: name)
+            }
+        }
         .alert("Delete this meal?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive) {
                 onDelete(meal)
@@ -511,6 +303,69 @@ struct MealDetailView: View {
         } message: {
             Text("The meal stays as it was last saved.")
         }
+    }
+
+    private func foodSummary(_ item: MealRequestItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(item.food_name.capitalized).font(.headline)
+            Text("\(item.quantity.formatted(.number.precision(.fractionLength(0...2)))) \(item.unit)")
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+            FoodTrustBadge(presentation: MealItem(from: item).trust)
+            nutritionLine(item)
+        }
+    }
+
+    private func foodEditor(_ index: Int) -> some View {
+        let item = draft.items[index]
+        return VStack(alignment: .leading, spacing: 8) {
+            TextField("Food", text: textBinding(index, \.food_name))
+                .font(.headline)
+                .textInputAutocapitalization(.words)
+            LabeledContent("Amount") {
+                HStack {
+                    DecimalField(label: "Amount of \(item.food_name)", value: quantityBinding(index), allowsZero: false)
+                        .multilineTextAlignment(.trailing)
+                    TextField("Unit", text: textBinding(index, \.unit))
+                        .textInputAutocapitalization(.never)
+                        .frame(maxWidth: 110)
+                        .accessibilityLabel("Unit for \(item.food_name)")
+                }
+            }
+            .accessibilityHint("Changing the amount updates calories and macros.")
+            nutrientField("Calories", index, \.calories)
+            nutrientField("Protein (g)", index, \.protein)
+            nutrientField("Carbs (g)", index, \.carbs)
+            nutrientField("Fat (g)", index, \.fat)
+            if item.source_name == MealDraft.userEditSourceName {
+                Text("Edited by you. Shown as an estimate.")
+                    .font(.footnote)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+            }
+            HStack {
+                Button("Pick a different food") { foodPick = .replace(index: index, name: item.food_name) }
+                    .foregroundStyle(MacroMeshTokens.accent)
+                Spacer()
+                Button("Remove", role: .destructive) { draft.items.remove(at: index) }
+                    .accessibilityLabel("Remove \(item.food_name)")
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .frame(minHeight: 44)
+        }
+        .textFieldStyle(.plain)
+    }
+
+    private func nutrientField(_ label: String, _ index: Int, _ keyPath: WritableKeyPath<MealRequestItem, Double>) -> some View {
+        LabeledContent(label) {
+            DecimalField(label: label, value: nutrientBinding(index, keyPath))
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func nutritionLine(_ item: MealRequestItem) -> some View {
+        Text("\(item.calories.displayWhole) cal · P \(item.protein.displayWhole) g · C \(item.carbs.displayWhole) g · F \(item.fat.displayWhole) g")
+            .font(.footnote)
+            .foregroundStyle(MacroMeshTokens.textSecondary)
     }
 
     private func textBinding(_ index: Int, _ keyPath: WritableKeyPath<MealRequestItem, String>) -> Binding<String> {
@@ -543,14 +398,86 @@ struct MealDetailView: View {
         let validation = draft.validate()
         validationMessages = validation.messages
         guard validation.isValid else { return }
-        onSave(meal, draft.request)
-        editing = false
+        onSave(meal, draft.request) { failure in
+            if let failure {
+                validationMessages = [failure]
+                UIAccessibility.post(notification: .announcement, argument: failure)
+            } else {
+                editing = false
+            }
+        }
     }
 
     private func cancelEditing() {
         draft = MealDraft(meal: meal)
         validationMessages = []
         editing = false
+    }
+}
+
+/// Reads what a person types into a number field, including "12,5" on a phone set to a comma region.
+enum DecimalInput {
+    static func parse(_ input: String, locale: Locale = .current) -> Double? {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let grouped = text.range(of: #"^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$"#, options: .regularExpression) != nil
+        if grouped && locale.decimalSeparator != "," {
+            text = text.replacingOccurrences(of: ",", with: "")
+        } else {
+            text = text.replacingOccurrences(of: ",", with: ".")
+        }
+        guard text.range(of: #"^(?:\d+\.?\d*|\.\d+)$"#, options: .regularExpression) != nil,
+              let value = Double(text), value.isFinite else { return nil }
+        return value
+    }
+
+    static func text(_ value: Double, places: Int = 2, locale: Locale = .current) -> String {
+        value.formatted(.number.grouping(.never).precision(.fractionLength(0...places)).locale(locale))
+    }
+}
+
+/// A number field that updates its value on every keystroke, so tapping Save right after typing keeps the change.
+struct DecimalField: View {
+    let label: String
+    @Binding var value: Double
+    var allowsZero = true
+    var onFocusChange: ((Bool) -> Void)? = nil
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(label, text: $text)
+            .keyboardType(.decimalPad)
+            .focused($focused)
+            .accessibilityLabel(label)
+            .onAppear { text = DecimalInput.text(value) }
+            .onChange(of: text) { _, typed in
+                guard focused, let number = DecimalInput.parse(typed), allowsZero || number > 0,
+                      typed != DecimalInput.text(value) else { return }
+                value = number
+            }
+            .onChange(of: value) { _, next in
+                // Keep "1." and "0.50" as typed; follow changes made elsewhere, such as the + button.
+                if !focused || DecimalInput.parse(text) != next { text = DecimalInput.text(next) }
+            }
+            .onChange(of: focused) { _, isFocused in
+                onFocusChange?(isFocused)
+                if isFocused {
+                    // Typing replaces the number. The caret can land before it, which turned "2" over "1" into "21".
+                    DispatchQueue.main.async {
+                        UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                    }
+                }
+                // An empty or unreadable entry goes back to the number that is really saved.
+                if !isFocused { text = DecimalInput.text(value) }
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    if focused {
+                        Spacer()
+                        Button("Done") { focused = false }
+                    }
+                }
+            }
     }
 }
 
@@ -571,6 +498,16 @@ struct MealDraft: Equatable {
 
     var request: PostMealRequest {
         PostMealRequest(meal_type: mealType, confidence_score: confidenceScore, raw_text: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : title.trimmingCharacters(in: .whitespacesAndNewlines), notes: nil, date: DateParser.calendarDayString(from: date), items: items)
+    }
+
+    mutating func add(_ foods: [MealRequestItem]) {
+        items.append(contentsOf: foods)
+    }
+
+    /// Swaps one food for the one picked in search. The other foods keep their values and sources.
+    mutating func replace(at index: Int, with foods: [MealRequestItem]) {
+        guard items.indices.contains(index), !foods.isEmpty else { return }
+        items.replaceSubrange(index...index, with: foods)
     }
 
     /// Source name for an item whose nutrition the user typed in themselves.
@@ -695,6 +632,15 @@ struct DateParser {
         return String(format: "%04d-%02d-%02d", parts.year ?? 1970, parts.month ?? 1, parts.day ?? 1)
     }
 
+    /// A weigh-in is stored as a calendar day at midnight UTC. Read as an instant, it shows as the day before in the US.
+    static func weighInDate(_ raw: String?, calendar: Calendar = userGregorianCalendar) -> Date? {
+        guard let stored = parseMealDate(raw) else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        guard utc.startOfDay(for: stored) == stored else { return stored }
+        return calendar.date(from: utc.dateComponents([.year, .month, .day], from: stored))
+    }
+
     static func mealLocalDate(date rawDate: String?, createdAt rawCreatedAt: String?, calendar: Calendar = userGregorianCalendar) -> Date? {
         let createdAt = parseMealDate(rawCreatedAt)
         guard let day = parseMealDate(rawDate) else { return createdAt }
@@ -745,15 +691,6 @@ extension MealResponse {
     var displayDate: String {
         guard let parsed = localMealDate else { return "Date unavailable" }
         return DateFormatter.mealDisplay.string(from: parsed)
-    }
-}
-
-extension NumberFormatter {
-    static var decimal: NumberFormatter {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 2
-        return formatter
     }
 }
 
