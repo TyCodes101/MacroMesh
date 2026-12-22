@@ -1,13 +1,18 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 import { DefaultStartScreenRedirect } from '@/components/default-start-screen-redirect';
 import { MacroProgress } from '@/components/macro-progress';
 import { TrustBadge } from '@/components/trust-badge';
 import { TrendChartPanel } from '@/components/trend-chart-panel';
+import { getPreferredUserName } from '@/lib/auth-session';
+import { formatMealTime } from '@/lib/calendar-day';
+import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { getDashboardData } from '@/lib/dashboard';
+import { countLabel } from '@/lib/food-amount';
 import { getRequestTimeZone } from '@/lib/request-day';
+import { minimumConsistencyDays } from '@/lib/weekly-insights';
 import { CopyYesterdayButton } from '@/components/copy-yesterday-button';
 import { OfflineStatus } from '@/components/offline-status';
 
@@ -19,6 +24,8 @@ type DashboardPageProps = {
     updated?: string | string[];
   }>;
 };
+
+const trendLabels = { none: 'No comparison yet', flat: 'Same as last week', up: 'Up from last week', down: 'Down from last week' } as const;
 
 function pickFirst(value?: string | string[]) {
   if (Array.isArray(value)) {
@@ -32,9 +39,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const params = searchParams ? await searchParams : undefined;
   const saved = pickFirst(params?.saved);
   const updated = pickFirst(params?.updated);
-  const [dashboard, requestTimeZone] = await Promise.all([getDashboardData(), getRequestTimeZone()]);
-  // Format in the person's zone, not the server's (UTC), so the date line and meal times match their clock.
-  const timeZone = requestTimeZone ?? undefined;
+  const [dashboard, timeZone, user] = await Promise.all([getDashboardData(), getRequestTimeZone(), getCurrentUserWithProfile()]);
 
   if (!dashboard) {
     redirect('/onboarding');
@@ -44,7 +49,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const caloriesEaten = Math.round(dashboard.totals.calories);
   const isOver = dashboard.remainingCalories < 0;
   const caloriePercent = calorieGoal > 0 ? Math.max(0, Math.min(100, Math.round((caloriesEaten / calorieGoal) * 100))) : 0;
-  const todayLabel = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', timeZone });
+  // In the person's zone, not the server's (UTC), so the date matches their clock.
+  const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: timeZone ?? undefined });
+  const userName = getPreferredUserName(user);
+  const { weeklyInsights, streaks } = dashboard;
 
   return (
     <>
@@ -64,11 +72,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <div className="min-w-0">
             <p className="text-sm font-medium mm-secondary">{todayLabel}</p>
             <h1 className="mm-title mt-0.5 md:text-[2rem]">Today</h1>
-            <p className="mt-1 text-sm mm-secondary">Welcome back, {dashboard.user.name}</p>
+            {!dashboard.hasRecentHistory ? (
+              <p className="mt-1 text-sm mm-secondary">Tell MacroMesh what you ate, check each food, and it adds up here.</p>
+            ) : userName ? (
+              <p className="mt-1 text-sm mm-secondary">Welcome back, {userName}</p>
+            ) : null}
           </div>
           <Link
             href="/logger"
-            className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto"
+            className="app-button-primary inline-flex w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto md:hidden"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Log a meal
@@ -122,28 +134,22 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               />
             </div>
 
-            <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--separator)' }}>
-              <p className="text-sm text-slate-700">
-                <span className="font-semibold text-slate-950">{dashboard.dailySummary.title}.</span> {dashboard.dailySummary.description}
-              </p>
-              <p className="mt-2 text-[0.8125rem] mm-secondary">
-                <span className="font-semibold text-slate-700">{dashboard.trustSummary.headline}.</span>{' '}
-                {dashboard.trustSummary.totalCount ? dashboard.trustSummary.estimatedSummary : 'Sources appear after your first meal.'}
-              </p>
-              <div className="mt-4">
-                <CopyYesterdayButton disabled={dashboard.mealCount > 0} />
+            {dashboard.mealCount ? (
+              <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--separator)' }}>
+                <p className="text-sm text-slate-700">{dashboard.dailySummary.description}</p>
+                <p className="mt-1.5 text-[0.8125rem] mm-secondary">Food sources: {dashboard.trustSummary.coverageSummary}</p>
               </div>
-            </div>
+            ) : null}
           </section>
 
           <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-meals-heading">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 id="today-meals-heading" className="mm-headline">
-                Meals <span className="mm-numeric font-medium mm-tertiary">· {dashboard.mealCount}</span>
-              </h2>
-              <Link href="/history" className="mm-link text-sm">
-                View all
-              </Link>
+              <h2 id="today-meals-heading" className="mm-headline">Meals</h2>
+              {dashboard.hasRecentHistory ? (
+                <Link href="/history" className="mm-link text-sm">
+                  View all
+                </Link>
+              ) : null}
             </div>
 
             {dashboard.recentMeals.length ? (
@@ -154,36 +160,32 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-[0.9375rem] font-semibold capitalize text-slate-950">{meal.mealType}</p>
-                          <TrustBadge trusted={meal.estimatedCount === 0} compact />
+                          <TrustBadge trusted={meal.estimatedCount === 0} label={meal.coverageSummary} />
                         </div>
-                        <p className="mt-0.5 line-clamp-2 text-sm mm-secondary">{meal.rawText || `${meal.itemCount} item meal`}</p>
+                        <p className="mt-0.5 line-clamp-2 text-sm mm-secondary">{meal.rawText || countLabel(meal.itemCount, 'food')}</p>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="mm-numeric text-[0.9375rem] font-bold text-slate-950">{Math.round(meal.totalCalories)} cal</p>
                         <p className="mm-numeric mt-0.5 text-xs mm-tertiary">
-                          {new Date(meal.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone })}
+                          {formatMealTime(meal.createdAt, timeZone)}
                         </p>
                       </div>
                     </div>
-                    <p className="mm-numeric mt-1.5 text-xs mm-secondary">
-                      <span style={{ color: 'var(--mm-protein)' }}>P {Math.round(meal.totalProtein)}g</span>
-                      <span aria-hidden="true"> · </span>
-                      <span style={{ color: 'var(--mm-carbs)' }}>C {meal.totalCarbs}g</span>
-                      <span aria-hidden="true"> · </span>
-                      <span style={{ color: 'var(--mm-fat)' }}>F {meal.totalFat}g</span>
-                      <span aria-hidden="true"> · </span>
-                      <span>{meal.coverageSummary}</span>
+                    <p className="mm-numeric mt-1.5 flex flex-wrap gap-x-3 text-[0.8125rem] font-medium">
+                      <span style={{ color: 'var(--mm-protein)' }}>Protein {meal.totalProtein}g</span>
+                      <span style={{ color: 'var(--mm-carbs)' }}>Carbs {meal.totalCarbs}g</span>
+                      <span style={{ color: 'var(--mm-fat)' }}>Fat {meal.totalFat}g</span>
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Link
                         href={`/logger?mealId=${meal.id}`}
-                        className="app-button-secondary inline-flex min-h-9 items-center justify-center px-3.5 text-sm font-medium"
+                        className="app-button-secondary inline-flex min-h-11 items-center justify-center px-3.5 text-sm font-medium"
                       >
                         Log again
                       </Link>
                       <Link
                         href={`/logger?editMealId=${meal.id}`}
-                        className="app-button-secondary inline-flex min-h-9 items-center justify-center px-3.5 text-sm font-medium"
+                        className="app-button-secondary inline-flex min-h-11 items-center justify-center px-3.5 text-sm font-medium"
                       >
                         Edit
                       </Link>
@@ -192,70 +194,74 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 ))}
               </ul>
             ) : (
-              <div className="mt-4 rounded-2xl p-5 text-sm" style={{ background: 'var(--surface-muted)' }}>
-                <p className="font-semibold text-slate-950">Nothing logged yet today</p>
-                <p className="mt-1.5 leading-6 mm-secondary">
-                  Describe a meal the way you’d say it, like “half a Chipotle bowl” or “Fairlife shake.” You review calories, macros and sources before anything saves.
-                </p>
-                <Link href="/logger" className="mm-link mt-3 inline-flex min-h-11 items-center gap-1.5">
-                  Log your first meal
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+              <div className="mt-3">
+                <p className="text-sm leading-6 mm-secondary">Nothing logged yet today.</p>
+                {dashboard.canCopyYesterday ? (
+                  <div className="mt-3">
+                    <CopyYesterdayButton />
+                  </div>
+                ) : null}
               </div>
             )}
           </section>
         </div>
 
-        <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-week-heading">
-          <h2 id="today-week-heading" className="mm-headline">This week</h2>
-          <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="app-stat-card">
-              <dt className="text-[0.8125rem] font-medium mm-secondary">Streak</dt>
-              <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{dashboard.streaks.currentStreakDays} days</dd>
-              <dd className="mt-0.5 text-xs mm-secondary">Longest {dashboard.streaks.longestStreakDays}</dd>
-            </div>
-            <div className="app-stat-card">
-              <dt className="text-[0.8125rem] font-medium mm-secondary">Days logged</dt>
-              <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{dashboard.weeklyInsights.daysLogged} / 7</dd>
-              <dd className="mm-numeric mt-0.5 text-xs mm-secondary">{dashboard.weeklyInsights.consistencyScore}/100 consistency</dd>
-            </div>
-            <div className="app-stat-card">
-              <dt className="text-[0.8125rem] font-medium mm-secondary">Avg calories</dt>
-              <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{dashboard.weeklyInsights.averageCalories}</dd>
-              <dd className="mt-0.5 text-xs mm-secondary first-letter:uppercase">
-                {dashboard.weeklyInsights.calorieTrend.direction === 'none' ? 'No comparison yet' : dashboard.weeklyInsights.calorieTrend.direction}
-              </dd>
-            </div>
-            <div className="app-stat-card">
-              <dt className="text-[0.8125rem] font-medium mm-secondary">Avg protein</dt>
-              <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{dashboard.weeklyInsights.averageProtein}g</dd>
-              <dd className="mt-0.5 text-xs mm-secondary first-letter:uppercase">
-                {dashboard.weeklyInsights.proteinTrend.direction === 'none' ? 'No comparison yet' : dashboard.weeklyInsights.proteinTrend.direction}
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-3 text-[0.8125rem] mm-secondary">{dashboard.streaks.milestone.message}</p>
-          <div
-            className="mm-track mt-2 h-1.5"
-            role="progressbar"
-            aria-label="Streak milestone progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={dashboard.streaks.milestone.progressPercent}
-          >
-            <div className="mm-fill" style={{ width: `${dashboard.streaks.milestone.progressPercent}%`, background: 'var(--mm-accent)' }} />
-          </div>
-        </section>
+        {dashboard.hasRecentHistory ? (
+          <>
+            <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-week-heading">
+              <h2 id="today-week-heading" className="mm-headline">This week</h2>
+              <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="app-stat-card">
+                  <dt className="text-[0.8125rem] font-medium mm-secondary">Streak</dt>
+                  <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{countLabel(streaks.currentStreakDays, 'day')}</dd>
+                  <dd className="mt-0.5 text-xs mm-secondary">Longest in two weeks: {streaks.longestStreakDays}</dd>
+                </div>
+                <div className="app-stat-card">
+                  <dt className="text-[0.8125rem] font-medium mm-secondary">Days logged</dt>
+                  <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{weeklyInsights.daysLogged} of 7</dd>
+                  <dd className="mm-numeric mt-0.5 text-xs mm-secondary">
+                    {weeklyInsights.daysLogged >= minimumConsistencyDays ? `Consistency ${weeklyInsights.consistencyScore} of 100` : `Consistency score after ${minimumConsistencyDays} days`}
+                  </dd>
+                </div>
+                <div className="app-stat-card">
+                  <dt className="text-[0.8125rem] font-medium mm-secondary">Avg calories</dt>
+                  <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{weeklyInsights.averageCalories}</dd>
+                  <dd className="mt-0.5 text-xs mm-secondary">
+                    {trendLabels[weeklyInsights.calorieTrend.direction]}
+                  </dd>
+                </div>
+                <div className="app-stat-card">
+                  <dt className="text-[0.8125rem] font-medium mm-secondary">Avg protein</dt>
+                  <dd className="mm-numeric mt-1 text-xl font-bold text-slate-950">{weeklyInsights.averageProtein}g</dd>
+                  <dd className="mt-0.5 text-xs mm-secondary">
+                    {trendLabels[weeklyInsights.proteinTrend.direction]}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-[0.8125rem] mm-secondary">{streaks.milestone.message}</p>
+              <div
+                className="mm-track mt-2 h-1.5"
+                role="progressbar"
+                aria-label="Streak milestone progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={streaks.milestone.progressPercent}
+              >
+                <div className="mm-fill" style={{ width: `${streaks.milestone.progressPercent}%`, background: 'var(--mm-accent)' }} />
+              </div>
+            </section>
 
-        <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-trend-heading">
-          <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h2 id="today-trend-heading" className="mm-headline">Calories vs goal</h2>
-            <Link href="/history" className="mm-link text-sm">
-              View history
-            </Link>
-          </div>
-          <TrendChartPanel data={dashboard.weeklyTrend} />
-        </section>
+            <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="today-trend-heading">
+              <div className="mb-4 flex items-baseline justify-between gap-3">
+                <h2 id="today-trend-heading" className="mm-headline">Calories vs goal</h2>
+                <Link href="/history" className="mm-link text-sm">
+                  View history
+                </Link>
+              </div>
+              <TrendChartPanel data={dashboard.weeklyTrend} />
+            </section>
+          </>
+        ) : null}
       </div>
     </>
   );
