@@ -1,6 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
-import { logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
+import { logWriteFailure, logWriteStart, logWriteSuccess, SavedFoodNotFoundError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { createFavoriteMealTemplate } from '@/lib/reusable-meals';
 import { normalizeServingUnit } from '@/lib/food-scaling';
@@ -206,8 +206,8 @@ export async function deleteCustomFood(customFoodId: string) {
       where: { id: customFoodId, userId: user.id, rawText: { startsWith: customFoodPrefix } },
       select: { id: true },
     });
-    if (!record) throw new Error('Custom food not found.');
-    await prisma.reusableMeal.delete({ where: { id: record.id } });
+    if (!record) throw new SavedFoodNotFoundError('Custom food not found.');
+    await prisma.reusableMeal.deleteMany({ where: { id: record.id, userId: user.id } });
     logWriteSuccess('custom-food.delete', { userId: user.id, customFoodId });
   } catch (error) {
     logWriteFailure('custom-food.delete', error, { userId: user.id, customFoodId });

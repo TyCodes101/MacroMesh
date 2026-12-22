@@ -27,7 +27,7 @@ it('reads only the request day and matches dashboard rounding and fixture exclus
     totalFat: 3, totalFiber: 2, totalSugar: 1, totalSodium: 120,
   };
   mocks.findMany.mockResolvedValue([meal, meal, { ...meal, rawText: 'test fixture' },
-    { ...meal, items: [{ foodName: 'QA meal' }] }]);
+    { ...meal, items: [{ foodName: 'QA smoke meal' }] }]);
   const full = await getDashboardData();
   expect(mocks.findMany).toHaveBeenCalledTimes(2);
   mocks.findMany.mockClear();

@@ -691,15 +691,45 @@ struct MealAssistantClientLogic {
         !isSaving && !items.isEmpty
     }
 
+    /// Removes only the foods the person clearly named. Returns the items unchanged when the target is unclear,
+    /// so the message goes to the assistant instead of deleting a food that merely shares a word.
     static func removingItems(matching target: String, from items: [MealRequestItem]) -> [MealRequestItem] {
-        let targetTokens = significantTokens(in: target)
-        guard !targetTokens.isEmpty else { return items }
-
-        return items.filter { item in
-            let itemTokens = significantTokens(in: item.food_name)
-            return targetTokens.isDisjoint(with: itemTokens)
+        // "the pickles from my burger" changes the burger. It doesn't remove it.
+        guard !matches(#"\b(?:from|off|on|in)\b"#, target) else { return items }
+        if let index = indexOfOnlyItem(named: target, in: items) {
+            return items.enumerated().filter { $0.offset != index }.map(\.element)
         }
+        let parts = target.replacingOccurrences(of: " and ", with: ",").split(separator: ",").map(String.init)
+        guard parts.count > 1 else { return items }
+        let indexes = parts.map { indexOfOnlyItem(named: $0, in: items) }
+        guard indexes.allSatisfy({ $0 != nil }) else { return items }
+        let removed = Set(indexes.compactMap { $0 })
+        return items.enumerated().filter { !removed.contains($0.offset) }.map(\.element)
     }
+
+    private static func indexOfOnlyItem(named target: String, in items: [MealRequestItem]) -> Int? {
+        let wanted = significantTokens(in: target).subtracting(["please", "my", "nvm"])
+        guard !wanted.isEmpty else { return nil }
+        let names = items.map { significantTokens(in: $0.food_name) }
+        let exact = names.indices.filter { names[$0] == wanted }
+        if !exact.isEmpty { return exact.count == 1 ? exact[0] : nil }
+        // "mayo" is part of "turkey sandwich with mayo", not a name for it.
+        let heads = items.map { item in
+            significantTokens(in: item.food_name.lowercased().components(separatedBy: " with ")[0])
+        }
+        let named = names.indices.filter { wanted.isSubset(of: names[$0]) && !wanted.isDisjoint(with: heads[$0]) }
+        guard named.count == 1 else { return nil }
+        // "the chicken" is an ingredient of a chicken noodle soup. The soup goes only when "soup" is said.
+        let dish = heads[named[0]].intersection(dishWords)
+        return dish.isEmpty || !dish.isDisjoint(with: wanted) ? named[0] : nil
+    }
+
+    /// Same list as `dishNouns` in lib/ai/removeFood.ts.
+    private static let dishWords: Set<String> = [
+        "sandwich", "soup", "salad", "burrito", "bowl", "wrap", "pizza", "burger", "cheeseburger", "hamburger", "omelet",
+        "omelette", "smoothie", "shake", "taco", "quesadilla", "casserole", "pie", "cake", "sub", "stew", "curry",
+        "lasagna", "roll", "plate", "platter", "bagel", "toast", "latte", "coffee",
+    ]
 
     private static func significantTokens(in text: String) -> Set<String> {
         let ignored: Set<String> = ["a", "an", "the", "of", "with", "and", "to", "that", "it"]

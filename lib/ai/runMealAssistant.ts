@@ -1,3 +1,4 @@
+import { matchRow, resolveRemoval, type Removal } from '@/lib/ai/removeFood';
 import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
 import { calendarDayInTimeZone } from '@/lib/calendar-day';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
@@ -93,7 +94,7 @@ import { namesAFood } from '@/lib/nutrition/usdaLoose';
 import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
 import { foodWords as usdaFoodWords, isReviewedUsdaName, readAmount, singular as singularFood } from '@/lib/nutrition/usdaTable';
 import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
-import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
+import { dietVersion, findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
@@ -108,7 +109,7 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { nameForAmount } from '@/lib/food-amount';
-import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
+import { isMissedFoodRow, notCountedRow, saysNothingEaten } from '@/lib/ai/missingFoods';
 import { countedDrinks, drinkLabel, namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from '@/lib/nutrition/catalog';
 import { packageNamedFor, packagePortion, packagedFoods, packagesInMeal } from '@/lib/nutrition/packagePortion';
@@ -461,7 +462,7 @@ function hasStrongFoodSignal(text: string) {
   return strongFoodSignalRegex.test(normalizeKnownFoodTypos(text.toLowerCase()));
 }
 
-const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burritos?|wraps?|subs?|wings?|breadsticks?|yogurts?|smoothies?|salads?|breakfast sandwich(?:es)?|bagels?|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
+const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|sprite|dr\.? ?pepper|root beer|7 ?up|fanta|mountain dew|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burritos?|wraps?|subs?|wings?|breadsticks?|yogurts?|smoothies?|salads?|breakfast sandwich(?:es)?|bagels?|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
 
 function hasReviewableFoodSignal(text: string) {
   const normalized = normalizeKnownFoodTypos(text.toLowerCase());
@@ -852,6 +853,21 @@ function resolveOperationTargetIndex(operation: NormalizedMealAssistantOperation
   }
 
   return items.length - 1;
+}
+
+/** Which row a removal takes out, or -1. Unlike an edit, it never falls back to the last food: that deletes the wrong one. */
+function resolveRemovalIndex(operation: NormalizedMealAssistantOperation, items: ParsedFoodItem[], message: string) {
+  if (typeof operation.target_item_index === 'number' && items[operation.target_item_index]) return operation.target_item_index;
+  if (operation.target_item_id) {
+    const byId = items.findIndex((item, index) => buildActiveItemId(item, index) === operation.target_item_id);
+    if (byId >= 0) return byId;
+  }
+  const target = operation.target_item || (operation.items[0] ? buildHumanFoodNameFromAssistantItem(operation.items[0]) : '');
+  const match = target ? matchRow(target, items) : null;
+  if (match?.kind === 'one') return match.index;
+  if (match?.kind === 'many' && new Set(match.indexes.map((index) => items[index]!.food_name)).size === 1) return match.indexes.at(-1)!;
+  const pointsAtLast = /^\W*(?:it|that|this|(?:the )?last(?: one| item| food)?)?\W*$/i.test(target) && /\b(?:it|that|this|last)\b/i.test(message);
+  return pointsAtLast ? items.length - 1 : -1;
 }
 
 function normalizeAssistantOperation(args: {
@@ -1416,7 +1432,7 @@ async function applyDecisionOperations(args: {
         continue;
       }
 
-      const targetIndex = resolveOperationTargetIndex(operation, nextItems, args.message);
+      const targetIndex = resolveRemovalIndex(operation, nextItems, args.message);
 
       if (targetIndex >= 0) {
         const targetItem = nextItems[targetIndex];
@@ -2656,6 +2672,8 @@ function answersWhatWasSaid(record: ParsedFoodItem, guess: ParsedFoodItem, messa
   if (record.quantity !== guess.quantity || normalizeText(record.unit ?? '') !== normalizeText(guess.unit ?? '')) return false;
   const guessed = usdaFoodWords(guess.food_name);
   const part = message && splitFoods(message, pairJoiner).find(text => usdaFoodWords(text).some(word => guessed.includes(word)));
+  // "A coke" is not a Coke Zero.
+  if (dietVersion.test(record.food_name) && !dietVersion.test(`${guess.food_name} ${part ?? message ?? ''}`)) return false;
   if (!part) return true;
   const named = usdaFoodWords(record.food_name);
   const said = usdaFoodWords(readAmount(part.toLowerCase().trim()).name).filter(word => !isEverydayWord(word) && !/^(?:\d+|g|gram|oz|ounce|lb|cup|tbsp|tsp|tablespoon|teaspoon|ml|serving|slice|piece|can|bottle)$/.test(word));
@@ -6185,6 +6203,44 @@ async function buildSizeOnlyCorrectionReply(
   });
 }
 
+function buildRemovalReply(removal: Removal, message: string, state: MealAssistantState): MealAssistantResponse {
+  if (removal.kind === 'reply') {
+    return buildDirectResponse({ intent: 'correction', assistantReply: removal.reply, nextState: state, message });
+  }
+  const items = cloneParsedItems(state.currentMealItems);
+  const reduced = removal.kind === 'reduce' ? scaleSelectedItemToServing(items[removal.index]!, removal.quantity, items[removal.index]!.unit ?? null) : null;
+  if (removal.kind === 'reduce' && !reduced) {
+    return buildDirectResponse({
+      intent: 'correction',
+      assistantReply: `I couldn't change the amount of ${items[removal.index]!.food_name}. Set it on the card instead.`,
+      nextState: state,
+      message,
+    });
+  }
+  const nextItems = removal.kind === 'reduce'
+    ? items.map((item, index) => (index === removal.index ? reduced! : item))
+    : items.filter((_, index) => !removal.indexes.includes(index));
+  const calories = Math.round(sumTotals(nextItems).calories);
+  const removedNames = removal.kind === 'remove' ? removal.indexes.map((index) => items[index]!.food_name).join(' and ') : '';
+  const assistantReply = reduced
+    ? `Changed ${reduced.food_name} to ${formatDisplayQuantity(removal.kind === 'reduce' ? removal.quantity : 1)}. About ${calories} calories total.`
+    : nextItems.length ? `Removed ${removedNames}. About ${calories} calories total.` : `Removed ${removedNames}. That was the last food.`;
+  return buildDirectResponse({
+    intent: reduced ? 'quantity_change' : 'remove_item',
+    assistantReply,
+    nextState: {
+      ...state,
+      currentMealItems: nextItems,
+      userCorrections: [...state.userCorrections, message],
+      currentMealText: nextItems.length ? buildMealTextFromItems(nextItems) : null,
+      confidenceScore: nextItems.length ? getConfidenceScore(nextItems) : 0.82,
+      saved: false,
+      lastAssistantQuestion: null,
+    },
+    message,
+  });
+}
+
 async function buildAdaptiveMealMutationReply(
   input: MealAssistantRunInput,
   resolveItemNutrition: NutritionResolver,
@@ -7824,7 +7880,10 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
       // "a fried egg" is one egg: any preparation or size word may sit between the count and "egg".
       quantity: (text) => readCountBeforeFromText(text, '(?:(?:scrambled|fried|poached|(?:hard |soft )?boiled|over easy|sunny side up|large|medium|small|jumbo|whole)\\s+){0,2}eggs?', 2),
     },
-    { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp' },
+    { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp',
+      // A US stick is 8 tablespoons. Read as one, it was 700 calories short.
+      quantity: (text) => /\bsticks?\s+(?:of\s+)?(?:[a-z]+\s+)?butter\b/.test(text)
+        ? 8 * readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), '(?:a\\s+)?sticks?\\s+(?:of\\s+)?(?:[a-z]+\\s+)?butter', 1) : 1 },
     { pattern: /\bsourdough toast\b/, name: 'sourdough toast', unit: 'slice' },
     { pattern: /\btoast\b/, name: (text) => /\bsourdough\b/.test(text) ? 'sourdough toast' : 'toast', unit: 'slice',
       quantity: (text) => readCountBeforeFromText(text, '(?:(?:slices?|pieces?)\\s+(?:of\\s+)?)?(?:sourdough\\s+)?toast', 1) },
@@ -7856,7 +7915,7 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     {
       pattern: /\brice\b(?!\s*cakes?\b)/,
       // "kimchi fried rice" is fried rice, not plain white rice: keep the dish words in front of "rice".
-      name: (text) => text.match(/\b(?:(?!cups?\b|of\b|and\b|with\b)[a-z]+ )?fried rice\b|\b(?:spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky) rice\b/)?.[0]
+      name: (text) => text.match(/\b(?:(?!cups?\b|of\b|and\b|with\b)[a-z]+ )?fried rice\b|\b(?:spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky|jollof|dirty|saffron|turmeric) rice\b/)?.[0]
         ?? text.match(/\b(?:cooked )?(?:(?:brown|white|wild) )?rice\b/)?.[0] ?? 'rice',
       unit: 'cup',
       quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), 'cups?\\s+(?:of\\s+)?(?:cooked\\s+)?(?:(?:white|brown|wild|[a-z]+ fried|fried|spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky)\\s+)?rice', 1),
@@ -8496,6 +8555,10 @@ function inferFallbackNutrition(normalized: string) {
   if (/\bdiet\s+coke\b|\bcoke\s+zero\b|\bzero\s+sugar\b/.test(normalized)) {
     return { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 45 };
   }
+  // A 12 oz can of regular soda. "Rum and coke" and a root beer float are something else.
+  if (/^(?:(?:a|an|one|my|some|can|cans|bottle|of|regular|cold|\d+)\s+)*(?:coke|coca cola|cola|pepsi|sprite|dr\s*pepper|doctor pepper|root beer|7\s?up|fanta|mountain dew|soda)$/.test(normalized.trim())) {
+    return { calories: 140, protein: 0, carbs: 39, fat: 0, fiber: 0, sugar: 39, sodium: 45 };
+  }
   if (/\byogurt\b/.test(normalized)) {
     return { calories: 150, protein: 12, carbs: 18, fat: 3, fiber: 0, sugar: 12, sodium: 90 };
   }
@@ -8872,14 +8935,14 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
  * A dish, baked good or entree ("corn dog", "homemade chili", "apple crisp") is about one 300 kcal
  * serving, so a dish-sized estimate is honest. A vegetable, fruit, drink, bar, condiment or cheese stick
  * is not: 300 for green beans (about 35) or a Quest bar (about 190) is a made-up number, so those foods
- * are left uncounted on the card instead of carrying it.
+ * are left uncounted on the card instead of carrying it. A drink sold by its brand ("Red Bull") is a drink.
  */
 const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola|^(?:shredded |sliced |american |cheddar |swiss |mozzarella |parmesan |pepper jack |provolone )?cheese|pepperoni|bacon|sausage|ham|turkey|butter|cream cheese|sour cream|guac(?:amole)?|avocado|olives?)$/i;
 /** A product type anywhere in the name ("Quest Bar Cookies And Cream", "Sweet Tea From McDonald's") sets its size. */
 const productTypes = /\b(?:bars?|tea|juice|coffee|latte|soda|drink|shake|smoothie|yogurt|milk|water|lemonade|energy)\b/i;
 function isDishSizedFood(name: string) {
   const text = normalizeText(name).trim();
-  return !notDishSized.test(text) && !productTypes.test(text);
+  return !notDishSized.test(text) && !productTypes.test(text) && !detectBrands(text).some((brand) => brand.kind === 'beverage');
 }
 
 /** Fallback rows whose numbers are a placeholder because no food category matched. */
@@ -10540,7 +10603,7 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
   const about = (row: ParsedFoodItem, part: string) => usdaFoodWords(part).some(word => usdaFoodWords(`${row.food_name} ${row.userTextSpan ?? ''}`).includes(word));
   for (const part of parts) {
     const lost = items.length < response.meal.items.length ? usdaFoodWords(part).some(word => everydayFoodWords().has(word)) : !/[?\n]/.test(input.message) && unheardOfDish(part);
-    if (!lost || checked.some(row => about(row, part))) continue;
+    if (!lost || saysNothingEaten(part) || checked.some(row => about(row, part))) continue;
     checked.push(namedLabelRow(part) ?? notCountedRow(nameSaid(part), part, input.message));
     changed = true;
   }
@@ -11127,6 +11190,11 @@ async function runMealAssistantTurn(
       message: workingInput.message,
       activeQuestion: workingInput.message,
     }), workingInput, context);
+  }
+
+  if (state.currentMealItems.length && !state.saved && !state.pendingClarification) {
+    const removal = resolveRemoval(workingInput.message, state.currentMealItems);
+    if (removal) return finalizeResponse(buildRemovalReply(removal, workingInput.message, state), workingInput, context);
   }
 
   if (isIrrelevantModifierRemoval(workingInput.message, state)) {

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     meal: {
       findFirst: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
     reusableMeal: {
       updateMany: vi.fn(),
@@ -88,7 +89,8 @@ describe('saveConfirmedMeal idempotency', () => {
     mocks.tx.meal.create.mockResolvedValue({
       id: 'meal-new',
       totalCalories: 390,
-      items: [{ id: 'item-1' }],
+      mealType: 'LUNCH',
+      items: [{ id: 'item-1', foodName: 'McDouble', quantity: 1, unit: 'burger', calories: 390 }],
     });
   });
 
@@ -103,7 +105,19 @@ describe('saveConfirmedMeal idempotency', () => {
     expect(mocks.tx.mealDraft.deleteMany).toHaveBeenCalledWith({ where: { ownerId: 'user-1', draftId, version: 2 } });
     mocks.tx.meal.findFirst.mockResolvedValueOnce(meal);
     expect(await saveConfirmedMeal({ ...payload, draftId })).toEqual(meal);
+    expect(mocks.tx.meal.update).not.toHaveBeenCalled();
     expect(mocks.tx.meal.create).toHaveBeenCalledOnce();
+  });
+
+  it('applies an edit made after a save whose reply was lost', async () => {
+    const saved = { id: 'meal-1', mealType: 'LUNCH', date: new Date('2026-06-02'), items: [{ foodName: 'McDouble', quantity: 1, unit: 'burger', calories: 390 }] };
+    mocks.tx.meal.findFirst.mockResolvedValueOnce(saved);
+    mocks.prisma.meal.findFirst.mockResolvedValueOnce(saved);
+    mocks.tx.meal.update.mockResolvedValueOnce({ id: 'meal-1', totalCalories: 780, items: [{}] });
+    const meal = await saveConfirmedMeal({ ...payload, draftId: 'opaque', items: [foodItem({ quantity: 2, calories: 780 })] });
+    expect(meal).toMatchObject({ id: 'meal-1', totalCalories: 780 });
+    expect(mocks.tx.meal.create).not.toHaveBeenCalled();
+    expect(mocks.tx.meal.update.mock.calls[0][0]).toMatchObject({ where: { id: 'meal-1' }, data: { totalCalories: 780 } });
   });
 
   it('rejects a duplicate idempotency key before creating another meal', async () => {

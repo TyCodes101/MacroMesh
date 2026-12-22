@@ -4,7 +4,7 @@ import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
-import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
+import { isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { removeFavoriteMealTemplate } from '@/lib/reusable-meals';
@@ -62,6 +62,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ reus
     await removeFavoriteMealTemplate(reusableMealId);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof SavedFoodNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
     logWriteFailure('favorite.route.delete', error, { reusableMealId });
 
     if (isDatabaseWriteError(error)) {

@@ -33,9 +33,9 @@ final class AdaptiveTargetsTests: XCTestCase {
         // 9:30 PM in New York on Dec 3 is already Dec 4 in UTC.
         let evening = ISO8601DateFormatter().date(from: "2026-12-04T02:30:00Z")!
         let sample = HealthWeightMapper.makeSample(id: "AAAAAAAA-1", date: evening, pounds: 181.26, bodyFatPercent: 22.04, calendar: newYork)
-        XCTAssertEqual(sample.day, "2026-12-03")
-        XCTAssertEqual(sample.weightLbs, 181.3)
-        XCTAssertEqual(sample.bodyFatPercent, 22.0)
+        XCTAssertEqual(sample?.day, "2026-12-03")
+        XCTAssertEqual(sample?.weightLbs, 181.3)
+        XCTAssertEqual(sample?.bodyFatPercent, 22.0)
     }
 
     func testFirstImportIsSplitIntoServerSizedPages() {
@@ -52,6 +52,45 @@ final class AdaptiveTargetsTests: XCTestCase {
         let pages = HealthWeightMapper.pages(samples: [], deleted: ["gone-1"], size: 400)
         XCTAssertEqual(pages.count, 1)
         XCTAssertEqual(pages[0].deletedExternalIds, ["gone-1"])
+    }
+
+    func testTodayReloadsWhenTheAppComesBackOnANewDay() {
+        let evening = ISO8601DateFormatter().date(from: "2026-12-04T02:30:00Z")! // Dec 3, 9:30 PM in New York
+        XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(10 * 3600), calendar: newYork), .newDay)
+        XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(60), calendar: newYork), .refresh)
+        XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(5), calendar: newYork), .current)
+        XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: nil, now: evening, calendar: newYork), .current)
+    }
+
+    func testEveryDeletionIsSentWhenThereAreMoreThanOnePage() {
+        let deleted = (0..<905).map { "gone-\($0)" }
+        let pages = HealthWeightMapper.pages(samples: [], deleted: deleted, size: 400)
+        XCTAssertEqual(pages.map(\.deletedExternalIds.count), [400, 400, 105])
+        XCTAssertEqual(pages.flatMap(\.deletedExternalIds), deleted)
+    }
+
+    func testReadingsTheServerRejectsDoNotBlockTheSync() {
+        let now = Date()
+        XCTAssertNil(HealthWeightMapper.makeSample(id: "AAAAAAAA-1", date: now, pounds: 12, bodyFatPercent: nil))
+        let glitch = HealthWeightMapper.makeSample(id: "AAAAAAAA-2", date: now, pounds: 180, bodyFatPercent: 0)
+        XCTAssertEqual(glitch?.weightLbs, 180)
+        XCTAssertNil(glitch?.bodyFatPercent)
+    }
+
+    @MainActor
+    func testAnotherAccountStartsAFreshHealthImport() throws {
+        let suite = "health-owner-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let health = HealthSyncStore(defaults: defaults)
+        let anchor = Data([1])
+        defaults.set(anchor, forKey: HealthSyncStore.Keys.weightAnchor)
+        health.prepareOwner("guest-1")
+        XCTAssertEqual(defaults.data(forKey: HealthSyncStore.Keys.weightAnchor), anchor)
+        health.prepareOwner("guest-1")
+        XCTAssertEqual(defaults.data(forKey: HealthSyncStore.Keys.weightAnchor), anchor)
+        health.prepareOwner("account-1")
+        XCTAssertNil(defaults.data(forKey: HealthSyncStore.Keys.weightAnchor))
     }
 
     func testSettingsPatchSendsNullToClearAndOmitsUntouchedKeys() throws {

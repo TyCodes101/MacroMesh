@@ -28,7 +28,7 @@ export function isUncertainIdentity(item: Pick<ParsedFoodItem, 'confidence_label
 }
 
 const amountWords = /^(?:\s*(?:\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|half|some|couple of|few)\s+)+(?:(?:oz|ounces?|cups?|pieces?|pc|count|ct|slices?|orders?|servings?|bottles?|cans?|bags?|packs?|of)\s+)*/i;
-const leadIn = /^\s*(?:(?:for|at)\s+(?:breakfast|lunch|dinner|a snack|snack)\s*,?\s*)?(?:i\s+)?(?:just\s+)?(?:had|ate|got|log(?:ged)?)?\s*/i;
+const leadIn = /^\s*(?:(?:for|at)\s+(?:breakfast|lunch|dinner|a snack|snack)\s*,?\s*)?(?:i\s+)?(?:just\s+)?(?:had|ate|got|add(?:ed)?|log(?:ged)?)?\s*/i;
 
 /** The person's own words for the uncertain food, without amounts: "2 mcdonalds hash browns" -> "mcdonalds hash browns". */
 const words = (text: string | null | undefined) => new Set(normalizeBrandText(text ?? '').trim().split(' ').filter((word) => word.length > 2));
@@ -75,9 +75,9 @@ export function askAboutUncertainFood(response: MealAssistantResponse, message: 
   const items = response.meal?.items ?? [];
   // A save already happened (or is happening): keep its acknowledgment, there's no draft left to fix.
   if (!items.length || response.next_state.pendingClarification || response.next_state.saved || response.should_save_meal) return response;
-  // A quantity edit is not a new identity claim. Preserve the existing
+  // A quantity edit or a removal is not a new identity claim. Preserve the existing
   // review flag without asking which food "change the rice to 140g" is.
-  if (response.intent === 'quantity_change') return response;
+  if (response.intent === 'quantity_change' || response.intent === 'remove_item') return response;
   const target = items.find(isUncertainIdentity);
   if (!target) return response;
   const askedFor = askedPhrase(target, message, items.length);

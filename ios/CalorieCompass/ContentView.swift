@@ -157,6 +157,7 @@ struct ContentView: View {
                 }
                 dataOwnerID = userID
                 MealReminderScheduler.shared.prepareOwner(userID)
+                HealthSyncStore.shared.prepareOwner(userID)
                 loadSetupProfile()
                 if scenePhase == .active { recordUsageOpen() }
             }

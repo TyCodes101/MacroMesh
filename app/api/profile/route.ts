@@ -9,7 +9,6 @@ import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { buildProfileSettingsSnapshot, defaultProfileSettings } from '@/lib/profile-settings';
 import { saveProfile } from '@/lib/profile';
-import { getGuestPlaceholderName } from '@/lib/auth-session';
 
 // Bounds are wider than the apps' own forms (45-260 cm, up to 1,000 lb) so no real person is refused, but they stop
 // values that break the targets math or overflow the database (a 2^31 calorie goal was a 500). Age matches the
@@ -49,12 +48,8 @@ export async function GET() {
     return NextResponse.json({ ...snapshot, hasPersonalTargets });
   } catch (error) {
     logWriteFailure('profile.route.get', error);
-    const fallback = buildProfileSettingsSnapshot(null);
-    return NextResponse.json({
-      ...fallback,
-      name: getGuestPlaceholderName(),
-      nutritionPreferences: '',
-    });
+    // Never answer with default goals here: the apps would show them as the person's own and could save them back.
+    return NextResponse.json({ error: "We couldn't load your profile right now. Please try again." }, { status: 503 });
   }
 }
 

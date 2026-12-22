@@ -6,7 +6,7 @@ import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 import { mealTypes, savedMealItemsSchema } from '@/lib/ai/foodItemContract';
 
-import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
+import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError } from '@/lib/persistence';
 import { buildReusableMealSummaryFromRecord, createFavoriteMealTemplate, getReusableMealLibrary } from '@/lib/reusable-meals';
 
 const requestSchema = z.object({
@@ -23,7 +23,7 @@ export async function GET() {
     return NextResponse.json(finalizeStoredFoods(await getReusableMealLibrary()));
   } catch (error) {
     logWriteFailure('favorite.route.get', error);
-    return NextResponse.json(finalizeStoredFoods({ favoriteMeals: [], recentMeals: [] }));
+    return NextResponse.json({ error: "We couldn't load your saved meals right now. Please try again." }, { status: 503 });
   }
 }
 
@@ -39,6 +39,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
+    if (error instanceof SavedFoodNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
     logWriteFailure('favorite.route', error);
 
     if (error instanceof z.ZodError) {

@@ -5,9 +5,10 @@ const prismaMocks = vi.hoisted(() => ({
     weightEntry: {
       findMany: vi.fn(),
       create: vi.fn(),
+      findFirst: vi.fn(),
     },
     userProfile: {
-      update: vi.fn(),
+      updateMany: vi.fn(),
     },
   },
 }));
@@ -83,9 +84,24 @@ describe('weight entries route', () => {
         weightLbs: 181,
       },
     });
-    expect(prismaMocks.prisma.userProfile.update).toHaveBeenCalledWith({
+    expect(prismaMocks.prisma.userProfile.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
       data: { weightLbs: 181 },
     });
+  });
+
+  it('keeps the current weight when a weigh-in is added for an earlier day', async () => {
+    prismaMocks.prisma.weightEntry.create.mockResolvedValue({ id: 'weight-0', date: new Date('2026-05-01T00:00:00.000Z'), weightLbs: 220 });
+    prismaMocks.prisma.weightEntry.findFirst.mockResolvedValueOnce({ id: 'weight-3' });
+    const response = await POST(new Request('http://localhost/api/weight-entries', {
+      method: 'POST', body: JSON.stringify({ weightLbs: 220, date: '2026-05-01' }),
+    }));
+    expect(response.status).toBe(200);
+    expect(prismaMocks.prisma.userProfile.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed read instead of an empty history', async () => {
+    prismaMocks.prisma.weightEntry.findMany.mockRejectedValueOnce(new Error('database down'));
+    expect((await GET()).status).toBe(503);
   });
 });
