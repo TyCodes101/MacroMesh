@@ -121,7 +121,7 @@ import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { countCorrectionWordMatches, fatAddingPrep, parseBrandReveal, parseNamedCountCorrection, parsePrepCorrection, replaceCountedMenuSize, withPrep } from '@/lib/ai/followUpCorrections';
 import { canonicalFollowUp } from '@/lib/ai/followUpPhrasing';
 import { uncertaintyQuestion } from '@/lib/ai/uncertainFood';
-import { amountOnly, asksAmount, saysSize, saysUsualAmount, withoutPackage } from '@/lib/ai/spokenPackages';
+import { oneServing, amountOnly, asksAmount, saysSize, saysUsualAmount, withoutPackage } from '@/lib/ai/spokenPackages';
 import { tidyMealChatter } from '@/lib/ai/mealChatter';
 import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
@@ -10274,6 +10274,15 @@ const MEASURE_UNIT = /^(?:g|grams?|oz|ounces?|ml|lbs?|cups?|tbsp|tsp)$/i;
 const unsureTail = /,?\s*(?:\b(?:but|and)\s+)?(?:\bi\s+)?\b(?:idk|dunno|do\s*n'?t\s+(?:know|remember)|can'?t\s+remember|cant\s+remember|not\s+sure|no\s+idea|forgot)\b.*$/i;
 const questionedAmount = /^(?:(?:i\s+)?(?:just\s+)?(?:had|ate|drank)\s+)?(?:(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|some)\s+)?(?:(?:small|medium|large|big|normal|regular)\s+)?(?:(bags?|box(?:es)?|packs?|packets?|packages?|bottles?|cans?|bowls?|cups?|plates?|servings?)\s+of\s+)?(.+)$/i;
 
+/** "Brown rice idk how much and black beans" names rice and beans. Only the uncertain clause goes. */
+function withoutUncertainty(text: string) {
+  const unsure = text.match(unsureTail);
+  if (!unsure) return text.trim();
+  const later = splitFoods(unsure[0], pairJoiner).slice(1).map(part => part.trim())
+    .filter(part => usdaFoodWords(part).length && !unsureTail.test(part) && !/^(?:maybe|probably|like|about|around|it|i|but|how|what)\b/i.test(part));
+  return [text.slice(0, unsure.index).trim(), ...later].filter(Boolean).join(' and ');
+}
+
 /** One food at the amount people usually have, or null when nothing on file says what that is. */
 function usualAmountOf(text: string, size: string | null): ParsedFoodItem | null {
   const match = text.trim().replace(/[.!]+$/, '').match(questionedAmount);
@@ -10327,7 +10336,7 @@ async function usualAmountAnswer(
 
   if (state.currentMealItems.length) {
     // A new size or amount is a real change to read, and "regular" can name a product ("diet or regular?").
-    if (size || amount) return null;
+    if (size || amount || oneServing.test(message.trim())) return null;
     // "Was it Nacho Cheese or Cool Ranch?" isn't answered by a size, so it is asked again with the meal intact.
     const choosing = Boolean(pendingChoicePhrase(state));
     if (choosing ? /\bregular\b/i.test(message) : question ? !asksAmount(question) : state.lastAssistantReply?.includes('?')) return null;
@@ -10337,7 +10346,7 @@ async function usualAmountAnswer(
     return items.every((item): item is ParsedFoodItem => Boolean(item)) ? review(items) : null;
   }
   if (!question || !asksAmount(question)) return null;
-  const text = (state.currentMealText ?? '').replace(unsureTail, '').trim();
+  const text = withoutUncertainty(state.currentMealText ?? '');
   if (!text) return null;
   const parts = splitFoods(text, pairJoiner).map(part => part.trim()).filter(Boolean);
   if (!amount) {
@@ -10363,6 +10372,7 @@ async function usualAmountAnswer(
 
 /** "16 oz each" about two bottles is 32 oz of it, not 16. */
 function totalOfEach(message: string, state: MealAssistantState) {
+  if (state.currentMealItems.length && oneServing.test(message.trim())) return '1 serving';
   const each = message.trim().match(/^(?:(?:they|it|those)\s+(?:were|was|are)\s+)?(\d+(?:\.\d+)?)\s*(oz|ounces?|g|grams?|ml)\s+each[.!]?$/i);
   const item = state.currentMealItems.length === 1 && !state.saved ? state.currentMealItems[0]! : null;
   if (!each || !item || !(item.quantity > 1) || MEASURE_UNIT.test(item.unit)) return message;
@@ -10757,7 +10767,8 @@ async function runMealAssistantTurn(
     const text = rawInput.message;
     const unsureQuestion = uncertaintyQuestion(text);
     if (unsureQuestion) {
-      return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, unsureQuestion), workingInput, context);
+      // "How much" here isn't a second question, so keep the foods named after it.
+      return finalizeResponse(buildInitialClarificationResponse({ ...statefulWorkingInput, message: text }, unsureQuestion), workingInput, context);
     }
     if (!mixedIntent.followUpMessage && !/[?;,+]/.test(text)) {
       const description = mealDescription(text);

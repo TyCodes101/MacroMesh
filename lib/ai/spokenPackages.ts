@@ -45,7 +45,8 @@ export function saysUsualAmount(message: string) {
   return oneServing.test(message.trim()) || (!/\d/.test(message) && usualAnswer.test(text));
 }
 
-const oneServing = /^(?:(?:about|just|only|like|maybe)\s+)*(?:an?|one|1)\s+serving(?:\s+size)?[.!]?$/i;
+/** "1 serving" is a typical amount when nothing is logged yet, and a real correction when something is. */
+export const oneServing = /^(?:(?:about|just|only|like|maybe)\s+)*(?:an?|one|1)\s+serving(?:\s+size)?[.!]?$/i;
 const bareSize = new RegExp(String.raw`^(?:${filler}\s+)*(small|medium|large|big|mini)${measure}${tail}$`, 'i');
 
 /** "The large one" on its own: a size for the food already being asked about. */

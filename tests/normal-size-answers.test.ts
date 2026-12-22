@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { amountOnly, asksAmount, saysSize, saysUsualAmount, tidySpokenPackages } from '@/lib/ai/spokenPackages';
-import { packagePortion, packagedFoods } from '@/lib/nutrition/packagePortion';
+import { packageNamedFor, packagePortion, packagedFoods } from '@/lib/nutrition/packagePortion';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { getItemSourceLine } from '@/lib/trust';
 import { buildQaState, runQaScenario } from './utils/assistantQaHarness';
@@ -118,5 +118,24 @@ describe('answers to an amount question', () => {
     expect(answer!.meal.items).toEqual([]);
     expect(answer!.assistant_reply).toMatch(/^No problem\. I don't have a usual size for warheads/);
     expect(answer!.next_state.pendingClarification).toBeTruthy();
+  });
+});
+
+describe('review findings', () => {
+  it('does not give one food the package of another that shares a word', () => {
+    const meal = 'a bag of potato chips and a baked potato';
+    expect(packageNamedFor('baked potato', 1, meal)).toBeNull();
+    expect(packageNamedFor('potato chips', 1, meal)?.food_name).toMatch(/chips/i);
+    expect(packageNamedFor('popcorn chicken', 1, 'a bag of popcorn and popcorn chicken')).toBeNull();
+  });
+
+  it.each(['1 serving', 'just one serving'])('treats "%s" on a reviewed meal as a new amount', async answer => {
+    const replies = await chat('2 bags of popcorn', answer);
+    expect(replies.at(-1)!.meal.items.map(item => item.quantity)).toEqual([1]);
+  });
+
+  it('keeps foods named after "idk how much"', async () => {
+    const replies = await chat('brown rice idk how much and black beans', 'normal size');
+    expect(replies.at(-1)!.meal.items.map(item => item.food_name.toLowerCase())).toEqual([expect.stringContaining('rice'), expect.stringContaining('beans')]);
   });
 });
