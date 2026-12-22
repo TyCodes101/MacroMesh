@@ -86,19 +86,19 @@
   "askOk": false,
   "expect": [
    {
-    "re": "spaghetti|pasta",
-    "lo": 280,
+    "re": "lasagna",
+    "lo": 200,
     "hi": 900,
-    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
    }
   ],
   "turns": [
    {
-    "text": "spaghetti with meat sauce",
+    "text": "a plate of lasagna",
     "items": []
    },
    {
-    "text": "regular bowl",
+    "text": "regular",
     "items": []
    }
   ]
@@ -206,10 +206,22 @@
   "askOk": true,
   "expect": [
    {
-    "re": "smoothie|banana",
-    "lo": 90,
-    "hi": 450,
-    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+    "re": "banana",
+    "lo": 80,
+    "hi": 140,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "strawberr",
+    "lo": 20,
+    "hi": 90,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "almond",
+    "lo": 20,
+    "hi": 120,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
    }
   ],
   "turns": [
@@ -321,9 +333,21 @@
   "expect": [
    {
     "re": "ramen",
-    "lo": 300,
+    "lo": 200,
     "hi": 1100,
-    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "egg",
+    "lo": 60,
+    "hi": 95,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "pork",
+    "lo": 100,
+    "hi": 700,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that each named food ends with a sensible row, not exact accuracy"
    }
   ],
   "turns": [

@@ -171,11 +171,16 @@ export type BuildFoodSearchResponseOptions = {
   ai?: FoodSearchAiClient;
   /** How long to wait for the food databases before asking the resolver alongside them. Unset waits for them all. */
   resolverHeadStartMs?: number;
+  /** One meal item needs one food: when the bundled USDA table has it, don't wait on databases that rank below it. */
+  bundledAnswerIsEnough?: boolean;
   providers?: NutritionLookupProvider[];
   catalogFoods?: SearchCatalogFood[];
   trace?: FoodPipelineTrace;
   diagnostics?: FoodSearchDiagnostics;
 };
+
+/** Answered from files shipped with the app, with no network call. */
+const bundledProviders = new Set(['local-verified-catalog', 'usda-table']);
 
 const resolverCache = new Map<string, FoodSearchResolverOutput | null>();
 const rankingCache = new Map<string, FoodSearchRankingOutput | null>();
@@ -1739,20 +1744,14 @@ export async function buildFoodSearchResponse(
   const configured = options?.providers ?? defaultNutritionProviders;
   const tableAnswers = configured.some(provider => provider.id === 'usda-table')
     && initialQueries.some(candidate => usdaTableAnswers(candidate, { ...normalizeFoodQuery(candidate), rawText: deterministicQuery.rawText }));
+  const search = (providers: NutritionLookupProvider[]) => searchProviders(initialQueries, providers, unavailable, null, deterministicQuery,
+    input.mealType ?? 'snack', options?.trace, diagnostics, deterministicQuery.requestedModifiers);
+  const unavailable = new Set<NutritionLookupProvider>();
+  const bundled = tableAnswers && options?.bundledAnswerIsEnough ? await search(configured.filter(provider => bundledProviders.has(provider.id))) : [];
+  const bundledAnswer = bundled.some(result => !result.estimated && !result.needsReview);
   const providers = tableAnswers ? configured.filter(provider => provider.id !== 'usda-fdc') : configured;
   let localResults = localResultsForQueries(input, initialQueries, deterministicQuery, options?.catalogFoods);
-  const unavailable = new Set<NutritionLookupProvider>();
-  const providerSearch = searchProviders(
-    initialQueries,
-    providers,
-    unavailable,
-    null,
-    deterministicQuery,
-    input.mealType ?? 'snack',
-    options?.trace,
-    diagnostics,
-    deterministicQuery.requestedModifiers,
-  );
+  const providerSearch = bundledAnswer ? Promise.resolve(bundled) : search(providers);
   // Slow live databases and the rewrite used to run back to back. Once the databases are slow, ask for the
   // rewrite alongside them. It is still only used when they have no strong match.
   let earlyRewrite: Promise<FoodSearchResolverOutput | null> | null = null;
@@ -1768,7 +1767,7 @@ export async function buildFoodSearchResponse(
 
   // Database candidates are the fast path. OpenAI only expands a query when the
   // deterministic provider pass cannot establish a strong identity.
-  if (!hasStrongExactMatch(query, combinedResults)) {
+  if (!bundledAnswer && !hasStrongExactMatch(query, combinedResults)) {
     resolver = await (earlyRewrite ?? resolveWithCache(query, options?.ai, cache));
     const expandedQueries = searchQueries(query, resolver);
     const initialKeys = new Set(initialQueries.map(cacheKey));

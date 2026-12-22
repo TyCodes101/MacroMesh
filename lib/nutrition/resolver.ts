@@ -10,6 +10,8 @@ import { lookupNutrition } from '@/lib/nutrition/nutritionLookup';
 import type { NutritionLabelInput } from '@/lib/nutrition/types';
 import type { FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { resolveBarcodeNutrition } from '@/lib/nutrition/barcodeResolver';
+import { createFoodSearchDiagnostics } from '@/lib/food-search';
+import { log } from '@/lib/observability/log';
 import { cachedFoodSearchAi } from '@/lib/ai/cachedFoodSearchAi';
 
 export type { NutritionLabelInput } from '@/lib/nutrition/types';
@@ -84,7 +86,9 @@ export async function resolveNutritionEstimate({
 
   }
 
-  return resolveFoodIntelligenceItem({
+  const diagnostics = foodIntelligenceDependencies?.search?.diagnostics ?? createFoodSearchDiagnostics('');
+  const startedAt = Date.now();
+  const answer = await resolveFoodIntelligenceItem({
     query: text,
     mealType,
     origin: 'chat',
@@ -95,8 +99,19 @@ export async function resolveNutritionEstimate({
       // Every chat item runs the search resolver; share its answers across requests and instances.
       ai: cachedFoodSearchAi,
       resolverHeadStartMs: 400,
+      bundledAnswerIsEnough: true,
       ...foodIntelligenceDependencies?.search,
       trace,
+      diagnostics,
     },
   });
+  // Which database a slow reply waited on. Names no food.
+  const waits = diagnostics.providers.filter(provider => provider.durationMs >= 50);
+  if (waits.length) {
+    log.info('food.lookup', {
+      elapsedMs: Date.now() - startedAt,
+      providers: waits.map(({ provider, durationMs, queryCount, outcome, reason }) => `${provider} ${durationMs}ms x${queryCount} ${reason ?? outcome}`).join(', '),
+    });
+  }
+  return answer;
 }

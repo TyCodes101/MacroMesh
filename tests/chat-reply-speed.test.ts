@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { buildFoodSearchResponse, type FoodSearchResolverOutput } from '@/lib/food-search';
+import { usdaTableProvider } from '@/lib/nutrition/providers/usdaTable';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import { buildQaState } from './utils/assistantQaHarness';
 
@@ -61,4 +62,22 @@ it('runs the second search for each food side by side and keeps the same foods i
   expect(most).toBe(3);
   expect(looked.filter(name => name.endsWith('prepared'))).toHaveLength(3);
   expect(reply.meal.items.map(item => item.food_name.toLowerCase())).toEqual(foods);
+});
+
+it('does not wait on outside databases for a food the bundled USDA table has', async () => {
+  const called: string[] = [];
+  const outside = (id: string): NutritionLookupProvider => ({ id, lookup: async () => { called.push(id); return null; } });
+  const run = (query: string, bundledAnswerIsEnough: boolean) => buildFoodSearchResponse({ query, customFoods: [], favoriteMeals: [], recentMeals: [] }, {
+    bundledAnswerIsEnough, providers: [usdaTableProvider, outside('open-food-facts'), outside('fatsecret')],
+    ai: { resolveQuery: async () => { called.push('rewrite'); return null; }, rankCandidates: async () => null },
+  });
+  const chat = await run('2 tbsp olive oil', true);
+  expect(called).toEqual([]);
+  expect(chat.results[0]).toMatchObject({ id: 'provider:usda-fdc:usda 2710186', calories: 252 });
+  // Search still lists what the other databases have, and an unknown food still asks them.
+  expect((await run('2 tbsp olive oil', false)).results[0]?.id).toBe('provider:usda-fdc:usda 2710186');
+  expect(called).toEqual(expect.arrayContaining(['open-food-facts', 'fatsecret']));
+  called.length = 0;
+  await run('zorbin crumble four', true);
+  expect(called).toEqual(expect.arrayContaining(['open-food-facts', 'fatsecret', 'rewrite']));
 });
