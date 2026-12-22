@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
+import { withReviewedItems } from '@/lib/ai/mealPendingState';
 import type { MealAssistantContext, MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import {
   assistantMemoryStorageKey,
@@ -413,15 +414,14 @@ export function MealLoggerClient({
   }
 
   function buildAssistantRequestState(): MealAssistantState {
-    return {
+    return withReviewedItems({
       ...assistantState,
-      currentMealItems: items,
       mealType,
       userName: assistantState.userName ?? userName ?? null,
       confidenceScore,
       sourceReusableMealId,
       editingMealId,
-    };
+    }, items);
   }
 
   function buildAssistantRequestContext(): MealAssistantContext {

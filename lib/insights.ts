@@ -219,6 +219,7 @@ export function buildInsightsViewModel({
     },
     weeklyTrends: {
       chart: weeklyDays.map((day) => ({ date: day.date, calories: day.calories, goal: profile.dailyCalorieGoal })),
+      daysLogged: loggedDays.length,
       loggingDays: `${loggedDays.length} of 7 days logged`,
       calorieConsistency: `${calorieConsistencyDays} of 7 days near target`,
       proteinConsistency: `${proteinConsistencyDays} of 7 days near protein target`,

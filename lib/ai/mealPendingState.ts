@@ -161,6 +161,22 @@ export function syncPendingMealWithCurrentItems(state: MealAssistantState) {
   });
 }
 
+/**
+ * The state to send with a message: the foods on the card, including any the person added, changed or
+ * removed by hand. The pending meal wins on the server, so it has to hold the same foods.
+ */
+export function withReviewedItems(state: MealAssistantState, items: ParsedFoodItem[]): MealAssistantState {
+  const next = { ...state, currentMealItems: items };
+  if (!items.length) return getActivePendingMeal(state)?.items.length ? { ...next, pendingMeal: null } : next;
+  return {
+    ...syncPendingMealWithCurrentItems(next),
+    // An open question stays open.
+    pendingClarification: state.pendingClarification,
+    pendingClarificationDetails: state.pendingClarificationDetails,
+    lastAssistantQuestion: state.lastAssistantQuestion,
+  };
+}
+
 export function updatePendingMealType(state: MealAssistantState, mealType: MealAssistantState['mealType'], now = new Date()) {
   const migrated = migratePendingMealState(state, now);
   const pendingMeal = getActivePendingMeal(migrated);

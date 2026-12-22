@@ -34,7 +34,7 @@ export default async function InsightsPage() {
   }
 
   const { dailyOverview, weeklyTrends } = insights;
-  const hasMeals = weeklyTrends.chart.some((day) => day.calories > 0);
+  const hasMeals = weeklyTrends.daysLogged > 0;
 
   const today = [
     ['Calories', `${dailyOverview.caloriesEaten}`],
