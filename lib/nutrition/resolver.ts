@@ -94,6 +94,7 @@ export async function resolveNutritionEstimate({
     search: {
       // Every chat item runs the search resolver; share its answers across requests and instances.
       ai: cachedFoodSearchAi,
+      resolverHeadStartMs: 400,
       ...foodIntelligenceDependencies?.search,
       trace,
     },

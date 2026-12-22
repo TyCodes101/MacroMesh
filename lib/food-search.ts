@@ -169,6 +169,8 @@ export type BuildFoodSearchResponseInput = {
 export type BuildFoodSearchResponseOptions = {
   preferExactCatalog?: boolean;
   ai?: FoodSearchAiClient;
+  /** How long to wait for the food databases before asking the resolver alongside them. Unset waits for them all. */
+  resolverHeadStartMs?: number;
   providers?: NutritionLookupProvider[];
   catalogFoods?: SearchCatalogFood[];
   trace?: FoodPipelineTrace;
@@ -1740,7 +1742,7 @@ export async function buildFoodSearchResponse(
   const providers = tableAnswers ? configured.filter(provider => provider.id !== 'usda-fdc') : configured;
   let localResults = localResultsForQueries(input, initialQueries, deterministicQuery, options?.catalogFoods);
   const unavailable = new Set<NutritionLookupProvider>();
-  let providerResults = await searchProviders(
+  const providerSearch = searchProviders(
     initialQueries,
     providers,
     unavailable,
@@ -1751,13 +1753,23 @@ export async function buildFoodSearchResponse(
     diagnostics,
     deterministicQuery.requestedModifiers,
   );
+  // Slow live databases and the rewrite used to run back to back. Once the databases are slow, ask for the
+  // rewrite alongside them. It is still only used when they have no strong match.
+  let earlyRewrite: Promise<FoodSearchResolverOutput | null> | null = null;
+  if (options?.resolverHeadStartMs !== undefined && !tableAnswers && !hasStrongExactMatch(query, localResults)) {
+    const waiting = setTimeout(() => {
+      earlyRewrite = resolveWithCache(query, options.ai, cache);
+    }, options.resolverHeadStartMs);
+    await providerSearch.finally(() => clearTimeout(waiting));
+  }
+  let providerResults = await providerSearch;
   let resolver: FoodSearchResolverOutput | null = null;
   let combinedResults = dedupeResults([...localResults, ...providerResults]);
 
   // Database candidates are the fast path. OpenAI only expands a query when the
   // deterministic provider pass cannot establish a strong identity.
   if (!hasStrongExactMatch(query, combinedResults)) {
-    resolver = await resolveWithCache(query, options?.ai, cache);
+    resolver = await (earlyRewrite ?? resolveWithCache(query, options?.ai, cache));
     const expandedQueries = searchQueries(query, resolver);
     const initialKeys = new Set(initialQueries.map(cacheKey));
     const additionalQueries = expandedQueries.filter((candidate) => !initialKeys.has(cacheKey(candidate)));

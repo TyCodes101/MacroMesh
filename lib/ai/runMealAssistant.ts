@@ -9675,8 +9675,21 @@ async function resolveAssistantItemsWithClarification(
   // Look every item up concurrently, then apply the same per-item rules in the original order.
   // "A bag of popcorn" already has a usual size on file, so it needs no search and no question.
   const packages = new Map(safeItems.map((item) => [item, prepared.learned.has(item) ? null : packageNamedFor(item.name, item.quantity, message)]));
+  // The second search by USDA's name starts as soon as a food needs it, not after every other food is done.
+  const secondSearches = new Map<MealAssistantItem, Promise<ParsedFoodItem[] | null>>();
+  const secondSearch = (item: MealAssistantItem) => {
+    const started = secondSearches.get(item) ?? searchByDatabaseName(item, mealType, resolveItemNutrition);
+    secondSearches.set(item, started);
+    return started;
+  };
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     if (prepared.learned.has(item) || packages.get(item)) return null;
+    const response = await firstLookup(item);
+    if (safeItems.length > 1 && needsSecondSearch(item, response)) await secondSearch(item);
+    return response;
+  });
+
+  async function firstLookup(item: MealAssistantItem) {
     const resolverItem = removeInternalGuardrailModifiers(item);
     const lookupText = [resolverItem.brand ?? '', ...resolverItem.modifiers, resolverItem.name].filter(Boolean).join(' ');
     const forcedTrustedResponse = (messageNeedsForcedTrustedCatalogMatch(lookupText) || (!options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)))
@@ -9686,7 +9699,14 @@ async function resolveAssistantItemsWithClarification(
       ? getSafeTrustedPackagedResponse(lookupText || message, mealType)
       : null) ?? forcedTrustedResponse;
     return trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
-  });
+  }
+
+  function needsSecondSearch(item: MealAssistantItem, response: ParsedMealResponse | null) {
+    if (response?.needs_clarification || statedWeightReference(message, item)) return false;
+    if (!response?.items.length) return Boolean(options.forceFoodItems || item.estimate);
+    const repaired = reconcileWithModelEstimate(item, response.items.map((row) => repairResolvedNutritionItem(item, row)));
+    return Boolean(resolvedItemsViolateGuardrails(item, repaired)) || repaired.every((row) => row.source_type === 'AI_ESTIMATE');
+  }
 
   // Items given a standard portion or split from a homemade dish say so in their notes.
   let pendingNote: { note: string; start: number } | null = null;
@@ -9745,7 +9765,7 @@ async function resolveAssistantItemsWithClarification(
         }
       }
       if (rejected) {
-        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        const second = await secondSearch(item);
         const fallback = second ? null : buildGuardrailFallbackEstimate(item);
         if (second) resolved.push(...second);
         else if (fallback) resolved.push(fallback);
@@ -9753,7 +9773,7 @@ async function resolveAssistantItemsWithClarification(
       }
 
       if (repairedItems.every((repairedItem) => repairedItem.source_type === 'AI_ESTIMATE')) {
-        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        const second = await secondSearch(item);
         if (second) {
           resolved.push(...second);
           continue;
@@ -9766,7 +9786,7 @@ async function resolveAssistantItemsWithClarification(
         resolved.push(local);
         continue;
       }
-      const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+      const second = await secondSearch(item);
       if (second) {
         resolved.push(...second);
         continue;
