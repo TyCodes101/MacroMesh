@@ -209,6 +209,8 @@ export const mealAssistantContextSchema = z.object({
   remainingFat: z.number().nullable().optional(),
   remainingCalories: z.number().nullable().optional(),
   todayMealCount: z.number().nullable().optional(),
+  /** The person's IANA time zone. The server sets it from the request, never from the body. */
+  timeZone: z.string().nullable().optional(),
 });
 
 export const mealAssistantRequestSchema = z.object({

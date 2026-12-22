@@ -267,6 +267,18 @@ export function consistentPortion(item: Partial<ParsedFoodItem>) {
     && (!grams || item.normalizedGrams == null || Math.abs(grams - item.normalizedGrams) <= 1);
 }
 
+/**
+ * The catalog row a saved food came from, when the database didn't keep the link. Only the same name,
+ * source and numbers find it, so a changed food never gets a source back.
+ */
+export function savedCatalogId(item: Partial<ParsedFoodItem>) {
+  if (!item.food_name || !item.source_name) return null;
+  const rows = catalog.foods.filter(row => row.active && row.canonicalName === item.food_name
+    && catalog.sources.some(source => source.id === row.sourceId && source.name === item.source_name)
+    && consistentPortion({ ...item, catalog_food_id: row.id }));
+  return rows.length === 1 ? rows[0]!.id : null;
+}
+
 /** A relative edit always scales the logged portion, including its recorded basis. */
 export function scalePortion<T extends ParsedFoodItem>(item: T, factor: number): T {
   if (!Number.isFinite(factor) || factor <= 0) throw new RangeError('Invalid serving multiplier');

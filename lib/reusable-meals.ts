@@ -1,4 +1,5 @@
 import { finalizeForStorage } from '@/lib/nutrition/trust/finalize';
+import { savedCatalogId } from '@/lib/nutrition/scaling';
 import { buildStoredItemNotes, currentTrace, savedEvidence } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
@@ -6,6 +7,7 @@ import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/cu
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess, SavedFoodNotFoundError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
+import { summarizeStoredItems } from '@/lib/trust';
 import type { SaveMealPayload } from '@/lib/meals';
 
 type MealTypeValue = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -116,7 +118,7 @@ function toParsedFoodItem(item: StoredMealItemLike | StoredReusableMealItemLike)
   const sourceName = isReusableMealItemLike(item) ? item.sourceName : item.nutritionSourceName;
   const isTrusted = isReusableMealItemLike(item) ? item.isTrusted : sourceType !== 'AI_ESTIMATE';
 
-  return {
+  const parsed: ParsedFoodItem = {
     food_name: item.foodName,
     quantity: item.quantity,
     unit: item.unit,
@@ -134,6 +136,7 @@ function toParsedFoodItem(item: StoredMealItemLike | StoredReusableMealItemLike)
     source_name: sourceName ?? null,
     catalog_food_id: item.catalogFoodId ?? null,
   };
+  return parsed.catalog_food_id ? parsed : { ...parsed, catalog_food_id: savedCatalogId(parsed) };
 }
 
 export function buildReusableMealTemplateInput(payload: TemplateInput) {
@@ -245,7 +248,7 @@ export function buildRecentMealSummaries(records: Array<{
       totalCalories: Math.round(meal.totalCalories),
       totalProtein: Math.round(meal.totalProtein),
       itemCount: meal.items.length,
-      trustedCount: meal.items.filter((item) => item.nutritionSourceType && item.nutritionSourceType !== 'AI_ESTIMATE').length,
+      trustedCount: summarizeStoredItems(meal.items).trustedCount,
       confidenceScore: meal.confidenceScore,
       items: meal.items.map(toParsedFoodItem),
     }));

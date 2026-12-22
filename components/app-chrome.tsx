@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 import clsx from 'clsx';
 
-import { MobileNav } from '@/components/mobile-nav';
+import { MobileNav, TopNav } from '@/components/mobile-nav';
 import { TimeZoneCookie } from '@/components/time-zone-cookie';
 
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -17,11 +17,12 @@ export function AppChrome({ children }: { children: ReactNode }) {
   if (pathname === '/start') return <main>{children}</main>;
 
   return (
-    <div className={clsx('app-shell text-slate-900', immersiveLogger ? 'app-shell-immersive' : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:pb-36')}>
+    <div className={clsx('app-shell text-slate-900', immersiveLogger ? 'app-shell-immersive' : 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8')}>
       {!immersiveLogger ? (
-        <header className="border-b border-slate-200/70 bg-white/78 backdrop-blur-xl">
-          <div className="app-screen-wide flex min-w-0 items-center justify-between gap-4 py-3.5 md:py-4">
-            <p className="text-sm font-semibold tracking-[-0.02em] text-slate-950">MacroMesh</p>
+        <header className="border-b bg-white" style={{ borderColor: 'var(--separator)' }}>
+          <div className="app-screen-wide flex min-w-0 items-center justify-between gap-4 py-3.5 md:py-2">
+            <p className="text-[0.9375rem] font-semibold tracking-[-0.02em] text-slate-950">MacroMesh</p>
+            <TopNav />
           </div>
         </header>
       ) : null}
@@ -29,10 +30,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
       <TimeZoneCookie />
       <main className={clsx('min-w-0', immersiveLogger && 'app-main-immersive')}>{children}</main>
       {!immersiveLogger && (
-        <footer className="app-screen-wide flex flex-wrap justify-center gap-5 py-4 text-sm text-slate-600">
-          <Link className="underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>
-          <Link className="underline" href={TERMS_PATH}>Terms of Service</Link>
-          <Link className="underline" href={CONSUMER_HEALTH_DATA_PATH}>Consumer Health Data</Link>
+        <footer className="app-screen-wide flex flex-wrap justify-center gap-x-5 py-2 text-sm mm-secondary">
+          <Link className="inline-flex min-h-11 items-center underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={TERMS_PATH}>Terms of Service</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={CONSUMER_HEALTH_DATA_PATH}>Consumer Health Data</Link>
         </footer>
       )}
       {!immersiveLogger ? <MobileNav /> : null}

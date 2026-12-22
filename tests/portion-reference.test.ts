@@ -29,7 +29,7 @@ it('leaves compound names intact and binds both side portions separately', () =>
 });
 
 it('distinguishes the number of cans from the volume of each', () => {
-  expect(measuredItem('2 cans of Dr Pepper')).toMatchObject({ quantity: 24, unit: 'fl oz' });
+  expect(measuredItem('2 cans of Dr Pepper')).toMatchObject({ quantity: 2, unit: 'can', calories: 300 });
   expect(measuredItem('a can of Dr Pepper')).toMatchObject({ quantity: 12, unit: 'fl oz' });
 });
 

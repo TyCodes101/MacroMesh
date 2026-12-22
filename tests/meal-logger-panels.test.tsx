@@ -5,7 +5,7 @@ import { BarcodeEntryPanel, LoggerSessionStrip, NutritionLabelPanel } from '@/co
 import { defaultNutritionLabelDraft } from '@/components/meal-logger/logger-helpers';
 import { MealReviewPanel, type MealReviewPanelProps } from '@/components/meal-logger/meal-review-panel';
 import type { ParsedFoodItem } from '@/lib/ai/types';
-import { getConfidenceCopy, summarizeParsedItems } from '@/lib/trust';
+import { summarizeParsedItems } from '@/lib/trust';
 
 function buildItem(overrides?: Partial<ParsedFoodItem>): ParsedFoodItem {
   return {
@@ -39,9 +39,9 @@ function renderReview(overrides?: Partial<MealReviewPanelProps>) {
     items,
     totals: { calories: 1130, protein: 98, carbs: 78, fat: 36.5 },
     trustSummary: summarizeParsedItems(items),
-    confidence: getConfidenceCopy(0.9),
-    memoryCue: null,
     estimateMode: 'initial',
+    editing: false,
+    unsentText: '',
     expandedIndex: null,
     onToggleExpanded: vi.fn(),
     isFavorited: () => false,
@@ -67,7 +67,7 @@ function renderReview(overrides?: Partial<MealReviewPanelProps>) {
 }
 
 describe('logger session strip', () => {
-  it('shows each snapshot label, value and detail', () => {
+  it('shows each snapshot label and value', () => {
     render(
       <LoggerSessionStrip
         items={[
@@ -145,20 +145,20 @@ describe('meal review panel', () => {
   it('shows rounded totals, every item and the review headline', () => {
     renderReview();
 
-    expect(screen.getByText('What I have so far')).toBeInTheDocument();
+    expect(screen.getByText('Check your meal')).toBeInTheDocument();
     expect(screen.getByText('1130')).toBeInTheDocument();
-    expect(screen.getByText('98g')).toBeInTheDocument();
-    expect(screen.getByText('37g')).toBeInTheDocument();
+    expect(screen.getByText('Protein 98g')).toBeInTheDocument();
+    expect(screen.getByText('Fat 37g')).toBeInTheDocument();
     expect(screen.getByText('Chipotle chicken bowl')).toBeInTheDocument();
     expect(screen.getByText('Fairlife shake')).toBeInTheDocument();
     expect(screen.getByLabelText('Review source and verification summary')).toBeInTheDocument();
   });
 
-  it('labels a correction as an updated meal and keeps the memory cue', () => {
-    renderReview({ estimateMode: 'correction', memoryCue: 'Using your usual oat milk.' });
+  it('labels a correction as an updated meal and an edit as saving changes', () => {
+    renderReview({ estimateMode: 'correction', editing: true });
 
     expect(screen.getByText('Updated meal')).toBeInTheDocument();
-    expect(screen.getByText(/Using your usual oat milk\. Review the estimate/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
   });
 
   it('shows source counts when most foods are estimated, regardless of the confidence score', () => {
@@ -169,18 +169,24 @@ describe('meal review panel', () => {
     ];
     renderReview({ items });
 
-    expect(screen.getByText('1 matched · 2 estimated')).toBeInTheDocument();
+    expect(screen.getByText('1 matched, 2 estimated')).toBeInTheDocument();
     expect(screen.queryByText(/Most of this meal looks trustworthy/)).not.toBeInTheDocument();
   });
 
-  it('toggles an item open, and Adjust items always opens the first one', () => {
+  it('shows each food as one row that opens for editing', () => {
     const props = renderReview();
 
-    fireEvent.click(screen.getByText('Fairlife shake'));
+    const row = screen.getByRole('button', { name: /Fairlife shake/ });
+    expect(row).toHaveTextContent('1 bowl');
+    expect(row).toHaveTextContent('150 cal');
+    expect(row).toHaveTextContent('Official nutrition');
+    fireEvent.click(row);
     expect(props.onToggleExpanded).toHaveBeenCalledWith(1);
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: /adjust items/i }));
-    expect(props.onToggleExpanded).toHaveBeenCalledWith(0, true);
+  it('says which text is not part of the meal until it is saved', () => {
+    renderReview({ unsentText: 'and a coke' });
+    expect(screen.getByRole('status')).toHaveTextContent('Not in this meal yet: “and a coke”.');
   });
 
   it('edits and removes the expanded item', () => {
@@ -197,13 +203,14 @@ describe('meal review panel', () => {
   });
 
   it('wires save, template, add item and favorite actions', () => {
-    const props = renderReview();
+    const props = renderReview({ expandedIndex: 0 });
 
-    fireEvent.click(screen.getByRole('button', { name: /save it/i }));
-    fireEvent.click(screen.getByRole('button', { name: /save template/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
     fireEvent.click(screen.getByRole('button', { name: /add item/i }));
-    fireEvent.click(screen.getByRole('button', { name: /save favorite/i }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Favorite' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as favorite' }));
 
     expect(props.onSave).toHaveBeenCalledTimes(1);
     expect(props.onSaveTemplate).toHaveBeenCalledTimes(1);
@@ -220,6 +227,7 @@ describe('meal review panel', () => {
 
   it('offers Update favorite and Remove favorite for an edited favorite', () => {
     const props = renderReview({ sourceReusableMealId: 'fav_1', favoriteState: 'dirty' });
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
 
     expect(screen.getByRole('button', { name: /update favorite/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /remove favorite/i }));

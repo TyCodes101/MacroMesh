@@ -18,10 +18,10 @@ import {
   RotateCcw,
   SendHorizontal,
   Trash2,
-  WifiOff,
 } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
+import { withReviewedItems } from '@/lib/ai/mealPendingState';
 import type { MealAssistantContext, MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import {
   assistantMemoryStorageKey,
@@ -38,7 +38,6 @@ import { detectLoggerCommand } from '@/lib/logger-intent';
 import { scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 
 import {
-  getConfidenceCopy,
   getItemSourceLabel,
   summarizeParsedItems,
 } from '@/lib/trust';
@@ -90,6 +89,11 @@ import {
   buildNutritionLabelPrompt,
   buildNutritionLabelPayload,
   getDefaultMealType,
+  readUnsavedMeal,
+  readUnsentText,
+  writeUnsavedMeal,
+  writeUnsentText,
+  type MealTypeValue,
   type ActionKind,
   type QuickLogProps,
   type ChatMessage,
@@ -121,10 +125,12 @@ export function MealLoggerClient({
   remainingFat = null,
   remainingCalories = null,
   todayMealCount = null,
+  defaultMealType,
+  today = null,
 }: QuickLogProps) {
   const router = useRouter();
   const firstName = userName?.trim()?.split(/\s+/)[0] ?? null;
-  const initialMealType = initialDraft?.mealType ?? getDefaultMealType();
+  const initialMealType = initialDraft?.mealType ?? defaultMealType ?? getDefaultMealType();
   const [entryMode, setEntryMode] = useState<EntryMode>('chat');
   const [composerText, setComposerText] = useState(initialDraft?.items?.length ? '' : initialDraft?.rawText ?? '');
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -135,10 +141,10 @@ export function MealLoggerClient({
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(() =>
     initialDraft?.rawText
       ? [
-          createChatMessage('assistant', buildInitialAssistantMessage({ firstName, editingMealId: initialDraft?.editingMealId ?? null, sourceReusableMealId: initialDraft?.sourceReusableMealId ?? null, recentMeals, todayMealCount })),
-          createChatMessage('user', initialDraft.rawText, { compact: false }),
+          createChatMessage('assistant', buildInitialAssistantMessage({ firstName, editingMealId: initialDraft?.editingMealId ?? null, sourceReusableMealId: initialDraft?.sourceReusableMealId ?? null })),
+          createChatMessage('user', initialDraft.rawText),
         ]
-      : [createChatMessage('assistant', buildInitialAssistantMessage({ firstName, editingMealId: initialDraft?.editingMealId ?? null, sourceReusableMealId: initialDraft?.sourceReusableMealId ?? null, recentMeals, todayMealCount }))],
+      : [createChatMessage('assistant', buildInitialAssistantMessage({ firstName, editingMealId: initialDraft?.editingMealId ?? null, sourceReusableMealId: initialDraft?.sourceReusableMealId ?? null }))],
   );
   const [clarifyingQuestion, setClarifyingQuestion] = useState<string | null>(null);
   const [items, setItems] = useState<ParsedFoodItem[]>(initialDraft?.items ?? []);
@@ -165,25 +171,14 @@ export function MealLoggerClient({
       userName,
     }),
   );
-  // Private browsing may block the storage getter, reads or writes independently.
-  // Disable persistence for this page if we couldn't read the existing preferences.
-  const [preferences] = useState(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const storage = window.localStorage;
-      return {
-        storage,
-        memory: parseAssistantMemory(storage.getItem(assistantMemoryStorageKey)),
-        lists: loadQuickListsFromStorage(storage),
-      };
-    } catch {
-      return null;
-    }
-  });
+  // Null until the lists saved on this device are read, and for good when private browsing blocks them.
+  const [storage, setStorage] = useState<Storage | null>(null);
   const [assistantMemory, setAssistantMemory] = useState<AssistantMemorySnapshot>(() =>
-    mergeAssistantMemorySnapshots(preferences?.memory ?? createEmptyAssistantMemory(), seedAssistantMemory),
+    mergeAssistantMemorySnapshots(createEmptyAssistantMemory(), seedAssistantMemory),
   );
-  const [quickLists, setQuickLists] = useState(() => preferences?.lists ?? defaultQuickListsState());
+  const [quickLists, setQuickLists] = useState(defaultQuickListsState);
+  const [savedFoodsOpen, setSavedFoodsOpen] = useState(false);
+  const [pendingEntryMode, setPendingEntryMode] = useState<EntryMode | null>(null);
   const [templateDraftOpen, setTemplateDraftOpen] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const pendingAiRef = useRef<(() => void) | null>(null);
@@ -222,16 +217,16 @@ export function MealLoggerClient({
 
   const totals = useMemo(() => sumTotals(items), [items]);
   const trustSummary = useMemo(() => summarizeParsedItems(items), [items]);
-  const confidence = getConfidenceCopy(confidenceScore);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const saveAttempt = useRef<{ draft: string; key: string } | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const lastMessageRef = useRef<HTMLDivElement | null>(null);
+  const feedReady = useRef(false);
   const canSaveMeal = items.length > 0 && !saving && isOnline && !hasSavedCurrentDraft;
   const canSaveFavorite = items.length > 0 && !favoriteSaving && !(sourceReusableMealId && favoriteState === 'saved') && isOnline;
   const canSend = composerText.trim().length > 0 && !loading && isOnline;
   const canLookupBarcode = barcodeInput.replace(/\D/g, '').length >= 8 && !loading && isOnline;
-  const conversationPrompt = displayUserMessage || activePrompt;
-  const memoryCue = useMemo(() => buildMemoryCue(conversationPrompt, favoriteMeals, recentMeals), [conversationPrompt, favoriteMeals, recentMeals]);
+  const hasItems = items.length > 0;
   const quickSuggestions = useMemo(
     () =>
       buildQuickSuggestions({
@@ -240,8 +235,9 @@ export function MealLoggerClient({
         assistantMemory,
         remainingProtein,
         remainingCalories,
+        today,
       }),
-    [assistantMemory, favoriteMeals, recentMeals, remainingProtein, remainingCalories],
+    [assistantMemory, favoriteMeals, recentMeals, remainingProtein, remainingCalories, today],
   );
   const filteredQuickLists = useMemo(
     () => ({
@@ -262,24 +258,6 @@ export function MealLoggerClient({
     loading,
     chatHistoryLength: chatHistory.length,
   });
-  const conversationLabel = useMemo(() => {
-    switch (assistantState.activeMode) {
-      case 'meal_building':
-        return 'Building meal';
-      case 'correction_mode':
-        return 'Updating meal';
-      case 'nutrition_coaching':
-        return 'Nutrition coach';
-      case 'macro_discussion':
-        return 'Macro chat';
-      case 'recommendation_mode':
-        return 'Ideas';
-      case 'review_save':
-        return 'Review';
-      default:
-        return 'Assistant';
-    }
-  }, [assistantState.activeMode]);
   const compactComposerHint = clarifyingQuestion
     ? 'Short answer is enough.'
     : entryMode === 'barcode'
@@ -290,22 +268,70 @@ export function MealLoggerClient({
           ? 'Ask for ideas naturally.'
           : null;
 
+  // Everything only this device knows is read after the first render, so that render matches the server's page.
+  useEffect(() => {
+    if (!initialDraft) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the server can't read this device's clock or storage
+      setMealType(getDefaultMealType());
+      const unsent = readUnsentText();
+      if (unsent) setComposerText(unsent);
+      const unsaved = readUnsavedMeal();
+      if (unsaved) {
+        setMealType(unsaved.mealType);
+        setItems(unsaved.items);
+        setAssistantState(unsaved.assistantState);
+        setChatHistory(unsaved.chatHistory);
+        setActivePrompt(unsaved.prompt);
+        setDisplayUserMessage(unsaved.prompt);
+        setConfidenceScore(unsaved.confidenceScore);
+        setSourceReusableMealId(unsaved.sourceReusableMealId);
+        saveAttempt.current = unsaved.saveAttempt;
+      }
+    }
+    try {
+      const deviceStorage = window.localStorage;
+      const memory = parseAssistantMemory(deviceStorage.getItem(assistantMemoryStorageKey));
+      const lists = loadQuickListsFromStorage(deviceStorage);
+      setAssistantMemory(mergeAssistantMemorySnapshots(memory, seedAssistantMemory));
+      setQuickLists(lists);
+      setStorage(deviceStorage);
+    } catch {
+      // Private browsing can block storage. The lists then last for this visit only.
+    }
+    // Runs once. A new draft remounts the logger through its key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     try {
-      preferences?.storage.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
+      storage?.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
     } catch {
       // Keep the current conversation in memory when browser storage is full.
     }
-  }, [assistantMemory, preferences]);
+  }, [assistantMemory, storage]);
 
   useEffect(() => {
-    if (!preferences) return;
+    if (!storage) return;
     try {
-      saveQuickListsToStorage(preferences.storage, quickLists);
+      saveQuickListsToStorage(storage, quickLists);
     } catch {
       // The lists remain usable in this session.
     }
-  }, [quickLists, preferences]);
+  }, [quickLists, storage]);
+
+  // Text that has not been answered yet survives a reload, including a message still on its way.
+  useEffect(() => {
+    writeUnsentText(loading && lastAssistantMessage ? lastAssistantMessage : composerText);
+  }, [composerText, lastAssistantMessage, loading]);
+
+  // So does a meal that was checked but not saved. Edits of a saved meal reload from the saved copy instead.
+  useEffect(() => {
+    if (initialDraft) return;
+    writeUnsavedMeal(items.length && !hasSavedCurrentDraft && !editingMealId ? {
+      items, assistantState, chatHistory, mealType, prompt: activePrompt || displayUserMessage, confidenceScore, sourceReusableMealId,
+      saveAttempt: saveAttempt.current,
+    } : null);
+  }, [activePrompt, assistantState, chatHistory, confidenceScore, displayUserMessage, editingMealId, hasSavedCurrentDraft, initialDraft, items, mealType, saving, sourceReusableMealId]);
 
   useEffect(() => {
     if (!composerRef.current || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) {
@@ -316,9 +342,16 @@ export function MealLoggerClient({
     composerRef.current.style.height = `${Math.min(composerRef.current.scrollHeight, 160)}px`;
   }, [composerText]);
 
+  // The page opens at the top. After that, a new reply comes into view together with the meal total under it.
   useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [chatHistory, clarifyingQuestion, items, loading, error, saveMessage, quickListNotice, expandedIndex, entryMode, utilityMenuOpen]);
+    if (!feedReady.current) {
+      feedReady.current = true;
+      return;
+    }
+    const target = hasItems ? lastMessageRef.current : feedEndRef.current;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: hasItems ? 'start' : 'end' });
+  }, [chatHistory, loading, entryMode, hasItems]);
 
   useEffect(() => {
     if (!loading) {
@@ -343,7 +376,7 @@ export function MealLoggerClient({
     };
   }, [loading, lastAssistantMessage, activePrompt]);
 
-  function appendChatMessage(role: ChatMessage['role'], text: string, options?: Pick<ChatMessage, 'tone' | 'compact'>) {
+  function appendChatMessage(role: ChatMessage['role'], text: string, options?: Pick<ChatMessage, 'tone'>) {
     const trimmed = sanitizeChatText(text).trim();
 
     if (!trimmed) {
@@ -381,15 +414,14 @@ export function MealLoggerClient({
   }
 
   function buildAssistantRequestState(): MealAssistantState {
-    return {
+    return withReviewedItems({
       ...assistantState,
-      currentMealItems: items,
       mealType,
       userName: assistantState.userName ?? userName ?? null,
       confidenceScore,
       sourceReusableMealId,
       editingMealId,
-    };
+    }, items);
   }
 
   function buildAssistantRequestContext(): MealAssistantContext {
@@ -489,7 +521,6 @@ export function MealLoggerClient({
     setBarcodeInput('');
     setNutritionLabelDraft(defaultNutritionLabelDraft());
     setUtilityMenuOpen(false);
-    setComposerText('');
     setActivePrompt(response.next_state.currentMealText ?? '');
     setDisplayUserMessage(response.next_state.currentMealText ?? (response.meal.items.length ? message : ''));
     setSourceReusableMealId(response.next_state.sourceReusableMealId ?? null);
@@ -537,7 +568,6 @@ export function MealLoggerClient({
     saveAttempt.current = null;
     clearFeedback();
     setEntryMode('chat');
-    setComposerText('');
     setBarcodeInput('');
     setNutritionLabelDraft(defaultNutritionLabelDraft());
     setActivePrompt('');
@@ -567,13 +597,13 @@ export function MealLoggerClient({
       editingMealId: null,
     });
     if (!options?.preserveThread) {
-      setChatHistory([createChatMessage('assistant', buildInitialAssistantMessage({ firstName, recentMeals, todayMealCount }))]);
+      setChatHistory([createChatMessage('assistant', buildInitialAssistantMessage({ firstName }))]);
     }
   }
 
   function startAnotherMeal(message = 'Ready for the next one. What’d you eat?') {
     resetDraft({ preserveThread: true });
-    appendChatMessage('assistant', message, { compact: true });
+    appendChatMessage('assistant', message);
   }
 
   function addManualItem() {
@@ -590,13 +620,12 @@ export function MealLoggerClient({
       editingMealId,
     }));
     setExpandedIndex(nextIndex);
-    appendChatMessage('assistant', 'I added a custom item. Fill in what looks right and I’ll keep the rest in place.', { compact: true });
+    appendChatMessage('assistant', 'I added a custom item. Fill in what looks right and I’ll keep the rest in place.');
   }
 
   function loadRecentMealIntoDraft(meal: RecentMealQuickLog, triggerText?: string) {
     clearFeedback();
     setEntryMode('chat');
-    setComposerText('');
     setBarcodeInput('');
     setNutritionLabelDraft(defaultNutritionLabelDraft());
     setMealType((meal.mealType as 'breakfast' | 'lunch' | 'dinner' | 'snack') ?? getDefaultMealType());
@@ -630,7 +659,7 @@ export function MealLoggerClient({
     });
 
     if (triggerText) {
-      appendChatMessage('user', triggerText, { compact: true });
+      appendChatMessage('user', triggerText);
     }
 
     appendChatMessage('assistant', `Got it, I loaded ${meal.title} again. I’ll keep it here so you can save it or tweak it first.`);
@@ -649,9 +678,19 @@ export function MealLoggerClient({
       return;
     }
 
+    setSavedFoodsOpen(false);
+
+    if (items.length && !hasSavedCurrentDraft) {
+      const combined = [...items, ...foods.map((food) => food.parsedItem)];
+      markDraftChanged();
+      setItems(combined);
+      setAssistantState((current) => ({ ...current, currentMealItems: combined }));
+      appendChatMessage('assistant', `Added ${foods.length === 1 ? foods[0]!.name : `${foods.length} foods`} to this meal.`);
+      return;
+    }
+
     clearFeedback();
     setEntryMode('chat');
-    setComposerText('');
     setBarcodeInput('');
     setNutritionLabelDraft(defaultNutritionLabelDraft());
     setMealType(getDefaultMealType());
@@ -687,7 +726,7 @@ export function MealLoggerClient({
     });
 
     if (triggerText) {
-      appendChatMessage('user', triggerText, { compact: true });
+      appendChatMessage('user', triggerText);
     }
 
     appendChatMessage('assistant', 'Loaded into review. Adjust anything, then save when it looks right.');
@@ -748,7 +787,7 @@ export function MealLoggerClient({
     setTemplateDraftName('');
     setTemplateDraftError(null);
     setQuickListNotice(`Saved "${name}" as a template.`);
-    appendChatMessage('assistant', `Saved “${name}” as a template.`, { compact: true });
+    appendChatMessage('assistant', `Saved “${name}” as a template.`);
   }
 
   function openRenameTemplateDialog(template: MealTemplate) {
@@ -840,7 +879,7 @@ export function MealLoggerClient({
     setQuickListNotice('Recent foods cleared.');
   }
 
-  async function sendAssistantMessage(message: string, options?: { retry?: boolean }) {
+  async function sendAssistantMessage(message: string) {
     const trimmedMessage = message.trim();
 
     if (!trimmedMessage || loading) {
@@ -853,11 +892,8 @@ export function MealLoggerClient({
       setUtilityMenuOpen(false);
       setLastAssistantMessage(trimmedMessage);
 
-      if (!options?.retry) {
-        appendChatMessage('user', trimmedMessage, { compact: items.length > 0 || Boolean(clarifyingQuestion) });
-        setComposerText('');
-      }
-
+      appendChatMessage('user', trimmedMessage);
+      setComposerText('');
       openEntryMode(localAction.kind);
 
       setAssistantState((current) => ({
@@ -869,7 +905,7 @@ export function MealLoggerClient({
         previousUserMessage: trimmedMessage,
         lastAssistantReply: localAction.reply,
       }));
-      appendChatMessage('assistant', localAction.reply, { compact: true });
+      appendChatMessage('assistant', localAction.reply);
       return;
     }
 
@@ -879,7 +915,7 @@ export function MealLoggerClient({
       return;
     }
 
-    if (holdForAiConsent(() => void sendAssistantMessage(message, options))) return;
+    if (holdForAiConsent(() => void sendAssistantMessage(message))) return;
 
     const startedAt = Date.now();
     setTypingCopy(buildTypingCopy(trimmedMessage));
@@ -891,9 +927,16 @@ export function MealLoggerClient({
     setLastAssistantMessage(trimmedMessage);
     setUtilityMenuOpen(false);
 
-    if (!options?.retry) {
-      appendChatMessage('user', trimmedMessage, { compact: items.length > 0 || Boolean(clarifyingQuestion) });
-      setComposerText('');
+    const sentMessage = createChatMessage('user', trimmedMessage);
+    setChatHistory((current) => [...current, sentMessage]);
+    setComposerText('');
+
+    /** A message that did not get an answer goes back in the box, ahead of anything typed since. */
+    function returnToComposer(reason: string) {
+      setChatHistory((current) => current.filter((entry) => entry.id !== sentMessage.id));
+      setComposerText((current) => (current.trim() ? `${trimmedMessage}\n${current}` : trimmedMessage));
+      setError(reason);
+      setErrorAction('parse');
     }
 
     try {
@@ -911,8 +954,7 @@ export function MealLoggerClient({
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        setError(data?.error ?? 'We could not update that meal right now. Please try again.');
-        setErrorAction('parse');
+        returnToComposer(data?.error ?? 'We could not update that meal right now. Please try again.');
         return;
       }
 
@@ -922,12 +964,10 @@ export function MealLoggerClient({
       await waitForAssistantBeat(minimumDelay - elapsed);
       applyAssistantResponse(assistantResponse, trimmedMessage);
       appendChatMessage('assistant', assistantResponse.assistant_reply, {
-        compact: assistantResponse.meal.items.length === 0 && !assistantResponse.next_state.saved,
         tone: assistantResponse.next_state.saved ? 'success' : 'default',
       });
     } catch (error) {
-      setError(connectionCopy(error, 'We could not update that meal right now. Please try again.'));
-      setErrorAction('parse');
+      returnToComposer(connectionCopy(error, 'We could not update that meal right now. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -968,7 +1008,7 @@ export function MealLoggerClient({
     const fullText = isClarification ? `${prompt}\nAdditional detail: ${nextInput}` : isCorrection ? nextInput : prompt;
 
     if (!isDirectPackageInput && nextInput) {
-      appendChatMessage('user', nextInput, { compact: mode !== 'new' });
+      appendChatMessage('user', nextInput);
     }
 
     if (!isClarification && !isCorrection) {
@@ -1017,7 +1057,6 @@ export function MealLoggerClient({
         setClarifyingQuestion(nextClarifyingQuestion);
         setItems([]);
         setExpandedIndex(null);
-        setComposerText('');
         setAssistantEstimateMode('initial');
         setAssistantState((current) => ({
           ...current,
@@ -1032,7 +1071,7 @@ export function MealLoggerClient({
           sourceReusableMealId,
           editingMealId,
         }));
-        appendChatMessage('assistant', nextClarifyingQuestion, { compact: true });
+        appendChatMessage('assistant', nextClarifyingQuestion);
         return;
       }
 
@@ -1056,7 +1095,6 @@ export function MealLoggerClient({
       setEntryMode('chat');
       setBarcodeInput('');
       setNutritionLabelDraft(defaultNutritionLabelDraft());
-      setComposerText('');
       setAssistantEstimateMode(isCorrection ? 'correction' : 'initial');
       setAssistantState((current) => ({
         ...current,
@@ -1111,6 +1149,13 @@ export function MealLoggerClient({
     clearFeedback();
     setEntryMode(mode);
     setUtilityMenuOpen(false);
+  }
+
+  /** Barcode and label entry start a new meal, so ask before dropping one that is not saved. */
+  function chooseEntryMode(mode: EntryMode) {
+    setUtilityMenuOpen(false);
+    if (items.length && !hasSavedCurrentDraft) setPendingEntryMode(mode);
+    else openEntryMode(mode);
   }
 
   function closeEntryMode() {
@@ -1332,7 +1377,7 @@ export function MealLoggerClient({
   function retryLastAction() {
     if (errorAction === 'parse') {
       if (lastAssistantMessage) {
-        sendAssistantMessage(lastAssistantMessage, { retry: true });
+        sendAssistantMessage(composerText.trim() || lastAssistantMessage);
         return;
       }
 
@@ -1433,7 +1478,7 @@ export function MealLoggerClient({
 
     if (command === 'repeat_last_meal' || command === 'favorite' || command === 'remove_favorite' || command === 'edit') {
       clearFeedback();
-      appendChatMessage('user', message, { compact: hasActiveMeal || command === 'repeat_last_meal' });
+      appendChatMessage('user', message);
       setComposerText('');
       setUtilityMenuOpen(false);
 
@@ -1467,110 +1512,30 @@ export function MealLoggerClient({
   }
 
   return (
-    <div className="logger-assistant-screen app-page-chat flex min-w-0 flex-col pt-1 pb-2">
-      <div className="logger-assistant-topbar app-screen">
-        <Link href="/" aria-label="Back to dashboard" className="logger-topbar-button">
-          <ArrowLeft className="h-5 w-5" />
+    <div className="logger-assistant-screen flex min-w-0 flex-col">
+      <header className="logger-assistant-topbar app-screen">
+        <Link href="/" aria-label="Back to Today" className="logger-topbar-button">
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
-        <div className="logger-topbar-meta min-w-0">
-          <p className="logger-topbar-title">{conversationLabel}</p>
-          {assistantState.activeQuestion ? <p className="logger-topbar-subtitle truncate">{assistantState.activeQuestion}</p> : null}
-        </div>
-      </div>
+        <h1 className="logger-topbar-title">{editingMealId ? 'Edit meal' : 'Log a meal'}</h1>
+      </header>
 
       <section className="logger-assistant-thread-shell app-screen">
         <LoggerSessionStrip items={loggerSnapshot} />
 
         <div className="chat-thread">
-          {!isOnline ? (
-            <ChatBubble role="assistant" tone="warning" compact>
-              <div className="flex items-start gap-3">
-                <WifiOff className="mt-0.5 h-4 w-4" />
-                <div>
-                  <p className="text-sm font-medium text-slate-900">You’re offline right now.</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-700">You can still review meals, but estimating and saving need a connection.</p>
-                </div>
-              </div>
-            </ChatBubble>
-          ) : null}
-
-          {chatHistory.map((message) => (
-            <ChatBubble key={message.id} role={message.role} compact={message.compact} tone={message.tone === 'success' ? 'success' : message.tone === 'warning' ? 'warning' : 'default'}>
-              <p className={clsx('text-sm leading-6', message.role === 'user' ? 'font-medium text-slate-950' : 'text-slate-700')}>{message.text}</p>
-            </ChatBubble>
+          {chatHistory.map((message, index) => (
+            <div key={message.id} ref={index === chatHistory.length - 1 ? lastMessageRef : undefined} className="chat-message">
+              <ChatBubble role={message.role} tone={message.tone}>
+                <p className="whitespace-pre-line">{message.text}</p>
+              </ChatBubble>
+            </div>
           ))}
 
           {showStarterPanel ? (
-            <ChatBubble role="assistant" compact>
-              <div className="logger-starter-panel">
-                <div className="logger-starter-hero">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-950">Log like you’d text a coach</p>
-                    <p className="mt-1 text-sm leading-6 text-slate-600">Give me a messy meal, a branded food, or a partial serving. I’ll turn it into reviewable nutrition with sources before anything saves.</p>
-                  </div>
-                  <div className="logger-starter-proof" aria-label="AI product capabilities">
-                    <span>Understands corrections</span>
-                    <span>Handles restaurants</span>
-                    <span>Remembers repeats</span>
-                  </div>
-                </div>
-                <p className="text-xs leading-5 text-slate-600">
-                  Sending a message can share your text and meal context with OpenAI before you save.{' '}
-                  <Link className="underline" href="/privacy#data-collection">How your data is used</Link>
-                </p>
-                <div className="logger-demo-card" aria-label="Sample interaction">
-                  <div className="logger-demo-user">half a Chipotle chicken bowl and a Fairlife shake</div>
-                  <div className="logger-demo-assistant">I’ll split the bowl serving, keep the branded shake separate, and show verification before you save.</div>
-                </div>
-                <div className="logger-starter-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setComposerText(promptExamples[0]);
-                      setUtilityMenuOpen(false);
-                      composerRef.current?.focus();
-                    }}
-                    className="logger-starter-action"
-                  >
-                    Try example
-                  </button>
-                  <button type="button" onClick={() => openEntryMode('barcode')} className="logger-starter-action">
-                    Barcode
-                  </button>
-                  <button type="button" onClick={() => openEntryMode('label')} className="logger-starter-action">
-                    Nutrition label
-                  </button>
-                </div>
-
-                {quickListNotice ? (
-                  <div className="mt-4 rounded-[18px] border border-sky-200 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-800">
-                    {quickListNotice}
-                  </div>
-                ) : null}
-
-                <QuickListsPanel
-                  filtered={filteredQuickLists}
-                  hasRecents={quickLists.recents.length > 0}
-                  search={quickListSearch}
-                  onSearchChange={updateQuickListSearch}
-                  settingsOpen={quickListSettingsOpen}
-                  onToggleSettings={(kind) => setQuickListSettingsOpen((current) => (current === kind ? null : kind))}
-                  onExport={exportQuickList}
-                  onImport={importQuickList}
-                  onAddFoods={loadFoodsIntoDraft}
-                  onRemoveFavorite={(foodId) =>
-                    setQuickLists((current) => ({ ...current, favorites: current.favorites.filter((candidate) => candidate.id !== foodId) }))
-                  }
-                  onClearRecents={() => setConfirmQuickListAction('clearRecents')}
-                  onRenameTemplate={openRenameTemplateDialog}
-                  onDeleteTemplate={(templateId) => setQuickLists((current) => ({ ...current, templates: deleteTemplate(current.templates, templateId) }))}
-                  onUseTemplate={(template) => {
-                    setQuickLists((current) => ({ ...current, templates: touchTemplate(current.templates, template.id) }));
-                    loadFoodsIntoDraft(template.foods, `Add template: ${template.name}`);
-                  }}
-                />
-              </div>
-            </ChatBubble>
+            <p className="max-w-[34rem] px-1 text-[0.9375rem] leading-6 mm-secondary">
+              Say it the way you’d tell a friend, like “half a Chipotle chicken bowl and a Fairlife shake.” You check every food before it saves.
+            </p>
           ) : null}
 
           {!items.length && entryMode === 'barcode' ? (
@@ -1597,22 +1562,19 @@ export function MealLoggerClient({
 
           {loading ? <TypingBubble title={typingCopy.title} subtitle={typingCopy.subtitle} /> : null}
 
-          {error ? (
-            <ChatBubble role="assistant" tone="warning" compact>
-              <div className="space-y-3">
-                <p className="text-sm leading-6 text-slate-700">{error}</p>
-                {errorAction ? (
-                  <button
-                    type="button"
-                    onClick={retryLastAction}
-                    className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-4 py-2 text-sm font-medium text-amber-700 transition hover:bg-amber-50 active:scale-[0.99]"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    Retry
-                  </button>
-                ) : null}
-              </div>
-            </ChatBubble>
+          {saveMessage ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => startAnotherMeal()} className="app-button-primary inline-flex items-center gap-2 px-4 text-sm font-semibold">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Log another
+              </button>
+              <Link href="/" className="app-button-secondary inline-flex items-center px-4 text-sm font-medium">
+                See today
+              </Link>
+              <Link href="/history" className="app-button-secondary inline-flex items-center px-4 text-sm font-medium">
+                View history
+              </Link>
+            </div>
           ) : null}
 
           {items.length ? (
@@ -1620,11 +1582,11 @@ export function MealLoggerClient({
               items={items}
               totals={totals}
               trustSummary={trustSummary}
-              confidence={confidence}
-              memoryCue={memoryCue}
               estimateMode={assistantEstimateMode}
+              editing={Boolean(editingMealId)}
+              unsentText={composerText.trim()}
               expandedIndex={expandedIndex}
-              onToggleExpanded={(index, open) => setExpandedIndex((current) => (open ? index : current === index ? null : index))}
+              onToggleExpanded={(index) => setExpandedIndex((current) => (current === index ? null : index))}
               isFavorited={isFavorited}
               onToggleFavoriteFood={toggleFavoriteFood}
               onUpdateItem={updateItem}
@@ -1644,155 +1606,210 @@ export function MealLoggerClient({
             />
           ) : null}
 
-          {saveMessage ? (
-            <ChatBubble role="assistant" tone="success" compact>
-              <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Next</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => startAnotherMeal()} className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium">
-                    <Plus className="h-4 w-4" />
-                    Log another
-                  </button>
-                  <Link href="/history" className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium">
-                    View history
-                  </Link>
-                </div>
-              </div>
-            </ChatBubble>
-          ) : null}
-
           <div ref={feedEndRef} className="chat-feed-end" aria-hidden="true" />
         </div>
       </section>
 
       <div className="app-chat-composer-shell">
-        <div className="app-chat-composer-inner app-screen">
+        <div className="app-screen">
+          {!isOnline ? (
+            <p role="status" className="mb-2 rounded-[10px] px-3 py-2 text-sm text-slate-900" style={{ background: 'var(--estimated-surface)' }}>
+              You’re offline. Your meal and text stay here. Estimating and saving need a connection.
+            </p>
+          ) : null}
+          {error ? (
+            <div role="alert" className="mb-2 flex items-center justify-between gap-3 rounded-[10px] py-1 pl-3 pr-1 text-sm text-slate-900" style={{ background: 'var(--estimated-surface)' }}>
+              <p className="py-1.5">{error}</p>
+              {errorAction ? (
+                <button type="button" onClick={retryLastAction} className="inline-flex min-h-11 shrink-0 items-center gap-2 px-3 font-semibold">
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           {utilityMenuOpen ? (
             <div className="chat-utility-menu">
-              <button
-                type="button"
-                onClick={() => openEntryMode('barcode')}
-                className={clsx('chat-utility-action', entryMode === 'barcode' && 'chat-utility-action-active')}
-              >
+              <button type="button" onClick={() => chooseEntryMode('barcode')} className={clsx('chat-utility-action', entryMode === 'barcode' && 'chat-utility-action-active')}>
                 Barcode
               </button>
-              <button
-                type="button"
-                onClick={() => openEntryMode('label')}
-                className={clsx('chat-utility-action', entryMode === 'label' && 'chat-utility-action-active')}
-              >
+              <button type="button" onClick={() => chooseEntryMode('label')} className={clsx('chat-utility-action', entryMode === 'label' && 'chat-utility-action-active')}>
                 Nutrition label
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setComposerText(promptExamples[0]);
                   setUtilityMenuOpen(false);
+                  setQuickListNotice(null);
+                  setSavedFoodsOpen(true);
                 }}
                 className="chat-utility-action"
               >
-                Use an example
+                Saved foods
               </button>
+              {!composerText.trim() && !items.length ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setComposerText(promptExamples[0]);
+                    setUtilityMenuOpen(false);
+                    composerRef.current?.focus();
+                  }}
+                  className="chat-utility-action"
+                >
+                  Try example
+                </button>
+              ) : null}
             </div>
           ) : null}
 
-          <div className="app-chat-composer-card">
-            {!items.length && entryMode === 'chat' && !clarifyingQuestion && quickSuggestions.length ? (
-              <div className="chat-suggestion-row" aria-label="Quick suggestions">
-                {quickSuggestions.map((suggestion) => (
-                  <button
-                    key={suggestion.id}
-                    type="button"
-                    onClick={() => {
-                      setUtilityMenuOpen(false);
-                      sendAssistantMessage(suggestion.prompt);
-                    }}
-                    className="chat-suggestion-chip"
-                  >
-                    {suggestion.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            <div className="chat-composer-meta-row">
-              <label className="chat-meal-type-field">
-                <select
-                  aria-label="Meal type"
-                  value={mealType}
-                  onChange={(event) => {
-                    const nextMealType = event.target.value as 'breakfast' | 'lunch' | 'dinner' | 'snack';
-                    setMealType(nextMealType);
-                    setAssistantState((current) => ({
-                      ...current,
-                      mealType: nextMealType,
-                    }));
+          {!items.length && entryMode === 'chat' && !clarifyingQuestion && !loading && quickSuggestions.length ? (
+            <div className="chat-suggestion-row" role="group" aria-label="Quick suggestions">
+              {quickSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  onClick={() => {
+                    setUtilityMenuOpen(false);
+                    sendAssistantMessage(suggestion.prompt);
                   }}
-                  className="chat-meal-type-select"
+                  className="chat-suggestion-chip"
                 >
-                  {mealTypeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="chat-composer-hint">
-                {compactComposerHint ?? (
-                  <>
-                    What you type is sent to OpenAI to estimate nutrition.{' '}
-                    <Link className="underline" href={DATA_USE_PATH}>Privacy</Link>
-                  </>
-                )}
-              </p>
+                  {suggestion.label}
+                </button>
+              ))}
             </div>
+          ) : null}
 
-            <div className="chat-composer-row">
+          <div className="chat-composer-meta-row">
+            <select
+              aria-label="Meal type"
+              value={mealType}
+              onChange={(event) => {
+                const nextMealType = event.target.value as MealTypeValue;
+                setMealType(nextMealType);
+                setAssistantState((current) => ({
+                  ...current,
+                  mealType: nextMealType,
+                }));
+              }}
+              className="chat-meal-type-select"
+            >
+              {mealTypeOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <p className="chat-composer-hint">
+              {compactComposerHint ?? (
+                <>
+                  What you type is sent to OpenAI to estimate nutrition. <Link href={DATA_USE_PATH}>Privacy</Link>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="chat-composer-row">
+            <button
+              type="button"
+              onClick={() => setUtilityMenuOpen((current) => !current)}
+              className={clsx('chat-utility-toggle', utilityMenuOpen && 'chat-utility-toggle-active')}
+              aria-label="More ways to log"
+              aria-expanded={utilityMenuOpen}
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <div className="chat-composer-input-shell">
+              <textarea
+                ref={composerRef}
+                value={composerText}
+                onChange={(event) => setComposerText(event.target.value)}
+                rows={1}
+                className="chat-composer-textarea"
+                aria-label="Meal description"
+                placeholder={clarifyingQuestion ? 'Type your answer' : items.length ? 'Add, remove, or correct' : 'Tell me what you ate'}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    submitComposer();
+                  }
+                }}
+              />
               <button
                 type="button"
-                onClick={() => setUtilityMenuOpen((current) => !current)}
-                className={clsx('chat-utility-toggle', utilityMenuOpen && 'chat-utility-toggle-active')}
-                aria-label="Open helper actions"
+                onPointerDown={(event) => {
+                  if (composerRef.current === document.activeElement) event.preventDefault();
+                }}
+                onClick={() => {
+                  submitComposer();
+                  composerRef.current?.blur();
+                }}
+                disabled={!canSend}
+                className="chat-send-button"
+                aria-label={clarifyingQuestion ? 'Send clarification' : 'Send meal'}
               >
-                <Plus className="h-4 w-4" />
+                {loading ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <SendHorizontal className="h-5 w-5" aria-hidden="true" />}
               </button>
-
-              <div className="chat-composer-input-shell">
-                <textarea
-                  ref={composerRef}
-                  value={composerText}
-                  onChange={(event) => setComposerText(event.target.value)}
-                  rows={1}
-                  className="chat-composer-textarea"
-                  aria-label="Meal description"
-                  placeholder={clarifyingQuestion ? 'Add the one detail that matters here' : items.length ? 'Add, remove, or correct anything' : 'Tell me what you ate'}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.shiftKey) {
-                      event.preventDefault();
-                      submitComposer();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  onPointerDown={(event) => {
-                    if (composerRef.current === document.activeElement) event.preventDefault();
-                  }}
-                  onClick={() => {
-                    submitComposer();
-                    composerRef.current?.blur();
-                  }}
-                  disabled={!canSend}
-                  className="chat-send-button"
-                  aria-label={clarifyingQuestion ? 'Send clarification' : 'Send meal'}
-                >
-                  {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
-                </button>
-              </div>
             </div>
           </div>
         </div>
       </div>
+
+      <AppModal
+        open={pendingEntryMode !== null}
+        title="Start a new meal?"
+        description="You haven’t saved the meal you’re reviewing. Starting a barcode or label entry clears it."
+        onClose={() => setPendingEntryMode(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingEntryMode) openEntryMode(pendingEntryMode);
+                setPendingEntryMode(null);
+              }}
+              className="app-button-secondary px-4 text-sm font-medium"
+            >
+              Clear and start new
+            </button>
+            <button type="button" onClick={() => setPendingEntryMode(null)} className="app-button-primary px-4 text-sm font-semibold">
+              Keep reviewing
+            </button>
+          </>
+        }
+      />
+
+      <AppModal open={savedFoodsOpen} title="Saved foods" description="Add one to your meal, then check it before you save." onClose={() => setSavedFoodsOpen(false)}>
+        {quickListNotice ? (
+          <p role="status" className="mb-3 text-sm font-medium" style={{ color: 'var(--mm-accent)' }}>
+            {quickListNotice}
+          </p>
+        ) : null}
+        <QuickListsPanel
+          filtered={filteredQuickLists}
+          hasRecents={quickLists.recents.length > 0}
+          search={quickListSearch}
+          onSearchChange={updateQuickListSearch}
+          settingsOpen={quickListSettingsOpen}
+          onToggleSettings={(kind) => setQuickListSettingsOpen((current) => (current === kind ? null : kind))}
+          onExport={exportQuickList}
+          onImport={importQuickList}
+          onAddFoods={loadFoodsIntoDraft}
+          onRemoveFavorite={(foodId) =>
+            setQuickLists((current) => ({ ...current, favorites: current.favorites.filter((candidate) => candidate.id !== foodId) }))
+          }
+          onClearRecents={() => setConfirmQuickListAction('clearRecents')}
+          onRenameTemplate={openRenameTemplateDialog}
+          onDeleteTemplate={(templateId) => setQuickLists((current) => ({ ...current, templates: deleteTemplate(current.templates, templateId) }))}
+          onUseTemplate={(template) => {
+            setQuickLists((current) => ({ ...current, templates: touchTemplate(current.templates, template.id) }));
+            loadFoodsIntoDraft(template.foods, `Add template: ${template.name}`);
+          }}
+        />
+      </AppModal>
 
       <AppModal
         open={aiConsentOpen}
@@ -1801,10 +1818,10 @@ export function MealLoggerClient({
         onClose={() => answerAiConsent('denied')}
         footer={
           <>
-            <button type="button" onClick={() => answerAiConsent('denied')} className="app-button-secondary px-4 py-2 text-sm font-medium">
+            <button type="button" onClick={() => answerAiConsent('denied')} className="app-button-secondary px-4 text-sm font-medium">
               Not now
             </button>
-            <button type="button" onClick={() => answerAiConsent('granted')} className="app-button-primary px-4 py-2 text-sm font-semibold">
+            <button type="button" onClick={() => answerAiConsent('granted')} className="app-button-primary px-4 text-sm font-semibold">
               Agree and continue
             </button>
           </>
@@ -1838,11 +1855,11 @@ export function MealLoggerClient({
                 setTemplateDraftOpen(false);
                 setTemplateDraftError(null);
               }}
-              className="app-button-secondary px-4 py-2 text-sm font-medium"
+              className="app-button-secondary px-4 text-sm font-medium"
             >
               Cancel
             </button>
-            <button type="button" onClick={saveCurrentAsTemplate} className="app-button-primary px-4 py-2 text-sm font-semibold">
+            <button type="button" onClick={saveCurrentAsTemplate} className="app-button-primary px-4 text-sm font-semibold">
               Save
             </button>
           </>
@@ -1871,10 +1888,10 @@ export function MealLoggerClient({
         onClose={() => setTemplateRenameDialog(null)}
         footer={
           <>
-            <button type="button" onClick={() => setTemplateRenameDialog(null)} className="app-button-secondary px-4 py-2 text-sm font-medium">
+            <button type="button" onClick={() => setTemplateRenameDialog(null)} className="app-button-secondary px-4 text-sm font-medium">
               Cancel
             </button>
-            <button type="button" onClick={saveTemplateRename} className="app-button-primary px-4 py-2 text-sm font-semibold">
+            <button type="button" onClick={saveTemplateRename} className="app-button-primary px-4 text-sm font-semibold">
               Save
             </button>
           </>
@@ -1899,17 +1916,17 @@ export function MealLoggerClient({
         onClose={() => setConfirmQuickListAction(null)}
         footer={
           <>
-            <button type="button" onClick={() => setConfirmQuickListAction(null)} className="app-button-secondary px-4 py-2 text-sm font-medium">
+            <button type="button" onClick={() => setConfirmQuickListAction(null)} className="app-button-secondary px-4 text-sm font-medium">
               Cancel
             </button>
-            <button type="button" onClick={clearRecents} className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700">
+            <button type="button" onClick={clearRecents} className="inline-flex items-center gap-2 min-h-11 rounded-[16px] bg-rose-600 px-4 text-sm font-semibold text-white">
               <Trash2 className="h-4 w-4" />
               Clear recents
             </button>
           </>
         }
       >
-        <div className="rounded-[20px] border border-rose-100 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800">
+        <div className="text-sm leading-6 mm-secondary">
           This only clears the local quicklist. It does not delete meal history.
         </div>
       </AppModal>

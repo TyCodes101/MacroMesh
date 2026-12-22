@@ -1,4 +1,4 @@
-import { traceValue } from '@/lib/mealTrace';
+import { savedEvidence, traceValue, withoutTrace } from '@/lib/mealTrace';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { nutritionVerificationLabels } from '@/lib/nutrition/verification';
 
@@ -60,7 +60,35 @@ export function getItemSourceLabel(item: TrustItemLike) {
     return cleanedSourceName === 'Generic nutrition reference' ? 'Generic reference' : cleanedSourceName || 'Generic reference';
   }
 
+  // These numbers came from built-in typical values or the person, not from an AI model.
+  if (textIncludes(item.source_name, ['your calories', 'manual adjustment'])) return 'Entered by you';
+  if (textIncludes(item.source_name, ['not looked up'])) return 'Not looked up';
+  if (!item.used_ai_fallback && textIncludes(item.source_name, ['fallback', 'household portion', 'macromesh generic', 'adjusted burger'])) {
+    return 'Typical values';
+  }
+
   return 'AI estimate';
+}
+
+/** The part of an estimate that was guessed, in the words the exit check leaves in the notes. */
+function guessedPart(notes: string | null | undefined) {
+  if (textIncludes(notes, ['homemade, so the recipe'])) return 'recipe guessed';
+  if (textIncludes(notes, ['counted as regular slices'])) return 'regular slices';
+  if (textIncludes(notes, ["doesn't say which size"])) return 'size not listed';
+  if (textIncludes(notes, ["didn't say how much", 'usda portion:'])) return 'usual size';
+  return null;
+}
+
+/** One short line for a food row: where the numbers came from, and what was guessed or needs a look. */
+export function getItemSourceLine(item: TrustItemLike) {
+  const source = getItemSourceLabel(item).replace('USDA FoodData Central', 'USDA');
+  if (isTrustedItem(item)) return source;
+  if (getItemTrustPresentation(item).confidenceLabel === 'Needs Review') {
+    const sentences = withoutTrace(item.notes)?.match(/[^.!?]+[.!?]+/g)?.map((sentence) => sentence.trim()) ?? [];
+    return sentences.filter((sentence) => /^(?:check|confirm|pick|change|set)\b/i.test(sentence)).at(-1) ?? 'Check the food and amount before saving.';
+  }
+  const guess = guessedPart(item.notes);
+  return guess ? `${source}, ${guess}` : source;
 }
 
 export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresentation {
@@ -154,6 +182,13 @@ export function summarizeParsedItems(items: TrustItemLike[]) {
   return summarizeTrustCounts(trustedCount, estimatedCount);
 }
 
+/** The one way source counts are worded, before and after a meal is saved. */
+export function formatSourceCounts(trustedCount: number, estimatedCount: number) {
+  if (!estimatedCount) return trustedCount === 1 ? '1 food matched' : `All ${trustedCount} foods matched`;
+  if (!trustedCount) return estimatedCount === 1 ? '1 food estimated' : `All ${estimatedCount} foods estimated`;
+  return `${trustedCount} matched, ${estimatedCount} estimated`;
+}
+
 export function summarizeTrustCounts(trustedCount: number, estimatedCount: number) {
   const totalCount = trustedCount + estimatedCount;
   const coveragePercent = totalCount ? Math.round((trustedCount / totalCount) * 100) : 0;
@@ -165,10 +200,8 @@ export function summarizeTrustCounts(trustedCount: number, estimatedCount: numbe
     coveragePercent,
     coverageSummary:
       totalCount > 0
-        ? estimatedCount === 0
-          ? 'All foods matched structured sources'
-          : `${trustedCount} of ${totalCount} foods matched structured sources`
-        : 'No foods matched yet',
+        ? formatSourceCounts(trustedCount, estimatedCount)
+        : 'No foods logged yet',
     estimatedSummary:
       estimatedCount === 0
         ? 'No estimated items'
@@ -177,9 +210,10 @@ export function summarizeTrustCounts(trustedCount: number, estimatedCount: numbe
 }
 
 export function summarizeStoredItems(
-  items: Array<{ nutritionSourceType: 'OFFICIAL_RESTAURANT' | 'GENERIC_REFERENCE' | 'AI_ESTIMATE' | null }>
+  items: Array<{ nutritionSourceType?: 'OFFICIAL_RESTAURANT' | 'GENERIC_REFERENCE' | 'AI_ESTIMATE' | null; notes?: string | null }>
 ) {
-  const trustedCount = items.filter((item) => item.nutritionSourceType && item.nutritionSourceType !== 'AI_ESTIMATE').length;
+  // The label saved with each food decides, so a food reviewed as Estimated is still counted as estimated later.
+  const trustedCount = items.filter((item) => savedEvidence(item.notes, item.nutritionSourceType).is_trusted).length;
   const estimatedCount = items.length - trustedCount;
 
   return summarizeTrustCounts(trustedCount, estimatedCount);

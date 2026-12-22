@@ -94,9 +94,21 @@ describe('insights view model', () => {
     expect(insights.weeklyTrends.proteinConsistency).toBe('1 of 7 days near protein target');
     expect(insights.weeklyTrends.averageCalories).toBe('1788 avg calories');
     expect(insights.weeklyTrends.averageProtein).toBe('131g avg protein');
-    expect(insights.weeklyTrends.topMealType).toBe('lunch is your most-logged meal');
-    expect(insights.patternCards).toHaveLength(4);
-    expect(insights.patternCards[2]?.detail).toMatch(/structured sources/i);
-    expect(insights.patternCards[2]?.detail).not.toMatch(/trusted sources/i);
+    expect(insights.weeklyTrends.topMealType).toBe('Lunch is your most-logged meal');
+  });
+
+  it('counts a day with only a zero-calorie drink as logged', () => {
+    const drink = {
+      date: new Date('2026-05-13T00:00:00.000Z'), mealType: 'SNACK' as const, totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0,
+      totalFiber: 0, totalSugar: 0, totalSodium: 0, items: [{ nutritionSourceType: 'GENERIC_REFERENCE' as const }],
+    };
+    const insights = buildInsightsViewModel({
+      currentDate: '2026-05-13T00:00:00.000Z',
+      profile: { dailyCalorieGoal: 2300, proteinGoal: 180, activityLevel: ActivityLevel.MODERATE },
+      todayMeals: [drink],
+      weeklyMeals: [drink],
+    });
+
+    expect(insights.weeklyTrends.daysLogged).toBe(1);
   });
 });

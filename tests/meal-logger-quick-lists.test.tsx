@@ -74,11 +74,11 @@ describe('quick lists panel', () => {
 
     expect(screen.getByText('Favorites')).toBeInTheDocument();
     expect(screen.getByText('Recent foods')).toBeInTheDocument();
-    expect(screen.getByText('Saved meals')).toBeInTheDocument();
+    expect(screen.getByText('Meal templates')).toBeInTheDocument();
     expect(screen.getByText('Greek yogurt')).toBeInTheDocument();
-    expect(screen.getAllByText('190 cal · P 18g')).toHaveLength(2);
+    expect(screen.getAllByText('190 cal, 18g protein')).toHaveLength(2);
     expect(screen.getByText('Usual breakfast')).toBeInTheDocument();
-    expect(screen.getByText('2 items')).toBeInTheDocument();
+    expect(screen.getByText('2 foods')).toBeInTheDocument();
   });
 
   it('adds a favorite or recent food into review with the matching trigger text', () => {
@@ -141,9 +141,9 @@ describe('quick lists panel', () => {
     renderPanel({ settingsOpen: 'recents', hasRecents: false, filtered: { favorites: [], recents: [], templates: [] } });
 
     expect(screen.getByRole('button', { name: /clear recents/i })).toBeDisabled();
-    expect(screen.getByText('No favorite foods yet')).toBeInTheDocument();
-    expect(screen.getByText('No recent foods yet')).toBeInTheDocument();
-    expect(screen.getByText('No meal templates yet')).toBeInTheDocument();
+    expect(screen.getByText(/^No favorite foods yet/)).toBeInTheDocument();
+    expect(screen.getByText(/^No recent foods yet/)).toBeInTheDocument();
+    expect(screen.getByText(/^No meal templates yet/)).toBeInTheDocument();
   });
 
   it('caps favorites at six and templates at four', () => {

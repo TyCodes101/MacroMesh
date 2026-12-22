@@ -123,13 +123,13 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 0 ? (
         <section className="space-y-6">
           <div className="space-y-2">
-            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Meet the food logger that thinks with you</h2>
+            <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Log meals by describing them</h2>
             <p className="max-w-xl text-[0.9375rem] leading-6 mm-secondary">
-              Set the basics once, then log meals naturally: restaurants, branded foods, partial servings, and corrections all stay reviewable before they affect your day.
+              Restaurant meals, brands and partial servings all work. You check every food before it counts toward your day.
             </p>
           </div>
           <ul className="grid gap-2.5 sm:grid-cols-3">
-            {['Review before save', 'Source-aware estimates', 'Fast repeat meals'].map((item) => (
+            {['Check before you save', 'See where numbers come from', 'Repeat a meal without retyping'].map((item) => (
               <li key={item} className="flex items-center gap-2 text-sm font-medium text-slate-800">
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full" style={{ background: 'var(--mm-accent)', color: 'var(--mm-on-accent)' }} aria-hidden="true">
                   <Check className="h-3 w-3" strokeWidth={3} />
@@ -189,7 +189,10 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
         <section className="space-y-5">
           <div>
             <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Set your daily targets</h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">You can adjust these anytime later from Profile. These just help the assistant keep advice calm and relevant.</p>
+            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Change these anytime in Profile.</p>
+            <p className="mt-2 text-[0.8125rem] leading-5 mm-secondary">
+              Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-2 text-sm font-medium text-slate-700">
@@ -222,7 +225,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
         <section className="space-y-5">
           <div>
             <h2 className="text-[1.375rem] font-bold tracking-[-0.02em] text-slate-950">Add the basics</h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Just enough information to make your targets feel personal, without turning setup into homework.</p>
+            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Change these anytime in Profile.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-2 text-sm font-medium text-slate-700">
@@ -279,7 +282,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
               type="checkbox"
               checked={agreed}
               onChange={(event) => setAgreed(event.target.checked)}
-              className="mt-1 h-5 w-5 shrink-0 accent-teal-600"
+              className="mt-1 h-5 w-5 shrink-0 accent-[var(--mm-accent)]"
             />
             <span>
               I’m 13 or older and agree to the <Link className="underline" href={TERMS_PATH}>Terms of Service</Link> and{' '}
@@ -300,15 +303,17 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {error ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="button"
-          onClick={goBack}
-          disabled={step === 0 || saving}
-          className="app-button-secondary inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Back
-        </button>
+        {step > 0 ? (
+          <button
+            type="button"
+            onClick={goBack}
+            disabled={saving}
+            className="app-button-secondary inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Back
+          </button>
+        ) : <span aria-hidden="true" className="hidden sm:block" />}
 
         {step < steps.length - 1 ? (
           <button type="button" onClick={goNext} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto">

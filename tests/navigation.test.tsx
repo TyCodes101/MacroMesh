@@ -29,11 +29,11 @@ describe('mobile navigation', () => {
   it('shows the centered Log Meal action with the primary destinations', () => {
     render(<MobileNav />);
 
-    expect(screen.getByText('Dashboard')).toBeInTheDocument();
+    expect(screen.getByText('Today')).toBeInTheDocument();
     expect(screen.getByText('History')).toBeInTheDocument();
     expect(screen.getByText('Insights')).toBeInTheDocument();
     expect(screen.getByText('Profile')).toBeInTheDocument();
-    expect(screen.getByText('Log Meal')).toBeInTheDocument();
+    expect(screen.getByText('Log meal')).toBeInTheDocument();
   });
 
   it('marks the active route in the navigation', () => {

@@ -42,9 +42,9 @@ describe('onboarding form', () => {
       />,
     );
 
-    expect(screen.getByText(/food logger that thinks with you/i)).toBeInTheDocument();
-    expect(screen.getByText(/Review before save/i)).toBeInTheDocument();
-    expect(screen.getByText(/Source-aware estimates/i)).toBeInTheDocument();
+    expect(screen.getByText('Log meals by describing them')).toBeInTheDocument();
+    expect(screen.getByText('Check before you save')).toBeInTheDocument();
+    expect(screen.getByText('See where numbers come from')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('What should we call you?'), {
       target: { value: 'Tyler' },

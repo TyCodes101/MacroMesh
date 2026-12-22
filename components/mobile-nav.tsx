@@ -6,7 +6,7 @@ import { BarChart3, Clock3, House, Plus, UserRound } from 'lucide-react';
 import clsx from 'clsx';
 
 const items = [
-  { href: '/', label: 'Dashboard', icon: House },
+  { href: '/', label: 'Today', icon: House },
   { href: '/history', label: 'History', icon: Clock3 },
   { href: '/insights', label: 'Insights', icon: BarChart3 },
   { href: '/profile', label: 'Profile', icon: UserRound },
@@ -26,48 +26,53 @@ function triggerHapticFeedback() {
   }
 }
 
-function NavItem({ href, label, icon: Icon, active }: { href: string; label: string; icon: typeof House; active: boolean }) {
-  return (
-    <Link
-      href={href}
-      onClick={triggerHapticFeedback}
-      aria-current={active ? 'page' : undefined}
-      className={clsx('mobile-nav-item', active && 'mobile-nav-item-active')}
-    >
-      <span className="mobile-nav-item-indicator" aria-hidden="true" />
-      <span className="mobile-nav-item-icon-wrap" aria-hidden="true">
-        <Icon className="mobile-nav-item-icon" />
-      </span>
-      <span className="mobile-nav-item-label">{label}</span>
-    </Link>
-  );
-}
-
+/** The tab bar on phones. */
 export function MobileNav() {
   const pathname = usePathname();
-  const [dashboard, history, insights, profile] = items;
-  const loggerActive = pathname.startsWith('/logger');
+  const tab = ({ href, label, icon: Icon }: (typeof items)[number]) => {
+    const active = matchesPath(pathname, href);
+    return (
+      <Link
+        key={href}
+        href={href}
+        onClick={triggerHapticFeedback}
+        aria-current={active ? 'page' : undefined}
+        className={clsx('mobile-nav-item', active && 'mobile-nav-item-active')}
+      >
+        <Icon className="h-5 w-5" aria-hidden="true" />
+        {label}
+      </Link>
+    );
+  };
 
   return (
     <nav className="mobile-nav" aria-label="Primary">
-      <NavItem {...dashboard} active={matchesPath(pathname, dashboard.href)} />
-      <NavItem {...history} active={matchesPath(pathname, history.href)} />
-      <span className="mobile-nav-center-spacer" aria-hidden="true" />
-      <NavItem {...insights} active={matchesPath(pathname, insights.href)} />
-      <NavItem {...profile} active={matchesPath(pathname, profile.href)} />
-
-      <Link
-        href="/logger"
-        aria-label="Log Meal"
-        aria-current={loggerActive ? 'page' : undefined}
-        onClick={triggerHapticFeedback}
-        className={clsx('mobile-nav-fab', loggerActive && 'mobile-nav-fab-active')}
-      >
-        <span className="mobile-nav-fab-glow" aria-hidden="true" />
-        <span className="mobile-nav-fab-icon">
-          <Plus className="h-[18px] w-[18px]" />
+      {items.slice(0, 2).map(tab)}
+      <Link href="/logger" onClick={triggerHapticFeedback} className="mobile-nav-fab">
+        <span className="mobile-nav-fab-icon" aria-hidden="true">
+          <Plus className="h-5 w-5" />
         </span>
-        <span className="mobile-nav-fab-label">Log Meal</span>
+        Log meal
+      </Link>
+      {items.slice(2).map(tab)}
+    </nav>
+  );
+}
+
+/** The same destinations in the header, from tablet width up. CSS shows one of the two. */
+export function TopNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="top-nav" aria-label="Main">
+      {items.map(({ href, label }) => (
+        <Link key={href} href={href} aria-current={matchesPath(pathname, href) ? 'page' : undefined} className="top-nav-link">
+          {label}
+        </Link>
+      ))}
+      <Link href="/logger" className="app-button-primary ml-2 inline-flex items-center gap-2 px-4 text-[0.9375rem] font-semibold">
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Log meal
       </Link>
     </nav>
   );

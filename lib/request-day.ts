@@ -1,9 +1,10 @@
 import { cookies, headers } from 'next/headers';
 
+import { calendarDayInTimeZone } from '@/lib/calendar-day';
 import { timeZoneCookieName } from '@/lib/time-zone-cookie-name';
 
 export const timeZoneHeaderName = 'x-calorie-compass-timezone';
-export { timeZoneCookieName };
+export { calendarDayInTimeZone, timeZoneCookieName };
 
 /** Returns the IANA time zone if the runtime recognizes it, otherwise null. */
 export function normalizeTimeZone(value: string | null | undefined) {
@@ -15,19 +16,6 @@ export function normalizeTimeZone(value: string | null | undefined) {
   } catch {
     return null;
   }
-}
-
-/** The calendar day (`YYYY-MM-DD`) that `now` falls on in `timeZone`, or the UTC day without one. */
-export function calendarDayInTimeZone(now: Date, timeZone: string | null) {
-  if (!timeZone) return now.toISOString().slice(0, 10);
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const part = (type: string) => parts.find((entry) => entry.type === type)?.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 /** The caller's IANA time zone: the iOS header first, then the web cookie, otherwise null (UTC). */
