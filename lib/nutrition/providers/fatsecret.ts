@@ -1,3 +1,4 @@
+import { log } from '@/lib/observability/log';
 import { createHmac, randomBytes } from 'node:crypto';
 
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
@@ -121,6 +122,8 @@ function asArray<T>(value: T | T[] | null | undefined): T[] {
 function throwForFatSecretError(error: z.infer<typeof fatSecretErrorSchema> | undefined, notFoundIsNull = false) {
   if (!error) return false;
   if (notFoundIsNull && error.code === '211') return true;
+  // FatSecret answers a refusal with HTTP 200, so without this line a dead account looks like "no match".
+  log.warn('fatsecret.refused', { route: 'fatsecret', code: Number(error.code) || 0 });
   // 2 to 9 are OAuth 1.0 key, time and signature errors.
   if (error.code === '13' || /^[2-9]$/.test(error.code ?? '')) throw new NutritionProviderError('unauthorized');
   // 21: the caller's IP address isn't on the account's allow list.
