@@ -31,6 +31,26 @@ describe('growth metrics helpers', () => {
     expect(streaks.milestone.message).toBe('4 days until your 7-day streak.');
   });
 
+  it('keeps yesterday’s streak until today is over', () => {
+    const day = (date: string) => ({ date, totalCalories: 2000, totalProtein: 150 });
+    const input = { currentDate: '2026-06-04', proteinGoal: 160 };
+    const paused = buildDashboardStreaks({ ...input, meals: ['2026-06-01', '2026-06-02', '2026-06-03'].map(day) });
+    expect(paused.currentStreakDays).toBe(3);
+    expect(paused.summary).toBe('3 day streak. Log today to keep it going');
+    expect(buildDashboardStreaks({ ...input, meals: ['2026-06-01', '2026-06-02'].map(day) }).currentStreakDays).toBe(0);
+  });
+
+  it('counts a streak longer than the loaded two weeks', () => {
+    const days = Array.from({ length: 40 }, (_, index) => new Date(Date.UTC(2026, 5, 2 - index)));
+    const streaks = buildDashboardStreaks({
+      currentDate: '2026-06-02', proteinGoal: 160, olderLoggedDays: days.slice(14),
+      meals: days.slice(0, 14).map((date) => ({ date, totalCalories: 2000, totalProtein: 150 })),
+    });
+    expect(streaks.currentStreakDays).toBe(40);
+    expect(streaks.longestStreakDays).toBe(40);
+    expect(streaks.milestone.nextMilestone).toBe(60);
+  });
+
   it('builds subtle streak milestone progress copy', () => {
     expect(buildStreakMilestone(5)).toMatchObject({
       nextMilestone: 7,

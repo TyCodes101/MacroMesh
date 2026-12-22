@@ -18,7 +18,8 @@ const sampleSchema = z.object({
   /** The person's local calendar day for the weigh-in. */
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   weightLbs: z.number().min(50).max(1000),
-  bodyFatPercent: z.number().min(2).max(75).nullable().optional(),
+  // Scales sometimes report 0% body fat. Drop that reading, or one glitch would fail every later sync.
+  bodyFatPercent: z.number().nullable().optional().transform((value) => (value != null && value >= 2 && value <= 75 ? value : null)),
   measuredAt: z.string().datetime({ offset: true }).optional(),
 });
 

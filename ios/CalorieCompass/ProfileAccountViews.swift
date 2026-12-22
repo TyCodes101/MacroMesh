@@ -285,6 +285,8 @@ struct AccountSignInEntryPoint: View {
                     authService.clearLocalSessionAfterAccountDeletion()
                     UserDefaults.standard.removeObject(forKey: AIMealLoggingConsent.storageKey)
                     MealReminderScheduler.shared.reset()
+                    // Otherwise the next guest on this phone would import this person's weigh-ins.
+                    HealthSyncStore.shared.disconnect()
                     OnboardingState.reset()
                     MealRatingPrompt.reset()
                     Telemetry.shared.dataDeleted(isGuest: isGuest)

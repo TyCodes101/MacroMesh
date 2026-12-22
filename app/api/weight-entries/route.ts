@@ -46,7 +46,7 @@ export async function GET() {
     });
   } catch (error) {
     logWriteFailure('weight.route.get', error);
-    return NextResponse.json({ entries: [], trend: summarizeWeightTrend([]) });
+    return NextResponse.json({ error: "We couldn't load your weigh-ins right now. Please try again." }, { status: 503 });
   }
 }
 
@@ -72,10 +72,17 @@ export async function POST(request: Request) {
       },
     });
 
-    await prisma.userProfile.update({
-      where: { userId: user.id },
-      data: { weightLbs: payload.weightLbs },
+    // A weigh-in added for an earlier day is history. Only the newest one is the current weight.
+    const newer = await prisma.weightEntry.findFirst({
+      where: { userId: user.id, date: { gt: entry.date } },
+      select: { id: true },
     });
+    if (!newer) {
+      await prisma.userProfile.updateMany({
+        where: { userId: user.id },
+        data: { weightLbs: payload.weightLbs },
+      });
+    }
 
     return NextResponse.json({ entry: mapEntry(entry) });
   } catch (error) {

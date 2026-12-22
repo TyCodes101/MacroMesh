@@ -8,6 +8,10 @@ describe('meal display polish', () => {
     expect(isFixtureMealRecord({ rawText: 'qa rice cakes regression' })).toBe(true);
   });
 
+  it.each(['test meal', 'my test data smoothie', 'QA salad', 'seed data bar', 'meal prep test user bowl'])('never hides what a person typed: %s', (rawText) => {
+    expect(isFixtureMealRecord({ rawText })).toBe(false);
+  });
+
   it('formats user-entered meal titles professionally without changing saved data', () => {
     expect(polishMealText('a mcdonalds mcdouble')).toBe("A McDonald's McDouble");
     expect(polishMealText('1 burger McDouble, 100g Potato, french fries, NFS')).toBe('McDouble, 100g Potato, French Fries, NFS');

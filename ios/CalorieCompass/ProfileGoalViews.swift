@@ -196,12 +196,12 @@ struct ProfileEditorCard: View {
         )
     }
 
-    private func doubleBinding(_ keyPath: WritableKeyPath<ProfileData, Double?>) -> Binding<String> {
+    private func doubleBinding(_ keyPath: WritableKeyPath<ProfileData, Double?>) -> Binding<Double?> {
         Binding(
-            get: { profile?[keyPath: keyPath].map { String(Int($0)) } ?? "" },
+            get: { profile?[keyPath: keyPath] },
             set: { newValue in
                 var updated = ensureProfile()
-                updated[keyPath: keyPath] = Double(newValue.trimmingCharacters(in: .whitespacesAndNewlines))
+                updated[keyPath: keyPath] = newValue
                 profile = updated
             }
         )
@@ -237,11 +237,19 @@ struct ProfileNumberField: View {
 struct ProfileDecimalField: View {
     let title: String
     let placeholder: String
-    @Binding var value: String
+    @Binding var value: Double?
+    /// What was typed, kept apart from the number so "180." can become "180.5".
+    @State private var text = ""
+
+    private var savedText: String { value.map { DecimalInput.text($0, places: 1) } ?? "" }
 
     var body: some View {
-        ProfileTextField(title: title, placeholder: placeholder, text: $value)
+        ProfileTextField(title: title, placeholder: placeholder, text: $text)
             .keyboardType(.decimalPad)
+            .onAppear { text = savedText }
+            .onChange(of: text) { _, typed in
+                if typed != savedText { value = DecimalInput.parse(typed) }
+            }
     }
 }
 
