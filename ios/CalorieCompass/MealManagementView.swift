@@ -189,14 +189,14 @@ struct MealDetailView: View {
                 Section("Needs attention") {
                     ForEach(validationMessages, id: \.self) { message in
                         Label(message, systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
+                            .font(.mm(.footnote))
                             .foregroundStyle(MacroMeshTokens.warning)
                     }
                 }
             }
 
-            Section("Summary") {
-                if editing {
+            if editing {
+                Section("Summary") {
                     LabeledContent("Title") {
                         TextField("Title", text: $draft.title)
                             .textInputAutocapitalization(.sentences)
@@ -209,15 +209,13 @@ struct MealDetailView: View {
                     }
                     // Only the day is saved, so only the day is offered.
                     DatePicker("Date", selection: $draft.date, displayedComponents: .date)
-                } else {
-                    LabeledContent("Title", value: meal.displayTitle)
-                    LabeledContent("Type", value: meal.displayMealType)
-                    LabeledContent("Date", value: meal.displayDate)
+                    LabeledContent("Calories", value: draft.totalCalories.displayWhole.formatted())
+                    LabeledContent("Protein", value: "\(draft.totalProtein.displayWhole) g")
+                    LabeledContent("Carbs", value: "\(draft.totalCarbs.displayWhole) g")
+                    LabeledContent("Fat", value: "\(draft.totalFat.displayWhole) g")
                 }
-                LabeledContent("Calories", value: "\((editing ? draft.totalCalories : meal.safeTotalCalories).displayWhole)")
-                LabeledContent("Protein", value: "\((editing ? draft.totalProtein : meal.safeTotalProtein).displayWhole) g")
-                LabeledContent("Carbs", value: "\((editing ? draft.totalCarbs : meal.safeTotalCarbs).displayWhole) g")
-                LabeledContent("Fat", value: "\((editing ? draft.totalFat : meal.safeTotalFat).displayWhole) g")
+            } else {
+                Section { mealHeading.listRowSeparator(.hidden) }
             }
 
             Section("Foods") {
@@ -247,11 +245,21 @@ struct MealDetailView: View {
 
             if !editing {
                 Section {
+                    Button("Log again") {
+                        dismiss()
+                        LogHandoff.shared.send(.repeatMeal(meal))
+                    }
+                    .foregroundStyle(MacroMeshTokens.accent)
+                    .disabled(isMutating)
+                    .accessibilityHint("Opens the same foods and portions in Log to review before saving.")
                     Button("Delete meal", role: .destructive) { showDeleteConfirmation = true }
                         .disabled(isMutating || meal.id == nil)
                 }
             }
         }
+        .listStyle(.grouped)
+        .plainFormBackground()
+        .font(.mm(.body))
         .navigationTitle(editing ? "Edit meal" : "Meal")
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(hasChanges || isMutating)
@@ -305,21 +313,42 @@ struct MealDetailView: View {
         }
     }
 
-    private func foodSummary(_ item: MealRequestItem) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(item.food_name.capitalized).font(.headline)
-            Text("\(item.quantity.formatted(.number.precision(.fractionLength(0...2)))) \(item.unit)")
+    private var mealHeading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(meal.displayTitle)
+                .font(.mm(size: 26, .bold, relativeTo: .title))
+                .accessibilityAddTraits(.isHeader)
+            Text("\(meal.displayMealType), \(meal.displayDate)")
+                .font(.mm(.subheadline))
                 .foregroundStyle(MacroMeshTokens.textSecondary)
-            FoodTrustBadge(presentation: MealItem(from: item).trust)
-            nutritionLine(item)
+            Text("\(meal.safeTotalCalories.displayWhole.formatted()) calories")
+                .font(.mm(.title3, .bold).monospacedDigit())
+                .padding(.top, 10)
+            Text("\(meal.safeTotalProtein.displayWhole) g protein, \(meal.safeTotalCarbs.displayWhole) g carbs, \(meal.safeTotalFat.displayWhole) g fat")
+                .font(.mm(.subheadline).monospacedDigit())
+                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
+        .foregroundStyle(MacroMeshTokens.textPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func foodSummary(_ item: MealRequestItem) -> some View {
+        let trust = MealItem(from: item).trust
+        let amount = item.quantity.formatted(.number.precision(.fractionLength(0...2)))
+        return FoodRow(
+            name: item.food_name.capitalized,
+            detail: "\(amount) \(item.unit), \(trust.badge)",
+            calories: item.calories.displayWhole,
+            isEstimate: trust.tone == .review
+        )
+        .accessibilityElement(children: .combine)
     }
 
     private func foodEditor(_ index: Int) -> some View {
         let item = draft.items[index]
         return VStack(alignment: .leading, spacing: 8) {
             TextField("Food", text: textBinding(index, \.food_name))
-                .font(.headline)
+                .font(.mm(.headline))
                 .textInputAutocapitalization(.words)
             LabeledContent("Amount") {
                 HStack {
@@ -338,7 +367,7 @@ struct MealDetailView: View {
             nutrientField("Fat (g)", index, \.fat)
             if item.source_name == MealDraft.userEditSourceName {
                 Text("Edited by you. Shown as an estimate.")
-                    .font(.footnote)
+                    .font(.mm(.footnote))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }
             HStack {
@@ -348,7 +377,7 @@ struct MealDetailView: View {
                 Button("Remove", role: .destructive) { draft.items.remove(at: index) }
                     .accessibilityLabel("Remove \(item.food_name)")
             }
-            .font(.subheadline)
+            .font(.mm(.subheadline))
             .buttonStyle(.borderless)
             .frame(minHeight: 44)
         }
@@ -360,12 +389,6 @@ struct MealDetailView: View {
             DecimalField(label: label, value: nutrientBinding(index, keyPath))
                 .multilineTextAlignment(.trailing)
         }
-    }
-
-    private func nutritionLine(_ item: MealRequestItem) -> some View {
-        Text("\(item.calories.displayWhole) cal · P \(item.protein.displayWhole) g · C \(item.carbs.displayWhole) g · F \(item.fat.displayWhole) g")
-            .font(.footnote)
-            .foregroundStyle(MacroMeshTokens.textSecondary)
     }
 
     private func textBinding(_ index: Int, _ keyPath: WritableKeyPath<MealRequestItem, String>) -> Binding<String> {

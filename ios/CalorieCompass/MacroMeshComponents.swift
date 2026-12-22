@@ -1,70 +1,152 @@
 import SwiftUI
 
-// Existing components keep the foundation render stable while screens migrate.
-struct MMCard<Content: View>: View {
-    private let padding: CGFloat
-    private let content: Content
+typealias MMCard = AppCard
 
-    init(padding: CGFloat = MacroMeshTokens.Space.md, @ViewBuilder content: () -> Content) {
-        self.padding = padding
-        self.content = content()
-    }
+/// A rounded bar on a quiet track. The label beside it carries the numbers.
+struct ProgressBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let progress: Double
+    var color: Color = MacroMeshTokens.accent
+
+    private var filled: Double { progress.isFinite ? min(max(progress, 0), 1) : 0 }
 
     var body: some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge))
+        GeometryReader { proxy in
+            Capsule()
+                .fill(MacroMeshTokens.line)
+                .overlay(alignment: .leading) {
+                    if filled > 0 {
+                        Capsule().fill(color).frame(width: max(8, proxy.size.width * filled))
+                    }
+                }
+        }
+        .frame(height: 8)
+        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: filled)
+        .accessibilityElement()
+        .accessibilityLabel("Progress")
+        .accessibilityValue("\((filled * 100).displayWhole) percent")
     }
 }
-typealias MMSectionHeader = SectionHeader
-typealias MMPrimaryButton = PrimaryCTAButtonStyle
-typealias MMSecondaryButton = SecondaryCTAButtonStyle
+
 struct MMMacroBar: View {
     let title: String
     let value: Double
     let goal: Double
     let unit: String
     let tint: Color
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth = 58.0
+    @ScaledMetric(relativeTo: .subheadline) private var amountWidth = 92.0
 
-    private var progress: Double { goal > 0 ? min(max(value / goal, 0), 1) : 0 }
-    private var amount: String { "\(value.displayWhole) / \(goal.displayWhole) \(unit)" }
+    private var progress: Double { goal > 0 ? value / goal : 0 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    name.fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 0)
-                    amountLabel.fixedSize(horizontal: true, vertical: false)
+        Group {
+            if dynamicTypeSize >= .xxLarge {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        name
+                        Spacer(minLength: 8)
+                        amount
+                    }
+                    ProgressBar(progress: progress, color: tint)
                 }
-                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                    name
-                    amountLabel
+            } else {
+                HStack(spacing: 12) {
+                    name.frame(width: labelWidth, alignment: .leading)
+                    ProgressBar(progress: progress, color: tint)
+                    amount.frame(width: amountWidth, alignment: .trailing)
                 }
             }
-            ProgressView(value: progress).tint(tint)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(amount)
+        .accessibilityValue("\(value.displayWhole) of \(goal.displayWhole) \(unit)")
     }
 
     private var name: some View {
         Text(title)
-            .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
+            .font(.mm(.subheadline, .medium))
             .foregroundStyle(MacroMeshTokens.textPrimary)
+            .lineLimit(1)
     }
 
-    private var amountLabel: some View {
-        Text(amount)
-            .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
-            .foregroundStyle(MacroMeshTokens.textSecondary)
+    private var amount: some View {
+        (Text("\(value.displayWhole)").font(.mm(.subheadline, .semibold)).foregroundColor(MacroMeshTokens.textPrimary)
+            + Text(" / \(goal.displayWhole) \(unit)").font(.mm(.subheadline)).foregroundColor(MacroMeshTokens.textSecondary))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
 }
 
-typealias MMStatTile = MetricTile
-typealias MMTrustBadge = FoodTrustBadge
-typealias MMEmptyState = EmptyStateCard
-typealias MMSkeleton = MacroMeshLoadingState
-typealias MMInlineError = InlineRecoveryCard
+/// A food or meal the way every list shows it: picture, name, one quiet line, calories on the right.
+/// An estimate reads "~440" in gray, so nobody has to open it to see that it is one.
+struct FoodRow: View {
+    let name: String
+    let detail: String
+    let calories: Int
+    var isEstimate = false
+    var needsAttention = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if !dynamicTypeSize.isAccessibilitySize { FoodIcon(name: name) }
+            if dynamicTypeSize >= .xxLarge {
+                VStack(alignment: .leading, spacing: 2) {
+                    words
+                    amount
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                words.frame(maxWidth: .infinity, alignment: .leading)
+                amount.fixedSize()
+            }
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name)
+                .font(.mm(.headline))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .lineLimit(dynamicTypeSize >= .xxLarge ? nil : 2)
+            Text(detail)
+                .font(.mm(.footnote))
+                .foregroundStyle(needsAttention ? MacroMeshTokens.warning : MacroMeshTokens.textSecondary)
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var amount: some View {
+        Text((isEstimate ? "~" : "") + calories.formatted())
+            .font(.mm(.headline).monospacedDigit())
+            .foregroundStyle(isEstimate ? MacroMeshTokens.textSecondary : MacroMeshTokens.textPrimary)
+    }
+}
+
+/// What is left of today's calories, so the review screen can say what a meal leaves. Today keeps it current.
+final class TodayBudget: ObservableObject {
+    static let shared = TodayBudget()
+    @Published private(set) var goal: Double?
+    @Published private(set) var remaining: Double?
+    private var day: Date?
+
+    func update(goal: Double, eaten: Double) {
+        self.goal = goal
+        remaining = goal - eaten
+        day = Date()
+    }
+
+    /// A meal changed or the account did, so the old number can't be trusted until Today loads again.
+    func invalidate() { remaining = nil }
+
+    func remaining(after calories: Double) -> Double? {
+        guard let remaining, let day, Calendar.current.isDateInToday(day) else { return nil }
+        return remaining - calories
+    }
+}

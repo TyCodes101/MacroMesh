@@ -56,7 +56,7 @@ struct ProfileDashboardModel: Equatable {
         let p = (dashboard?.displayedProtein ?? 0).displayWhole
         let c = Int(dashboard?.displayedCarbs ?? 0)
         let f = Int(dashboard?.displayedFat ?? 0)
-        let todayMacrosText = "P \(p)g  •  C \(c)g  •  F \(f)g"
+        let todayMacrosText = "\(p) g protein, \(c) g carbs, \(f) g fat"
 
         let adherence = dashboard.map { response -> String in
             let caloriesRatio = min(max((response.displayedCalories) / max(response.displayedGoalCalories, 1), 0), 1.5)
@@ -108,10 +108,10 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
     var body: some View {
         List {
             settingsSection("Goals") {
-                metric("Calories", value: model.calorieGoalText, tint: MacroMeshTokens.calories)
-                metric("Protein", value: model.proteinGoalText, tint: MacroMeshTokens.protein)
-                metric("Carbs", value: model.carbsGoalText, tint: MacroMeshTokens.carbs)
-                metric("Fat", value: model.fatGoalText, tint: MacroMeshTokens.fat)
+                metric("Calories", value: model.calorieGoalText)
+                metric("Protein", value: model.proteinGoalText)
+                metric("Carbs", value: model.carbsGoalText)
+                metric("Fat", value: model.fatGoalText)
                 metric("Today", value: model.todayCaloriesText)
                 metric("Adherence", value: model.adherenceText)
                 Text(model.todayMacrosText)
@@ -124,15 +124,16 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
 
             Section {
                 AdaptiveTargetsCard(onLogWeight: onLogWeight)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: MacroMeshTokens.margin, bottom: 0, trailing: MacroMeshTokens.margin))
+                    .listRowBackground(MacroMeshTokens.background)
+                    .listRowSeparator(.hidden)
             }
 
             settingsSection("Body") {
                 metric("Current weight", value: model.currentWeightText)
                 metric("Streak", value: model.streakText)
                 Text(model.weeklyTrendText)
-                    .font(.footnote)
+                    .font(.mm(.footnote))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                 ActionRow(title: "Log weight", systemImage: "scalemass", action: onLogWeight)
                     .accessibilityHint("Adds a new weight entry.")
@@ -152,7 +153,7 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
                     Text(model.displayName)
                         .font(MacroMeshTokens.TypeStyle.headline)
                     Text(model.isGuest ? "Guest mode" : "Account profile")
-                        .font(.footnote)
+                        .font(.mm(.footnote))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
                 accountRows()
@@ -163,22 +164,30 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
                 ActionRow(title: "Privacy & About", systemImage: "hand.raised", action: onPrivacyAbout)
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.grouped)
+        .plainFormBackground()
+        .font(.mm(.body))
         .accessibilityIdentifier("profile-settings")
         .tint(MacroMeshTokens.accent)
     }
 
     private func settingsSection<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
-        Section(content: rows, header: {
+        Section {
+            rows()
+                .listRowBackground(MacroMeshTokens.background)
+                .listRowSeparatorTint(MacroMeshTokens.line)
+        } header: {
             Text(title)
-                .foregroundStyle(MacroMeshTokens.textSecondary)
-        })
+                .font(.mm(.title3, .bold))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .textCase(nil)
+        }
     }
 
-    private func metric(_ title: String, value: String, tint: Color = MacroMeshTokens.textPrimary) -> some View {
+    private func metric(_ title: String, value: String) -> some View {
         let text = Text(value)
             .font(MacroMeshTokens.TypeStyle.numeric)
-            .foregroundStyle(tint)
+            .foregroundStyle(MacroMeshTokens.textPrimary)
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
@@ -213,7 +222,7 @@ private struct ActionRow: View {
                 Spacer(minLength: 4)
                 if !dynamicTypeSize.isAccessibilitySize {
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
+                        .font(.mm(.footnote, .semibold))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                         .accessibilityHidden(true)
                 }
@@ -233,10 +242,10 @@ struct SnapshotMetric: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.caption)
+                .font(.mm(.caption))
                 .foregroundColor(MacroMeshTheme.muted)
             Text(value)
-                .font(.subheadline.weight(.semibold))
+                .font(.mm(.subheadline, .semibold))
                 .foregroundColor(MacroMeshTheme.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

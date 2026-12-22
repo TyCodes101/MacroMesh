@@ -26,33 +26,30 @@ struct AccountStatusSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Account status")
-                .font(.headline)
+                .font(.mm(.headline))
             Text(title)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .font(.mm(.subheadline, .semibold))
             Text(description)
-                .font(.footnote)
+                .font(.mm(.footnote))
                 .foregroundColor(MacroMeshTheme.muted)
             ForEach(providers) { provider in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text(provider.displayLabel)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
+                            .font(.mm(.subheadline, .medium))
                         Spacer()
                         Text(provider.isAvailable ? "Available" : "In progress")
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundColor(provider.isAvailable ? .green : .secondary)
                     }
                     if let detail = provider.detail {
                         Text(detail)
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundColor(MacroMeshTheme.muted)
                     }
                 }
-                .padding(10)
-                .background(Color.secondary.opacity(0.10))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(12)
+                .background(MacroMeshTokens.field, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
             }
         }
         .padding(.top, 12)
@@ -77,9 +74,9 @@ struct AccountSignInEntryPoint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(authSession.isGuest ? "Guest mode" : "Account")
-                .font(.headline)
+                .font(.mm(.headline))
             Text(accountContent.message)
-                .font(.footnote)
+                .font(.mm(.footnote))
                 .foregroundColor(MacroMeshTheme.muted)
 
             if authSession.isSignedIn {
@@ -144,28 +141,28 @@ struct AccountSignInEntryPoint: View {
                 EmptyView()
             case .signingIn:
                 ProgressView("Signing in with Apple...")
-                    .font(.caption)
+                    .font(.mm(.caption))
             case .signingOut:
                 ProgressView("Signing out...")
-                    .font(.caption)
+                    .font(.mm(.caption))
             case .migratingGuest:
                 ProgressView("Migrating guest data...")
-                    .font(.caption)
+                    .font(.mm(.caption))
             case .exportingAccount:
                 if exportToShare == nil {
                     ProgressView("Preparing your export…")
-                        .font(.caption)
+                        .font(.mm(.caption))
                 }
             case .deletingAccount:
                 ProgressView("Deleting account data...")
-                    .font(.caption)
+                    .font(.mm(.caption))
             case .success(let message):
                 Text(message)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(.green)
             case .error(let message):
                 Text(message)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(.red)
             }
         }
@@ -305,7 +302,7 @@ struct AccountSignInEntryPoint: View {
 struct SessionAndPrivacyNote: View {
     var body: some View {
         Text("Your nutrition data belongs to you. MacroMesh supports Sign in with Apple, export, and account deletion — and nothing is saved until you review it.")
-            .font(.footnote)
+            .font(.mm(.footnote))
             .foregroundColor(MacroMeshTheme.muted)
             .padding(.top, 8)
             .accessibilityLabel("Your nutrition data belongs to you. MacroMesh supports Apple sign in, export, and account deletion.")

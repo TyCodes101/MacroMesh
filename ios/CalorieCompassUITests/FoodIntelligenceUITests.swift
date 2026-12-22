@@ -71,12 +71,14 @@ final class FoodIntelligenceUITests: XCTestCase {
         let food = app.buttons["Review food KitKat Milk Chocolate"]
         XCTAssertTrue(food.waitForExistence(timeout: 3))
         let increase = app.buttons["Increase KitKat Milk Chocolate serving"]
-        XCTAssertFalse(increase.exists)
+        XCTAssertTrue(increase.exists, "Portion steppers stay on every food")
+        let details = app.buttons["Not right? Pick the exact food"]
+        XCTAssertFalse(details.exists)
         food.tap()
-        XCTAssertTrue(increase.waitForExistence(timeout: 3))
+        XCTAssertTrue(details.waitForExistence(timeout: 3))
         attachScreenshot("review-expanded-food")
         food.tap()
-        XCTAssertFalse(increase.exists)
+        XCTAssertTrue(details.waitForNonExistence(timeout: 3))
 
         let saveButton = app.buttons["Save meal"]
         XCTAssertTrue(saveButton.waitForExistence(timeout: 3))

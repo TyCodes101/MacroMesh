@@ -9,12 +9,12 @@ struct AnalyticsSummaryCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader("Analytics", subtitle: analytics?.analytics.macroConsistencySummary ?? "Log meals to unlock weekly patterns.")
                 HStack(spacing: 10) {
-                    MetricPill(title: "7-day cal", value: "\(Int(analytics?.analytics.sevenDayAverageCalories ?? 0))", icon: "chart.bar.fill", tint: MacroMeshTheme.primary)
-                    MetricPill(title: "7-day protein", value: "\(Int(analytics?.analytics.sevenDayAverageProtein ?? 0))g", icon: "bolt.fill", tint: MacroMeshTheme.blue)
+                    MetricPill(title: "7-day cal", value: "\(Int(analytics?.analytics.sevenDayAverageCalories ?? 0))")
+                    MetricPill(title: "7-day protein", value: "\(Int(analytics?.analytics.sevenDayAverageProtein ?? 0))g")
                 }
                 HStack(spacing: 10) {
-                    MetricPill(title: "30-day cal", value: "\(Int(analytics?.analytics.thirtyDayAverageCalories ?? 0))", icon: "calendar", tint: MacroMeshTheme.orange)
-                    MetricPill(title: "Best protein", value: "\(Int(analytics?.analytics.highestProteinDay?.protein ?? 0))g", icon: "star.fill", tint: MacroMeshTheme.purple)
+                    MetricPill(title: "30-day cal", value: "\(Int(analytics?.analytics.thirtyDayAverageCalories ?? 0))")
+                    MetricPill(title: "Best protein", value: "\(Int(analytics?.analytics.highestProteinDay?.protein ?? 0))g")
                 }
             }
         }
@@ -23,7 +23,6 @@ struct AnalyticsSummaryCard: View {
 
 struct WeightTrackingCard: View {
     let response: WeightEntriesResponse?
-    let onLogWeight: () -> Void
 
     private var subtitle: String {
         guard let latestWeight = response?.trend.latestWeightLbs else {
@@ -36,30 +35,20 @@ struct WeightTrackingCard: View {
     var body: some View {
         AppCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    SectionHeader("Weight", subtitle: subtitle)
-                    Spacer()
-                    Button("Log", action: onLogWeight)
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(MacroMeshTheme.primary)
-                        .clipShape(Capsule())
-                }
+                SectionHeader("Weight", subtitle: subtitle)
                 if let trend = response?.trend, trend.latestWeightLbs != nil {
                     Text("\(trend.changeLbs, specifier: "%.1f") lbs \(trend.direction) across recent entries")
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
                 ForEach(Array((response?.entries ?? []).prefix(3))) { entry in
                     HStack {
                         Text(entry.date.prefix(10))
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundColor(MacroMeshTheme.muted)
                         Spacer()
                         Text("\(entry.weightLbs, specifier: "%.1f") lbs")
-                            .font(.caption.weight(.semibold))
+                            .font(.mm(.caption, .semibold))
                             .foregroundColor(MacroMeshTheme.text)
                     }
                 }
@@ -89,13 +78,13 @@ struct WeightEntrySheet: View {
             MacroMeshScreen {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        AppCard(padding: 18) {
+                        Group {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Weight")
-                                    .font(.title2.weight(.bold))
+                                    .font(.mm(.title2, .bold))
                                     .foregroundColor(MacroMeshTheme.text)
-                                Text("Log consistently — trend is what matters.")
-                                    .font(.subheadline)
+                                Text("One reading can jump around. The trend is what counts.")
+                                    .font(.mm(.subheadline))
                                     .foregroundColor(MacroMeshTheme.muted)
                             }
                         }
@@ -105,10 +94,10 @@ struct WeightEntrySheet: View {
 
                         AppCard(padding: 16) {
                             VStack(alignment: .leading, spacing: 10) {
-                                SectionHeader("Quick save", subtitle: "Enter your weight — then save with one tap.")
+                                SectionHeader("Quick save")
                                 TextField("Weight in lbs", text: $weightText)
                                     .keyboardType(.decimalPad)
-                                    .font(.title3.weight(.semibold))
+                                    .font(.mm(.title3, .semibold))
                                     .padding(14)
                                     .background(MacroMeshTheme.cardSubtle)
                                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -116,22 +105,21 @@ struct WeightEntrySheet: View {
 
                                 if let weightError {
                                     Text(weightError)
-                                        .font(.footnote)
+                                        .font(.mm(.footnote))
                                         .foregroundStyle(MacroMeshTokens.warning)
                                 }
 
                                 Button {
                                     save()
                                 } label: {
-                                    Label("Save weigh-in", systemImage: "checkmark.circle.fill")
-                                        .frame(maxWidth: .infinity)
+                                    Text("Save weigh-in")
                                 }
                                 .buttonStyle(PrimaryCTAButtonStyle())
                                 .accessibilityHint("Saves this weight entry.")
                             }
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, MacroMeshTokens.margin)
                     .padding(.top, 12)
                     .padding(.bottom, 28)
                 }
@@ -152,10 +140,10 @@ struct WeightEntrySheet: View {
                 SectionHeader("Current weight", subtitle: latestDateText)
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
                     Text(latestWeight.map { String(format: "%.1f", $0) } ?? "—")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .font(.mm(.largeTitle, .bold))
                         .foregroundColor(MacroMeshTheme.text)
                     Text("lbs")
-                        .font(.headline)
+                        .font(.mm(.headline))
                         .foregroundColor(MacroMeshTheme.muted)
                     Spacer()
                 }
@@ -188,7 +176,7 @@ struct WeightEntrySheet: View {
                     .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: sparklinePoints)
                 } else {
                     Text("Log a couple more weigh-ins to unlock a sparkline trend.")
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
             }

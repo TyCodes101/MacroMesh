@@ -1,27 +1,18 @@
-# MacroMesh design system refresh
+# MacroMesh look
 
-## Source of truth
+The look both apps share: a plain page, hairlines between sections instead of cards, one blue for anything you can tap, and drawn food for color.
 
-The iOS app icon at `ios/CalorieCompass/Assets.xcassets/AppIcon.appiconset/AppIcon-ios-marketing-1024x1024@1x.png` is the visual reference for this pass: near-black ink, a green mesh mark, and a teal/cyan edge. The same 1024px source is exposed to SwiftUI as `MacroMeshMark.imageset` for the in-app brand mark.
+## Rules
 
-## Native tokens
+- No boxes around content. A section starts with a hairline and its text sits on the page. Filled gray (`field`) is for things you type in or tap, and for a short notice that has to stand apart.
+- One accent, `#1F47B8` in light mode and `#9DB7FF` in dark. Protein, carbs and fat have their own colors, used only on their bars.
+- Figtree everywhere, with tabular figures for numbers. It ships with the iPhone app in `Fonts/` under the SIL Open Font License.
+- Every food and meal is one row: picture, name, a quiet line, calories on the right. An estimate shows as "~440" in gray, so nobody has to open it to see that it is one.
+- Write plain sentences. No middle dots between facts, no capitals for labels.
+- Text follows the person's size setting, rows stack at large sizes, and controls are at least 44 points.
 
-Shared tokens live in `ios/CalorieCompass/MacroMeshDesign.swift`. They resolve light and dark values through dynamic `UIColor` providers, so the app does not force a global color scheme. Reusable pieces include:
+## Where it lives
 
-- `MacroMeshGradientHeader`
-- `MacroMeshBrandMark`
-- `MacroMeshStatCard`
-- `MacroMeshProgressRing`
-- `MacroMeshBadge`
-- `MacroMeshEmptyState`
-- `MacroMeshLoadingState`
-
-Existing meal logging, pending review, source labels, and save controls continue to use the same backend contracts and review-before-save flow.
-
-## Web tokens
-
-The web shell uses the same ink/green/teal direction in `app/globals.css`. The dashboard remains the first usable screen, and the logger remains reachable without a marketing detour.
-
-## Later changes
-
-Update the shared tokens first, then use the existing components in new screens. Do not add literal white surfaces to native views; use `MacroMeshTheme.card` so dark mode remains legible. The app icon and reusable mark are packaged in the binary, so icon changes still require a new Codemagic/TestFlight build.
+- iPhone: tokens, type and shared pieces in `ios/CalorieCompass/MacroMeshDesign.swift`, rows and bars in `MacroMeshComponents.swift`.
+- Web: tokens in `app/globals.css`.
+- Food pictures: `lib/food-icons/food-icons.json` holds the drawings and the words that pick them. The web app imports it and the iPhone app bundles the same file. `lib/food-icons/match.ts` and `FoodIcon.swift` apply the same matching rules, and `cases.json` lists names with the picture each should get. A food we don't know gets a plain plate, never a near miss.

@@ -17,127 +17,107 @@ enum MealPrefillBuilder {
     }
 }
 
+/// The seven days on screen in History, ending today or a whole number of weeks earlier.
+struct HistoryWeek: Equatable {
+    struct Day: Identifiable, Equatable {
+        let date: Date
+        let calories: Double
+        let mealCount: Int
+        var id: Date { date }
+    }
+
+    let days: [Day]
+
+    /// Averaged over the days with meals, so a day nobody logged doesn't pull the number down.
+    var averageCalories: Int? {
+        let logged = days.filter { $0.calories > 0 }
+        guard !logged.isEmpty else { return nil }
+        return (logged.reduce(0) { $0 + $1.calories } / Double(logged.count)).displayWhole
+    }
+
+    var title: String {
+        guard let first = days.first?.date, let last = days.last?.date else { return "" }
+        let sameMonth = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
+        let end = sameMonth ? last.formatted(.dateTime.day()) : last.formatted(.dateTime.month(.abbreviated).day())
+        return "\(first.formatted(.dateTime.month(.abbreviated).day())) to \(end)"
+    }
+
+    static func build(meals: [MealResponse], weeksAgo: Int, now: Date = Date()) -> HistoryWeek {
+        let calendar = Calendar.current
+        let end = calendar.date(byAdding: .day, value: -7 * weeksAgo, to: calendar.startOfDay(for: now)) ?? now
+        let groups = Dictionary(
+            HistorySorting.groupMealsByDay(meals, now: now).map { ($0.day, $0.meals) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return HistoryWeek(days: (-6...0).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: end) else { return nil }
+            let meals = groups[date] ?? []
+            return Day(date: date, calories: meals.reduce(0) { $0 + $1.safeTotalCalories }, mealCount: meals.count)
+        })
+    }
+}
+
 struct PremiumHistoryView: View {
     @EnvironmentObject private var sessionStore: SessionStore
+    @ObservedObject private var budget = TodayBudget.shared
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var meals: [MealResponse] = []
     @State private var loading = false
     @State private var refreshing = false
     @State private var error: String?
     @State private var actionMessage: String?
+    @State private var searching = false
     @State private var searchText = ""
     @State private var selectedFilter: HistoryFilter = .all
+    @State private var weeksAgo = 0
+    @State private var selectedDay = Calendar.current.startOfDay(for: Date())
     @State private var nextCursor: String?
     @State private var loadingOlder = false
     @State private var olderError: String?
     @State private var selectedMeal: MealResponse?
     @State private var mealPendingDelete: MealResponse?
     @State private var inFlightMealID: String?
-    
+    @FocusState private var searchFocused: Bool
+
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
-                MacroMeshTokens.groupedBackground.ignoresSafeArea()
-                if loading && meals.isEmpty {
-                    HistoryEmptyStateCard(icon: "clock.arrow.circlepath", title: "Loading meals", message: "Your saved meals will appear here in a moment.", buttonTitle: nil, action: nil)
-                } else if let error = error, meals.isEmpty {
-                    HistoryEmptyStateCard(icon: "wifi.exclamationmark", title: "Meals unavailable", message: error, buttonTitle: "Retry", action: loadMeals)
-                } else if meals.isEmpty {
-                    HistoryEmptyStateCard(icon: "fork.knife.circle.fill", title: "No saved meals yet", message: "Meals you save from Log will appear here as a clean history of your day.", buttonTitle: "Log a meal", action: openLog)
+                MacroMeshTokens.background.ignoresSafeArea()
+                if meals.isEmpty {
+                    emptyScreen
                 } else {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 18) {
-                                weekStrip { date in proxy.scrollTo(date, anchor: .top) }
-                                HistoryFilterBar(selectedFilter: $selectedFilter, searchText: $searchText)
-                                HistoryWeeklySummaryCard(summary: weeklySummary)
-
-                                if let actionMessage {
-                                    MMCard(padding: 12) {
-                                        Text(actionMessage)
-                                            .font(.caption)
-                                            .foregroundColor(MacroMeshTheme.primaryDark)
-                                    }
-                                }
-
-                                if visibleMeals.isEmpty {
-                                    HistoryEmptyStateCard(
-                                        icon: "magnifyingglass",
-                                        title: "No matching meals",
-                                        message: "Try a food, restaurant, date, meal type, calorie value, or protein value.",
-                                        buttonTitle: "Clear filters",
-                                        action: clearFilters
-                                    )
-                                } else {
-                                    ForEach(dayGroups) { group in
-                                        VStack(alignment: .leading, spacing: 10) {
-                                            HistoryDayHeaderCard(date: HistoryDateFormatter.dayHeader.string(from: group.day), meals: group.meals)
-
-                                            VStack(spacing: 10) {
-                                                ForEach(group.meals) { meal in
-                                                    HistoryMealCard(
-                                                        meal: meal,
-                                                        onFavorite: { favoriteMeal(meal) },
-                                                        onRepeat: { repeatMeal(meal) },
-                                                        onOpen: meal.id == nil ? nil : { selectedMeal = meal },
-                                                        onDelete: meal.id == nil ? nil : { mealPendingDelete = meal }
-                                                    )
-                                                    .opacity(inFlightMealID != nil && inFlightMealID == meal.id ? 0.5 : 1)
-                                                    .contextMenu {
-                                                        if meal.id != nil {
-                                                            Button(action: { selectedMeal = meal }) {
-                                                                Label("Edit meal", systemImage: "pencil")
-                                                            }
-                                                        }
-                                                        Button(action: { repeatMeal(meal) }) {
-                                                            Label("Log again", systemImage: "arrow.clockwise")
-                                                        }
-                                                        Button(action: { favoriteMeal(meal) }) {
-                                                            Label("Add to Favorites", systemImage: "star")
-                                                        }
-                                                        if meal.id != nil {
-                                                            Button(role: .destructive, action: { mealPendingDelete = meal }) {
-                                                                Label("Delete meal", systemImage: "trash")
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        .padding(.top, 4)
-                                        .id(group.day)
-                                    }
-                                }
-
-                                olderMealsFooter
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            if searching { searchHeader } else { weekHeader }
+                            if let actionMessage {
+                                Text(actionMessage)
+                                    .font(.mm(.subheadline))
+                                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                                    .padding(.vertical, 8)
                             }
-                            .padding(.horizontal, 18)
-                            .padding(.top, 14)
-                            .padding(.bottom, 16)
+                            if searching {
+                                searchResults
+                            } else {
+                                weekSummary
+                                dayMeals
+                            }
                         }
-                        .accessibilityIdentifier("Meal history")
-                        .macroMeshTabBarSpacer()
-                        .refreshable { refreshMeals() }
+                        .padding(.horizontal, MacroMeshTokens.margin)
+                        .padding(.vertical, 8)
                     }
+                    .accessibilityIdentifier("Meal history")
+                    .scrollDismissesKeyboard(.immediately)
+                    .refreshable { refreshMeals() }
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationTitle("History")
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Food, restaurant, date, or macros")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: refreshMeals) {
-                        if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
-                    }
-                    .foregroundStyle(MacroMeshTokens.accent)
-                    .disabled(loading || refreshing)
-                    .accessibilityLabel("Refresh meals")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear(perform: loadMeals)
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
                 guard inFlightMealID == nil else { return }
                 refreshMeals()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+                showWeek(0)
             }
             .sheet(item: $selectedMeal) { meal in
                 NavigationView {
@@ -164,52 +144,240 @@ struct PremiumHistoryView: View {
         }
     }
 
-    private func weekStrip(onSelect: @escaping (Date) -> Void) -> some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let dates = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        let visibleDates = Set(dayGroups.map(\.day))
-        return ScrollView(.horizontal) {
-            HStack(spacing: 4) {
-                ForEach(dates, id: \.self) { date in
-                    let hasMeals = visibleDates.contains(date)
-                    let dayLabel = date.formatted(.dateTime.weekday(.wide).month(.wide).day())
-                    if hasMeals {
-                        Button {
-                            onSelect(date)
-                        } label: {
-                            weekDayTile(date, isToday: date == today, hasMeals: true)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(dayLabel)
-                        .accessibilityHint("Jumps to meals on this date")
-                    } else {
-                        weekDayTile(date, isToday: date == today, hasMeals: false)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(dayLabel)
-                            .accessibilityValue("No meals in this view")
-                    }
+    private var emptyScreen: some View {
+        Group {
+            if let error {
+                EmptyStateCard(title: "Meals unavailable", message: error, buttonTitle: "Retry", action: loadMeals)
+            } else if loading || refreshing {
+                ProgressView("Loading meals")
+            } else {
+                EmptyStateCard(title: "No saved meals yet", message: "Meals you save show up here, day by day.",
+                               buttonTitle: "Log a meal", action: openLog)
+            }
+        }
+        .padding(.horizontal, MacroMeshTokens.margin)
+    }
+
+    // MARK: Week
+
+    private var week: HistoryWeek { HistoryWeek.build(meals: meals, weeksAgo: weeksAgo) }
+
+    private var oldestDay: Date? { meals.compactMap(\.localMealDate).min() }
+
+    /// The first days of the week may still be on the next page.
+    private var weekNeedsOlderMeals: Bool {
+        guard nextCursor != nil, let first = week.days.first?.date, let oldestDay else { return false }
+        return first < oldestDay
+    }
+
+    private var hasEarlierWeek: Bool {
+        guard let first = week.days.first?.date, let oldestDay else { return false }
+        return oldestDay < first || nextCursor != nil
+    }
+
+    private var weekHeader: some View {
+        HStack(spacing: 0) {
+            Text(week.title)
+                .font(.mm(.title3, .semibold))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if refreshing || loadingOlder { ProgressView().padding(.trailing, 8) }
+            headerButton("Search meals", icon: "magnifyingglass") {
+                searching = true
+                searchFocused = true
+            }
+            headerButton("Previous week", icon: "chevron.left") { showWeek(weeksAgo + 1) }
+                .disabled(!hasEarlierWeek)
+                .opacity(hasEarlierWeek ? 1 : 0.3)
+            headerButton("Next week", icon: "chevron.right") { showWeek(weeksAgo - 1) }
+                .disabled(weeksAgo == 0)
+                .opacity(weeksAgo == 0 ? 0.3 : 1)
+        }
+        .padding(.trailing, -12)
+    }
+
+    private func headerButton(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func showWeek(_ next: Int) {
+        weeksAgo = max(next, 0)
+        let days = week.days
+        guard let last = days.last else { return }
+        selectedDay = weeksAgo == 0 ? last.date : (days.last { $0.mealCount > 0 } ?? last).date
+        if weekNeedsOlderMeals { loadOlderMeals() }
+    }
+
+    private var weekSummary: some View {
+        let week = week
+        return VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 9) { averageNumber(week); averageLabel(week) }
+                VStack(alignment: .leading, spacing: 0) { averageNumber(week); averageLabel(week) }
+            }
+            .accessibilityElement(children: .combine)
+            .padding(.bottom, 16)
+            HistoryWeekBars(days: week.days, goal: budget.goal, selectedDay: $selectedDay)
+            if let goal = budget.goal, goal > 0 {
+                Text("Dashed line is your \(goal.displayWhole.formatted()) goal")
+                    .font(.mm(.footnote))
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .padding(.top, 10)
+            }
+            if let olderError {
+                HStack {
+                    Text(olderError).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary)
+                    Spacer(minLength: 8)
+                    Button("Try again", action: loadOlderMeals).frame(minHeight: 44)
                 }
             }
         }
-        .defaultScrollAnchor(.trailing)
-        .scrollIndicators(dynamicTypeSize.isAccessibilitySize ? .automatic : .hidden)
-        .accessibilityLabel("Last seven days")
     }
 
-    private func weekDayTile(_ date: Date, isToday: Bool, hasMeals: Bool) -> some View {
-        let dateText = hasMeals ? MacroMeshTokens.textPrimary : MacroMeshTokens.textSecondary
-        let fill = isToday ? MacroMeshTokens.accent : MacroMeshTokens.surface
-        return VStack(spacing: MacroMeshTokens.Space.xxs) {
-            Text(date, format: .dateTime.weekday(.abbreviated))
-                .font(.caption2)
-            Text(date, format: .dateTime.day())
-                .font(MacroMeshTokens.TypeStyle.numeric)
+    @ViewBuilder
+    private func averageNumber(_ week: HistoryWeek) -> some View {
+        if let average = week.averageCalories {
+            Text(average.formatted())
+                .font(.mm(size: 46, .bold, relativeTo: .largeTitle).monospacedDigit())
+                .tracking(-1.5)
+                .foregroundStyle(MacroMeshTokens.textPrimary)
         }
-        .foregroundStyle(isToday ? MacroMeshTokens.onAccent : dateText)
-        .padding(.horizontal, 4)
-        .frame(minWidth: 44, minHeight: 52)
-        .background(fill, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
+    }
+
+    private func averageLabel(_ week: HistoryWeek) -> some View {
+        Text(week.averageCalories == nil ? "No meals this week" : "calories a day")
+            .font(.mm(.body))
+            .foregroundStyle(MacroMeshTokens.textSecondary)
+    }
+
+    private var dayMeals: some View {
+        let group = HistorySorting.groupMealsByDay(meals).first { $0.day == selectedDay }
+        let isToday = Calendar.current.isDateInToday(selectedDay)
+        return VStack(alignment: .leading, spacing: 0) {
+            dayHeading(
+                isToday ? "Today" : selectedDay.formatted(.dateTime.weekday(.wide)),
+                meals: group?.meals ?? []
+            )
+            if let group {
+                ForEach(group.meals) { row($0) }
+            } else {
+                Text(loadingOlder ? "Loading this day" : isToday ? "Nothing logged yet today." : "Nothing logged this day.")
+                    .font(.mm(.subheadline))
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .padding(.vertical, 8)
+            }
+        }
+        .padding(.top, 14)
+    }
+
+    private func dayHeading(_ title: String, meals: [MealResponse]) -> some View {
+        let total = meals.reduce(0) { $0 + $1.safeTotalCalories }.displayWhole
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                dayTitle(title).fixedSize()
+                Spacer(minLength: 8)
+                dayTotal(total, meals: meals).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                dayTitle(title)
+                dayTotal(total, meals: meals)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func dayTitle(_ title: String) -> some View {
+        Text(title).font(.mm(.title3, .bold)).foregroundStyle(MacroMeshTokens.textPrimary)
+    }
+
+    @ViewBuilder
+    private func dayTotal(_ total: Int, meals: [MealResponse]) -> some View {
+        if !meals.isEmpty {
+            Text(total > 0 ? "\(total.formatted()) eaten" : "Needs review")
+                .font(.mm(.subheadline).monospacedDigit())
+                .foregroundStyle(total > 0 ? MacroMeshTokens.textSecondary : MacroMeshTokens.warning)
+        }
+    }
+
+    private func row(_ meal: MealResponse) -> some View {
+        HistoryMealCard(
+            meal: meal,
+            onFavorite: { favoriteMeal(meal) },
+            onRepeat: { repeatMeal(meal) },
+            onOpen: meal.id == nil ? nil : { selectedMeal = meal },
+            onDelete: meal.id == nil ? nil : { mealPendingDelete = meal }
+        )
+        .opacity(inFlightMealID != nil && inFlightMealID == meal.id ? 0.5 : 1)
+    }
+
+    // MARK: Search
+
+    private var searchHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                TextField(logTitle: "Food, restaurant or date", text: $searchText)
+                    .textFieldStyle(LogToolTextFieldStyle())
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel("Search meals")
+                Button("Close") {
+                    searching = false
+                    clearFilters()
+                }
+                .font(.mm(.body, .medium))
+                .foregroundStyle(MacroMeshTokens.accent)
+                .frame(minHeight: 44)
+                .accessibilityLabel("Close search")
+            }
+            Menu {
+                Picker("Show", selection: $selectedFilter) {
+                    ForEach(HistoryFilter.allCases) { Text($0.label).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(selectedFilter.label)
+                    Image(systemName: "chevron.down").font(.mm(.caption2))
+                }
+                .font(.mm(.subheadline, .semibold))
+                .foregroundStyle(MacroMeshTokens.accent)
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel("History filter, \(selectedFilter.label)")
+        }
+    }
+
+    @ViewBuilder
+    private var searchResults: some View {
+        let groups = HistorySorting.groupMealsByDay(HistorySorting.filteredMeals(meals, query: searchText, filter: selectedFilter))
+        if groups.isEmpty {
+            EmptyStateCard(title: "No matching meals", message: "Try a food, a restaurant, a date or a calorie number.",
+                           buttonTitle: nil, action: nil)
+                .padding(.vertical, 12)
+        } else {
+            ForEach(groups) { group in
+                VStack(alignment: .leading, spacing: 0) {
+                    dayHeading(group.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), meals: group.meals)
+                    ForEach(group.meals) { row($0) }
+                }
+                .padding(.bottom, 8)
+            }
+        }
+        olderMealsFooter
     }
 
     @ViewBuilder
@@ -217,7 +385,7 @@ struct PremiumHistoryView: View {
         if let olderError {
             VStack(spacing: 8) {
                 Text(olderError)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(MacroMeshTokens.textSecondary)
                     .multilineTextAlignment(.center)
                 Button("Try again", action: loadOlderMeals)
@@ -245,7 +413,7 @@ struct PremiumHistoryView: View {
             .padding(.vertical, 8)
         } else if meals.count > HistoryPaging.pageSize {
             Text("That's everything you've logged.")
-                .font(.caption)
+                .font(.mm(.caption))
                 .foregroundColor(MacroMeshTokens.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -274,6 +442,7 @@ struct PremiumHistoryView: View {
                     nextCursor = page.nextCursor
                     olderError = nil
                     error = nil
+                    if weekNeedsOlderMeals { loadOlderMeals() }
                 case .failure(let err):
                     sessionStore.apply(err)
                     error = err.localizedDescription
@@ -317,6 +486,7 @@ struct PremiumHistoryView: View {
                 case .success(let page):
                     meals = HistoryPaging.appending(page.meals, to: meals)
                     nextCursor = page.nextCursor
+                    if !searching, weekNeedsOlderMeals { loadOlderMeals() }
                 case .failure(let err):
                     sessionStore.apply(err)
                     olderError = RetryCopy.nonDestructiveFailure(action: "load older meals", error: err)
@@ -404,18 +574,6 @@ struct PremiumHistoryView: View {
         LogHandoff.shared.send(.repeatMeal(meal))
         actionMessage = nil
     }
-
-    private var dayGroups: [HistorySorting.DayGroup] {
-        HistorySorting.groupMealsByDay(visibleMeals)
-    }
-
-    private var visibleMeals: [MealResponse] {
-        HistorySorting.filteredMeals(meals, query: searchText, filter: selectedFilter)
-    }
-
-    private var weeklySummary: HistoryWeeklySummary {
-        HistoryWeeklySummary.build(meals: meals)
-    }
 }
 
 /// Page size and merge rules for History, kept separate from the view so they can be unit tested.
@@ -440,147 +598,66 @@ enum HistoryPaging {
     }
 }
 
-private struct HistoryFilterBar: View {
-    @Binding var selectedFilter: HistoryFilter
-    @Binding var searchText: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Menu {
-                Picker("History filter", selection: $selectedFilter) {
-                    ForEach(HistoryFilter.allCases) { filter in
-                        Text(filter.label).tag(filter)
-                    }
-                }
-            } label: {
-                Label(selectedFilter.label, systemImage: "line.3.horizontal.decrease.circle")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.primaryDark)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(MacroMeshTokens.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .accessibilityLabel("History filter, \(selectedFilter.label)")
-
-            Spacer(minLength: 0)
-
-            if selectedFilter != .all || !searchText.isEmpty {
-                Button {
-                    selectedFilter = .all
-                    searchText = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title3)
-                        .foregroundColor(MacroMeshTokens.textSecondary)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Clear history filters")
-            }
-        }
-    }
-}
-
-private enum HistoryDateFormatter {
-    static let dayHeader: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .full
-        formatter.timeStyle = .none
-        return formatter
-    }()
-}
-
-private struct HistoryWeeklySummary: Equatable {
-    let mealsThisWeek: Int
-    let averageCalories: Int?
-    let bestProteinDayText: String?
-
-    static func build(meals: [MealResponse]) -> HistoryWeeklySummary {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date().addingTimeInterval(-7 * 86400)
-        let calendar = Calendar.current
-        let recent: [(MealResponse, Date)] = meals.compactMap { meal in
-            guard let date = meal.localMealDate else { return nil }
-            guard date >= cutoff else { return nil }
-            return (meal, date)
-        }
-
-        let count = recent.count
-        // Average per logged day, not per meal: "Avg calories" next to a daily goal reads as a daily number.
-        let avg: Int? = {
-            let loggedDays = Set(recent.map { calendar.startOfDay(for: $0.1) }).count
-            guard loggedDays > 0 else { return nil }
-            let total = recent.reduce(0.0) { $0 + $1.0.safeTotalCalories }
-            let perDay = total / Double(loggedDays)
-            return perDay > 0 ? Int(perDay.rounded()) : nil
-        }()
-
-        let proteinByDay = Dictionary(grouping: recent) { (_, date) in
-            calendar.startOfDay(for: date)
-        }.mapValues { items in
-            items.reduce(0.0) { $0 + $1.0.safeTotalProtein }
-        }
-
-        let bestProteinDay = proteinByDay.max(by: { $0.value < $1.value })
-        let bestProteinDayText: String? = {
-            guard let bestProteinDay, bestProteinDay.value > 0 else { return nil }
-            let formatter = DateFormatter()
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .none
-            return "Best protein day: \(formatter.string(from: bestProteinDay.key)) (\(Int(bestProteinDay.value))g)"
-        }()
-
-        return HistoryWeeklySummary(mealsThisWeek: count, averageCalories: avg, bestProteinDayText: bestProteinDayText)
-    }
-}
-
-private struct HistoryWeeklySummaryCard: View {
+private struct HistoryWeekBars: View {
+    let days: [HistoryWeek.Day]
+    let goal: Double?
+    @Binding var selectedDay: Date
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let summary: HistoryWeeklySummary
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let height: CGFloat = 150
+
+    private var ceiling: Double { max(days.map(\.calories).max() ?? 0, goal ?? 0, 1) }
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-            : AnyLayout(HStackLayout(spacing: 12))
-        MMCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("This week")
-                    .font(MacroMeshTokens.TypeStyle.headline)
-                    .accessibilityAddTraits(.isHeader)
-
-                layout {
-                    HistorySummaryPill(label: "Meals", value: "\(summary.mealsThisWeek)")
-                    HistorySummaryPill(label: "Avg per day", value: summary.averageCalories.map { "\($0)" } ?? "—")
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(days) { day in
+                let selected = day.date == selectedDay
+                Button { selectedDay = day.date } label: {
+                    VStack(spacing: 8) {
+                        bar(day, selected: selected)
+                        Text(day.date, format: dynamicTypeSize >= .xxLarge ? .dateTime.weekday(.narrow) : .dateTime.weekday(.abbreviated))
+                            .font(.mm(.caption, selected ? .bold : .regular))
+                            .foregroundStyle(selected ? MacroMeshTokens.textPrimary : MacroMeshTokens.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
-
-                if let best = summary.bestProteinDayText {
-                    Text(best)
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTokens.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("Log a few meals to unlock a richer weekly summary.")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTokens.textSecondary)
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                .accessibilityValue(day.mealCount == 0 ? "No meals" : "\(day.calories.displayWhole) calories")
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .overlay(alignment: .top) {
+            if let goal, goal > 0 {
+                DashedLine()
+                    .stroke(MacroMeshTokens.textSecondary, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .frame(height: 1)
+                    .offset(y: Self.height * (1 - goal / ceiling))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(MacroMeshTokens.Motion.snappy(reduceMotion: reduceMotion), value: selectedDay)
+    }
+
+    private func bar(_ day: HistoryWeek.Day, selected: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(selected ? MacroMeshTokens.accent : MacroMeshTokens.accentQuiet)
+            .frame(maxWidth: 32)
+            .frame(height: day.calories > 0 ? max(Self.height * day.calories / ceiling, 10) : 3)
+            .frame(height: Self.height, alignment: .bottom)
     }
 }
 
-private struct HistorySummaryPill: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.caption2.weight(.semibold))
-                .foregroundColor(MacroMeshTokens.textSecondary)
-            Text(value)
-                .font(.headline.weight(.bold))
-                .foregroundColor(MacroMeshTheme.text)
+private struct DashedLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

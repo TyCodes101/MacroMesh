@@ -23,20 +23,8 @@ struct ProgressScreenView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if loading, weightEntries == nil {
-                            MMCard(padding: 18) {
-                                HStack(spacing: 12) {
-                                    ProgressView()
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Loading progress")
-                                            .font(.headline)
-                                            .foregroundColor(MacroMeshTokens.textPrimary)
-                                        Text("Fetching your weight trend and weekly summary…")
-                                            .font(.caption)
-                                            .foregroundColor(MacroMeshTokens.textSecondary)
-                                    }
-                                    Spacer()
-                                }
-                            }
+                            ProgressView("Loading progress")
+                                .frame(maxWidth: .infinity, minHeight: 200)
                         } else {
                             if let error {
                                 InlineRecoveryCard(message: error, retry: load)
@@ -66,7 +54,7 @@ struct ProgressScreenView: View {
                             MilestonesCard(milestones: milestones)
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, MacroMeshTokens.margin)
                     .padding(.top, 12)
                     .padding(.bottom, 16)
                 }
@@ -185,22 +173,23 @@ private struct WeightTrendSummaryCard: View {
     let hasTrend: Bool
 
     var body: some View {
-        MMCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
                 SectionHeader("Weight trend")
 
                 Text(currentWeightText)
-                    .font(.system(.title, design: .rounded, weight: .bold))
-                    .monospacedDigit()
+                    .font(.mm(size: 46, .bold, relativeTo: .largeTitle).monospacedDigit())
+                    .tracking(-1.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(MacroMeshTokens.textPrimary)
                     .accessibilityLabel("Current weight")
                     .accessibilityValue(currentWeightText)
 
                 Text(detailText)
-                    .font(.subheadline)
+                    .font(.mm(.subheadline))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }
-        }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var currentWeightText: String {
@@ -254,7 +243,7 @@ struct ProgressRangePicker: View {
                     .imageScale(.small)
                     .accessibilityHidden(true)
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.mm(.subheadline, .semibold))
             .foregroundStyle(MacroMeshTokens.accent)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -372,22 +361,20 @@ private struct WeightTrendChartCard: View {
     var body: some View {
         MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Weigh-ins")
-                    .font(MacroMeshTokens.TypeStyle.headline)
-                    .accessibilityAddTraits(.isHeader)
+                SectionHeader("Weigh-ins")
                 ProgressRangePicker(range: $range)
 
                 if points.count >= 3 {
                     chart
                 } else {
                     Text("No trend for this range yet. A trend needs three consistent weigh-ins.")
-                        .font(.subheadline)
+                        .font(.mm(.subheadline))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
 
                 if excludedCount > 0 {
                     Text("Some weigh-ins look unusual and are excluded from your trend.")
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
             }
@@ -412,7 +399,7 @@ private struct WeightTrendChartCard: View {
                 ) {
                     if let date = value.as(Date.self) {
                         Text(Self.axisDateFormatter.string(from: date))
-                            .font(.caption2)
+                            .font(.mm(.caption2))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                             .fixedSize(horizontal: dynamicTypeSize.isAccessibilitySize, vertical: true)
                     }
@@ -425,7 +412,7 @@ private struct WeightTrendChartCard: View {
                 AxisValueLabel {
                     if let weight = value.as(Double.self) {
                         Text(weight.formatted(.number.precision(.fractionLength(0...1))))
-                            .font(.caption2)
+                            .font(.mm(.caption2))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
@@ -545,10 +532,10 @@ private struct WeightTrendChartCard: View {
     private func chartTooltip(point: WeightChartPoint) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(String(format: "%.1f lbs", point.weightLbs))
-                .font(.caption.weight(.bold))
+                .font(.mm(.caption, .bold))
                 .foregroundColor(MacroMeshTokens.textPrimary)
             Text(Self.tooltipDateFormatter.string(from: point.date))
-                .font(.caption2)
+                .font(.mm(.caption2))
                 .foregroundColor(MacroMeshTokens.textSecondary)
         }
         .padding(.horizontal, 10)
@@ -583,16 +570,16 @@ private struct WeeklySummaryCard: View {
                 let columns = Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
                 LazyVGrid(columns: columns, spacing: 12) {
                     if !showComparison {
-                        SummaryTile(title: "Avg calories", value: avgCaloriesText, icon: "flame.fill", tint: MacroMeshTokens.calories)
+                        MetricPill(title: "Avg calories", value: avgCaloriesText)
                     }
-                    SummaryTile(title: "Avg protein", value: avgProteinText, icon: "bolt.heart.fill", tint: MacroMeshTokens.protein)
-                    SummaryTile(title: "Weight change", value: weightChangeText, icon: "scalemass", tint: MacroMeshTheme.blue)
-                    SummaryTile(title: "Days at calorie goal", value: calorieGoalDaysText, icon: "target", tint: MacroMeshTheme.purple)
+                    MetricPill(title: "Avg protein", value: avgProteinText)
+                    MetricPill(title: "Weight change", value: weightChangeText)
+                    MetricPill(title: "Days at calorie goal", value: calorieGoalDaysText)
                 }
 
                 if let summary = analytics?.analytics.weeklySummary, !summary.isEmpty {
-                    Label(summary, systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold))
+                    Text(summary)
+                        .font(.mm(.subheadline))
                         .foregroundColor(MacroMeshTokens.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -601,7 +588,7 @@ private struct WeeklySummaryCard: View {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(learnedPatternRows, id: \.self) { row in
                             Text(row)
-                                .font(.caption)
+                                .font(.mm(.caption))
                                 .foregroundColor(MacroMeshTokens.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -614,7 +601,7 @@ private struct WeeklySummaryCard: View {
     private func calorieComparison(average: Double, goal: Double) -> some View {
         VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
             Text("Daily average and goal")
-                .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
+                .font(.mm(.callout, .semibold))
             Chart {
                 BarMark(x: .value("7-day average", average))
                     .foregroundStyle(MacroMeshTokens.calories.opacity(0.6))
@@ -627,7 +614,7 @@ private struct WeeklySummaryCard: View {
             .chartYAxis(.hidden)
             .frame(height: 28)
             .accessibilityHidden(true)
-            Text("\(average.displayWhole) kcal average · \(goal.displayWhole) kcal daily goal")
+            Text("\(average.displayWhole) kcal average, \(goal.displayWhole) kcal daily goal")
                 .font(MacroMeshTokens.TypeStyle.footnote)
                 .foregroundStyle(MacroMeshTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -676,45 +663,17 @@ private struct WeeklySummaryCard: View {
     }
 }
 
-private struct SummaryTile: View {
-    let title: String
-    let value: String
-    let icon: String
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .foregroundStyle(tint)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTokens.textSecondary)
-                Spacer()
-            }
-            Text(value)
-                .font(MacroMeshTokens.TypeStyle.numeric)
-                .foregroundColor(MacroMeshTokens.textPrimary)
-                .minimumScaleFactor(0.8)
-        }
-        .padding(.vertical, MacroMeshTokens.Space.xs)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 private struct MilestonesCard: View {
     let milestones: [ProgressMilestone]
 
     var body: some View {
         MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Milestones", subtitle: "Small wins that compound.")
+                SectionHeader("Milestones", subtitle: "What you have reached so far.")
 
                 if milestones.isEmpty {
                     Text("Keep logging to unlock milestones.")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.mm(.subheadline, .semibold))
                         .foregroundColor(MacroMeshTokens.textPrimary)
                 } else {
                     VStack(spacing: 10) {
@@ -733,22 +692,19 @@ private struct MilestoneRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            ZStack {
-                Circle().fill(MacroMeshTheme.cardSubtle)
-                Image(systemName: milestone.systemImage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(iconTint)
-            }
-            .frame(width: 34, height: 34)
+            Image(systemName: milestone.systemImage)
+                .font(.mm(.body, .semibold))
+                .foregroundColor(iconTint)
+                .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(milestone.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.mm(.subheadline, .semibold))
                     .foregroundColor(MacroMeshTokens.textPrimary)
                     .lineLimit(1)
 
                 Text(detailText)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(MacroMeshTokens.textSecondary)
                     .lineLimit(2)
             }
@@ -757,7 +713,7 @@ private struct MilestoneRow: View {
 
             switch milestone.status {
             case .completed:
-                Image(systemName: "checkmark.seal.fill")
+                Image(systemName: "checkmark")
                     .foregroundColor(MacroMeshTheme.primary)
             case .inProgress(let progress, _):
                 ProgressBar(progress: progress, color: MacroMeshTheme.primary)
@@ -767,9 +723,7 @@ private struct MilestoneRow: View {
                     .foregroundColor(MacroMeshTokens.textSecondary)
             }
         }
-        .padding(12)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.7))
-        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusMedium, style: .continuous))
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
     }
 
@@ -787,21 +741,6 @@ private struct MilestoneRow: View {
         case .inProgress(_, let detail): return detail
         case .locked(let detail): return detail
         }
-    }
-}
-
-struct ProgressEmptyStateView: View {
-    var onLog: () -> Void
-
-    var body: some View {
-        EmptyStateCard(
-            icon: "chart.line.uptrend.xyaxis",
-            title: "Trend building",
-            message: "Log 2–3 consistent weigh-ins to start seeing your trend.",
-            buttonTitle: "Log a meal",
-            action: onLog
-        )
-        .accessibilityLabel("Trend building. Log a meal to begin.")
     }
 }
 

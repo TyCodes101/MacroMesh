@@ -247,14 +247,14 @@ struct SessionBannerView: View {
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: model.systemImage)
                 .foregroundColor(model.tint)
-                .font(.caption.weight(.semibold))
+                .font(.mm(.caption, .semibold))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.title)
-                    .font(.caption.weight(.semibold))
+                    .font(.mm(.caption, .semibold))
                     .lineLimit(1)
                 Text(model.message)
-                    .font(.caption2)
+                    .font(.mm(.caption2))
                     .foregroundColor(MacroMeshTheme.muted)
                     .lineLimit(2)
             }
@@ -262,13 +262,13 @@ struct SessionBannerView: View {
             Spacer(minLength: 8)
             if let onRetry {
                 Button("Retry", action: onRetry)
-                    .font(.caption2)
+                    .font(.mm(.caption2))
                     .buttonStyle(.plain)
             }
             if let onDismiss {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .font(.caption2)
+                        .font(.mm(.caption2))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
                 .buttonStyle(.plain)
@@ -277,9 +277,7 @@ struct SessionBannerView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(.thinMaterial)
+        .background(MacroMeshTokens.field)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 6)
-        .padding(.horizontal, 14)
     }
 }

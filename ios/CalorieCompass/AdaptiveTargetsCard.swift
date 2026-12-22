@@ -24,11 +24,11 @@ struct AdaptiveTargetsCard: View {
                     optionsRow(state)
                     if let trend = trendLine(state.preview) {
                         Text(trend)
-                            .font(.footnote.weight(.semibold))
+                            .font(.mm(.footnote, .semibold))
                             .foregroundColor(MacroMeshTheme.text)
                     }
                     Text(explanation(state))
-                        .font(.footnote)
+                        .font(.mm(.footnote))
                         .foregroundColor(MacroMeshTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -36,7 +36,7 @@ struct AdaptiveTargetsCard: View {
                         let before = AdaptiveTargetsCopy.calories(check.previousCalorieGoal)
                         let after = AdaptiveTargetsCopy.calories(check.newCalorieGoal)
                         Text(before == after ? "Last check-in kept \(after) cal/day." : "Last check-in moved your goal from \(before) to \(after) cal/day.")
-                            .font(.footnote.weight(.medium))
+                            .font(.mm(.footnote, .medium))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Toggle(isOn: Binding(get: { state.settings.enabled }, set: { enabled in
@@ -44,10 +44,10 @@ struct AdaptiveTargetsCard: View {
                     })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Update my target weekly")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.mm(.subheadline, .semibold))
                                 .foregroundColor(MacroMeshTheme.text)
                             Text("Adjust calories and protein automatically each week.")
-                                .font(.caption)
+                                .font(.mm(.caption))
                                 .foregroundColor(MacroMeshTheme.muted)
                         }
                     }
@@ -61,7 +61,7 @@ struct AdaptiveTargetsCard: View {
                     HStack(spacing: 8) {
                         ProgressView()
                         Text("Working out your numbers…")
-                            .font(.footnote)
+                            .font(.mm(.footnote))
                             .foregroundColor(MacroMeshTheme.muted)
                     }
                 } else {
@@ -71,7 +71,7 @@ struct AdaptiveTargetsCard: View {
 
                 if let message {
                     Text(message)
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
             }
@@ -129,26 +129,26 @@ struct AdaptiveTargetsCard: View {
     private func optionTile(_ title: String, option: CalorieOption, isActive: Bool) -> some View {
         VStack(spacing: 4) {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.mm(.caption, .semibold))
                 .foregroundColor(isActive ? MacroMeshTheme.primaryDark : MacroMeshTheme.muted)
             Text(AdaptiveTargetsCopy.calories(option.calories))
-                .font(.system(.title3, design: .rounded, weight: .bold))
+                .font(.mm(.title3, .bold))
                 .foregroundColor(MacroMeshTheme.text)
                 .minimumScaleFactor(0.8)
                 .lineLimit(1)
             Text(title == "Maintain" ? "cal/day" : AdaptiveTargetsCopy.rate(option.ratePerWeekLbs))
-                .font(.caption2)
+                .font(.mm(.caption2))
                 .foregroundColor(MacroMeshTheme.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(isActive ? MacroMeshTheme.cardSubtle : Color.clear)
+        .background(MacroMeshTheme.field)
         .clipShape(RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous)
-                .stroke(isActive ? MacroMeshTheme.primary : MacroMeshTheme.border, lineWidth: isActive ? 1.5 : 1)
+                .strokeBorder(isActive ? MacroMeshTheme.primary : Color.clear, lineWidth: 2)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title): \(option.calories) calories a day\(isActive ? ", your goal" : "")")
@@ -160,7 +160,7 @@ struct AdaptiveTargetsCard: View {
                 if health.isConnected {
                     HStack {
                         Label(healthStatus, systemImage: "heart.fill")
-                            .font(.footnote)
+                            .font(.mm(.footnote))
                             .foregroundColor(MacroMeshTheme.text)
                         Spacer()
                         Menu {
@@ -201,7 +201,7 @@ struct AdaptiveTargetsCard: View {
         guard let trend = preview.trendWeightLbs else { return nil }
         var line = String(format: "Trend weight %.1f lb", trend)
         if let weekly = preview.weeklyTrendChangeLbs {
-            line += abs(weekly) < 0.1 ? " · steady" : String(format: " · %@ %.1f lb/week", weekly < 0 ? "down" : "up", abs(weekly))
+            line += abs(weekly) < 0.1 ? ", steady" : String(format: ", %@ %.1f lb/week", weekly < 0 ? "down" : "up", abs(weekly))
         }
         return line
     }
@@ -324,6 +324,8 @@ struct AdaptiveGoalSheet: View {
                     }
                 }
             }
+            .plainFormBackground()
+            .font(.mm(.body))
             .navigationTitle("Goal and pace")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

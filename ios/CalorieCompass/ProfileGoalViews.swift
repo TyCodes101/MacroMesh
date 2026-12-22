@@ -26,40 +26,6 @@ struct GoalSetupResult: Equatable {
     }
 }
 
-struct GoalSetupCard: View {
-    let profile: ProfileData?
-    let onLaunch: () -> Void
-
-    var body: some View {
-        AppCard(padding: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "target")
-                    .font(.title2)
-                    .foregroundColor(MacroMeshTheme.primary)
-                    .frame(width: 40, height: 40)
-                    .background(MacroMeshTheme.cardSubtle)
-                    .clipShape(Circle())
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(profile?.dailyCalorieGoal == nil ? "Set up goals" : "Update goals")
-                        .font(.headline)
-                        .foregroundColor(MacroMeshTheme.text)
-                    Text("Guided calories and protein defaults for your current goal.")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-                Spacer()
-                Button("Start", action: onLaunch)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(MacroMeshTheme.primary)
-                    .clipShape(Capsule())
-            }
-        }
-    }
-}
-
 struct GoalSetupWizardSheet: View {
     let onSave: (GoalSetupResult) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -87,6 +53,8 @@ struct GoalSetupWizardSheet: View {
                 }
                 .disabled(draft.result == nil)
             }
+            .plainFormBackground()
+            .font(.mm(.body))
             .navigationTitle("Goal setup")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -112,10 +80,9 @@ struct ProfileEditorCard: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Edit profile")
-                    .font(.title3)
-                    .fontWeight(.semibold)
+                    .font(.mm(.title3, .semibold))
                 Text("Update the defaults MacroMesh uses for goals and nutrition context.")
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(MacroMeshTheme.muted)
             }
 
@@ -126,18 +93,18 @@ struct ProfileEditorCard: View {
             ProfileNumberField(title: "Daily calories", placeholder: "2000", value: intBinding(\.dailyCalorieGoal), keyboard: .numberPad)
             if let calories = profile?.dailyCalorieGoal, calories < 1200 {
                 Text("MacroMesh uses a minimum goal of 1,200 calories.")
-                    .font(.footnote)
+                    .font(.mm(.footnote))
                     .foregroundColor(MacroMeshTheme.muted)
             }
             Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
-                .font(.footnote)
+                .font(.mm(.footnote))
                 .foregroundColor(MacroMeshTheme.muted)
             ProfileNumberField(title: "Protein goal", placeholder: "120g", value: intBinding(\.proteinGoal), keyboard: .numberPad)
             ProfileTextField(title: "Preferences", placeholder: "High protein, vegetarian, etc.", text: textBinding(\.nutritionPreferences))
 
             if let saveError {
                 Text(saveError)
-                    .font(.caption)
+                    .font(.mm(.caption))
                     .foregroundColor(.red)
             }
 
@@ -151,9 +118,7 @@ struct ProfileEditorCard: View {
                     .disabled(saving)
             }
         }
-        .padding(16)
-        .background(MacroMeshTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(MacroMeshTokens.margin)
     }
 
     private func ensureProfile() -> ProfileData {
@@ -215,7 +180,7 @@ struct ProfileTextField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundColor(MacroMeshTheme.muted)
+            Text(title).font(.mm(.caption)).foregroundColor(MacroMeshTheme.muted)
             TextField(placeholder, text: $text)
                 .textFieldStyle(.roundedBorder)
         }
@@ -250,61 +215,5 @@ struct ProfileDecimalField: View {
             .onChange(of: text) { _, typed in
                 if typed != savedText { value = DecimalInput.parse(typed) }
             }
-    }
-}
-
-struct ProfileSummaryCard: View {
-    let profile: ProfileData?
-    let isGuest: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(profile?.name.nilIfBlank ?? (isGuest ? "Guest profile" : "Profile"))
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                    Text(isGuest ? "Guest session" : "Account profile")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-                Spacer()
-                Text(isGuest ? "Guest" : "Account")
-                    .font(.caption2)
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.orange.opacity(isGuest ? 0.16 : 0.0))
-                    .clipShape(Capsule())
-            }
-            Divider()
-            ProfileInfoRow(label: "Daily calories", value: profile?.dailyCalorieGoal.map { "\($0) cal" } ?? "Add goal")
-            ProfileInfoRow(label: "Protein", value: profile?.proteinGoal.map { "\($0)g" } ?? "Add protein")
-            ProfileInfoRow(label: "Height", value: profile?.heightCm.map { "\($0) cm" } ?? "Add height")
-            ProfileInfoRow(label: "Weight", value: profile?.weightLbs.map { "\(Int($0)) lbs" } ?? "Add weight")
-            ProfileInfoRow(label: "Preferences", value: profile?.nutritionPreferences?.nilIfBlank ?? "Add preferences")
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacroMeshTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-}
-
-struct ProfileInfoRow: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .font(.subheadline)
-                .foregroundColor(MacroMeshTheme.muted)
-            Spacer()
-            Text(value)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .multilineTextAlignment(.trailing)
-        }
     }
 }

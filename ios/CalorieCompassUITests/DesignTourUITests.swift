@@ -372,9 +372,12 @@ final class CoreFlowUITests: XCTestCase {
     func testLogAgainOpensTheSameFoodsForReview() {
         let app = launch("flow-again")
         waitForToday(app, calories: "1450")
+        let oatmeal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Oatmeal with berries,")).firstMatch
+        XCTAssertTrue(oatmeal.waitForExistence(timeout: 5))
+        show(oatmeal, in: app)
+        oatmeal.tap()
         let again = app.buttons["Log again"].firstMatch
-        XCTAssertTrue(again.waitForExistence(timeout: 5))
-        show(again, in: app)
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
         again.tap()
         XCTAssertTrue(app.buttons["Review food Oatmeal with berries"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["Review meal"].label, "About 320 calories.")

@@ -36,7 +36,7 @@ struct BarcodeLookupSheet: View {
                     }
                     scannerPermissionCard
                     Text(message)
-                        .font(.caption)
+                        .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                     TextField(logTitle: "Barcode digits", text: $barcode)
                         .keyboardType(.numberPad)
@@ -71,7 +71,7 @@ struct BarcodeLookupSheet: View {
                         }
                     }
                 }
-                .padding(18)
+                .padding(MacroMeshTokens.margin)
             }
             .logToolSheetChrome(prefersCamera ? "Scan Barcode" : "Enter Barcode")
             .toolbar {
@@ -93,21 +93,13 @@ struct BarcodeLookupSheet: View {
     private var scannerPermissionCard: some View {
         MMCard(padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Image(systemName: permissionState.allowsScanning ? "barcode.viewfinder" : "camera.fill")
-                        .font(.headline)
-                        .foregroundColor(MacroMeshTheme.primary)
-                        .frame(width: 34, height: 34)
-                        .background(MacroMeshTheme.cardSubtle)
-                        .clipShape(Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Camera barcode scanner")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(MacroMeshTokens.textPrimary)
-                        Text(permissionState.permissionCopy)
-                            .font(.caption)
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Camera barcode scanner")
+                        .font(.mm(.headline))
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                    Text(permissionState.permissionCopy)
+                        .font(.mm(.subheadline))
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
                 if permissionState.allowsScanning && isScannerVisible {
                     BarcodeScannerPreview { scannedCode in
@@ -188,14 +180,14 @@ private struct BarcodeNotFoundCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "text.viewfinder")
-                        .font(.headline)
+                        .font(.mm(.headline))
                         .foregroundStyle(MacroMeshTokens.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("We don’t have this one yet")
-                            .font(.subheadline.weight(.bold))
+                            .font(.mm(.subheadline, .bold))
                             .foregroundStyle(MacroMeshTokens.textPrimary)
                         Text("Snap the nutrition label and MacroMesh will remember barcode \(barcode) next time.")
-                            .font(.caption)
+                            .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }

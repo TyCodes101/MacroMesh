@@ -90,4 +90,45 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         XCTAssertEqual(badge(trusted: 2, estimated: 0), "Verified")
         XCTAssertEqual(badge(trusted: 1, estimated: 1), "Mixed")
     }
+
+    func testHistoryRowSaysWhenAnyFoodIsEstimated() {
+        func model(trusted: Int, estimated: Int, calories: Double = 500) -> HistoryMealCardModel {
+            HistoryMealCardModel.build(meal: MealResponse(
+                id: "m", mealType: "lunch", rawText: "Lunch", date: nil, createdAt: nil, confidenceScore: 0.99,
+                totalCalories: calories, totalProtein: 20, totalCarbs: 50, totalFat: 10, itemCount: 2, trustedCount: trusted,
+                estimatedCount: estimated, coverageSummary: nil, items: nil))
+        }
+        XCTAssertEqual(model(trusted: 2, estimated: 0).detailText(mealType: "Lunch"), "Lunch, verified")
+        XCTAssertFalse(model(trusted: 2, estimated: 0).isEstimate)
+        XCTAssertEqual(model(trusted: 1, estimated: 1).detailText(mealType: "Lunch"), "Lunch, partly estimated")
+        XCTAssertTrue(model(trusted: 1, estimated: 1).isEstimate)
+        XCTAssertEqual(model(trusted: 2, estimated: 0, calories: 0).detailText(mealType: "Lunch"), "Lunch, needs review")
+    }
+
+    func testHistoryWeekAveragesOnlyDaysWithMeals() {
+        let now = Date()
+        func meal(_ calories: Double, daysAgo: Int) -> MealResponse {
+            let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)!
+            let day = Calendar.current.dateComponents([.year, .month, .day], from: date)
+            let text = String(format: "%04d-%02d-%02dT00:00:00.000Z", day.year!, day.month!, day.day!)
+            return MealResponse(
+                id: "m\(daysAgo)", mealType: "lunch", rawText: "Lunch", date: text, createdAt: nil,
+                confidenceScore: nil, totalCalories: calories, totalProtein: 0, totalCarbs: 0, totalFat: 0, itemCount: 1,
+                trustedCount: nil, estimatedCount: nil, coverageSummary: nil, items: nil)
+        }
+        let meals = [meal(1000, daysAgo: 0), meal(2000, daysAgo: 2), meal(3000, daysAgo: 9)]
+        let week = HistoryWeek.build(meals: meals, weeksAgo: 0, now: now)
+        XCTAssertEqual(week.days.count, 7)
+        XCTAssertEqual(week.averageCalories, 1500)
+        XCTAssertEqual(HistoryWeek.build(meals: meals, weeksAgo: 1, now: now).averageCalories, 3000)
+        XCTAssertNil(HistoryWeek.build(meals: meals, weeksAgo: 2, now: now).averageCalories)
+    }
+
+    func testFoodIconsShipWithTheAppAndNeverGuessAFood() {
+        XCTAssertNotNil(Bundle.main.url(forResource: "food-icons", withExtension: "json"))
+        let match = FoodIconMatcher.shared
+        XCTAssertEqual(match.icon(for: "Oatmeal with berries"), "oatmeal")
+        XCTAssertEqual(match.icon(for: "Lobster roll"), "plate", "An unknown food gets a plain plate, not a near miss")
+        XCTAssertNotNil(UIFont(name: "Figtree-Bold", size: 12), "Figtree registers at launch")
+    }
 }

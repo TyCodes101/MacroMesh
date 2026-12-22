@@ -89,14 +89,14 @@ struct NutritionLabelCameraScreen: View {
                     .ignoresSafeArea()
                     VStack(spacing: MacroMeshTokens.Space.md) {
                         Text("Fit the whole Nutrition Facts panel in view")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.mm(.subheadline, .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, MacroMeshTokens.Space.md)
                             .padding(.vertical, MacroMeshTokens.Space.xs)
                             .background(.black.opacity(0.55), in: Capsule())
                         HStack {
                             Button("Cancel") { onCapture(nil) }
-                                .font(.body.weight(.semibold))
+                                .font(.mm(.body, .semibold))
                                 .foregroundStyle(.white)
                                 .frame(minWidth: 44, minHeight: 44)
                             Spacer()
