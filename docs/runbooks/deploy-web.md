@@ -6,7 +6,7 @@ Merging to `main` deploys production on Vercel (project `calorie-compass`, regio
 
 1. Confirm the PR's scope: read its HEAD commit and file list, and make sure no unrelated older work is folded in.
 2. Check CI on the PR's HEAD commit. Read test counts; a green job with no tests is missing evidence.
-3. If `prisma/migrations/` changed, read the migration. `npm run build` applies it to the production database during the deploy (`scripts/prisma-migrate-deploy-if-configured.mjs`). Prefer additive migrations.
+3. If `prisma/migrations/` changed, read the migration. `npm run build` applies it to the production database during the deploy (`scripts/prisma-migrate-deploy-if-configured.mjs`). Prefer additive migrations. If Neon is still waking up (Prisma `P1001`), the script tries again for about 20 seconds before it fails the build.
 4. For food or logging changes, have the relevant gates from `package.json` passing on the combined change (for example `npm run accuracy:gate`, `npm run reliability:nutrition`, `npm run qa:assistant`).
 
 ## After merging

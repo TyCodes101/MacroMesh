@@ -1,8 +1,12 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { resolvePreviewMigrationEnvironment } from '../lib/deployment/databaseTarget.ts';
+
+// Neon suspends an idle database, and waking it can take longer than Prisma's 5 second connect limit.
+const RETRY_DELAYS_MS = [3_000, 6_000, 12_000];
 
 function truthy(value) {
   return /^(1|true|yes)$/i.test(String(value ?? '').trim());
@@ -75,7 +79,47 @@ export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
   };
 }
 
-function run() {
+/**
+ * Runs the migration and tries again only on P1001, where Prisma never reached the database
+ * and so applied nothing. Any other failure stops the build at once.
+ * @param {{ command: string, args: string[], childEnv?: NodeJS.ProcessEnv }} plan
+ */
+export async function runMigration(plan, { delaysMs = RETRY_DELAYS_MS } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const result = spawnSync(plan.command, plan.args, {
+      cwd: process.cwd(),
+      env: plan.childEnv ?? process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      shell: false,
+    });
+    const stdout = result.stdout ?? '';
+    const stderr = result.stderr ?? '';
+
+    // Preview output stays hidden because it names the preview database.
+    if (!plan.childEnv) {
+      process.stdout.write(stdout);
+      process.stderr.write(stderr);
+    }
+
+    const unreachable = result.status !== 0 && /Error: P1001\b/.test(stdout + stderr);
+    if (unreachable && attempt < delaysMs.length) {
+      console.log(`[prisma] The database did not answer. Trying again in ${delaysMs[attempt] / 1000} seconds.`);
+      await wait(delaysMs[attempt]);
+      continue;
+    }
+
+    if (plan.childEnv) {
+      if (result.status !== 0) console.error('[prisma] Preview database migration failed.');
+      else console.log('[prisma] Preview database migrations finished.');
+    } else if (result.error) {
+      console.error(`[prisma] Failed to start migration deploy: ${result.error.message}`);
+    }
+    return result.status ?? 1;
+  }
+}
+
+async function run() {
   const plan = getPrismaMigrationPlan(process.env, process.cwd());
 
   if (plan.failed) {
@@ -93,28 +137,10 @@ function run() {
   }
 
   console.log('[prisma] Deploying database migrations before build.');
-  const result = spawnSync(plan.command, plan.args, {
-    cwd: process.cwd(),
-    env: plan.childEnv ?? process.env,
-    stdio: plan.childEnv ? 'ignore' : 'inherit',
-    shell: false,
-  });
-
-  if (plan.childEnv) {
-    if (result.status !== 0) console.error('[prisma] Preview database migration failed.');
-    else console.log('[prisma] Preview database migrations finished.');
-    return result.status ?? 1;
-  }
-
-  if (result.error) {
-    console.error(`[prisma] Failed to start migration deploy: ${result.error.message}`);
-    return 1;
-  }
-
-  return result.status ?? 1;
+  return runMigration(plan);
 }
 
 const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (entryPath === fileURLToPath(import.meta.url)) {
-  process.exitCode = run();
+  process.exitCode = await run();
 }
