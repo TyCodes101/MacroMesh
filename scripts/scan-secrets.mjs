@@ -10,7 +10,7 @@ const forbidden = [
   { label: 'OpenAI-style secret', pattern: /\bsk-(?:proj|live|test)-[A-Za-z0-9_-]{12,}/ },
   { label: 'Stripe live secret', pattern: /\bsk_live_[A-Za-z0-9]{12,}/ },
   { label: 'Calorie API secret assignment', pattern: /^[ \t]*CALORIE_API_KEY[ \t]*=[ \t]*(?!your_|example|<|\$)[^\s#]{12,}/m },
-  { label: 'FatSecret secret assignment', pattern: /^[ \t]*FATSECRET_CLIENT_SECRET[ \t]*=[ \t]*(?!your_|example|<|\$)[^\s#]{12,}/m },
+  { label: 'FatSecret secret assignment', pattern: /^[ \t]*FATSECRET_(?:CLIENT|CONSUMER)_SECRET[ \t]*=[ \t]*(?!your_|example|<|\$)[^\s#]{12,}/m },
 ];
 
 const findings = [];

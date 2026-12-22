@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fatSecretProvider, resetFatSecretProviderState } from '@/lib/nutrition/providers/fatsecret';
+import { fatSecretProvider, resetFatSecretProviderState, signFatSecretUrl } from '@/lib/nutrition/providers/fatsecret';
 import { resetProviderCaches } from '@/lib/nutrition/providers/providerCache';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 
@@ -237,5 +237,83 @@ describe('FatSecret provider', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     expect(await lookup('one Barebells creamy crisp protein bar')).toBeNull();
+  });
+
+  describe('with the OAuth 1.0 key pair', () => {
+    it('signs like a separate implementation', () => {
+      const url = new URL('https://platform.fatsecret.com/rest/foods/search/v1');
+      url.searchParams.set('search_expression', "mcdonald's fries (large)");
+      url.searchParams.set('format', 'json');
+      const signed = signFatSecretUrl(url, { key: 'key-test', secret: 'secret-test' }, 'abc123', 1_700_000_000);
+      expect(signed).toContain('search_expression=mcdonald%27s%20fries%20%28large%29');
+      // Computed with Python's hmac and urllib.
+      expect(signed).toMatch(/&oauth_signature=%2FCwXhbPatbdfzZ4zXJpo%2FbuLNwM%3D$/);
+    });
+
+    it('is preferred, asks for no token, and never sends the secret', async () => {
+      vi.stubEnv('FATSECRET_CLIENT_ID', 'client-test');
+      vi.stubEnv('FATSECRET_CLIENT_SECRET', 'client-secret-test');
+      vi.stubEnv('FATSECRET_CONSUMER_KEY', 'key-test');
+      vi.stubEnv('FATSECRET_CONSUMER_SECRET', 'consumer-secret-test');
+      vi.stubEnv('FATSECRET_SCOPE', 'premier barcode');
+      const { servings, ...listed } = proteinBarFood();
+      const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+        expect(init?.headers).not.toHaveProperty('Authorization');
+        return jsonResponse(String(input).includes('/rest/foods/search/v1') ? { foods: { food: listed } } : { food: { ...listed, servings } });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      expect((await lookup('Barebells creamy crisp protein bar'))?.items[0]).toMatchObject({ calories: 200 });
+      const urls = fetchMock.mock.calls.map(([url]) => String(url));
+      expect(urls.map((url) => new URL(url).pathname)).toEqual(['/rest/foods/search/v1', '/rest/food/v1']);
+      expect(urls.join()).not.toContain('secret-test');
+      expect(new Set(urls.map((url) => new URL(url).searchParams.get('oauth_nonce'))).size).toBe(2);
+      // Barcode lookup is a paid scope that OAuth 1.0 doesn't carry.
+      expect(await fatSecretProvider.lookupBarcode?.({ barcode: '012345678905', mealType: 'snack' })).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([['8', 'unauthorized'], ['21', 'forbidden'], ['12', 'rate_limited']])('reports error %s as %s', async (code, category) => {
+      vi.stubEnv('FATSECRET_CONSUMER_KEY', 'key-test');
+      vi.stubEnv('FATSECRET_CONSUMER_SECRET', 'consumer-secret-test');
+      vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: { code, message: 'refused' } })));
+      await expect(lookup('Barebells creamy crisp protein bar')).rejects.toMatchObject({ category });
+    });
+  });
+
+  it.each([
+    ['a scoop of whey', 'Designer Whey', 'Whey Protein Powder', false],
+    ['cauliflower crust pizza', "Jet's Pizza", 'Cauliflower Crust Pizza', false],
+    ['medium sweet potato baked', undefined, 'Sweet Potato Baked', false],
+    ["trader joe's orange chicken", "Trader Joe's", 'Orange Chicken', true],
+    ['trader joes orange chicken', "Trader Joe's", 'Orange Chicken', true],
+    ['quest cookies and cream bar', 'Quest Nutrition', 'Cookies & Cream Bar', true],
+    ['panera creamy tomato soup', 'Panera Bread', 'Creamy Tomato Soup', true],
+    ['bread and creamy tomato soup', 'Panera Bread', 'Creamy Tomato Soup', false],
+    ['mcdonalds mcrib', "McDonald's", 'McRib', true],
+    ['chick fil a grilled nuggets', 'Chick-fil-A', 'Grilled Nuggets', true],
+    ['chickfila grilled nuggets', 'Chick-fil-A', 'Grilled Nuggets', true],
+  ])('answers "%s" from %s only when the brand was named', async (said, brand, name, answers) => {
+    vi.stubEnv('FATSECRET_CONSUMER_KEY', 'key-test');
+    vi.stubEnv('FATSECRET_CONSUMER_SECRET', 'consumer-secret-test');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ foods: { food: { ...proteinBarFood(), brand_name: brand, food_name: name } } })));
+    expect(Boolean(await lookup(said))).toBe(answers);
+  });
+
+  it('stops calling for a minute after FatSecret says there were too many', async () => {
+    vi.stubEnv('FATSECRET_CONSUMER_KEY', 'key-test');
+    vi.stubEnv('FATSECRET_CONSUMER_SECRET', 'consumer-secret-test');
+    const now = vi.spyOn(Date, 'now');
+    const start = 1_800_000_000_000;
+    now.mockReturnValue(start);
+    const fetchMock = vi.fn(async () => jsonResponse({ error: { code: 12, message: 'too many' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(lookup('Barebells creamy crisp protein bar')).rejects.toMatchObject({ category: 'rate_limited' });
+    await expect(lookup('Barebells protein bar')).rejects.toMatchObject({ category: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(start + 61_000);
+    fetchMock.mockImplementation(async () => jsonResponse({ foods: { food: proteinBarFood() } }));
+    expect((await lookup('Barebells creamy crisp protein bar'))?.items[0]).toMatchObject({ calories: 200 });
+    now.mockRestore();
   });
 });

@@ -1,3 +1,7 @@
+import { log } from '@/lib/observability/log';
+import { createHmac, randomBytes } from 'node:crypto';
+
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { z } from 'zod';
 
 import type { ParsedMealResponse } from '@/lib/ai/types';
@@ -115,16 +119,55 @@ function asArray<T>(value: T | T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [value];
 }
 
+/** After "too many actions" every call is refused for a while, so stop asking for a minute instead of adding to the count. */
+const RATE_LIMIT_PAUSE_MS = 60_000;
+let pausedUntil = 0;
+function stopIfPaused() {
+  if (Date.now() < pausedUntil) throw new NutritionProviderError('rate_limited');
+}
+
 function throwForFatSecretError(error: z.infer<typeof fatSecretErrorSchema> | undefined, notFoundIsNull = false) {
   if (!error) return false;
   if (notFoundIsNull && error.code === '211') return true;
-  if (error.code === '13') throw new NutritionProviderError('unauthorized');
-  if (error.code === '14') throw new NutritionProviderError('forbidden');
+  // FatSecret answers a refusal with HTTP 200, so without this line a dead account looks like "no match".
+  log.warn('fatsecret.refused', { route: 'fatsecret', code: Number(error.code) || 0 });
+  // 2 to 9 are OAuth 1.0 key, time and signature errors.
+  if (error.code === '13' || /^[2-9]$/.test(error.code ?? '')) throw new NutritionProviderError('unauthorized');
+  // 21: the caller's IP address isn't on the account's allow list.
+  if (error.code === '14' || error.code === '21') throw new NutritionProviderError('forbidden');
+  if (error.code === '11' || error.code === '12') {
+    pausedUntil = Date.now() + RATE_LIMIT_PAUSE_MS;
+    throw new NutritionProviderError('rate_limited');
+  }
   if (error.code === '107') throw new NutritionProviderError('invalid_request');
   throw new NutritionProviderError('provider_unavailable');
 }
 
+/** Words in a company's name that people leave out: "Quest Nutrition" is just "quest". */
+const companyWords = new Set(['bakery', 'bar', 'bars', 'brand', 'brands', 'co', 'coffee', 'company', 'corp', 'farms', 'foods', 'grill', 'inc', 'kitchen', 'llc', 'nutrition', 'pizza', 'restaurant', 'restaurants', 'signature', 'the']);
+const joined = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * FatSecret answers only for a brand the person named. For plain food it put Designer Whey on "a scoop of
+ * whey" and Jet's Pizza on "cauliflower crust pizza"; USDA's records answer those.
+ */
+function namesBrand(food: FatSecretFood, query: NormalizedFoodQuery) {
+  const words = (food.brand_name ?? '').toLowerCase().replace(/['’]s\b/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  const own = words.filter((word) => !companyWords.has(word));
+  if (!own.length) return false;
+  const said = [query.rawText, query.searchText, query.brandHint ?? ''].map((text) => text.toLowerCase().replace(/['’]/g, ''));
+  // "panera" is "Panera Bread" in the brand list, though "bread" was never said.
+  const known = detectBrands(food.brand_name ?? '');
+  return said.some((text) => {
+    if (known.length && detectBrands(text).some((brand) => known.includes(brand))) return true;
+    const saidWords = text.split(/[^a-z0-9]+/).filter(Boolean);
+    return own.every((word) => saidWords.some((spoken) => spoken === word || spoken === `${word}s` || `${spoken}s` === word))
+      || (own.length > 1 && joined(text).includes(own.join('')));
+  });
+}
+
 function identityScore(food: FatSecretFood, query: NormalizedFoodQuery) {
+  if (!namesBrand(food, query)) return null;
   const candidateText = normalizeProviderText(`${food.brand_name ?? ''} ${food.food_name}`);
   const candidateTokens = providerTextTokens(candidateText);
   const queryText = normalizeProviderText(query.searchText);
@@ -224,6 +267,36 @@ function foodToCandidate(food: FatSecretFood, query: NormalizedFoodQuery, barcod
   };
 }
 
+type FatSecretAccess = { scope: string; request: (url: URL) => { url: string; init?: RequestInit } };
+
+/** RFC 3986 encoding, which OAuth 1.0 signatures need: encodeURIComponent leaves !'()* alone. */
+const oauthEncode = (value: string) => encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** The same GET request with OAuth 1.0 parameters and an HMAC-SHA1 signature. The secret itself is never sent. */
+export function signFatSecretUrl(url: URL, consumer: { key: string; secret: string }, nonce = randomBytes(16).toString('hex'), timestamp = Math.floor(Date.now() / 1_000)) {
+  const params: Array<[string, string]> = [
+    ...url.searchParams.entries(),
+    ['oauth_consumer_key', consumer.key],
+    ['oauth_nonce', nonce],
+    ['oauth_signature_method', 'HMAC-SHA1'],
+    ['oauth_timestamp', String(timestamp)],
+    ['oauth_version', '1.0'],
+  ];
+  const normalized = params.map(([name, value]) => `${oauthEncode(name)}=${oauthEncode(value)}`).sort().join('&');
+  const address = `${url.origin}${url.pathname}`;
+  const base = ['GET', oauthEncode(address), oauthEncode(normalized)].join('&');
+  const signature = createHmac('sha1', `${oauthEncode(consumer.secret)}&`).update(base).digest('base64');
+  return `${address}?${normalized}&oauth_signature=${oauthEncode(signature)}`;
+}
+
+/** How to call FatSecret: a signed URL with the OAuth 1.0 key pair (basic features only), otherwise an OAuth 2.0 token. */
+async function getAccess(config: FatSecretConfiguration): Promise<FatSecretAccess | null> {
+  const { consumer } = config;
+  if (consumer) return { scope: 'basic', request: (url) => ({ url: signFatSecretUrl(url, consumer) }) };
+  const token = await getAccessToken(config);
+  return token && { scope: token.scope, request: (url) => ({ url: url.toString(), init: { headers: { Authorization: `Bearer ${token.accessToken}` } } }) };
+}
+
 async function requestAccessToken(scope: string, config: FatSecretConfiguration) {
   if (!config.clientId || !config.clientSecret) return null;
   const authorization = Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64');
@@ -299,8 +372,8 @@ async function refreshAccessToken(config: FatSecretConfiguration, clientId: stri
 async function searchFoods(query: NormalizedFoodQuery) {
   const config = getFatSecretConfiguration();
   if (!config.configured || !fatSecretScopeSupports(config.scope, 'search')) return [];
-  const token = await getAccessToken(config);
-  if (!token) return [];
+  const access = await getAccess(config);
+  if (!access) return [];
 
   const key = buildProviderCacheKey('fatsecret:v1:search', {
     query: normalizeProviderText(query.searchText),
@@ -311,7 +384,8 @@ async function searchFoods(query: NormalizedFoodQuery) {
     key,
     ttlMs: SEARCH_CACHE_TTL_MS,
     load: async () => {
-      const premier = token.scope.split(/\s+/).includes('premier');
+      stopIfPaused();
+      const premier = access.scope.split(/\s+/).includes('premier');
       const url = new URL(`${FATSECRET_API_BASE_URL}/foods/search/${premier ? 'v5' : 'v1'}`);
       url.searchParams.set('search_expression', query.searchText.slice(0, 180));
       url.searchParams.set('max_results', '20');
@@ -323,9 +397,10 @@ async function searchFoods(query: NormalizedFoodQuery) {
       }
 
       const result = await requestProviderJson({
-        url: url.toString(),
+        ...access.request(url),
         allowedOrigins: [FATSECRET_API_ORIGIN],
-        init: { headers: { Authorization: `Bearer ${token.accessToken}` } },
+        // A signature works once, so a retry with the same one would be refused.
+        retries: config.consumer ? 0 : undefined,
         schema: searchResponseSchema,
         timeoutMs: config.timeoutMs,
       });
@@ -341,14 +416,15 @@ async function getFood(providerFoodId: string) {
   if (!/^\d{1,20}$/.test(providerFoodId)) return null;
   const config = getFatSecretConfiguration();
   if (!config.configured) return null;
-  const token = await getAccessToken(config);
-  if (!token) return null;
+  const access = await getAccess(config);
+  if (!access) return null;
   const key = buildProviderCacheKey('fatsecret:v1:food', providerFoodId);
   const cached = await withProviderCache({
     key,
     ttlMs: DETAILS_CACHE_TTL_MS,
     load: async () => {
-      const premier = token.scope.split(/\s+/).includes('premier');
+      stopIfPaused();
+      const premier = access.scope.split(/\s+/).includes('premier');
       const url = new URL(`${FATSECRET_API_BASE_URL}/food/${premier ? 'v5' : 'v1'}`);
       url.searchParams.set('food_id', providerFoodId);
       url.searchParams.set('format', 'json');
@@ -357,9 +433,10 @@ async function getFood(providerFoodId: string) {
         url.searchParams.set('region', config.region);
       }
       const result = await requestProviderJson({
-        url: url.toString(),
+        ...access.request(url),
         allowedOrigins: [FATSECRET_API_ORIGIN],
-        init: { headers: { Authorization: `Bearer ${token.accessToken}` } },
+        // A signature works once, so a retry with the same one would be refused.
+        retries: config.consumer ? 0 : undefined,
         schema: foodResponseSchema,
         timeoutMs: config.timeoutMs,
         notFoundIsNull: true,
@@ -376,8 +453,8 @@ async function getBarcodeFood(barcode: string) {
   if (!/^\d{8,13}$/.test(barcode)) return null;
   const config = getFatSecretConfiguration();
   if (!config.configured || !fatSecretScopeSupports(config.scope, 'barcode')) return null;
-  const token = await getAccessToken(config);
-  if (!token || !fatSecretScopeSupports(token.scope, 'barcode')) return null;
+  const access = await getAccess(config);
+  if (!access || !fatSecretScopeSupports(access.scope, 'barcode')) return null;
   const gtin13 = barcode.padStart(13, '0');
   const key = buildProviderCacheKey('fatsecret:v1:barcode', gtin13);
   const cached = await withProviderCache({
@@ -385,15 +462,17 @@ async function getBarcodeFood(barcode: string) {
     ttlMs: BARCODE_CACHE_TTL_MS,
     negativeTtlMs: BARCODE_MISS_TTL_MS,
     load: async () => {
+      stopIfPaused();
       const url = new URL(`${FATSECRET_API_BASE_URL}/food/barcode/find-by-id/v2`);
       url.searchParams.set('barcode', gtin13);
       url.searchParams.set('format', 'json');
       url.searchParams.set('flag_default_serving', 'true');
       url.searchParams.set('region', config.region);
       const result = await requestProviderJson({
-        url: url.toString(),
+        ...access.request(url),
         allowedOrigins: [FATSECRET_API_ORIGIN],
-        init: { headers: { Authorization: `Bearer ${token.accessToken}` } },
+        // A signature works once, so a retry with the same one would be refused.
+        retries: config.consumer ? 0 : undefined,
         schema: foodResponseSchema,
         timeoutMs: config.timeoutMs,
         notFoundIsNull: true,
@@ -407,6 +486,7 @@ async function getBarcodeFood(barcode: string) {
 }
 
 export function resetFatSecretProviderState() {
+  pausedUntil = 0;
   tokenCache = null;
   tokenRefresh = null;
 }

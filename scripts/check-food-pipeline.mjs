@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,6 +65,8 @@ printStatus('NUTRITIONIX_APP_ID', nonEmpty('NUTRITIONIX_APP_ID'));
 printStatus('NUTRITIONIX_API_KEY', nonEmpty('NUTRITIONIX_API_KEY'));
 printStatus('FATSECRET_CLIENT_ID', nonEmpty('FATSECRET_CLIENT_ID'));
 printStatus('FATSECRET_CLIENT_SECRET', nonEmpty('FATSECRET_CLIENT_SECRET'));
+printStatus('FATSECRET_CONSUMER_KEY', nonEmpty('FATSECRET_CONSUMER_KEY'));
+printStatus('FATSECRET_CONSUMER_SECRET', nonEmpty('FATSECRET_CONSUMER_SECRET'));
 printStatus('CALORIE_API_KEY', nonEmpty('CALORIE_API_KEY'));
 console.log(`OPEN_FOOD_FACTS_ENABLED: ${/^(?:0|false|no|off)$/i.test(process.env.OPEN_FOOD_FACTS_ENABLED?.trim() ?? '') ? 'disabled' : 'enabled'}`);
 printStatus('UPC_DATABASE_API_KEY', nonEmpty('UPC_DATABASE_API_KEY'));
@@ -116,7 +119,38 @@ if (usdaKey) {
 
 const fatSecretClientId = process.env.FATSECRET_CLIENT_ID?.trim();
 const fatSecretClientSecret = process.env.FATSECRET_CLIENT_SECRET?.trim();
-if (fatSecretClientId && fatSecretClientSecret) {
+const fatSecretConsumerKey = process.env.FATSECRET_CONSUMER_KEY?.trim();
+const fatSecretConsumerSecret = process.env.FATSECRET_CONSUMER_SECRET?.trim();
+if (fatSecretConsumerKey && fatSecretConsumerSecret) {
+  // The app signs with this pair whenever it is set, so check that login and not OAuth 2.0.
+  try {
+    const encode = (value) => encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+    const address = 'https://platform.fatsecret.com/rest/foods/search/v1';
+    const query = Object.entries({
+      search_expression: 'banana',
+      max_results: '1',
+      format: 'json',
+      oauth_consumer_key: fatSecretConsumerKey,
+      oauth_nonce: randomBytes(16).toString('hex'),
+      oauth_signature_method: 'HMAC-SHA1',
+      oauth_timestamp: String(Math.floor(Date.now() / 1_000)),
+      oauth_version: '1.0',
+    }).map(([name, value]) => `${encode(name)}=${encode(value)}`).sort().join('&');
+    const signature = createHmac('sha1', `${encode(fatSecretConsumerSecret)}&`).update(`GET&${encode(address)}&${encode(query)}`).digest('base64');
+    const startedAt = Date.now();
+    const response = await fetch(`${address}?${query}&oauth_signature=${encode(signature)}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8_000),
+    });
+    // A refused key comes back as HTTP 200 with an error code in the body.
+    const payload = response.ok ? await safeJson(response) : null;
+    if (!response.ok) failures.push(`FatSecret search check returned HTTP ${response.status}`);
+    else if (!payload || payload.error) failures.push(`FatSecret refused the OAuth 1.0 keys (code ${Number(payload?.error?.code) || 'unknown'})`);
+    else liveSummary('FatSecret', response, startedAt, countCandidates(payload, [['foods', 'food']]));
+  } catch {
+    failures.push('FatSecret health check failed');
+  }
+} else if (fatSecretClientId && fatSecretClientSecret) {
   try {
     const authorization = Buffer.from(`${fatSecretClientId}:${fatSecretClientSecret}`).toString('base64');
     const requestToken = (scope) => fetch('https://oauth.fatsecret.com/connect/token', {

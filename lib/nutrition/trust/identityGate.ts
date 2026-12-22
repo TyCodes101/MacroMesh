@@ -38,6 +38,8 @@ const stopwords = new Set([
 const requiredEvenIfStopword = new Set(['whole', 'regular', 'original', 'big']);
 
 const synonyms: Record<string, string[]> = {
+  jr: ['jr', 'junior'],
+  junior: ['junior', 'jr'],
   coke: ['coca', 'cola', 'coke'],
   cokes: ['coca', 'cola', 'coke'],
   mac: ['macaroni', 'mac'],
@@ -107,7 +109,7 @@ const formWordImpliedBy: Record<string, string[]> = {
 };
 
 /** Variants a record must not carry unless the user asked for them. */
-const nonDefaultVariants = ['diet', 'zero', 'light', 'lite', 'sugarfree', 'nonfat', 'skim', 'decaffeinated', 'decaf', 'keto', 'sweetened', 'unsweetened'];
+const nonDefaultVariants = ['diet', 'zero', 'light', 'lite', 'sugarfree', 'nonfat', 'skim', 'decaffeinated', 'decaf', 'keto', 'sweetened', 'unsweetened', 'jr', 'junior'];
 
 const variantSatisfiedBy: Record<string, string[]> = {
   diet: ['diet'],
@@ -120,6 +122,8 @@ const variantSatisfiedBy: Record<string, string[]> = {
   decaffeinated: ['decaf', 'decaffeinated'],
   decaf: ['decaf', 'decaffeinated'],
   keto: ['keto'],
+  jr: ['jr', 'junior', 'jbc'],
+  junior: ['jr', 'junior', 'jbc'],
   sweetened: ['sweet', 'sweetened'],
   unsweetened: ['unsweetened', 'black', 'plain'],
 };

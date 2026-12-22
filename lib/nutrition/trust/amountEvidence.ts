@@ -130,6 +130,15 @@ export function amountAssumed(item: Partial<ParsedFoodItem>, message: string | n
   return named && item.source_type === 'GENERIC_REFERENCE' && !anyAmount.test(message!);
 }
 
+export const referenceAmountReason = "The source only lists this per 100 g. Set how much you had before saving.";
+
+/** "A payday" logged as 100 g: the source's per-100 g row stood in for a serving nobody weighed. */
+export function referenceAmountUsed(item: Partial<ParsedFoodItem>, said: string | null | undefined) {
+  return item.nutrition_basis?.type === 'per_100g' && item.nutrition_basis.scale_factor === 1
+    && Number(item.quantity) === 100 && /^(?:g|grams?)$/i.test(item.unit ?? '')
+    && Boolean(said) && !/\b(?:100|hundred)\b|\b100\s*g|\d\s*(?:g|grams?|oz|ounces?|lbs?|pounds?|kg)\b/i.test(said!);
+}
+
 export const sliceCutReason = 'Counted as regular slices. Change it if yours were thicker or thinner.';
 
 /** "2 thick slices": the count is right, but a regular slice is only near the real weight. */

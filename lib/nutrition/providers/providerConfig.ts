@@ -142,6 +142,8 @@ export type FatSecretConfiguration = {
   reason?: 'disabled' | 'invalid_enabled_flag' | 'missing_credentials' | 'invalid_scope';
   clientId: string | null;
   clientSecret: string | null;
+  /** OAuth 1.0 key pair. FatSecret only checks the caller's IP address for OAuth 2.0, so this pair wins when both are set. */
+  consumer: { key: string; secret: string } | null;
   scope: string;
   region: string;
   timeoutMs: number;
@@ -151,6 +153,9 @@ export function getFatSecretConfiguration(env: RuntimeEnv = process.env): FatSec
   const enabled = parseEnabled(env.FATSECRET_ENABLED);
   const clientId = readNonEmpty(env, 'FATSECRET_CLIENT_ID');
   const clientSecret = readNonEmpty(env, 'FATSECRET_CLIENT_SECRET');
+  const consumerKey = readNonEmpty(env, 'FATSECRET_CONSUMER_KEY');
+  const consumerSecret = readNonEmpty(env, 'FATSECRET_CONSUMER_SECRET');
+  const consumer = consumerKey && consumerSecret ? { key: consumerKey, secret: consumerSecret } : null;
   const scope = normalizeFatSecretScope(readNonEmpty(env, 'FATSECRET_SCOPE'));
   const region = readNonEmpty(env, 'FATSECRET_REGION')?.toUpperCase() ?? 'US';
   const timeoutMs = parseTimeout(env.FATSECRET_TIMEOUT_MS, 3_500);
@@ -162,6 +167,7 @@ export function getFatSecretConfiguration(env: RuntimeEnv = process.env): FatSec
       reason: 'invalid_enabled_flag',
       clientId: null,
       clientSecret: null,
+      consumer: null,
       scope: scope ?? 'basic',
       region,
       timeoutMs,
@@ -175,6 +181,7 @@ export function getFatSecretConfiguration(env: RuntimeEnv = process.env): FatSec
       reason: 'disabled',
       clientId: null,
       clientSecret: null,
+      consumer: null,
       scope: scope ?? 'basic',
       region,
       timeoutMs,
@@ -188,6 +195,7 @@ export function getFatSecretConfiguration(env: RuntimeEnv = process.env): FatSec
       reason: 'invalid_scope',
       clientId: null,
       clientSecret: null,
+      consumer: null,
       scope: 'basic',
       region,
       timeoutMs,
@@ -195,11 +203,12 @@ export function getFatSecretConfiguration(env: RuntimeEnv = process.env): FatSec
   }
 
   return {
-    configured: Boolean(clientId && clientSecret),
+    configured: Boolean(consumer || (clientId && clientSecret)),
     enabled: true,
-    reason: clientId && clientSecret ? undefined : 'missing_credentials',
+    reason: consumer || (clientId && clientSecret) ? undefined : 'missing_credentials',
     clientId,
     clientSecret,
+    consumer,
     scope,
     region,
     timeoutMs,

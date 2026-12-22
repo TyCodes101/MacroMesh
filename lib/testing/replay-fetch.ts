@@ -66,7 +66,8 @@ const FREE_HOSTS = new Set([
 ]);
 const FATSECRET_TOKEN_HOST = 'oauth.fatsecret.com';
 /** Never part of a key and never written to disk. */
-const SECRET_QUERY_PARAMS = new Set(['api_key', 'apikey', 'key', 'token', 'access_token', 'client_id', 'client_secret']);
+const SECRET_QUERY_PARAMS = new Set(['api_key', 'apikey', 'key', 'token', 'access_token', 'client_id', 'client_secret',
+  'oauth_consumer_key', 'oauth_nonce', 'oauth_signature', 'oauth_signature_method', 'oauth_timestamp', 'oauth_version']);
 /** Per-request identifiers that would make every run miss. */
 const VOLATILE_BODY_FIELDS = new Set(['user', 'safety_identifier', 'prompt_cache_key', 'metadata', 'stream_options']);
 

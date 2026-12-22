@@ -43,6 +43,8 @@ FatSecret:
 - Barcode: `GET https://platform.fatsecret.com/rest/food/barcode/find-by-id/v2`
 - Authentication: OAuth 2.0 client credentials, followed by a server-side Bearer token.
 
+With `FATSECRET_CONSUMER_KEY` and `FATSECRET_CONSUMER_SECRET` set, requests are signed with OAuth 1.0 and use Basic search and details. FatSecret requires an allowed IP list for OAuth 2.0, which Vercel's changing addresses can't satisfy without allowing every address. Without that pair the app uses OAuth 2.0.
+
 FatSecret Basic clients participate in text search through v1. Premier clients use v5. If a configured non-Basic scope is rejected, MacroMesh retries once with `basic` and uses v1. Barcode access still requires the corresponding account entitlement.
 
 Open Food Facts:
@@ -62,6 +64,8 @@ UPC Database:
 Local development values belong in ignored `.env.local`:
 
 ```dotenv
+FATSECRET_CONSUMER_KEY=your_consumer_key_here
+FATSECRET_CONSUMER_SECRET=your_consumer_secret_here
 FATSECRET_CLIENT_ID=your_client_id_here
 FATSECRET_CLIENT_SECRET=your_client_secret_here
 FATSECRET_SCOPE=basic

@@ -14,7 +14,7 @@ import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
-import { amountAssumed, assumedAmountReason, sliceCutAssumed, sliceCutReason, unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
+import { amountAssumed, assumedAmountReason, referenceAmountReason, referenceAmountUsed, sliceCutAssumed, sliceCutReason, unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
 import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, sizeUnproven, unsizedReason, statedCountMiss, statedCountMissReason, restaurantCountBecameWeight } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
@@ -235,7 +235,7 @@ function isHomemadeItem(item: LabeledItem, message?: string | null) {
  * ("1/2 c rice" logged as 1 cup, "600 grams of butter" as 1 tbsp) is wrong, not just uncertain, so
  * it goes to Needs Review whatever its label: an estimate of the wrong amount is still wrong.
  */
-function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null | undefined, siblings: LabeledItem[]): T {
+function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null | undefined, siblings: LabeledItem[], said = text): T {
   if (item.confidence_label === 'Needs Review') return item;
   if (exactServing(item, text)) return item;
   const demote = (reason: string) => ({
@@ -250,6 +250,9 @@ function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null |
   // this row's number isn't proven, however sure the food match is.
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && unusedAmountMiss(item, text, siblings)) {
     return demote(unusedAmountReason);
+  }
+  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && referenceAmountUsed(item, said)) {
+    return demote(referenceAmountReason);
   }
   const assumed = amountAssumed(item, text) ? assumedAmountReason : sliceCutAssumed(item, text) ? sliceCutReason : null;
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && assumed) {
@@ -300,7 +303,7 @@ function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null
   const identityText = requested && !isRequested(item) && siblings.some(isRequested)
     ? item.userTextSpan ?? item.original_user_text ?? null : undefined;
   const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said, thisMessage, identityText);
-  return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item));
+  return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item), said);
 }
 
 export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null): T {
