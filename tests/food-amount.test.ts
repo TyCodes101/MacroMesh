@@ -22,7 +22,7 @@ it("keeps McDonald's capitals", () => {
 it('keeps a published item verified when the saved meal is opened without its catalog link', () => {
   const item = scaleCatalogFood(findCatalogFoodById('mcdonalds_big_mac')!, 1);
   const record = (calories: number) => buildLoggerDraftFromMealRecord({
-    mealType: 'DINNER', rawText: 'big mac', items: [{
+    id: 'meal', mealType: 'DINNER', rawText: 'big mac', items: [{
       foodName: item.food_name, quantity: item.quantity, unit: item.unit, calories, protein: item.protein, carbs: item.carbs, fat: item.fat,
       fiber: item.fiber, sugar: item.sugar, sodium: item.sodium, notes: buildStoredItemNotes(item),
       nutritionSourceType: item.source_type, nutritionSourceName: item.source_name, catalogFoodId: null,
