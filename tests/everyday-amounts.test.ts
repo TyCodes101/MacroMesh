@@ -55,6 +55,12 @@ describe('amounts people say in words', () => {
     expect(rows(await send('200 g garlic parmesan wings')).map((row) => row[3])).toEqual([0]);
   });
 
+  it("doesn't split a USDA name at its commas", async () => {
+    const meal = rows(await send('400 g Fish, pollock, Alaska, cooked'));
+    expect(meal).toHaveLength(1);
+    expect(meal[0]![3]).toBeCloseTo(346, 0);
+  });
+
   it('counts flavored wings one by one, not as eight orders', async () => {
     expect(rows(await send('8 garlic parmesan wings'))[0]!.slice(1)).toEqual([8, 'serving', 720]);
   });

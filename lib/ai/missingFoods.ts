@@ -7,7 +7,7 @@ import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 import { isCommonFoodWord, oneFood } from '@/lib/nutrition/trust/foodVocabulary';
 import { respelledNote } from '@/lib/nutrition/spokenMeal';
 import { everydayFoodWords } from '@/lib/nutrition/unknownFood';
-import { singular } from '@/lib/nutrition/usdaTable';
+import { foodWords, readAmount, singular, usdaRowById } from '@/lib/nutrition/usdaTable';
 import { plainAmounts } from '@/lib/ai/messageAmounts';
 import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
@@ -190,6 +190,9 @@ export function missedFoodParts(response: MealAssistantResponse, message: string
     return named.length && !named.some((word) => [stem(word), ...(sameFood[stem(word)] ?? [])].some((form) => logged.includes(form))) ? [added.trim()] : [];
   }
   if (!loggingIntents.has(response.intent) || editOrQuestion.test(message)) return [];
+  // "400 g Fish, pollock, Alaska, cooked" is one USDA food. The commas in its name don't list a second one.
+  const said = foodWords(readAmount(message).name).join(' ');
+  if (items.some((item) => /^\d+$/.test(item.sourceId ?? '') && foodWords(usdaRowById(Number(item.sourceId))?.n ?? '').join(' ') === said)) return [];
   return findMissingFoods(message, items.map((item) => loggedItemText(item, message)));
 }
 
