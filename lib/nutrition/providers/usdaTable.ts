@@ -50,7 +50,10 @@ export function usdaTableItem(match: UsdaTableMatch, rawText: string, spokenName
   // USDA gives the food's nutrients exactly. The amount is exact only when the person measured it
   // (weight or a kitchen measure). A count, a size word or no amount uses USDA's size for an item,
   // and USDA's own datasets disagree on those ("medium" baked potato is 173 g in SR, 285 g in FNDDS).
-  const measured = !match.typicalAmount && MEASURED_UNIT.test(match.unit);
+  // Whether cooking fat went in is unknown too when USDA's own default row adds it.
+  const measured = !match.typicalAmount && MEASURED_UNIT.test(match.unit) && !match.withFat;
+  const fatNote = match.withFat
+    ? ` Counted without cooking fat. With oil or butter it is about ${Math.round(match.withFat.p[0] * scale)} calories.` : '';
   const amountNote = match.typicalAmount
     ? `No amount was given, so this uses USDA's typical amount (${round(grams, 0)} g). Change it if you had more or less.`
     : `USDA portion: ${match.portionText}, ${round(grams, 0)} g total.`;
@@ -69,7 +72,7 @@ export function usdaTableItem(match: UsdaTableMatch, rawText: string, spokenName
     fiber: round(fiber * scale),
     sugar: round(sugar * scale),
     sodium: Math.round(sodium * scale),
-    notes: `${measured ? 'Matched using' : 'Food from'} USDA FoodData Central (${dataset}) FDC ${row.f}: ${usdaDisplayName(row.n)}. ${amountNote}`,
+    notes: `${measured ? 'Matched using' : 'Food from'} USDA FoodData Central (${dataset}) FDC ${row.f}: ${usdaDisplayName(row.n)}. ${amountNote}${fatNote}`,
     is_trusted: measured,
     source_type: 'GENERIC_REFERENCE' as const,
     source_name: 'USDA FoodData Central',

@@ -4,7 +4,7 @@ import { stripCountedLogFraming } from '../quantityText';
 import { cleanMealFrame } from '@/lib/ai/mealFraming';
 import { splitFoodMentionClauses } from '@/lib/ai/foodMentions';
 import catalogData from '@/data/nutrition-catalog.json';
-import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { brandLexicon, normalizeBrandText, oneChainName } from '@/lib/nutrition/trust/brandLexicon';
 
 /**
  * Exit check for chain items: a restaurant record is only trusted when the person named that item.
@@ -267,7 +267,7 @@ function partsNaming(recordName: string, said: string, catalogId?: string | null
   const { lead } = itemWords(recordName);
   const head = lead.at(-1);
   if (!head) return [];
-  return splitFoods(said, separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
+  return splitFoods(oneChainName(said), separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
     const words = stripBrands(part).trim().split(' ').filter(Boolean);
     if (namedInSaid(head, words.join(''), words) || aliasNamed(recordName, catalogId, part)) return true;
     // A follow-up that only names a size ("make it a tall", "oops, small not medium") is about the item.
@@ -336,6 +336,10 @@ const notModifiers = new Set(['i', 'it', 'was', 'had', 'ate', 'my', 'from', 'at'
  */
 // Check customization before the alias shortcut. A menu alias proves the base
 // item, not a removal or an add-on. Keep other dishes out of the comparison.
+/** The chain's own row already includes it: In-N-Out publishes its burgers "with onion". */
+const publishedWith = (catalogId: string | null | undefined, ingredient: string) =>
+  Boolean(catalogId && catalogAliases.get(`id:${catalogId}`)?.some((alias) => ` ${alias} `.includes(` with ${ingredient} `)));
+
 export function customizationMiss(recordName: string, said: string, catalogId?: string | null) {
   if (!/\b(?:without|no|hold|extra|with|add)\b/i.test(said)) return false;
   const named = normalizeBrandText(recordName).replace(/\bmayonnaise\b/g, 'mayo');
@@ -346,6 +350,8 @@ export function customizationMiss(recordName: string, said: string, catalogId?: 
       const omitted = new RegExp('\\b(?:no|without) (?:[a-z]+ ){0,2}' + ingredient + '\\b').test(named);
       if (/^(?:without|no|hold)$/.test(action)) {
         if (!omitted) return true;
+      } else if (action === 'with' && publishedWith(catalogId, ingredient!)) {
+        continue;
       } else if (omitted || !new RegExp('\\b' + (action === 'extra' ? 'extra ' : '') + ingredient + '\\b').test(named)) return true;
     }
   }
@@ -413,7 +419,7 @@ export const sizeMissReason = "That's a different size from the one you named. C
 
 const servingUnits = /^(?:tall|grande|venti|trenta|sandwich|sandwiches|taco|tacos|burrito|burritos|burger|burgers|sub|subs|side|sides|bowl|bowls|order|orders|entree|entrees|serving|servings|item|items|each|wrap|wraps|donut|donuts|doughnut|doughnuts|biscuit|biscuits|muffin|muffins|cookie|cookies|pie|pies|hash brown|hash browns|drink|drinks|shake|shakes|cup|cups|bottle|bottles|can|cans|slice|slices|small order|medium order|large order)$/i;
 const pieceUnits = /^(?:pieces?|pcs?|count|ct|nuggets?|mcnuggets?|wings?|strips?|tenders?|fingers?|bites?)$/i;
-const leadingCount = new RegExp(`^(?:(?:i |log |ate |had |got |for \\w+ i had |dinner |lunch |breakfast |snack )*)(\\d+(?:\\.\\d+)?|${Object.keys(numberWords).join('|')}|a couple of|a couple|couple of|half an?|half of an?|half|an?)\\s+(?!(?:inch|in|oz|ounces?|fl|g|grams?|ml|lbs?|cups?|c|tbsp|tsp|foot|ft)\\b)(?:(${countNouns})\\s+)?`);
+const leadingCount = new RegExp(`^(?:(?:i |log |ate |had |got |for \\w+ i had |dinner |lunch |breakfast |snack )*)(\\d+(?:\\.\\d+)?|${Object.keys(numberWords).join('|')}|a couple of|a couple|couple of|half an?|half of an?|half|an?)\\s+(?!(?:inch|in(?! (?:n|and) out\\b)|oz|ounces?|fl|g|grams?|ml|lbs?|cups?|c|tbsp|tsp|foot|ft)\\b)(?:(${countNouns})\\s+)?`);
 
 /**
  * A count the person typed for this chain item ("2 chick fil a sandwiches", "12 count nuggets",

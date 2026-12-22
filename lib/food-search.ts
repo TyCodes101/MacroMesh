@@ -14,6 +14,7 @@ import {
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { measuredLookupText, usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
+import { foodWords, readAmount, usdaNameWords } from '@/lib/nutrition/usdaTable';
 import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
@@ -342,6 +343,19 @@ let bundledCatalog: ReturnType<typeof prepareCatalogFood>[] | undefined;
 function searchCatalog(catalogFoods?: SearchCatalogFood[]) {
   if (catalogFoods) return catalogFoods.filter((food) => food.active !== false).map(prepareCatalogFood);
   return bundledCatalog ??= verifiedCatalogFoodsForLookup().map(prepareCatalogFood);
+}
+
+/**
+ * A package label belongs to one product, so plain food words can't pick it: "honey" is not Honey Nut
+ * Cheerios. Its brand, its full name or a word that isn't an everyday food ("honey nut chee") can.
+ */
+function plainWordsForLabel(food: SearchCatalogFood, query: string) {
+  if (!food.id.startsWith('snack_')) return false;
+  if (detectBrands(query).length) return false;
+  const said = foodWords(query);
+  const names = (text: string) => { const words = foodWords(text); return words.length > 0 && words.every((word) => said.includes(word)); };
+  if ((food.brand && names(food.brand)) || [food.canonicalName, ...food.aliases].some(names)) return false;
+  return said.length > 0 && said.every((word) => /^\d+$/.test(word) || usdaNameWords().has(word));
 }
 
 function catalogSearchScore(queries: SearchText[], candidates: SearchText[]) {
@@ -844,6 +858,7 @@ export function buildFoodSearchResults({
   };
   results.push(
     ...searchCatalog(catalogFoods)
+      .filter(({ food }) => !plainWordsForLabel(food, readAmount(trimmed).name))
       .map(({ food, candidates }) => ({ food, score: catalogSearchScore(identityQueries, candidates) }))
       .filter((candidate): candidate is { food: SearchCatalogFood; score: number } => candidate.score !== null)
       .sort((left, right) => right.score - left.score || left.food.canonicalName.localeCompare(right.food.canonicalName))

@@ -10644,14 +10644,16 @@ function preferMenuOverGuess(input: MealAssistantRunInput, response: MealAssista
 }
 
 /** True when the first answer guessed a menu item, lost or repeated one, or has another size of it. */
-function menuBeats(menu: ParsedFoodItem[], found: ParsedFoodItem[]) {
+export function menuBeats(menu: ParsedFoodItem[], found: ParsedFoodItem[]) {
   if (found.length !== menu.length || found.some(isFlatGuess)) return true;
   return menu.some((item, index) => {
     const had = found[index]!;
     // "Burger" for "burger king onion rings" came from the chain's name.
     if (!sharesItemName(had.food_name, item.food_name)) return true;
-    // The published number for exactly what was said beats an estimate or another size of it.
-    return item.confidence_label === 'Verified' && had.food_name !== item.food_name && Math.abs(had.calories - item.calories) > 0.1 * item.calories;
+    if (item.confidence_label !== 'Verified') return false;
+    // The published number for exactly what was said beats any guess, however close, and another size of it.
+    return had.source_type === 'AI_ESTIMATE' || had.confidence_label === 'Needs Review'
+      || (had.food_name !== item.food_name && Math.abs(had.calories - item.calories) > 0.1 * item.calories);
   });
 }
 

@@ -3,7 +3,7 @@ import catalog from '@/data/nutrition-catalog.json';
 import { dietConflict } from '@/lib/nutrition/dietWords';
 import { snackConflict } from '../snackIdentity';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
-import { detectBrands, normalizeBrandText, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
+import { detectBrands, normalizeBrandText, oneChainName, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
 
 /**
  * Food identity firewall.
@@ -277,7 +277,7 @@ export function foodIdentityViolations(query: string, candidateName: string, can
   if (snackConflict(query, [candidateBrand, candidateName].join(' '))) {
     return [{ code: 'VAR', detail: 'Different snack product, flavor or size' }];
   }
-  const shape = parseQuery(query);
+  const shape = parseQuery(oneChainName(query));
   if (!shape.required.length) return [];
 
   const candidateFull = [candidateBrand ?? '', candidateName].filter(Boolean).join(' ');

@@ -90,7 +90,8 @@ export function usdaDensityEstimate(input: {
   // that the person never said. They are not a safer number than the model's own.
   // Unless the model's own number is far from USDA's for that food: "1.5 cups chili" at 240 kcal
   // is 63 kcal/100 g against USDA's 119 for chili, which is a wrong guess, not a preparation choice.
-  const defaultRow = /(?:^|,\s*)(?:nfs|ns as to [^,]+|fat added)(?:,|$)/i.test(choice.row.n);
+  // The same goes when the plain row stands in for a default that adds fat.
+  const defaultRow = Boolean(choice.withFat) || /(?:^|,\s*)(?:nfs|ns as to [^,]+|fat added)(?:,|$)/i.test(choice.row.n);
   if (defaultRow && !modelFarFromRow(choice.row, input.modelCalories, input.modelGrams)) return null;
   if (uncookedRowForCookedFood(choice.row.n, input.name, input.modifiers ?? [])) return null;
   const kcalPer100 = (row: UsdaRow) => row.p[0];
