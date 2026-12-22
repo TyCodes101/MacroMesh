@@ -59,9 +59,17 @@ describe('answers while the AI is down', () => {
     expect((await log('a dr pepper and nachos')).filter((item) => /zero|diet/i.test(item.name))).toEqual([]);
   });
 
-  it.each([['remove the fries and add a coke', 'Coke', 140, 0], ['add a pepsi', 'Pepsi', 140, 0], ['remove the fries and add a red bull', 'Red Bull', 0, 0]])('%s never gives a drink a made-up dish', async (message, name, calories, protein) => {
+  it.each([['remove the fries and add a coke', 'Coke', 140, 0], ['add a pepsi', 'Pepsi', 140, 0], ['add a sprite', 'Sprite', 140, 0], ['remove the fries and add a dr pepper', 'Dr Pepper', 140, 0], ['remove the fries and add a red bull', 'Red Bull', 0, 0]])('%s never gives a drink a made-up dish', async (message, name, calories, protein) => {
     const first = await runMealAssistant({ message: 'burger and fries', state: buildQaState() });
     const next = await runMealAssistant({ message, state: first.next_state });
     expect(next.meal.items.at(-1)).toMatchObject({ food_name: name, calories, protein });
+  });
+
+  it('says so when the food added after a removal has no numbers', async () => {
+    const first = await runMealAssistant({ message: 'burger and fries', state: buildQaState() });
+    const message = 'remove the fries and add a rum and coke';
+    const next = noteMissingFoods(await runMealAssistant({ message, state: first.next_state }), message);
+    expect(next.meal.items.map((item) => [item.food_name, item.calories])).toEqual([['Burger', 430], ['Rum and coke', 0]]);
+    expect(next.assistant_reply).toContain('not counted yet');
   });
 });

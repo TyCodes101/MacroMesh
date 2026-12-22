@@ -178,6 +178,13 @@ export function loggedItemText(item: { food_name: string; userTextSpan?: string 
 export function missedFoodParts(response: MealAssistantResponse, message: string): string[] {
   const items = response.meal?.items ?? [];
   if (!items.length || response.next_state.pendingClarification) return [];
+  // "Remove the fries and add a rum and coke": the removal happened, and the new food must not vanish quietly.
+  const added = message.match(/^\s*(?:please\s+)?(?:remove|delete|take out|get rid of)\b.+?\b(?:and|then|,)\s*(?:then\s+)?add\s+([^,.?!]+?)(?:\s+(?:instead|please))?[.!]?\s*$/i)?.[1];
+  if (added) {
+    const logged = words(items.map((item) => loggedItemText(item, message)).join(' ')).map(stem);
+    const named = words(added).filter((word) => word.length >= 3 && !stopWords.has(word));
+    return named.length && !named.some((word) => [stem(word), ...(sameFood[stem(word)] ?? [])].some((form) => logged.includes(form))) ? [added.trim()] : [];
+  }
   if (!loggingIntents.has(response.intent) || editOrQuestion.test(message)) return [];
   return findMissingFoods(message, items.map((item) => loggedItemText(item, message)));
 }
