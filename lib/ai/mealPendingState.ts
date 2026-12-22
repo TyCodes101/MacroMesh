@@ -398,7 +398,7 @@ export function extractMealTypeCorrection(message: string): MealAssistantState['
 }
 
 export function isPendingDiscardMessage(message: string) {
-  return /^(?:delete|discard|clear|cancel|reset|start over)(?:\s+(?:that|it|this|meal|entry|everything|nvm|nevermind|never mind))*[.! ]*$/i.test(message.trim());
+  return /^(?:delete|discard|clear|cancel|reset|start over)(?:\s+(?:that|it|this|the|my|whole|meal|entry|everything|nvm|nevermind|never mind))*[.! ]*$/i.test(message.trim());
 }
 
 export function isIrrelevantModifierRemoval(message: string, state: MealAssistantState) {

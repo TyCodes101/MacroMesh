@@ -8,7 +8,7 @@ import { singular } from '@/lib/nutrition/usdaTable';
  * as it is and the reply says why.
  */
 
-type Row = { food_name: string; userTextSpan?: string | null; quantity?: number | null };
+type Row = { food_name: string; userTextSpan?: string | null; quantity?: number | null; unit?: string | null };
 
 export type Removal =
   | { kind: 'remove'; indexes: number[] }
@@ -18,6 +18,7 @@ export type Removal =
 const filler = new Set(['a', 'an', 'the', 'of', 'my', 'that', 'this', 'those', 'these', 'some', 'all', 'please', 'pls', 'nvm', 'too', 'also', 'and', 'or', 'with', 'both', 'actually', 'now', 'row', 'item']);
 const mealWords = /^(?:meal|order|lunch|dinner|breakfast|snack|list|log|plate|card|review|it|that|this|there|here)$/;
 const dishNouns = new Set(['sandwich', 'soup', 'salad', 'burrito', 'bowl', 'wrap', 'pizza', 'burger', 'cheeseburger', 'hamburger', 'omelet', 'omelette', 'smoothie', 'shake', 'taco', 'quesadilla', 'casserole', 'pie', 'cake', 'sub', 'stew', 'curry', 'lasagna', 'roll', 'plate', 'platter', 'bagel', 'toast', 'latte', 'coffee']);
+const measured = /^(?:g|grams?|kg|oz|ounces?|fl oz|fluid ounces?|lbs?|pounds?|ml|l|lit(?:er|re)s?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?)$/i;
 const counts: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const alias: Record<string, string[]> = {
   noodle: ['pasta'], spaghetti: ['pasta'], penne: ['pasta'], pasta: ['spaghetti', 'penne', 'noodle', 'macaroni'], guac: ['guacamole'], guacamole: ['guac'],
@@ -84,6 +85,8 @@ export function resolveRemoval(message: string, rows: Row[]): Removal | null {
   if (!asked) return null;
   // "it" and "the last one" are answered from the conversation, not from names.
   if (/^(?:it|that|this|them|those|these|(?:the\s+)?(?:last|first|second|third|other)\b.*)$/.test(asked.target.trim())) return null;
+  // "Remove all" and "delete the meal" clear the card, which has its own handler.
+  if (tokens(asked.target).every((word) => mealWords.test(word))) return null;
   const fromMeal = !asked.from || tokens(asked.from).every((word) => mealWords.test(word));
   const amount = asked.target.match(/^(\d+|one|two|three|four|five|six)\s+(?:of\s+)?(.+)$/);
   if (!amount && /\d|^(?:half|a quarter|some|a bit|a little)\b/.test(asked.target)) return null;
@@ -95,7 +98,12 @@ export function resolveRemoval(message: string, rows: Row[]): Removal | null {
   const single = matchRow(target, rows);
   if (single.kind === 'one') {
     const count = amount ? counts[amount[1]!] ?? Number(amount[1]) : null;
-    const logged = rows[single.index]!.quantity ?? 1;
+    const row = rows[single.index]!;
+    const logged = row.quantity ?? 1;
+    // One egg out of "100 g of egg" is not 99 g.
+    if (count && measured.test(row.unit?.trim() ?? '')) {
+      return { kind: 'reply', reply: `${row.food_name} is on the card as ${Math.round(logged * 100) / 100} ${row.unit!.trim()}, so I can't tell how much ${amount![1]} is. Nothing changed. Edit its amount on the card, or say “remove ${row.food_name}” to take all of it out.` };
+    }
     return count && logged > count ? { kind: 'reduce', index: single.index, quantity: logged - count } : { kind: 'remove', indexes: [single.index] };
   }
   const pieces = target.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).filter((piece) => tokens(piece).length);

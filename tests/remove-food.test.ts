@@ -36,6 +36,12 @@ describe('removing a food takes out only the food that was named', () => {
     ['remove the rice and bacon', ['White rice', 'Salsa']],
   ])('%s from %j changes nothing and says why', (message, names) => expect(left(message, names)).toBe('reply'));
 
+  it.each(['remove all', 'delete the meal', 'remove all of it'])('%s is left to the handler that clears the card', (message) => expect(left(message, ['Burger', 'Fries'])).toBeNull());
+
+  it('never subtracts a count from a weight', () => {
+    expect(resolveRemoval('remove one egg', [{ food_name: 'Egg', quantity: 100, unit: 'g' }])).toMatchObject({ kind: 'reply', reply: expect.stringContaining('100 g') });
+  });
+
   it('takes one away from a counted food', () => {
     expect(resolveRemoval('remove one egg', [{ food_name: 'Large egg', quantity: 3 }])).toEqual({ kind: 'reduce', index: 0, quantity: 2 });
     expect(resolveRemoval('remove one egg', [{ food_name: 'Large egg', quantity: 1 }])).toEqual({ kind: 'remove', indexes: [0] });
