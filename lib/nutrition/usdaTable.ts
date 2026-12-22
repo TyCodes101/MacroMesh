@@ -29,6 +29,8 @@ export type UsdaTableMatch = {
   unsaid?: string[];
   /** The same food in the other state ("raw" vs "cooked") has clearly different calories per gram. */
   stateMatters?: boolean;
+  /** USDA's default row for this food, when it adds cooking fat and this match doesn't. */
+  withFat?: UsdaRow;
   grams: number;
   quantity: number;
   unit: string;
@@ -161,7 +163,29 @@ const answerLabels = new Map([
   ...Object.entries((spoken as { names?: Record<string, number> }).names ?? {}).map(([name, id]) => [bagKey(foodWords(name)), id] as const),
 ]);
 
-export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words the person left out ("raw", "cooked"). */ unsaid: string[] };
+export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words the person left out ("raw", "cooked"). */ unsaid: string[]; /** USDA's default row, when it adds cooking fat and this answer doesn't. */ withFat?: UsdaRow };
+
+/**
+ * USDA's "Black beans, NFS" is beans cooked with fat, about 100 calories a cup more than the plain
+ * beans beside it. Nobody said fat, so the plain row answers and the caller shows it as an estimate.
+ * Null when fat makes little difference, or when USDA's plain rows don't agree with each other.
+ */
+function plainRow(row: UsdaRow): UsdaRow | null {
+  const head = row.n.match(/^(.*?),\s*(?:nfs|ns as to fat)$/i)?.[1]?.toLowerCase();
+  if (!head || row.t !== 'F') return null;
+  const plain = rows.filter(other => other.t === 'F' && other.n.toLowerCase().startsWith(`${head},`)
+    && /,\s*no added fat$/i.test(other.n) && !/,\s*with\b/i.test(other.n));
+  if (!plain.length) return null;
+  const calories = plain.map(other => other.p[0]);
+  if (Math.max(...calories) > 1.25 * Math.min(...calories)) return null;
+  return row.p[0] > 1.15 * Math.max(...calories) ? plain[0]! : null;
+}
+
+// A reviewed name ("scrambled eggs") already points at the row people mean by it.
+function withoutUnsaidFat(name: string, choice: UsdaRowChoice | null): UsdaRowChoice | null {
+  const plain = choice && !isReviewedUsdaName(name) && plainRow(choice.row);
+  return plain ? { ...choice, row: plain, withFat: choice.row } : choice;
+}
 
 /**
  * The USDA row this spoken name means. rivals are other rows the same words could mean; when
@@ -169,6 +193,10 @@ export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words th
  * Null when no row, or no single row, fits.
  */
 export function findUsdaRowChoice(name: string): UsdaRowChoice | null {
+  return withoutUnsaidFat(name, readUsdaRowChoice(name));
+}
+
+function readUsdaRowChoice(name: string): UsdaRowChoice | null {
   index ??= buildIndex();
   const key = bagKey(foodWords(name));
   const answered = answerLabels.get(key);
@@ -408,7 +436,7 @@ export function matchUsdaTable(text: string, amountText = text): UsdaTableMatch 
   const opposite = state === 'raw' ? 'cooked' : 'raw';
   const stateMatters = Boolean(state) && choice.rivals.some(rival => foodWords(rival.n).includes(opposite)
     && Math.max(rival.p[0], choice.row.p[0]) > 1.25 * Math.min(rival.p[0], choice.row.p[0]));
-  return { row: choice.row, unsaid: choice.unsaid, stateMatters, ...portion };
+  return { row: choice.row, unsaid: choice.unsaid, withFat: choice.withFat, stateMatters, ...portion };
 }
 
 export function setUsdaTableForTests(next: UsdaRow[] | null) {

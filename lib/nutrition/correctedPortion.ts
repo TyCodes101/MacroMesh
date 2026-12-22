@@ -1,3 +1,4 @@
+import { exactWeight } from './exactWeight';
 import { measuredItem } from './portionReference';
 
 // Only repair a dropped letter, repeated key or adjacent swap in this vocabulary.
@@ -38,7 +39,8 @@ export function correctedPortion(text: string) {
   });
   // The chain sandwich resolver already handles spelling and preserves official evidence.
   if (changes !== 1 || /\b(?:chicken sandwich|mcchicken)\b/i.test(corrected)) return null;
-  const item = measuredItem(corrected);
+  // The right spelling reads the exact USDA name first, so a typo has to land on the same record.
+  const item = exactWeight(corrected) ?? measuredItem(corrected);
   if (!item) return null;
   return {
     ...item, original_user_text: text, userTextSpan: text,

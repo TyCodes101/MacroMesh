@@ -15,7 +15,7 @@ import { foodWords, readAmount, usdaPortion, usdaRows, type UsdaRow } from '@/li
 const SIZES = ['kids', 'small', 'medium', 'large', 'tall', 'grande', 'venti', 'trenta', 'cup', 'bowl', 'bread bowl', '6 inch', 'footlong'];
 const sizePattern = new RegExp(`\\b(bread bowl|${SIZES.filter(size => size !== 'bread bowl').join('|')})s?\\b`, 'g');
 const countPattern = /\b(\d+)\s*(?:pieces?|pcs?|count|ct)\b/;
-const NOT_THE_ITEM = new Set(['order', 'side', 'serving', 'piece', 'pc', 'count', 'ct', 'french', 'potato', 'the', 'from', 'at', 'a', 'an', 'of', 'in', 'my', 'some', 'size', 'sized', 'item', 'meal']);
+const NOT_THE_ITEM = new Set(['order', 'side', 'serving', 'piece', 'pc', 'count', 'ct', 'french', 'potato', 'the', 'from', 'at', 'a', 'an', 'of', 'in', 'my', 'their', 'some', 'size', 'sized', 'item', 'meal']);
 
 type Name = { words: string; size: string | null; count: number | null };
 type MenuItem = { food: CatalogFoodRecord; names: Name[]; size: string | null; count: number | null };
@@ -131,11 +131,13 @@ function chainByProduct(text: string) {
 
 /** Every item of a one-chain order, or null when any part isn't clearly one menu item. */
 export function readSpokenOrder(message: string): ParsedFoodItem[] | null {
-  const text = message.toLowerCase().replace(/^(.+[a-z]),\s*(\d+|two|three|four|five|six) of (?:them|those|these)\b/, '$2 $1').replace(/^(?:i\s+)?(?:had|ate|got|ordered)\s+/, '').replace(/[.!]+$/, '').trim();
-  const brands = detectBrands(text).filter(brand => brand.kind === 'restaurant');
+  const lower = message.toLowerCase().replace(/^(.+[a-z]),\s*(\d+|two|three|four|five|six) of (?:them|those|these)\b/, '$2 $1').replace(/^(?:i\s+)?(?:had|ate|got|ordered)\s+/, '').replace(/[.!]+$/, '').trim();
+  const brands = detectBrands(lower).filter(brand => brand.kind === 'restaurant');
   if (brands.length > 1) return null;
-  const chain = brands[0] ?? chainByProduct(text);
+  const chain = brands[0] ?? chainByProduct(lower);
   if (!chain) return null;
+  // The "and" in "in and out burger" joins the chain's name, not two foods.
+  const text = chainPhrases(chain).filter(phrase => phrase.includes(' and ')).reduce((all, phrase) => all.replaceAll(phrase, chain.canonical.toLowerCase()), lower);
   const read = (part: string) => readPublished(part, chain) ?? readMeasured(part, chain);
   // "1 big mac and 2 big macs" is two orders; "broccoli soup, a cup" is one. "Mac and cheese" and "whopper with cheese" are one name.
   const whole = splitFoods(text, separator).slice(1).some(part => { const { amount, name } = readAmount(part.trim()); return amount.stated && name; }) ? null : read(text);

@@ -32,3 +32,16 @@ Latency is the typical and slowest-5% time for one message through the route, on
 | Find foods said in other words and fill in USDA portions | 114/125, 2 | 48/78, 0 | 8 / 26 ms | $0 |
 | Ask about unknown foods, unsaid brands and sizes not on file; read chain orders from the menu | 125/125, 0 | 50/78, 0 | 9 / 28 ms | $0 |
 | Diet panel (107 fresh meals, first try 83/107, now 96): diet words, unknown dishes, amounts after a container | 125/125, 0 | 51/78, 0 | 9 / 28 ms | $0 |
+
+2026-12-22, offline: benchmark 125/125, holdout 55/78, diets 96/107, 0 wrong rows trusted. Added In-N-Out's published menu and six cereal labels, and plain rows for USDA defaults that add cooking fat.
+
+## Disputed cases, for Tyler to decide
+
+These two can't both pass. Neither has been edited, and the failing one still counts as a miss.
+
+| Case | Text | Expects | Source it uses |
+|---|---|---|---|
+| H050 | 1 cup black beans (in a meal) | 193 to 261 | USDA 173735, boiled: 227 a cup |
+| D018 | 2 cups black beans | 569 to 770 | USDA 2707359, "Black beans, NFS", which adds cooking fat: 335 a cup |
+
+The app now uses the plain reading, labels it Estimated and shows the number with oil in the note. Reasons: nobody said fat, and the pinto, chickpea, lentil and quinoa cases already expect the plain numbers.

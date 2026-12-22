@@ -92,7 +92,7 @@ describe('answers to an amount question', () => {
     [['some chips', 'large'], [['Chips', 1, 'bag', 452]]],
     [['bread', 'regular'], [['Bread', 1, 'serving', 75]]],
     [['a sandwich', 'normal size'], [['Sandwich', 1, 'serving', 330]]],
-    [['brown rice and black beans dont know how much of either', 'just normal'], [['Brown rice', 1, 'serving', 181], ['Black beans', 1, 'serving', 167]]],
+    [['brown rice and black beans dont know how much of either', 'just normal'], [['Brown rice', 1, 'serving', 181], ['Black beans', 1, 'serving', 118]]],
     [['an omelette and some hash browns', 'idk'], [['Omelette', 1, 'serving', 204], ['Hash browns', 1, 'serving', 174]]],
   ])('%j', async (messages, expected) => {
     const [question, answer] = await chat(...messages);
