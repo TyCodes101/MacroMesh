@@ -7,7 +7,10 @@ import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 import { isCommonFoodWord, oneFood } from '@/lib/nutrition/trust/foodVocabulary';
 import { respelledNote } from '@/lib/nutrition/spokenMeal';
 import { everydayFoodWords } from '@/lib/nutrition/unknownFood';
-import { singular } from '@/lib/nutrition/usdaTable';
+import { foodWords, readAmount, singular, usdaRowById } from '@/lib/nutrition/usdaTable';
+import { plainAmounts } from '@/lib/ai/messageAmounts';
+import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { isRestaurantPortionAside } from '@/lib/nutrition/menuPortion';
 
@@ -187,6 +190,9 @@ export function missedFoodParts(response: MealAssistantResponse, message: string
     return named.length && !named.some((word) => [stem(word), ...(sameFood[stem(word)] ?? [])].some((form) => logged.includes(form))) ? [added.trim()] : [];
   }
   if (!loggingIntents.has(response.intent) || editOrQuestion.test(message)) return [];
+  // "400 g Fish, pollock, Alaska, cooked" is one USDA food. The commas in its name don't list a second one.
+  const said = foodWords(readAmount(message).name).join(' ');
+  if (items.some((item) => /^\d+$/.test(item.sourceId ?? '') && foodWords(usdaRowById(Number(item.sourceId))?.n ?? '').join(' ') === said)) return [];
   return findMissingFoods(message, items.map((item) => loggedItemText(item, message)));
 }
 
@@ -224,6 +230,14 @@ function missedFoodRow(part: string, message: string): ParsedFoodItem {
   };
 }
 
+/** USDA's row for one food said by its own name, or null when the table can't tell which food or how much. */
+export function usdaNamedRow(part: string, message: string): ParsedFoodItem | null {
+  if (detectBrands(part).length) return null;
+  const said = plainAmounts(part.toLowerCase());
+  const item = usdaTableItemFor(said, said, message);
+  return item && { ...item, original_user_text: message, userTextSpan: part };
+}
+
 /**
  * A listed food no item covers gets its own row, Needs Review and not counted, so the card can't
  * read as the whole meal: the total stays honest about what's in it and the person sees what to fix.
@@ -240,8 +254,10 @@ export function noteMissingFoods(response: MealAssistantResponse, message: strin
     .filter((part) => !stillMissing.some((row) => row.userTextSpan === part
       || words(row.food_name).join(' ') === words(part).filter((word) => !['a', 'an', 'some', 'the'].includes(word)).join(' ')));
   // "Burger and a Sprite": a drink with its own label is counted, not left for the person to fix.
-  const labeled = missed.map(namedLabelRow).filter((row) => row !== null);
-  const missing = missed.filter((part) => !namedLabelRow(part));
+  // So is a food USDA's own table has under exactly that name ("burger and nachos").
+  const known = missed.map((part) => namedLabelRow(part) ?? usdaNamedRow(part, message));
+  const labeled = known.filter((row) => row !== null);
+  const missing = missed.filter((_, index) => !known[index]);
   if (!missed.length && stillMissing.length === placeholders.length) return response;
   const nextItems = [...logged, ...labeled, ...stillMissing, ...missing.map((part) => missedFoodRow(part, message))];
   const note = missing.length

@@ -157,6 +157,48 @@ export function expandFoodNicknames(message: string) {
   return foodShorthand.reduce((text, [pattern, phrase]) => text.replace(pattern, phrase), message);
 }
 
+const dozenWords: Record<string, number> = { half: 0.5, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const dozenCount = (count: string) => {
+  const [top, bottom] = count.split('/').map(Number);
+  return dozenWords[count] ?? (bottom ? top! / bottom : top!);
+};
+/** "Two dozen wings" is 24 of them, not 2 servings. A range or a mixed number ("1 1/2 dozen") stays as it was said. */
+export const countDozens = (text: string) => text.replace(
+  /(?<![\d./½¼¾⅓⅔-]\s*|\b(?:or|to|and)\s+)\b(?:(?:(one|two|three|four|\d{1,2})\s+and\s+)?(?:a\s+)?(half)(?:\s+an?)?|(an?|one|two|three|four|\d{1,2}(?:\.\d+)?|\d\/\d))\s+dozen\s+(?:of\s+(?:the\s+)?)?(?=[a-z])(?!or\b|and\b)/gi,
+  (said, whole?: string, half?: string, count?: string) => {
+    const pieces = (half ? (whole ? dozenCount(whole.toLowerCase()) : 0) + 0.5 : dozenCount(count!.toLowerCase())) * 12;
+    return pieces > 0 && Number.isInteger(pieces) ? `${pieces} ` : said;
+  },
+);
+
+// A food said by its plain name as one part of a message, with no amount: "soup and crackers", "had nachos".
+const aloneBefore = String.raw`(?<lead>^\s*|[,&+]\s*|\b(?:and|with|plus|had|ate|add|log|some|just|a side of)\s+)`;
+// "Macaroni and cheese and crackers": the cheese belongs to the dish, so only a message that opens with cheese splits.
+const opening = String.raw`(?<lead>^\s*(?:(?:i\s+)?(?:just\s+)?(?:had|ate|add|log|also)\s+)*)`;
+const aloneAfter = String.raw`(?=\s*(?:$|[,.!&+]|(?:and|with|plus|for|today|tonight|earlier)\b))`;
+const alone = (food: string, before = aloneBefore) => new RegExp(before + food + aloneAfter, 'gi');
+const notLogging = /\?|\b(?:remove|delete|drop|take|change|swap|replace|instead|no|not|without|didn'?t|wasn'?t|make|how|actually)\b/i;
+const namedCounts: Array<[RegExp, string]> = [
+  // "chicken nuggets 4 piece": the count belongs to the nuggets.
+  [/\b((?:chicken\s+)?(?:nuggets|tenders|wings))\s+(\d{1,2})[\s-]?(?:pieces?|pcs?|count|ct)\b/gi, '$2 piece $1'],
+  // The shake is made of what follows, so its parts are the food.
+  [/\b(?:an?\s+|my\s+)?protein shake\s+(?:made\s+)?with\s+(?=[^.]*\bwhey\b)/gi, ''],
+  // USDA's typical amount of crackers is 18 g, six of its 3 g crackers.
+  [alone(String.raw`(?:some\s+)?cheese\s+(?:and|&|n)\s+crackers`, opening), '$<lead>1 slice of cheese and 6 crackers'],
+  [alone('crackers'), '$<lead>6 crackers'],
+  // Ten wings to an order, the same as the restaurant portions.
+  [alone(String.raw`(?:an?\s+(?:plate|order|basket)\s+of\s+)?(?:chicken\s+)?wings`), '$<lead>10 chicken wings'],
+  [alone(String.raw`an?\s+(?:plate|order|basket)\s+of\s+nachos`), '$<lead>1 nachos'],
+  [alone('nachos'), '$<lead>1 serving of nachos'],
+];
+/** Amounts said in words, and the usual amount of a food named without one, before anything reads the message. */
+export function plainAmounts(message: string, mealOpen = false) {
+  const counted = countDozens(message);
+  // On an open meal a bare "crackers" may answer or correct something, so only "add crackers" gets an amount.
+  const adding = !mealOpen || /^\s*(?:please\s+)?(?:add|and|plus|also|i also)\b/i.test(counted);
+  return !adding || notLogging.test(counted) ? counted : namedCounts.reduce((text, [pattern, phrase]) => text.replace(pattern, phrase), counted);
+}
+
 export function expandFoodShorthand(message: string) {
   let expanded = expandPortionWords(message);
   for (const [pattern, phrase] of foodShorthand) expanded = expanded.replace(pattern, phrase);
