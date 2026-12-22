@@ -299,4 +299,21 @@ describe('FatSecret provider', () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ foods: { food: { ...proteinBarFood(), brand_name: brand, food_name: name } } })));
     expect(Boolean(await lookup(said))).toBe(answers);
   });
+
+  it('stops calling for a minute after FatSecret says there were too many', async () => {
+    vi.stubEnv('FATSECRET_CONSUMER_KEY', 'key-test');
+    vi.stubEnv('FATSECRET_CONSUMER_SECRET', 'consumer-secret-test');
+    const now = vi.spyOn(Date, 'now');
+    const start = 1_800_000_000_000;
+    now.mockReturnValue(start);
+    const fetchMock = vi.fn(async () => jsonResponse({ error: { code: 12, message: 'too many' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(lookup('Barebells creamy crisp protein bar')).rejects.toMatchObject({ category: 'rate_limited' });
+    await expect(lookup('Barebells protein bar')).rejects.toMatchObject({ category: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(start + 61_000);
+    fetchMock.mockImplementation(async () => jsonResponse({ foods: { food: proteinBarFood() } }));
+    expect((await lookup('Barebells creamy crisp protein bar'))?.items[0]).toMatchObject({ calories: 200 });
+    now.mockRestore();
+  });
 });

@@ -119,6 +119,13 @@ function asArray<T>(value: T | T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [value];
 }
 
+/** After "too many actions" every call is refused for a while, so stop asking for a minute instead of adding to the count. */
+const RATE_LIMIT_PAUSE_MS = 60_000;
+let pausedUntil = 0;
+function stopIfPaused() {
+  if (Date.now() < pausedUntil) throw new NutritionProviderError('rate_limited');
+}
+
 function throwForFatSecretError(error: z.infer<typeof fatSecretErrorSchema> | undefined, notFoundIsNull = false) {
   if (!error) return false;
   if (notFoundIsNull && error.code === '211') return true;
@@ -128,7 +135,10 @@ function throwForFatSecretError(error: z.infer<typeof fatSecretErrorSchema> | un
   if (error.code === '13' || /^[2-9]$/.test(error.code ?? '')) throw new NutritionProviderError('unauthorized');
   // 21: the caller's IP address isn't on the account's allow list.
   if (error.code === '14' || error.code === '21') throw new NutritionProviderError('forbidden');
-  if (error.code === '11' || error.code === '12') throw new NutritionProviderError('rate_limited');
+  if (error.code === '11' || error.code === '12') {
+    pausedUntil = Date.now() + RATE_LIMIT_PAUSE_MS;
+    throw new NutritionProviderError('rate_limited');
+  }
   if (error.code === '107') throw new NutritionProviderError('invalid_request');
   throw new NutritionProviderError('provider_unavailable');
 }
@@ -374,6 +384,7 @@ async function searchFoods(query: NormalizedFoodQuery) {
     key,
     ttlMs: SEARCH_CACHE_TTL_MS,
     load: async () => {
+      stopIfPaused();
       const premier = access.scope.split(/\s+/).includes('premier');
       const url = new URL(`${FATSECRET_API_BASE_URL}/foods/search/${premier ? 'v5' : 'v1'}`);
       url.searchParams.set('search_expression', query.searchText.slice(0, 180));
@@ -412,6 +423,7 @@ async function getFood(providerFoodId: string) {
     key,
     ttlMs: DETAILS_CACHE_TTL_MS,
     load: async () => {
+      stopIfPaused();
       const premier = access.scope.split(/\s+/).includes('premier');
       const url = new URL(`${FATSECRET_API_BASE_URL}/food/${premier ? 'v5' : 'v1'}`);
       url.searchParams.set('food_id', providerFoodId);
@@ -450,6 +462,7 @@ async function getBarcodeFood(barcode: string) {
     ttlMs: BARCODE_CACHE_TTL_MS,
     negativeTtlMs: BARCODE_MISS_TTL_MS,
     load: async () => {
+      stopIfPaused();
       const url = new URL(`${FATSECRET_API_BASE_URL}/food/barcode/find-by-id/v2`);
       url.searchParams.set('barcode', gtin13);
       url.searchParams.set('format', 'json');
@@ -473,6 +486,7 @@ async function getBarcodeFood(barcode: string) {
 }
 
 export function resetFatSecretProviderState() {
+  pausedUntil = 0;
   tokenCache = null;
   tokenRefresh = null;
 }
