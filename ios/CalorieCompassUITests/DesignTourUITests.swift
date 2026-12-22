@@ -338,7 +338,7 @@ final class CoreFlowUITests: XCTestCase {
 
         // A question about a meal is not a meal.
         send(app, "any ideas for dinner")
-        XCTAssertTrue(app.staticTexts["Something with protein would fit."].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["MacroMesh: Something with protein would fit."].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(latte.waitForExistence(timeout: 5))
 
         send(app, "for dinner i had a steak")
