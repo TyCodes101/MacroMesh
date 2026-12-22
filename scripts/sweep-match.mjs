@@ -49,8 +49,14 @@ async function send(session, message, state, conversationHistory) {
   return { error: 'rate limited' };
 }
 
+// The app allows 60 new guests an hour from one address, so a guest covers several cases. Nothing is saved, and each case sends its own fresh state.
+const casesPerGuest = 5;
+let session = {};
+let started = 0;
+
 async function runCase(panelCase) {
-  const session = {};
+  if (started % casesPerGuest === 0) session = {};
+  started += 1;
   const history = [];
   const turns = [];
   let state = { mealType: 'lunch' };

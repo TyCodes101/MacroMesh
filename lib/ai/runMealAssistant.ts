@@ -10586,7 +10586,14 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   if (found.some(item => isLearnedFoodItem(item) || ((item.source_type === 'OFFICIAL_RESTAURANT' || item.brand) && !brandNotSaid(item.catalog_food_id, input.message)))) return response;
   const foods = readSpokenMeal(input.message);
   if (!foods) return response;
-  const kept = foods.map(food => found.find(item => !isGuess(item) && !brandNotSaid(item.catalog_food_id, input.message) && answersSpokenFood(item, food)));
+  // Each row answers one food, the one it shares the most words with: white rice never stands in for the brown rice beside it.
+  const left = found.filter(item => !isGuess(item) && !brandNotSaid(item.catalog_food_id, input.message));
+  const shared = (item: ParsedFoodItem, food: ParsedFoodItem) => usdaFoodWords(food.food_name).filter(word => usdaFoodWords(item.food_name).includes(word)).length;
+  const kept = foods.map(food => {
+    const best = left.filter(item => answersSpokenFood(item, food)).sort((a, b) => shared(b, food) - shared(a, food))[0];
+    if (best) left.splice(left.indexOf(best), 1);
+    return best;
+  });
   if (found.length === foods.length && kept.every(Boolean)) return response;
   const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });

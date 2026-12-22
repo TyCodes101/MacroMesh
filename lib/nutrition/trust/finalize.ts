@@ -118,10 +118,6 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     };
   }
   const trusted = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
-  // Anyone can type a chain's menu item into the community database. Only the chain's own numbers are trusted for it.
-  if (trusted && item.source_name === communityDatabase && item.food_name && detectBrands(item.food_name).some(brand => brand.kind === 'restaurant')) {
-    return { ...item, confidence_label: 'Estimated', is_trusted: false, notes: [item.notes, communityMenuReason].filter(Boolean).join(' ') };
-  }
   if (trusted && item.source_type === 'OFFICIAL_RESTAURANT' && source?.food
       && /^(?:g|oz|lb|kg)$/i.test(item.unit ?? '')
       && !/^(?:g|oz|lb|kg)$/i.test(source.food.servingUnit)
@@ -200,6 +196,10 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, 'Check the product and serving against the source.'].filter(Boolean).join(' ') };
     }
+  }
+  // Anyone can type a chain's menu item into the community database. Only the chain's own numbers are trusted for it.
+  if (trusted && item.source_name === communityDatabase && item.food_name && detectBrands(item.food_name).some(brand => brand.kind === 'restaurant')) {
+    return { ...item, confidence_label: 'Estimated', is_trusted: false, notes: [item.notes, communityMenuReason].filter(Boolean).join(' ') };
   }
   return item;
 }
