@@ -6,6 +6,15 @@ const postgres: CounterStore = {
   async consume(window) {
     // Keep a single row per policy and identity. A new window resets it atomically.
     if (window.cost > window.limit) return false;
+    // A zero-cost consume only asks whether the window still has room. Writing a zero row would break the
+    // table's positive-count check, so read the current window instead.
+    if (window.cost === 0) {
+      const current = await prisma.$queryRaw<{ count: number }[]>`
+        SELECT "count" FROM "RateLimitCounter"
+        WHERE "key" = ${window.key} AND "windowStart" >= ${new Date(window.start)}
+      `;
+      return (current[0]?.count ?? 0) <= window.limit;
+    }
     const result = await prisma.$queryRaw<{ count: number }[]>`
       INSERT INTO "RateLimitCounter" ("key", "windowStart", "count")
       VALUES (${window.key}, ${new Date(window.start)}, ${window.cost}::integer)

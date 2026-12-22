@@ -8,6 +8,9 @@ export class ConnectionError extends Error {
   }
 }
 
+/** Reading a meal can take the AI and food databases a while; the iPhone app waits this long too. */
+export const MEAL_REPLY_TIMEOUT_MS = 45_000;
+
 export async function appFetch(input: string, options: RequestInit = {}, timeoutMs = 14_000) {
   const read = (options.method ?? 'GET').toUpperCase() === 'GET';
   for (let attempt = 0; ; attempt++) {
