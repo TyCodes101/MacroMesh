@@ -3,7 +3,7 @@ import { buildStoredItemNotes, currentTrace, savedEvidence } from '@/lib/mealTra
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
-import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
+import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess, SavedFoodNotFoundError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
 import type { SaveMealPayload } from '@/lib/meals';
@@ -365,7 +365,7 @@ export async function createFavoriteMealTemplate(payload: TemplateInput & { reus
       });
 
       if (!existing) {
-        throw new Error('Favorite meal not found.');
+        throw new SavedFoodNotFoundError('Favorite meal not found.');
       }
 
       const updatedFavorite = await prisma.reusableMeal.update({
@@ -451,11 +451,12 @@ export async function removeFavoriteMealTemplate(reusableMealId: string) {
     });
 
     if (!favorite) {
-      throw new Error('Favorite meal not found.');
+      throw new SavedFoodNotFoundError('Favorite meal not found.');
     }
 
-    await prisma.reusableMeal.delete({
-      where: { id: favorite.id },
+    // deleteMany, so a second tap that lands between the read and this write is not an error.
+    await prisma.reusableMeal.deleteMany({
+      where: { id: favorite.id, userId: user.id },
     });
 
     logWriteSuccess('favorite.delete', {
@@ -485,9 +486,11 @@ export async function getFavoriteMeals(): Promise<FavoriteMealSummary[]> {
     where: {
       userId: user.id,
       isFavorite: true,
+      // Custom foods share this table. Filtered after the limit, eight of them hid every real favorite.
+      OR: [{ rawText: null }, { rawText: { not: { startsWith: 'Custom food:' } } }],
     },
     include: { items: true },
-    orderBy: [{ lastUsedAt: 'desc' }, { updatedAt: 'desc' }],
+    orderBy: [{ lastUsedAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
     take: 8,
   });
 
@@ -541,7 +544,7 @@ export async function repeatReusableMeal(reusableMealId: string) {
   });
 
   if (!reusableMeal) {
-    throw new Error('Favorite meal not found.');
+    throw new SavedFoodNotFoundError('Favorite meal not found.');
   }
 
   return buildReusableMealSummaryFromRecord(reusableMeal);

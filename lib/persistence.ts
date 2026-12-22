@@ -1,6 +1,14 @@
 import { Prisma } from '@prisma/client';
 import { rateIdentity } from '@/lib/rate-limit/identity';
 
+/** The favorite or custom food is already gone, or was never this person's. Answered as 404, not as a server error. */
+export class SavedFoodNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SavedFoodNotFoundError';
+  }
+}
+
 type SaveKind = 'meal' | 'favorite' | 'profile';
 
 type EnvLike = Partial<Record<'DATABASE_URL' | 'DATABASE_URL_UNPOOLED' | 'VERCEL', string>>;

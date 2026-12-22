@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 
 import { deleteCustomFood } from '@/lib/custom-foods';
-import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
+import { isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError } from '@/lib/persistence';
 
 export async function DELETE(request: Request, context: { params: Promise<{ customFoodId: string }> }) {
   const limited = await guardRoute(request, 'write');
@@ -13,6 +13,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ cust
     await deleteCustomFood(customFoodId);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof SavedFoodNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
     logWriteFailure('custom-food.route.delete', error, { customFoodId });
 
     if (isDatabaseWriteError(error)) {

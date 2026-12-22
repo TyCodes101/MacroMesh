@@ -68,9 +68,6 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     logWriteFailure('analytics.route.get', error);
-    return NextResponse.json({
-      analytics: buildNutritionAnalytics({ meals: [], calorieGoal: 2200, proteinGoal: 160 }),
-      weightTrend: summarizeWeightTrend([]),
-    });
+    return NextResponse.json({ error: "We couldn't load your trends right now. Please try again." }, { status: 503 });
   }
 }

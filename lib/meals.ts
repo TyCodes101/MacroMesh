@@ -51,6 +51,17 @@ function stripNul<T extends string | null | undefined>(value: T): T {
   return (typeof value === 'string' ? value.replace(/\u0000/g, '') : value) as T;
 }
 
+type ComparableItem = { foodName: string; quantity: number; unit: string; calories: number };
+
+/** The same reviewed foods, in any order. Rounding to 3 places ignores float noise from the round trip. */
+function sameFoods(saved: ComparableItem[] | undefined, sent: ComparableItem[]) {
+  const key = (item: ComparableItem) => [item.foodName, item.quantity.toFixed(3), item.unit, item.calories.toFixed(3)].join('|');
+  if (!saved || saved.length !== sent.length) return false;
+  const left = saved.map(key).sort();
+  const right = sent.map(key).sort();
+  return left.every((value, index) => value === right[index]);
+}
+
 function toMealType(value: SaveMealPayload['meal_type']) {
   return value.toUpperCase() as MealType;
 }
@@ -116,6 +127,15 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
     idempotencyKey,
   });
 
+  // The phone keeps one key per review. If a save lands but its reply is lost, the person can fix a portion and tap
+  // Save again under that key. Returning the first version would silently drop the fix, so it becomes an edit.
+  const resolveRepeat = async (existing: Prisma.MealGetPayload<{ include: { items: true } }>) =>
+    existing.mealType === mealType && sameFoods(existing.items, normalizedItems)
+      ? existing
+      : updateSavedMeal(existing.id, payload);
+
+  let repeated: Prisma.MealGetPayload<{ include: { items: true } }> | null = null;
+
   try {
     await prisma.$connect();
     logConnectionReady('meal.save', {
@@ -127,8 +147,8 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
       if (idempotencyKey) {
         const where = { userId: user.id, idempotencyKey };
         if (payload.draftId) {
-          const existing = await tx.meal.findFirst({ where, include: { items: true } });
-          if (existing) return existing;
+          repeated = await tx.meal.findFirst({ where, include: { items: true } });
+          if (repeated) return repeated;
         } else {
           const existing = await tx.meal.findFirst({ where, select: { id: true } });
           if (existing) throw new DuplicateMealSaveError(existing.id);
@@ -187,6 +207,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
 
       return createdMeal;
     });
+    if (repeated) return await resolveRepeat(meal);
 
     logWriteSuccess('meal.save', {
       userId: user.id,
@@ -201,7 +222,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
       const where = { userId: user.id, idempotencyKey };
       if (payload.draftId) {
         const existing = await prisma.meal.findFirst({ where, include: { items: true } });
-        if (existing) return existing;
+        if (existing) return resolveRepeat(existing);
       } else {
         const existing = await prisma.meal.findFirst({ where, select: { id: true } });
         if (existing) throw new DuplicateMealSaveError(existing.id);

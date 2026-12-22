@@ -1,10 +1,10 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 
+// Only our own smoke-test labels. A person who types "test meal" or "seed data bar" must still see what they saved.
 const fixturePatterns = [
-  /\bprod-live-[\w-]+\b/i,
-  /\bqa[\s_-]+/i,
-  /\btest[\s_-]*(fixture|meal|seed|user|data)\b/i,
-  /\bseed(?:ed)?[\s_-]*(fixture|meal|data)\b/i,
+  /\bprod[\s_-]+live[\s_-]+smoke\b/i,
+  /^qa[\s_-].*\b(?:regression|fixture|smoke)\b/i,
+  /\b(?:test|seed(?:ed)?)[\s_-]*fixture\b/i,
 ];
 
 const sentenceStarters = new Set(['a', 'an', 'the']);
