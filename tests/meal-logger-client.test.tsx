@@ -202,6 +202,27 @@ describe('meal logger client', () => {
     expect(box()).toHaveValue('');
   });
 
+  it('brings back a checked meal after a reload until it is saved', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse() })
+      .mockResolvedValue({ ok: true, json: async () => ({ mealId: 'meal-1' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.change(screen.getByLabelText('Meal description'), { target: { value: 'chipotle bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByRole('button', { name: 'Save meal' });
+
+    view.unmount();
+    const reloaded = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save meal' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    reloaded.unmount();
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument();
+  });
+
   it('retries a failed message once, without repeating it in the chat', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Try again in a minute.' }) })

@@ -88,7 +88,9 @@ import {
   buildNutritionLabelPrompt,
   buildNutritionLabelPayload,
   getDefaultMealType,
+  readUnsavedMeal,
   readUnsentText,
+  writeUnsavedMeal,
   writeUnsentText,
   type MealTypeValue,
   type ActionKind,
@@ -272,6 +274,18 @@ export function MealLoggerClient({
       setMealType(getDefaultMealType());
       const unsent = readUnsentText();
       if (unsent) setComposerText(unsent);
+      const unsaved = readUnsavedMeal();
+      if (unsaved) {
+        setMealType(unsaved.mealType);
+        setItems(unsaved.items);
+        setAssistantState(unsaved.assistantState);
+        setChatHistory(unsaved.chatHistory);
+        setActivePrompt(unsaved.prompt);
+        setDisplayUserMessage(unsaved.prompt);
+        setConfidenceScore(unsaved.confidenceScore);
+        setSourceReusableMealId(unsaved.sourceReusableMealId);
+        saveAttempt.current = unsaved.saveAttempt;
+      }
     }
     try {
       const deviceStorage = window.localStorage;
@@ -308,6 +322,15 @@ export function MealLoggerClient({
   useEffect(() => {
     writeUnsentText(loading && lastAssistantMessage ? lastAssistantMessage : composerText);
   }, [composerText, lastAssistantMessage, loading]);
+
+  // So does a meal that was checked but not saved. Edits of a saved meal reload from the saved copy instead.
+  useEffect(() => {
+    if (initialDraft) return;
+    writeUnsavedMeal(items.length && !hasSavedCurrentDraft && !editingMealId ? {
+      items, assistantState, chatHistory, mealType, prompt: activePrompt || displayUserMessage, confidenceScore, sourceReusableMealId,
+      saveAttempt: saveAttempt.current,
+    } : null);
+  }, [activePrompt, assistantState, chatHistory, confidenceScore, displayUserMessage, editingMealId, hasSavedCurrentDraft, initialDraft, items, mealType, saving, sourceReusableMealId]);
 
   useEffect(() => {
     if (!composerRef.current || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) {

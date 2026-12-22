@@ -393,7 +393,7 @@ export function formatGoalValue(value: number | null | undefined, suffix = '') {
   }
 
   const rounded = Math.round(value);
-  return `${rounded < 0 ? `+${Math.abs(rounded)}` : rounded}${suffix}`;
+  return `${rounded < 0 ? '+' : ''}${Math.abs(rounded).toLocaleString('en-US')}${suffix}`;
 }
 
 export function buildLoggerSnapshot(args: {
@@ -628,6 +628,40 @@ export function getDefaultMealType(timeZone?: string | null): MealTypeValue {
   if (hour >= 11 && hour < 16) return 'lunch';
   if (hour >= 16 && hour < 22) return 'dinner';
   return 'snack';
+}
+
+const unsavedMealKey = 'macromesh.unsaved-meal';
+const unsavedMealHours = 12;
+
+export type UnsavedMeal = {
+  items: ParsedFoodItem[];
+  assistantState: MealAssistantState;
+  chatHistory: ChatMessage[];
+  mealType: MealTypeValue;
+  prompt: string;
+  confidenceScore: number;
+  sourceReusableMealId: string | null;
+  saveAttempt: { draft: string; key: string } | null;
+};
+
+/** A meal that was being checked when this tab reloaded or left the page. An old one is not brought back. */
+export function readUnsavedMeal(): UnsavedMeal | null {
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(unsavedMealKey) ?? 'null') as (UnsavedMeal & { at: number }) | null;
+    if (!stored?.items?.length || !stored.assistantState || !Array.isArray(stored.chatHistory)) return null;
+    return Date.now() - stored.at < unsavedMealHours * 3_600_000 ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeUnsavedMeal(meal: UnsavedMeal | null) {
+  try {
+    if (meal) window.sessionStorage.setItem(unsavedMealKey, JSON.stringify({ ...meal, at: Date.now() }));
+    else window.sessionStorage.removeItem(unsavedMealKey);
+  } catch {
+    // Storage is blocked or full. The meal stays on screen.
+  }
 }
 
 const unsentTextKey = 'macromesh.unsent-meal';
