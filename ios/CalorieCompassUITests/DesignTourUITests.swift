@@ -327,6 +327,48 @@ final class CoreFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testStartingAnotherMealKeepsTheUnsavedOne() {
+        let app = launch("flow-second", arguments: ["-macroMesh.aiMealLoggingConsent", "granted"])
+        waitForToday(app, calories: "1450")
+        app.buttons["Logging tools"].tap()
+        app.buttons["Quick Add"].tap()
+        quickAdd(app, calories: "250", name: "Latte")
+        let latte = app.buttons["Review food Latte"], steak = app.buttons["Review food Grilled steak"]
+        XCTAssertTrue(latte.waitForExistence(timeout: 5))
+
+        // A question about a meal is not a meal.
+        send(app, "any ideas for dinner")
+        XCTAssertTrue(app.staticTexts["MacroMesh: Something with protein would fit."].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(latte.waitForExistence(timeout: 5))
+
+        send(app, "for dinner i had a steak")
+        XCTAssertTrue(steak.waitForExistence(timeout: 10))
+        XCTAssertFalse(latte.exists)
+        XCTAssertEqual(app.staticTexts["Review meal"].label, "About 300 calories.")
+        let goBack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go back to your unsaved ")).firstMatch
+        XCTAssertTrue(goBack.waitForExistence(timeout: 5))
+        show(goBack, in: app)
+        capture(app, "flow-10-unsaved-meal")
+
+        // Moving between the two keeps both.
+        goBack.tap()
+        XCTAssertTrue(latte.waitForExistence(timeout: 5))
+        XCTAssertFalse(steak.exists)
+        show(goBack, in: app)
+        goBack.tap()
+        XCTAssertTrue(steak.waitForExistence(timeout: 5))
+
+        // Saving one brings back the other instead of leaving for Today.
+        app.buttons["Save meal"].tap()
+        XCTAssertTrue(latte.waitForExistence(timeout: 10))
+        XCTAssertFalse(goBack.exists)
+        XCTAssertEqual(app.staticTexts["Review meal"].label, "About 250 calories.")
+        capture(app, "flow-11-back-to-unsaved")
+        app.buttons["Save meal"].tap()
+        waitForToday(app, calories: "2000")
+    }
+
+    @MainActor
     func testLogAgainOpensTheSameFoodsForReview() {
         let app = launch("flow-again")
         waitForToday(app, calories: "1450")
@@ -371,10 +413,19 @@ final class CoreFlowUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ scenario: String) -> XCUIApplication {
+    private func send(_ app: XCUIApplication, _ message: String) {
+        let field = app.textFields["Meal description"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(message)
+        app.buttons["Send meal description"].tap()
+    }
+
+    @MainActor
+    private func launch(_ scenario: String, arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding", "-AppleLocale", "en_US"]
+        app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding", "-AppleLocale", "en_US"] + arguments
         app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)"
         app.launch()
         return app

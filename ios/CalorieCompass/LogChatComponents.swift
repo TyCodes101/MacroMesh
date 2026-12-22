@@ -49,6 +49,47 @@ struct LogToolButtonStyle: ButtonStyle {
     }
 }
 
+/// A meal the person started and left for another one. It isn't logged, so Log keeps showing it until it is.
+struct UnsavedMeal: Identifiable {
+    let id = UUID()
+    let items: [MealItem]
+    let mealType: String
+    let mealTypePickedByUser: Bool
+    let state: MealAssistantState
+    let source: MealUsageSource
+    let initialItems: [MealRequestItem]
+    let saveAttempt: (signature: String, key: String)?
+
+    var summary: String {
+        let calories = items.reduce(0) { $0 + $1.calories }
+        return "\(items.map(\.name).joined(separator: ", ")) · \(calories.displayWhole) cal"
+    }
+}
+
+struct UnsavedMealCard: View {
+    let meal: UnsavedMeal
+    let onOpen: () -> Void
+
+    var body: some View {
+        AppCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your \(meal.mealType) isn't saved yet")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                Text(meal.summary)
+                    .font(.caption)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Go back to it", action: onOpen)
+                    .font(.subheadline.weight(.semibold))
+                    .tint(MacroMeshTokens.accent)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("Go back to your unsaved \(meal.mealType)")
+            }
+        }
+    }
+}
+
 struct LearnedMealSuggestionCard: View {
     let suggestion: LearnedMealSuggestion
     let onAdd: () -> Void
