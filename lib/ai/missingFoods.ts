@@ -81,7 +81,8 @@ function splitPlainFoods(part: string): string[] {
   const pieces = part.split(/\s+(?:with|and|n)\s+/i);
   if (pieces.length < 2) return [part];
   const plain = pieces.every((piece) => {
-    const content = words(piece).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));
+    // "a quarter cup of hummus", "a soft boiled egg": how much and how it's cooked don't make it a different food.
+    const content = words(piece).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word) && !/^(?:soft|hard|boiled|quarter|third)$/.test(word));
     return content.length > 0 && content.length <= 3 && content.every((word) => isCommonFoodWord(word) || (content.length === 1 && everydayFoodWords().has(singular(word))));
   });
   // "bowl of cheerios with milk": a serving word in front marks the first piece as its own food.
@@ -91,6 +92,10 @@ function splitPlainFoods(part: string): string[] {
   for (const piece of pieces) plainSplit.add(piece.trim());
   return pieces.map((piece) => piece.trim());
 }
+
+/** "Didn't eat breakfast" and "skipped lunch" say there was no food. */
+export const saysNothingEaten = (part: string) =>
+  /^\s*(?:i\s+)?(?:(?:did\s*n?[o'’]?t|have\s*n?[o'’]?t)\s+(?:eat|eaten|have|had)|skipped|no)\s+(?:any\s+|my\s+)?(?:breakfast|lunch|dinner|snacks?|food|anything|much)(?:\s+(?:today|yet|this morning|tonight))?\s*$/i.test(part);
 
 /** Parts of the message that name a food no logged item covers, as the person wrote them. */
 export function findMissingFoods(message: string, itemTexts: string[]): string[] {
@@ -105,9 +110,14 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
       else merged.push(piece);
     }
     return merged;
-  }).map((part) => part.replace(/^\s*(?:and|plus|also)\s+/i, '').replace(/\b(?:with\s+)?no\s+[a-z]+/gi, ' ').trim()).filter(Boolean)
+  }).map((part) => part.replace(/^\s*(?:(?:and|plus|also|with)\s+|w\/\s*)/i, '').replace(/\b(?:with\s+)?no\s+[a-z]+/gi, ' ').trim()).filter(Boolean)
     .flatMap(splitPlainFoods);
-  if (parts.length < 2) return [];
+  if (parts.length < 2) {
+    // "Large iced latte whole milk" has no separator, and the milk alone was logged as the whole drink.
+    const drink = body.match(/\b(?:iced\s+)?(?:latte|cappuccino|macchiato|mocha|flat white|cortado)\b/i)?.[0];
+    const onlyMilk = itemTexts.length > 0 && itemTexts.every((text) => /\bmilk\b/i.test(text));
+    return drink && onlyMilk && !words(itemTexts.join(' ')).includes(words(drink).at(-1)!) ? [drink] : [];
+  }
   // In a comma list ("rice, beans, chicken and guac") each entry is a food, even one bare word.
   const listed = body.split(strongSeparators).length >= 3;
   const covered = words(itemTexts.join(' ')).map(stem);
@@ -117,6 +127,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const dishParts = built ? built[2]!.toLowerCase() : '';
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
+    if (saysNothingEaten(part)) return false;
     // A comma often separates a product from its scale reading. Keep
     // named sides ("40 g nuts after work") in the missing-food check.
     if (index && readWeight(mealDescription(part))) return false;
@@ -180,7 +191,7 @@ export function notCountedRow(name: string, part: string, message: string, amoun
 }
 
 function missedFoodRow(part: string, message: string): ParsedFoodItem {
-  const name = part.replace(/^(?:\s*(?:a|an|some|one|1)\s+)/i, '').trim();
+  const name = part.replace(/^\s*(?:a|an|some|one|1)\s+(?!(?:tbsp|tablespoon|tsp|teaspoon|cup|oz|ounce|slice)\b)/i, '').trim();
   return {
     food_name: name.charAt(0).toUpperCase() + name.slice(1),
     quantity: 1, unit: 'serving',

@@ -106,7 +106,7 @@ import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
-import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
+import { isMissedFoodRow, notCountedRow, saysNothingEaten } from '@/lib/ai/missingFoods';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -7822,7 +7822,10 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
       // "a fried egg" is one egg: any preparation or size word may sit between the count and "egg".
       quantity: (text) => readCountBeforeFromText(text, '(?:(?:scrambled|fried|poached|(?:hard |soft )?boiled|over easy|sunny side up|large|medium|small|jumbo|whole)\\s+){0,2}eggs?', 2),
     },
-    { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp' },
+    { pattern: /(?<!peanut\s)\bbutter\b|\bbuttered\b|\bcooked in butter\b|\bwith butter\b/, name: 'butter', unit: 'tbsp',
+      // A US stick is 8 tablespoons. Read as one, it was 700 calories short.
+      quantity: (text) => /\bsticks?\s+(?:of\s+)?(?:[a-z]+\s+)?butter\b/.test(text)
+        ? 8 * readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), '(?:a\\s+)?sticks?\\s+(?:of\\s+)?(?:[a-z]+\\s+)?butter', 1) : 1 },
     { pattern: /\bsourdough toast\b/, name: 'sourdough toast', unit: 'slice' },
     { pattern: /\btoast\b/, name: (text) => /\bsourdough\b/.test(text) ? 'sourdough toast' : 'toast', unit: 'slice',
       quantity: (text) => readCountBeforeFromText(text, '(?:(?:slices?|pieces?)\\s+(?:of\\s+)?)?(?:sourdough\\s+)?toast', 1) },
@@ -7854,7 +7857,7 @@ function buildKnownFallbackListItems(normalized: string, state: MealAssistantSta
     {
       pattern: /\brice\b(?!\s*cakes?\b)/,
       // "kimchi fried rice" is fried rice, not plain white rice: keep the dish words in front of "rice".
-      name: (text) => text.match(/\b(?:(?!cups?\b|of\b|and\b|with\b)[a-z]+ )?fried rice\b|\b(?:spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky) rice\b/)?.[0]
+      name: (text) => text.match(/\b(?:(?!cups?\b|of\b|and\b|with\b)[a-z]+ )?fried rice\b|\b(?:spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky|jollof|dirty|saffron|turmeric) rice\b/)?.[0]
         ?? text.match(/\b(?:cooked )?(?:(?:brown|white|wild) )?rice\b/)?.[0] ?? 'rice',
       unit: 'cup',
       quantity: (text) => readFlexibleCountBeforeFromText(normalizeQuantityNotation(text), 'cups?\\s+(?:of\\s+)?(?:cooked\\s+)?(?:(?:white|brown|wild|[a-z]+ fried|fried|spanish|mexican|cilantro lime|coconut|jasmine|basmati|sticky)\\s+)?rice', 1),
@@ -10373,7 +10376,7 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
   const about = (row: ParsedFoodItem, part: string) => usdaFoodWords(part).some(word => usdaFoodWords(`${row.food_name} ${row.userTextSpan ?? ''}`).includes(word));
   for (const part of parts) {
     const lost = items.length < response.meal.items.length ? usdaFoodWords(part).some(word => everydayFoodWords().has(word)) : !/[?\n]/.test(input.message) && unheardOfDish(part);
-    if (!lost || checked.some(row => about(row, part))) continue;
+    if (!lost || saysNothingEaten(part) || checked.some(row => about(row, part))) continue;
     checked.push(notCountedRow(nameSaid(part), part, input.message));
     changed = true;
   }

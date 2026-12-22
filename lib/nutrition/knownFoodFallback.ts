@@ -1442,7 +1442,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     const label = /\bcooked\b/.test(normalized)
       ? /\bwhite\b/.test(normalized) ? 'Cooked white rice' : 'Cooked rice'
       : /\bwhite\b/.test(normalized) ? 'White rice' : 'Rice';
-    if (!/\b(?:uncooked|dry|wild|fried|cauliflower|jasmine|basmati|pilaf|spanish|pudding|flour|milk|noodles?|crackers?|crisps?|cereal|soup|vinegar|risotto)\b/.test(normalized)) items.push(cupReference(/\bbrown rice\b/.test(normalized) ? 169704 : 168878, quantity, label, message));
+    if (!/\b(?:uncooked|dry|wild|fried|cauliflower|jasmine|basmati|pilaf|jollof|biryani|spanish|pudding|flour|milk|noodles?|crackers?|crisps?|cereal|soup|vinegar|risotto)\b/.test(normalized)) items.push(cupReference(/\bbrown rice\b/.test(normalized) ? 169704 : 168878, quantity, label, message));
     else items.push(
       makeGenericEstimate(
         {
@@ -1651,18 +1651,24 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/(?<!peanut\s)\bbutter\b|\bcooked in butter\b|\bwith butter\b/.test(normalized)) {
+    // A US stick is 8 tablespoons. Every butter used to read as one tablespoon.
+    const kind = '(?:of\\s+)?(?:salted\\s+|unsalted\\s+)?butter';
+    const isStick = new RegExp(`\\bsticks?\\s+${kind}\\b`).test(normalized);
+    const tablespoons = isStick
+      ? 8 * readPortionQuantity(`sticks?\\s+${kind}`)
+      : readPortionQuantity(`(?:tbsps?|tablespoons?)\\s+${kind}`);
     items.push(
       makeGenericEstimate(
         {
           key: 'butter',
           label: 'Butter',
-          quantity: 1,
+          quantity: tablespoons,
           unit: 'tbsp',
-          calories: 100,
+          calories: 100 * tablespoons,
           protein: 0,
           carbs: 0,
-          fat: 11,
-          sodium: 90,
+          fat: 11 * tablespoons,
+          sodium: 90 * tablespoons,
           sourceName: 'Butter common serving estimate',
           sourceType: 'GENERIC_REFERENCE',
         },
