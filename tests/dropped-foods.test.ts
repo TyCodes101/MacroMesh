@@ -49,4 +49,13 @@ describe('answers while the AI is down', () => {
   it('logs no row for a skipped meal', async () => {
     expect((await log("didn't eat breakfast, just black coffee")).map((item) => item.name)).toEqual(['Coffee']);
   });
+
+  it.each([['burger, fries and a coke', /^Coke$/, 140], ['burger, fries and a coke zero', /Coke Zero/, 0]])('%s keeps the soda that was named', async (message, name, calories) => {
+    const soda = (await log(message)).filter((item) => /coke/i.test(item.name));
+    expect(soda).toEqual([expect.objectContaining({ name: expect.stringMatching(name), calories })]);
+  });
+
+  it('never turns a plain Dr Pepper into the zero version', async () => {
+    expect((await log('a dr pepper and nachos')).filter((item) => /zero|diet/i.test(item.name))).toEqual([]);
+  });
 });

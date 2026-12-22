@@ -83,7 +83,7 @@ function splitPlainFoods(part: string): string[] {
   const plain = pieces.every((piece) => {
     // "a quarter cup of hummus", "a soft boiled egg": how much and how it's cooked don't make it a different food.
     const content = words(piece).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word) && !/^(?:soft|hard|boiled|quarter|third)$/.test(word));
-    return content.length > 0 && content.length <= 3 && content.every((word) => isCommonFoodWord(word) || (content.length === 1 && everydayFoodWords().has(singular(word))));
+    return content.length > 0 && content.length <= 3 && content.every((word) => isCommonFoodWord(word) || /^(?:breast|thigh|wing|drumstick|tender)s?$/.test(word) || (content.length === 1 && everydayFoodWords().has(singular(word))));
   });
   // "bowl of cheerios with milk": a serving word in front marks the first piece as its own food.
   const served = !plain && pieces.length === 2 && /^\s*(?:an?\s+)?(?:bowl|cup|plate|glass|mug)\s+of\s+[a-z]/i.test(pieces[0]!) && /\swith\s/i.test(part)
@@ -147,6 +147,10 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     if (previous && isRestaurantPortionAside(previous, part)) return false;
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
     if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word) || plainSplit.has(part) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
+    // "Chicken breast and chicken wings" logged as one breast: the shared word doesn't cover the wings.
+    const own = content.filter((word) => (isCommonFoodWord(word) || /^(?:breast|thigh|wing|drumstick|tender)s?$/.test(word)) && !descriptorWords.has(word) && !covered.includes(stem(word)));
+    if (plainSplit.has(part) && itemTexts.length < parts.length && own.length && parts.some((other, at) => at !== index
+      && words(other).some((word) => content.includes(word)) && words(other).filter((word) => word.length >= 3 && !stopWords.has(word)).every((word) => covered.includes(stem(word))))) return true;
     // Covered when any of its food words is in a logged item ("cooked shrimp" -> "Shrimp, cooked").
     return !content.some((word) => {
       const forms = [stem(word), ...(sameFood[word] ?? sameFood[stem(word)] ?? sameFood[word.replace(/s$/, '')] ?? [])];

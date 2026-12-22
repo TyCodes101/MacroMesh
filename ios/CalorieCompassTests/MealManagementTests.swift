@@ -588,6 +588,20 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(MealAssistantClientLogic.removingItems(matching: "sandwich", from: items).map(\.food_name), ["chips", "Coke Zero"])
     }
 
+    func testRemoveNeverDeletesAFoodThatOnlySharesAWord() {
+        func left(_ target: String, _ names: [String]) -> [String] {
+            MealAssistantClientLogic.removingItems(matching: target, from: names.map { Self.item($0) }).map(\.food_name)
+        }
+        XCTAssertEqual(left("the fried chicken", ["Fried rice", "Fried chicken"]), ["Fried rice"])
+        XCTAssertEqual(left("the chicken", ["Chicken", "Chicken noodle soup"]), ["Chicken noodle soup"])
+        XCTAssertEqual(left("the rice and beans", ["White rice", "Black beans", "Salsa"]), ["Salsa"])
+        XCTAssertEqual(left("mac and cheese", ["Mac and cheese", "Cheddar cheese"]), ["Cheddar cheese"])
+        // Unclear: nothing is removed here, and the assistant handles the message.
+        XCTAssertEqual(left("the pickles from my burger", ["Burger", "Fries"]), ["Burger", "Fries"])
+        XCTAssertEqual(left("the mayo", ["Turkey sandwich with mayo", "Fries"]), ["Turkey sandwich with mayo", "Fries"])
+        XCTAssertEqual(left("the chicken", ["Chicken breast", "Chicken wings"]), ["Chicken breast", "Chicken wings"])
+    }
+
     func testWrongTargetCorrectionResolvesNamedItemOnly() {
         let items = [Self.item("salmon"), Self.item("broccoli"), Self.item("mashed potatoes")]
 

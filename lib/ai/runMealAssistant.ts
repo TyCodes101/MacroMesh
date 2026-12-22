@@ -1,3 +1,4 @@
+import { matchRow, resolveRemoval, type Removal } from '@/lib/ai/removeFood';
 import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
 import { exactWeight } from '@/lib/nutrition/exactWeight';
@@ -92,7 +93,7 @@ import { namesAFood } from '@/lib/nutrition/usdaLoose';
 import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
 import { foodWords as usdaFoodWords, isReviewedUsdaName, readAmount, singular as singularFood } from '@/lib/nutrition/usdaTable';
 import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
-import { findCatalogFoodMatch } from '@/lib/nutrition/catalog';
+import { dietVersion, findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
@@ -849,6 +850,21 @@ function resolveOperationTargetIndex(operation: NormalizedMealAssistantOperation
   return items.length - 1;
 }
 
+/** Which row a removal takes out, or -1. Unlike an edit, it never falls back to the last food: that deletes the wrong one. */
+function resolveRemovalIndex(operation: NormalizedMealAssistantOperation, items: ParsedFoodItem[], message: string) {
+  if (typeof operation.target_item_index === 'number' && items[operation.target_item_index]) return operation.target_item_index;
+  if (operation.target_item_id) {
+    const byId = items.findIndex((item, index) => buildActiveItemId(item, index) === operation.target_item_id);
+    if (byId >= 0) return byId;
+  }
+  const target = operation.target_item || (operation.items[0] ? buildHumanFoodNameFromAssistantItem(operation.items[0]) : '');
+  const match = target ? matchRow(target, items) : null;
+  if (match?.kind === 'one') return match.index;
+  if (match?.kind === 'many' && new Set(match.indexes.map((index) => items[index]!.food_name)).size === 1) return match.indexes.at(-1)!;
+  const pointsAtLast = /^\W*(?:it|that|this|(?:the )?last(?: one| item| food)?)?\W*$/i.test(target) && /\b(?:it|that|this|last)\b/i.test(message);
+  return pointsAtLast ? items.length - 1 : -1;
+}
+
 function normalizeAssistantOperation(args: {
   operation?: MealAssistantOperation | null;
   decision: MealAssistantModelOutput;
@@ -1411,7 +1427,7 @@ async function applyDecisionOperations(args: {
         continue;
       }
 
-      const targetIndex = resolveOperationTargetIndex(operation, nextItems, args.message);
+      const targetIndex = resolveRemovalIndex(operation, nextItems, args.message);
 
       if (targetIndex >= 0) {
         const targetItem = nextItems[targetIndex];
@@ -2646,6 +2662,8 @@ function answersWhatWasSaid(record: ParsedFoodItem, guess: ParsedFoodItem, messa
   if (record.quantity !== guess.quantity || normalizeText(record.unit ?? '') !== normalizeText(guess.unit ?? '')) return false;
   const guessed = usdaFoodWords(guess.food_name);
   const part = message && splitFoods(message, pairJoiner).find(text => usdaFoodWords(text).some(word => guessed.includes(word)));
+  // "A coke" is not a Coke Zero.
+  if (dietVersion.test(record.food_name) && !dietVersion.test(`${guess.food_name} ${part ?? message ?? ''}`)) return false;
   if (!part) return true;
   const named = usdaFoodWords(record.food_name);
   const said = usdaFoodWords(readAmount(part.toLowerCase().trim()).name).filter(word => !isEverydayWord(word) && !/^(?:\d+|g|gram|oz|ounce|lb|cup|tbsp|tsp|tablespoon|teaspoon|ml|serving|slice|piece|can|bottle)$/.test(word));
@@ -6180,6 +6198,44 @@ async function buildSizeOnlyCorrectionReply(
         : `I couldn't find the ${withSize('', correctedSize).trim()} size in the database. Check the numbers on it before saving.`,
     nextState,
     message: input.message,
+  });
+}
+
+function buildRemovalReply(removal: Removal, message: string, state: MealAssistantState): MealAssistantResponse {
+  if (removal.kind === 'reply') {
+    return buildDirectResponse({ intent: 'correction', assistantReply: removal.reply, nextState: state, message });
+  }
+  const items = cloneParsedItems(state.currentMealItems);
+  const reduced = removal.kind === 'reduce' ? scaleSelectedItemToServing(items[removal.index]!, removal.quantity, items[removal.index]!.unit ?? null) : null;
+  if (removal.kind === 'reduce' && !reduced) {
+    return buildDirectResponse({
+      intent: 'correction',
+      assistantReply: `I couldn't change the amount of ${items[removal.index]!.food_name}. Set it on the card instead.`,
+      nextState: state,
+      message,
+    });
+  }
+  const nextItems = removal.kind === 'reduce'
+    ? items.map((item, index) => (index === removal.index ? reduced! : item))
+    : items.filter((_, index) => !removal.indexes.includes(index));
+  const calories = Math.round(sumTotals(nextItems).calories);
+  const removedNames = removal.kind === 'remove' ? removal.indexes.map((index) => items[index]!.food_name).join(' and ') : '';
+  const assistantReply = reduced
+    ? `Changed ${reduced.food_name} to ${formatDisplayQuantity(removal.kind === 'reduce' ? removal.quantity : 1)}. About ${calories} calories total.`
+    : nextItems.length ? `Removed ${removedNames}. About ${calories} calories total.` : `Removed ${removedNames}. That was the last food.`;
+  return buildDirectResponse({
+    intent: reduced ? 'quantity_change' : 'remove_item',
+    assistantReply,
+    nextState: {
+      ...state,
+      currentMealItems: nextItems,
+      userCorrections: [...state.userCorrections, message],
+      currentMealText: nextItems.length ? buildMealTextFromItems(nextItems) : null,
+      confidenceScore: nextItems.length ? getConfidenceScore(nextItems) : 0.82,
+      saved: false,
+      lastAssistantQuestion: null,
+    },
+    message,
   });
 }
 
@@ -10950,6 +11006,11 @@ async function runMealAssistantTurn(
       message: workingInput.message,
       activeQuestion: workingInput.message,
     }), workingInput, context);
+  }
+
+  if (state.currentMealItems.length && !state.saved && !state.pendingClarification) {
+    const removal = resolveRemoval(workingInput.message, state.currentMealItems);
+    if (removal) return finalizeResponse(buildRemovalReply(removal, workingInput.message, state), workingInput, context);
   }
 
   if (isIrrelevantModifierRemoval(workingInput.message, state)) {

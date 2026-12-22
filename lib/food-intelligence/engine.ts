@@ -96,11 +96,21 @@ export function foodIntelligenceResultToMealResponse(
   });
 }
 
-function unnamedChainResult(result: FoodSearchResult, query: string) {
-  if (result.sourceType !== 'OFFICIAL_RESTAURANT' || !result.brand || queryNamesChain(query, result.brand)) return false;
+function saysRecordName(result: FoodSearchResult, query: string) {
   const words = (text: string) => ` ${text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
   const food = result.id.startsWith('catalog:') ? findCatalogFoodById(result.id.slice('catalog:'.length)) : null;
-  return ![result.name, ...(food?.aliases ?? [])].some(name => words(query).includes(words(name)));
+  return [result.name, ...(food?.aliases ?? [])].some(name => words(query).includes(words(name)));
+}
+
+function unnamedChainResult(result: FoodSearchResult, query: string) {
+  if (result.sourceType !== 'OFFICIAL_RESTAURANT' || !result.brand || queryNamesChain(query, result.brand)) return false;
+  return !saysRecordName(result, query);
+}
+
+/** "Dr Pepper" lists Dr Pepper Zero in search, but a zero-calorie version is only logged when it was asked for. */
+function unnamedDietResult(result: FoodSearchResult, query: string) {
+  const diet = /\b(?:diet|zero)\b/i;
+  return diet.test(result.name) && !/\b(?:diet|zero|sugar[- ]?free|no sugar)\b/i.test(query) && !saysRecordName(result, query);
 }
 
 export async function resolveFoodIntelligenceItem(
@@ -110,7 +120,7 @@ export async function resolveFoodIntelligenceItem(
   const response = await searchFoodIntelligence(input, dependencies);
   // Nobody picks from a list here, so the top record is logged as-is: it must be the named food.
   // A chain's menu row lists for "broccoli" in search, but is never logged unless the chain or the item is named.
-  const ordered = enforceFoodIdentity(input.query, response.results).filter(result => !unnamedChainResult(result, input.query));
+  const ordered = enforceFoodIdentity(input.query, response.results).filter(result => !unnamedChainResult(result, input.query) && !unnamedDietResult(result, input.query));
   const result = ordered[0] ?? null;
   if (response.clarificationQuestion) {
     return normalizeParsedMealResponse({

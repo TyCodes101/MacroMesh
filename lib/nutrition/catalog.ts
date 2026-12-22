@@ -216,6 +216,9 @@ function namesChain(query: string, food: CatalogFoodRecord) {
   return queryNamesChain(query, food.brand);
 }
 
+// The catalog has Coke Zero but no regular can, so "a coke" came back as 0 calories. A plain name is never the diet product.
+export const dietVersion = /\b(?:diet|zero|light|lite|sugar[- ]free|unsweetened)\b/i;
+
 export function findCatalogFoodMatch(text: string, brand?: string | null) {
   const normalized = normalizeSearchText(text);
   if (!normalized) {
@@ -234,6 +237,7 @@ export function findCatalogFoodMatch(text: string, brand?: string | null) {
       .map((food) => scoreCatalogFoodMatch(food, query, brand))
       .filter((candidate): candidate is CatalogFoodMatch => Boolean(candidate))
       .filter(({ food }) => !conflictsWithMenuSize(normalized, food))
+      .filter(({ food, exactAlias }) => exactAlias || !dietVersion.test(food.canonicalName) || dietVersion.test(text))
       .filter(({ food, exactAlias }) => exactAlias || Boolean(brand) || namesChain(text, food))
       .filter(({ food, exactAlias }) => exactAlias || (
         food.id !== 'warheads_extreme_sour' && food.id !== 'snickers_fun_size'
