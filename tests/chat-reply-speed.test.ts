@@ -1,42 +1,29 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
-import { buildFoodSearchResponse, type FoodSearchResolverOutput } from '@/lib/food-search';
+import { buildFoodSearchResponse } from '@/lib/food-search';
+import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { usdaTableProvider } from '@/lib/nutrition/providers/usdaTable';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import { buildQaState } from './utils/assistantQaHarness';
 
 beforeEach(() => { vi.stubEnv('OPENAI_API_KEY', ''); });
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const slowDatabase = (ms: number): NutritionLookupProvider => ({ id: 'usda-fdc', lookup: async () => { await wait(ms); return null; } });
-const rewrite = (query: string): FoodSearchResolverOutput => ({ normalizedQuery: query, aliases: [], brandIntent: null, restaurantIntent: null,
-  servingHint: null, amountHint: null, modifiers: [], category: 'generic', confidence: 0.9, needsDatabaseLookup: true,
-  shouldAskClarification: false, clarificationQuestion: null }) as FoodSearchResolverOutput;
 
-async function search(query: string, databaseMs: number, headStart: number | undefined) {
-  const events: string[] = [];
-  const database = slowDatabase(databaseMs);
-  const result = await buildFoodSearchResponse({ query, customFoods: [], favoriteMeals: [], recentMeals: [] }, {
-    resolverHeadStartMs: headStart,
-    catalogFoods: [],
-    providers: [{ ...database, lookup: async context => { const found = await database.lookup(context); events.push('database done'); return found; } }],
-    ai: { resolveQuery: async ({ rawQuery }) => { events.push('rewrite asked'); return rewrite(rawQuery); }, rankCandidates: async () => null },
-  });
-  return { events, result };
-}
-
-it('asks for the rewrite while slow databases are still answering, once', async () => {
-  const { events, result } = await search('zorbin crumble one', 120, 10);
-  expect(events[0]).toBe('rewrite asked');
-  expect(events.filter(event => event === 'rewrite asked')).toHaveLength(1);
-  expect(result.usedResolver).toBe(true);
-});
-
-it('still waits for databases that answer quickly, and by default', async () => {
-  expect((await search('zorbin crumble two', 0, 200)).events[0]).toBe('database done');
-  expect((await search('zorbin crumble three', 30, undefined)).events[0]).toBe('database done');
+it('spends no second AI call on a food the chat already read', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'sk-test');
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+    asked.push(new URL(input instanceof Request ? input.url : input).hostname);
+    return new Response('{}', { status: 404 });
+  }));
+  const lookup = (text: string, alreadyRead: boolean) => resolveNutritionEstimate({ text, mealType: 'lunch', alreadyRead });
+  await lookup('zorbin crumble one', true);
+  expect(asked).not.toContain('api.openai.com');
+  await lookup('zorbin crumble two', false);
+  expect(asked).toContain('api.openai.com');
 });
 
 it('runs the second search for each food side by side and keeps the same foods in order', async () => {

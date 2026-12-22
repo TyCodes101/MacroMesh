@@ -8,7 +8,7 @@ const baseUrl = (process.env.SIM_BASE_URL ?? '').trim().replace(/\/$/, '');
 if (!baseUrl) throw new Error('SIM_BASE_URL is not set.');
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
 // A chat message costs up to about half a cent, so the message cap is also a spending cap.
-const maxMessages = Number(process.env.MATCH_MAX_MESSAGES ?? 200);
+const maxMessages = Number(process.env.MATCH_MAX_MESSAGES ?? 220);
 // "diets/4" runs every fourth case of that panel.
 const panels = (process.env.MATCH_ONLY || 'chats,holdout,diets').split(',').map((entry) => entry.trim()).filter(Boolean)
   .map((entry) => { const [name, every] = entry.split('/'); return { name, every: Math.max(1, Number(every) || 1) }; });

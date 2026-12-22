@@ -24,7 +24,11 @@ export type NutritionResolverInput = {
   trace?: FoodPipelineTrace;
   foodIntelligenceUserData?: FoodIntelligenceUserData;
   foodIntelligenceDependencies?: FoodIntelligenceDependencies;
+  /** The chat's AI already split the meal and named this food, so the search doesn't ask AI to reword or rank it. */
+  alreadyRead?: boolean;
 };
+
+const noSearchAi = { resolveQuery: async () => null, rankCandidates: async () => null };
 
 function normalizeLookupText(text: string) {
   return text
@@ -58,6 +62,7 @@ export async function resolveNutritionEstimate({
   trace,
   foodIntelligenceUserData,
   foodIntelligenceDependencies,
+  alreadyRead = false,
 }: NutritionResolverInput) {
   // If the user includes add-ons/modifiers ("with butter", "with ranch", etc.), avoid returning a
   // single-item deterministic estimate that can silently drop the modifier. Let the LLM parse
@@ -96,9 +101,7 @@ export async function resolveNutritionEstimate({
   }, {
     ...foodIntelligenceDependencies,
     search: {
-      // Every chat item runs the search resolver; share its answers across requests and instances.
-      ai: cachedFoodSearchAi,
-      resolverHeadStartMs: 400,
+      ai: alreadyRead ? noSearchAi : cachedFoodSearchAi,
       bundledAnswerIsEnough: true,
       ...foodIntelligenceDependencies?.search,
       trace,

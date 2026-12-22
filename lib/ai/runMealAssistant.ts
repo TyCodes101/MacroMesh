@@ -7556,6 +7556,7 @@ async function defaultResolveItemNutrition({
     mealType,
     trace,
     foodIntelligenceUserData: userData,
+    alreadyRead: Boolean(item.estimate),
   });
 
   if (resolved?.items.length) {
