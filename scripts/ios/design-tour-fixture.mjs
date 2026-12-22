@@ -73,7 +73,7 @@ export async function handleDesignTour(request, response, scenario, path, query 
       return send(200, {
         calories, goalCalories: 2200, mealCount: meals.length,
         // The real summary lists the newest five meals without their foods.
-        recentMeals: meals.slice(0, 5).map(({ items: _items, ...summary }) => summary),
+        recentMeals: meals.slice(0, 5).map(recent => ({ ...recent, items: undefined })),
         protein: meals.reduce((total, value) => total + value.totalProtein, 0),
         carbs: meals.reduce((total, value) => total + value.totalCarbs, 0),
         fat: meals.reduce((total, value) => total + value.totalFat, 0),
@@ -123,9 +123,20 @@ export async function handleDesignTour(request, response, scenario, path, query 
     case '/api/meals': {
       if (request.method !== 'POST') return send(200, { meals });
       const saved = await readJson(request);
-      const savedMeal = meal('tour-saved-meal', saved.meal_type, saved.items);
+      const savedMeal = meal(`tour-saved-meal-${meals.length}`, saved.meal_type, saved.items);
       meals.unshift(savedMeal);
       return send(200, { meal: savedMeal });
+    }
+    case '/api/meal-assistant': {
+      if (!isFlow || request.method !== 'POST') return send(200, {});
+      const { message } = await readJson(request);
+      const items = /steak/i.test(message) ? [entry('Grilled steak', 300, 40, 0, 15)] : [];
+      return send(200, {
+        assistant_reply: items.length ? 'Added grilled steak.' : 'Something with protein would fit.',
+        intent: items.length ? 'new_food_item' : 'general_chat',
+        meal: { items, totals: { calories: 300, protein: 40, carbs: 0, fat: 15, fiber: 0, sugar: 0, sodium: 0 }, confidence_score: 0.9 },
+        next_state: { currentMealItems: items, userCorrections: [], saved: false, mealType: 'dinner', confidenceScore: 0.9 },
+      });
     }
     case '/api/events':
       return send(202, { accepted: 0 });

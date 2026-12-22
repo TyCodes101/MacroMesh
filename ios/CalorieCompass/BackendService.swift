@@ -392,6 +392,8 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
 
 enum MealAssistantLocalCommand: Equatable {
     case discard
+    /// Start another meal and keep the one in review for later.
+    case startNewMeal
     case save
     case removeItem(String)
 }
@@ -580,8 +582,12 @@ struct MealAssistantClientLogic {
         let normalized = message.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalized.isEmpty else { return nil }
 
-        if hasActiveMeal && ["discard", "discard that", "cancel", "clear", "clear meal", "clear everything", "reset", "reset meal", "start over", "start over please", "new meal", "delete this meal", "delete meal", "delete that", "delete that nvm", "remove that", "remove that nvm", "nvm", "nevermind", "never mind"].contains(normalized) {
+        if hasActiveMeal && ["discard", "discard that", "cancel", "clear", "clear meal", "clear everything", "reset", "reset meal", "start over", "start over please", "delete this meal", "delete meal", "delete that", "delete that nvm", "remove that", "remove that nvm", "nvm", "nevermind", "never mind"].contains(normalized) {
             return .discard
+        }
+
+        if hasActiveMeal && ["new meal", "another meal", "next meal"].contains(normalized) {
+            return .startNewMeal
         }
 
         if hasActiveMeal && ["save", "save it", "save meal", "save the meal", "okay now save the meal", "ok now save the meal", "log it", "log this", "log meal", "log the meal"].contains(normalized) {

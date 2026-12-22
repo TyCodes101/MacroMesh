@@ -359,12 +359,15 @@ struct LogChatView: View {
     @State private var reviewSessionID = UUID()
     /// The last meal was saved or dropped, so offer meals to repeat again.
     @State private var finishedMeal = false
+    /// Meals left in review when the person started another one, newest last.
+    @State private var unsavedMeals: [UnsavedMeal] = []
     @State private var saveError: String? = nil
     @State private var saveAttempt: (signature: String, key: String)?
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
     private let showingOnboarding: Bool
-    private let onMealSaved: () -> Void
+    /// Passes false when another meal is waiting for review, so the person stays in Log.
+    private let onMealSaved: (_ opensToday: Bool) -> Void
     private let bottomAnchorID = "meal-log-bottom-anchor"
     private let typingAnchorID = "meal-log-typing"
     private let reviewCardAnchorID = "meal-review-card-anchor"
@@ -374,7 +377,7 @@ struct LogChatView: View {
         previewReviewItems: [MealItem] = [],
         previewMealType: String? = nil,
         showingOnboarding: Bool = false,
-        onMealSaved: @escaping () -> Void = {}
+        onMealSaved: @escaping (_ opensToday: Bool) -> Void = { _ in }
     ) {
         _messages = State(initialValue: previewMessages)
         _reviewItems = State(initialValue: previewReviewItems)
@@ -468,6 +471,10 @@ struct LogChatView: View {
                                     )
                                 }
                             }
+                            ForEach(unsavedMeals.reversed()) { meal in
+                                UnsavedMealCard(meal: meal) { openUnsavedMeal(meal) }
+                                    .disabled(isLoading || isSavingMeal)
+                            }
                             if let meal = recentSavedMeal,
                                let mealID = meal.id, !mealID.hasPrefix("local-"), !meal.items.isEmpty {
                                 Button("Report a wrong food") { foodReportMeal = meal }
@@ -523,7 +530,10 @@ struct LogChatView: View {
                 } else if showReviewCard && !isLoading {
                     ToolbarItem(placement: .principal) { mealPicker }
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", action: discardActiveMeal)
+                        Button("Cancel") {
+                            discardActiveMeal()
+                            openLastUnsavedMeal(after: "Dropped that meal.")
+                        }
                             .disabled(isSavingMeal)
                             .accessibilityLabel("Cancel meal")
                             .accessibilityHint("Discards this meal without saving.")
@@ -1255,7 +1265,8 @@ struct LogChatView: View {
         let conversationHistory = messages.last?.role == "user" && messages.last?.text == userMessage
             ? Array(messages.dropLast()) : messages
         var requestState = startsNewDraft
-            ? MealAssistantClientLogic.applyingMealType(selectedMealType, to: MealAssistantState())
+            // The picked meal type belongs to the meal being left.
+            ? MealAssistantClientLogic.applyingMealType(MealAssistantClientLogic.defaultMealType(), to: MealAssistantState())
             : buildAssistantRequestState(for: userMessage)
         requestState.supportsDrafts = true
         let answersChoice = choiceIndex != nil
@@ -1306,6 +1317,15 @@ struct LogChatView: View {
                         authoritativeItems: authoritativeItems,
                         saved: resp.next_state.saved
                     )
+                    if startsNewDraft {
+                        guard !authoritativeItems.isEmpty || resp.food_choice != nil
+                                || resp.clarification_question != nil || resp.next_state.saved else {
+                            // Nothing was started, such as "what should I have for dinner?". Stay on this meal.
+                            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantReply))
+                            return
+                        }
+                        setMealAside()
+                    }
                     // Keep the original reply for follow-up requests.
                     choice = resp.food_choice
                     choiceIndex = choice == nil ? nil : messages.count
@@ -1344,6 +1364,7 @@ struct LogChatView: View {
                         reviewItems.removeAll()
                         finishedMeal = true
                         NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
+                        openLastUnsavedMeal(after: nil)
                     }
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -1430,7 +1451,14 @@ struct LogChatView: View {
         switch command {
         case .discard:
             discardActiveMeal()
-            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Dropped that draft. What did you have instead?"))
+            if !openLastUnsavedMeal(after: "Dropped that meal.") {
+                messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Dropped that draft. What did you have instead?"))
+            }
+            return true
+        case .startNewMeal:
+            setMealAside()
+            refreshDefaultMealTypeIfIdle()
+            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Your last meal is still here, not saved yet. What else did you have?"))
             return true
         case .save:
             saveMeal(items: reviewItems)
@@ -1528,6 +1556,63 @@ struct LogChatView: View {
         error = nil
     }
 
+    /// Leaves the meal in review for later. Nothing the person entered is lost, and nothing is saved for them.
+    private func setMealAside() {
+        guard !reviewItems.isEmpty else { return }
+        unsavedMeals.append(UnsavedMeal(
+            items: reviewItems,
+            mealType: selectedMealType,
+            mealTypePickedByUser: mealTypePickedByUser,
+            state: assistantState,
+            source: reviewSource,
+            initialItems: initialReviewItems,
+            saveAttempt: saveAttempt
+        ))
+        UIAccessibility.post(notification: .announcement, argument: "Your \(selectedMealType) isn't saved yet. It stays in Log.")
+        reviewSessionID = UUID()
+        choice = nil
+        choiceIndex = nil
+        showReviewCard = false
+        saveError = nil
+        error = nil
+        resetAssistantDraft()
+        finishedMeal = false
+    }
+
+    private func openUnsavedMeal(_ meal: UnsavedMeal, after message: String? = nil) {
+        guard unsavedMeals.contains(where: { $0.id == meal.id }) else { return }
+        unsavedMeals.removeAll { $0.id == meal.id }
+        setMealAside()
+        reviewSessionID = UUID()
+        finishedMeal = false
+        choice = nil
+        choiceIndex = nil
+        saveError = nil
+        error = nil
+        retryMessage = nil
+        recipeStatus = nil
+        assistantState = meal.state
+        assistantState.mealType = meal.mealType
+        selectedMealType = meal.mealType
+        mealTypePickedByUser = meal.mealTypePickedByUser
+        reviewSource = meal.source
+        initialReviewItems = meal.initialItems
+        saveAttempt = meal.saveAttempt
+        reviewItems = meal.items
+        showReviewCard = true
+        let note = [message, "Here's your \(meal.mealType) again. It isn't saved yet."].compactMap { $0 }.joined(separator: " ")
+        messages.append(MealAssistantTranscriptMessage(role: "assistant", text: note))
+        UIAccessibility.post(notification: .announcement, argument: note)
+    }
+
+    /// Brings the waiting meal back once the current one is saved or dropped, so it can't be forgotten.
+    @discardableResult
+    private func openLastUnsavedMeal(after message: String?) -> Bool {
+        guard let meal = unsavedMeals.last else { return false }
+        openUnsavedMeal(meal, after: message)
+        return true
+    }
+
     private func resetAssistantDraft() {
         finishedMeal = true
         quickActionMessage = nil
@@ -1604,7 +1689,10 @@ struct LogChatView: View {
                         savedAt: Date(),
                         items: requestItems
                     )
-                    messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Meal saved."))
+                    let hasUnsavedMeal = openLastUnsavedMeal(after: "Meal saved.")
+                    if !hasUnsavedMeal {
+                        messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Meal saved."))
+                    }
                     UIAccessibility.post(notification: .announcement, argument: "Meal saved")
                     if let id = response.meal?.id ?? response.existingMealId, response.localOnly != true {
                         MealReminderScheduler.shared.didSave(type: response.meal?.mealType ?? req.meal_type,
@@ -1619,8 +1707,8 @@ struct LogChatView: View {
                         }
                     }
                     NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
-                    // Saving switches to Today. Log reloads the library on its next appearance.
-                    onMealSaved()
+                    // Saving switches to Today, unless another meal still needs saving here.
+                    onMealSaved(!hasUnsavedMeal)
                 case .failure(let err):
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Meal review", message: err.localizedDescription))
