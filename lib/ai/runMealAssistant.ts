@@ -8553,6 +8553,10 @@ function inferFallbackNutrition(normalized: string) {
   if (/\bdiet\s+coke\b|\bcoke\s+zero\b|\bzero\s+sugar\b/.test(normalized)) {
     return { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 45 };
   }
+  // A 12 oz can of regular soda. "Rum and coke" and a root beer float are something else.
+  if (/^(?:(?:a|an|one|my|some|can|cans|bottle|of|regular|cold|\d+)\s+)*(?:coke|coca cola|cola|pepsi|sprite|dr\s*pepper|doctor pepper|root beer|7\s?up|fanta|mountain dew|soda)$/.test(normalized.trim())) {
+    return { calories: 140, protein: 0, carbs: 39, fat: 0, fiber: 0, sugar: 39, sodium: 45 };
+  }
   if (/\byogurt\b/.test(normalized)) {
     return { calories: 150, protein: 12, carbs: 18, fat: 3, fiber: 0, sugar: 12, sodium: 90 };
   }
@@ -8928,14 +8932,14 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
  * A dish, baked good or entree ("corn dog", "homemade chili", "apple crisp") is about one 300 kcal
  * serving, so a dish-sized estimate is honest. A vegetable, fruit, drink, bar, condiment or cheese stick
  * is not: 300 for green beans (about 35) or a Quest bar (about 190) is a made-up number, so those foods
- * are left uncounted on the card instead of carrying it.
+ * are left uncounted on the card instead of carrying it. A drink sold by its brand ("Red Bull") is a drink.
  */
 const notDishSized = /\b(?:green beans?|string beans?|beans? sprouts?|asparagus|broccoli|cauliflower|carrots?|celery|cucumbers?|lettuce|greens|spinach|kale|cabbage|zucchini|squash|peppers?|onions?|tomato(?:es)?|mushrooms?|corn on the cob|cob|peas|radish(?:es)?|beets?|eggplant|okra|sprouts|salad greens|apples?|bananas?|oranges?|pears?|peach(?:es)?|plums?|grapes?|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|melon|watermelon|cantaloupe|pineapple|mango(?:es)?|kiwis?|cherr(?:y|ies)|clementines?|tangerines?|[a-z]*berr(?:y|ies)|fruit|water|juice|soda|pop|tea|coffee|latte|milk|drink|beverage|shake|smoothie|lemonade|seltzer|kombucha|beer|wine|seltzer|energy drink|bars?|sticks?|string cheese|cheese sticks?|yogurt|sauce|dressing|ranch|ketchup|mustard|mayo|mayonnaise|syrup|honey|jam|jelly|salsa|dip|hummus|gum|candy|mints?|crackers?|pretzels?|popcorn|nuts|almonds|cashews|peanuts|seeds|jerky|egg|eggs|toast|rice cakes?|lentils|chickpeas|croutons|tortillas?|chips|fries|potato(?:es)?|(?<!fried )rice|pasta|noodles|oatmeal|cereal|granola|^(?:shredded |sliced |american |cheddar |swiss |mozzarella |parmesan |pepper jack |provolone )?cheese|pepperoni|bacon|sausage|ham|turkey|butter|cream cheese|sour cream|guac(?:amole)?|avocado|olives?)$/i;
 /** A product type anywhere in the name ("Quest Bar Cookies And Cream", "Sweet Tea From McDonald's") sets its size. */
 const productTypes = /\b(?:bars?|tea|juice|coffee|latte|soda|drink|shake|smoothie|yogurt|milk|water|lemonade|energy)\b/i;
 function isDishSizedFood(name: string) {
   const text = normalizeText(name).trim();
-  return !notDishSized.test(text) && !productTypes.test(text);
+  return !notDishSized.test(text) && !productTypes.test(text) && !detectBrands(text).some((brand) => brand.kind === 'beverage');
 }
 
 /** Fallback rows whose numbers are a placeholder because no food category matched. */
