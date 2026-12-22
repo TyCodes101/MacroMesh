@@ -1,0 +1,340 @@
+[
+ {
+  "id": "C01",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cookie dough",
+    "lo": 740,
+    "hi": 820,
+    "source": "Cookie Dough Bites 3.1 oz box label, 3 servings x 130 kcal = 390 kcal"
+   },
+   {
+    "re": "popcorn",
+    "lo": 145,
+    "hi": 730,
+    "source": "USDA FNDDS popcorn, small bag 145 kcal to theater bag 730 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "I had cookie dough bites the candy, 2 boxes of it then a bag of popcorn",
+    "items": []
+   },
+   {
+    "text": "just a normal size gang",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C02",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "milk duds",
+    "lo": 1110,
+    "hi": 1230,
+    "source": "Milk Duds 5 oz box label, 4.5 servings x 130 kcal = 585 kcal"
+   },
+   {
+    "re": "popcorn",
+    "lo": 145,
+    "hi": 730,
+    "source": "USDA FNDDS popcorn, small bag 145 kcal to theater bag 730 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "movie night, crushed 2 boxes of milk duds and a bag of popcorn",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C03",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "chips",
+    "lo": 120,
+    "hi": 350,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "had some potato chips",
+    "items": []
+   },
+   {
+    "text": "just a normal size gang",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C04",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "spaghetti|pasta",
+    "lo": 280,
+    "hi": 900,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "spaghetti with meat sauce",
+    "items": []
+   },
+   {
+    "text": "regular bowl",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C05",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "egg",
+    "lo": 130,
+    "hi": 230,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "toast|bread",
+    "lo": 60,
+    "hi": 140,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "popcorn",
+    "lo": 145,
+    "hi": 730,
+    "source": "USDA FNDDS popcorn, small bag 145 kcal to theater bag 730 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "scrambled 2 eggs, a slice of toast and grabbed a bag of popcorn later",
+    "items": []
+   },
+   {
+    "text": "normal size",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C06",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "chicken",
+    "lo": 110,
+    "hi": 350,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "rice",
+    "lo": 120,
+    "hi": 330,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "chicken breast and white rice idk how much",
+    "items": []
+   },
+   {
+    "text": "normal amount",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C07",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pad thai",
+    "lo": 300,
+    "hi": 1000,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "tea",
+    "lo": 80,
+    "hi": 450,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "leftover pad thai and a thai iced tea",
+    "items": []
+   },
+   {
+    "text": "idk just a normal portion",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C08",
+  "group": "chat",
+  "mode": "match",
+  "askOk": true,
+  "expect": [
+   {
+    "re": "smoothie|banana",
+    "lo": 90,
+    "hi": 450,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a smoothie with banana, strawberries and almond milk",
+    "items": []
+   },
+   {
+    "text": "medium",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C09",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "grilled cheese",
+    "lo": 550,
+    "hi": 1100,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "soup",
+    "lo": 60,
+    "hi": 300,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "grilled cheese and tomato soup",
+    "items": []
+   },
+   {
+    "text": "make it 2 grilled cheeses",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C10",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "doritos|cool ranch",
+    "lo": 130,
+    "hi": 1500,
+    "source": "Doritos label 150 kcal per 28 g; bags run 28 g to 262 g"
+   },
+   {
+    "re": "coke|coca",
+    "lo": 135,
+    "hi": 160,
+    "source": "Coca-Cola 12 fl oz label, 140 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "bag of cool ranch doritos and a can of coke",
+    "items": []
+   },
+   {
+    "text": "regular size",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C11",
+  "group": "chat",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "quesadilla",
+    "lo": 300,
+    "hi": 1100,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   },
+   {
+    "re": "guac",
+    "lo": 40,
+    "hi": 350,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "chicken quesadilla from the taco truck and some guac",
+    "items": []
+   },
+   {
+    "text": "no idea, average I guess",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "C12",
+  "group": "chat",
+  "mode": "match",
+  "askOk": true,
+  "expect": [
+   {
+    "re": "ramen",
+    "lo": 300,
+    "hi": 1100,
+    "source": "Rough range for one ordinary serving in USDA FNDDS; checks that the chat ends with a sensible row, not exact accuracy"
+   }
+  ],
+  "turns": [
+   {
+    "text": "bowl of ramen with a soft boiled egg and pork belly",
+    "items": []
+   },
+   {
+    "text": "just regular",
+    "items": []
+   }
+  ]
+ }
+]
