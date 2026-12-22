@@ -1,0 +1,1604 @@
+[
+ {
+  "id": "H001",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "broccoli",
+    "lo": 46,
+    "hi": 75,
+    "source": "USDA FDC 2710792 Broccoli, cooked, as ingredient, 160 g = 66 kcal; USDA FDC 169967 Broccoli, cooked, boiled, drained, without salt, 156 g = 55 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup brocoli steamed no oil",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H002",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "egg",
+    "lo": 182,
+    "hi": 267,
+    "source": "USDA FDC 173424 Egg, whole, cooked, hard-boiled, 150 g = 232 kcal; USDA FDC 2707154 Egg, whole, boiled or poached, 150 g = 214 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "hard boild eggs, 3 of them",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H003",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "banana",
+    "lo": 89,
+    "hi": 141,
+    "source": "USDA FDC 2709224 Banana, raw, 126 g = 122 kcal; USDA FDC 173944 Bananas, raw, 118 g = 105 kcal"
+   },
+   {
+    "re": "peanut butter",
+    "lo": 81,
+    "hi": 110,
+    "source": "USDA FDC 2707537 Peanut butter, 16 g = 96 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a mdium bananna and 1 tablespon penut buter",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H004",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "hummus",
+    "lo": 90,
+    "hi": 168,
+    "source": "USDA FDC 2707402 Hummus, plain, 60 g = 146 kcal; USDA FDC 172454 Hummus, home prepared, 60 g = 106 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "chikpea hummis 4 tbsp",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H005",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "salmon",
+    "lo": 263,
+    "hi": 536,
+    "source": "USDA FDC 2706286 Fish, salmon, baked or broiled, 170 g = 466 kcal; USDA FDC 175168 Fish, salmon, Atlantic, farmed, cooked, dry heat, 170 g = 350 kcal; USDA FDC 171998 Fish, salmon, Atlantic, wild, cooked, dry heat, 170 g = 309 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 oz grilld samon",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H006",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "quinoa",
+    "lo": 189,
+    "hi": 255,
+    "source": "USDA FDC 168917 Quinoa, cooked, 185 g = 222 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup of quinoah, cooked",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H007",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "croissant",
+    "lo": 252,
+    "hi": 341,
+    "source": "USDA FDC 2707678 Croissant, 73 g = 296 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "large crossiant",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H008",
+  "group": "misspelling",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "strawberr",
+    "lo": 39,
+    "hi": 62,
+    "source": "USDA FDC 2709283 Strawberries, raw, 150 g = 54 kcal; USDA FDC 167762 Strawberries, raw, 144 g = 46 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup strawberrys",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H009",
+  "group": "slang",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "peanut butter|pb",
+    "lo": 687,
+    "hi": 930,
+    "source": "USDA FDC 2707554 Peanut butter and jelly sandwich, NFS, 224 g = 809 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "smashed 2 pb&js on white",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H010",
+  "group": "slang",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "beer",
+    "lo": 263,
+    "hi": 356,
+    "source": "USDA FDC 2710616 Beer, 720 g = 310 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a couple brewskis, 12 oz each",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H011",
+  "group": "slang",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "orange juice|juice",
+    "lo": 149,
+    "hi": 201,
+    "source": "USDA FDC 2709186 Orange juice, 100%, NFS, 372 g = 175 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "tall glass of oj, like 12 oz",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H012",
+  "group": "slang",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "quesadilla",
+    "lo": 322,
+    "hi": 821,
+    "source": "USDA FDC 2708591 Quesadilla, cheese only, 120 g = 379 kcal; USDA FDC 169035 Restaurant, Mexican, cheese quesadilla, 194 g = 714 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "cheesy quesadilla, whole thing, nothing else in it",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H013",
+  "group": "brand",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "jif|peanut butter",
+    "lo": 180,
+    "hi": 200,
+    "source": "https://jif.com/products/creamy/creamy-peanut-butter (2 Tbsp (33 g) = 190 kcal)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 tbsp jif creamy",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H014",
+  "group": "brand",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cheerios",
+    "lo": 133,
+    "hi": 147,
+    "source": "https://www.cheerios.com/products/honey-nut-cheerios-18-8oz (1 cup = 140 kcal)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup honey nut cheerios, dry",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H015",
+  "group": "brand",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cheerios",
+    "lo": 133,
+    "hi": 147,
+    "source": "https://www.cheerios.com/products/honey-nut-cheerios-18-8oz (1 cup = 140 kcal)"
+   },
+   {
+    "re": "milk",
+    "lo": 52,
+    "hi": 70,
+    "source": "USDA FDC 2705386 Milk, reduced fat (2%), 122 g = 61 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "half a cup of 2% milk poured over 1 cup honey nut cheerios",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H016",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "double",
+    "lo": 580,
+    "hi": 640,
+    "source": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf (287 g = 610 kcal)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "in n out double double with onion",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H017",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "burger",
+    "lo": 408,
+    "hi": 452,
+    "source": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf (cheeseburger with onion, 229 g = 430 kcal)"
+   },
+   {
+    "re": "fries|potato",
+    "lo": 342,
+    "hi": 378,
+    "source": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf (fries, 125 g = 360 kcal)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "in-n-out cheeseburger and an order of their fries",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H018",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "taco",
+    "lo": 484,
+    "hi": 536,
+    "source": "https://www.tacobell.com/food/tacos/crunchy-taco (1 taco = 170 kcal, x3)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "three crunchy tacos, taco bell",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H019",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "latte",
+    "lo": 162,
+    "hi": 178,
+    "source": "https://assets.ctfassets.net/ubkcphxhphh0/6eWteuQMjRtyQjxnYls5a1/978d4208c77de257455362434eb59b90/DD_W9_nutrition_guide.pdf#page=38 (1 drink = 170 kcal, x1)"
+   },
+   {
+    "re": "boston",
+    "lo": 256,
+    "hi": 284,
+    "source": "https://assets.ctfassets.net/ubkcphxhphh0/6eWteuQMjRtyQjxnYls5a1/978d4208c77de257455362434eb59b90/DD_W9_nutrition_guide.pdf#page=16 (1 donut = 270 kcal, x1)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "dunkin medium iced latte plus one boston kreme",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H020",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tuna",
+    "lo": 1064,
+    "hi": 1176,
+    "source": "https://media.subway.com/dam/urn:aaid:aem:f20a4541-8c88-496b-940d-4aa8318cae26/original/as/us-nutrition-en.pdf#page=1 (1 footlong sub = 1120 kcal, x1)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "footlong tuna from subway",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H021",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "slider",
+    "lo": 532,
+    "hi": 588,
+    "source": "https://www.whitecastle.com/pdfs/nutrition/White-Castle-Nutrition-Info.pdf#page=1 (1 slider = 140 kcal, x4)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "4 white castle sliders, the original ones",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H022",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "mcchicken",
+    "lo": 370,
+    "hi": 410,
+    "source": "https://www.mcdonalds.com/us/en-us/product/mcchicken.html (1 sandwich = 390 kcal, x1)"
+   },
+   {
+    "re": "mcdouble",
+    "lo": 370,
+    "hi": 410,
+    "source": "https://www.mcdonalds.com/us/en-us/product/mcdouble.html (1 burger = 390 kcal, x1)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "mcchicken + mcdouble",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H023",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "key lime|cheesecake",
+    "lo": 1102,
+    "hi": 1218,
+    "source": "https://www.thecheesecakefactory.com/media/631/download?inline=#page=6 (1 slice = 1160 kcal, x1)"
+   }
+  ],
+  "turns": [
+   {
+    "text": "slice of cheesecake factory's key lime",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H024",
+  "group": "restaurant",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "biscuit",
+    "lo": 205,
+    "hi": 277,
+    "source": "USDA FDC 172086 POPEYES, biscuit, 60 g = 241 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "a popeyes biscuit",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H025",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "chicken",
+    "lo": 204,
+    "hi": 276,
+    "source": "USDA FDC 171077 Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw, 200 g = 240 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "200g raw chicken breast, skinless",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H026",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "chicken",
+    "lo": 274,
+    "hi": 379,
+    "source": "USDA FDC 171477 Chicken, broilers or fryers, breast, meat only, cooked, roasted, 200 g = 330 kcal; USDA FDC 2705956 Chicken breast, baked, broiled, or roasted, skin not eaten, from raw, 200 g = 322 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "200g grilled chicken breast, skinless",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H027",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "beef",
+    "lo": 244,
+    "hi": 330,
+    "source": "USDA FDC 174036 Beef, ground, 80% lean meat / 20% fat, raw, 113 g = 287 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "4 oz raw 80/20 ground beef",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H028",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "quinoa",
+    "lo": 266,
+    "hi": 360,
+    "source": "USDA FDC 168874 Quinoa, uncooked, 85 g = 313 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1/2 cup dry quinoa, before cooking",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H029",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rice",
+    "lo": 289,
+    "hi": 390,
+    "source": "USDA FDC 169703 Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program), 92.5 g = 339 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "half cup uncooked brown rice",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H030",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "salmon",
+    "lo": 171,
+    "hi": 340,
+    "source": "USDA FDC 2706284 Fish, salmon, raw, 142 g = 267 kcal; USDA FDC 175167 Fish, salmon, Atlantic, farmed, raw, 142 g = 295 kcal; USDA FDC 173686 Fish, salmon, Atlantic, wild, raw, 142 g = 202 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 oz salmon, raw weight",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H031",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "shrimp",
+    "lo": 167,
+    "hi": 226,
+    "source": "USDA FDC 2706364 Shrimp, fried, 90 g = 196 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 large shrimp, deep fried",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H032",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "shrimp",
+    "lo": 69,
+    "hi": 93,
+    "source": "USDA FDC 2706363 Shrimp, steamed or boiled, 90 g = 81 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "6 large shrimp, boiled",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H033",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "potato",
+    "lo": 137,
+    "hi": 305,
+    "source": "USDA FDC 170093 Potatoes, baked, flesh and skin, without salt, 173 g = 161 kcal; USDA FDC 2709383 Potato, baked, NFS, 285 g = 265 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "one medium baked potato with the skin, plain",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H034",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "egg",
+    "lo": 122,
+    "hi": 164,
+    "source": "USDA FDC 172186 Egg, whole, cooked, poached, 100 g = 143 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 poached eggs",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H035",
+  "group": "raw_cooked",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tilapia",
+    "lo": 122,
+    "hi": 166,
+    "source": "USDA FDC 2706319 Fish, tilapia, baked or broiled, 90 g = 144 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "baked tilapia, 1 regular fillet",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H036",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": true,
+  "expect": [
+   {
+    "re": "almond",
+    "lo": 144,
+    "hi": 248,
+    "source": "USDA FDC 2707485 Almonds, NFS, 28.35 g = 170 kcal; USDA FDC 2707485 Almonds, NFS, 36 g = 215 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "small handful of almonds, unsalted",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H037",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rice",
+    "lo": 102,
+    "hi": 139,
+    "source": "USDA FDC 2708409 Rice, brown, cooked, NS as to fat, 98 g = 121 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "half a cup of brown rice",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H038",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "lentil",
+    "lo": 146,
+    "hi": 198,
+    "source": "USDA FDC 172421 Lentils, mature seeds, cooked, boiled, without salt, 148.5 g = 172 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3/4 cup lentils cooked",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H039",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "grape",
+    "lo": 133,
+    "hi": 215,
+    "source": "USDA FDC 2709237 Grapes, raw, 225 g = 187 kcal; USDA FDC 174683 Grapes, red or green (European type, such as Thompson seedless), raw, 226.5 g = 156 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 ½ cups grapes",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H040",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cashew",
+    "lo": 146,
+    "hi": 198,
+    "source": "USDA FDC 2707493 Cashews, NFS, 30 g = 172 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "20 cashews",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H041",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "olive oil|oil",
+    "lo": 214,
+    "hi": 290,
+    "source": "USDA FDC 2710186 Olive oil, 28 g = 252 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 tablespoons olive oil",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H042",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "milk",
+    "lo": 253,
+    "hi": 342,
+    "source": "USDA FDC 2705385 Milk, whole, 488 g = 298 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "16 oz whole milk",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H043",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pear",
+    "lo": 63,
+    "hi": 85,
+    "source": "USDA FDC 2709254 Pear, raw, 125 g = 74 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 slices of pear",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H044",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "popcorn",
+    "lo": 66,
+    "hi": 89,
+    "source": "USDA FDC 167959 Snacks, popcorn, air-popped, 20 g = 77 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "two and a half cups of popcorn, air popped",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H045",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cottage",
+    "lo": 105,
+    "hi": 141,
+    "source": "USDA FDC 2705756 Cheese, cottage, low fat, 150 g = 123 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "150 grams of cottage cheese, low fat",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H046",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "mango",
+    "lo": 27,
+    "hi": 58,
+    "source": "USDA FDC 2709242 Mango, raw, 52.5 g = 32 kcal; USDA FDC 169910 Mangos, raw, 84 g = 50 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "quarter of a mango",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H047",
+  "group": "quantity",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "yogurt",
+    "lo": 150,
+    "hi": 204,
+    "source": "USDA FDC 2705424 Yogurt, Greek, nonfat milk, plain, 300 g = 177 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "two 5.3 oz cups of plain nonfat greek yogurt",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H048",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "turkey",
+    "lo": 77,
+    "hi": 104,
+    "source": "USDA FDC 172941 Turkey breast, sliced, prepackaged, 85 g = 90 kcal"
+   },
+   {
+    "re": "cheddar|cheese",
+    "lo": 73,
+    "hi": 133,
+    "source": "USDA FDC 2705709 Cheese, Cheddar, 21 g = 86 kcal; USDA FDC 2705709 Cheese, Cheddar, 28.35 g = 116 kcal"
+   },
+   {
+    "re": "carrot",
+    "lo": 37,
+    "hi": 51,
+    "source": "USDA FDC 2709660 Carrots, raw, 100 g = 44 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3 oz turkey breast deli slices, 1 slice cheddar and 10 baby carrots",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H049",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pancake",
+    "lo": 240,
+    "hi": 324,
+    "source": "USDA FDC 2708304 Pancakes, plain, 100 g = 282 kcal"
+   },
+   {
+    "re": "honey",
+    "lo": 52,
+    "hi": 70,
+    "source": "USDA FDC 2710281 Honey, 20 g = 61 kcal"
+   },
+   {
+    "re": "milk",
+    "lo": 71,
+    "hi": 95,
+    "source": "USDA FDC 2705388 Milk, fat free (skim), 244 g = 83 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 medium pancakes, 1 tbsp honey, 1 cup skim milk",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H050",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "rice",
+    "lo": 179,
+    "hi": 242,
+    "source": "USDA FDC 2708403 Rice, white, cooked, NS as to fat, 163 g = 210 kcal"
+   },
+   {
+    "re": "bean",
+    "lo": 193,
+    "hi": 261,
+    "source": "USDA FDC 173735 Beans, black, mature seeds, cooked, boiled, without salt, 172 g = 227 kcal"
+   },
+   {
+    "re": "avocado",
+    "lo": 102,
+    "hi": 185,
+    "source": "USDA FDC 2709223 Avocado, raw, 75 g = 120 kcal; USDA FDC 171705 Avocados, raw, all commercial varieties, 100.5 g = 161 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup white rice, 1 cup black beans, half an avocado",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H051",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pita",
+    "lo": 133,
+    "hi": 180,
+    "source": "USDA FDC 2707616 Bread, pita, 57 g = 157 kcal"
+   },
+   {
+    "re": "hummus",
+    "lo": 68,
+    "hi": 126,
+    "source": "USDA FDC 2707402 Hummus, plain, 45 g = 109 kcal; USDA FDC 172454 Hummus, home prepared, 45 g = 80 kcal"
+   },
+   {
+    "re": "cucumber",
+    "lo": 16,
+    "hi": 22,
+    "source": "USDA FDC 2709784 Cucumber, raw, 120 g = 19 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "medium pita with 3 tbsp hummus and 1 cup cucumber",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H052",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "cod",
+    "lo": 101,
+    "hi": 164,
+    "source": "USDA FDC 2706241 Fish, cod, baked or broiled, 113 g = 142 kcal; USDA FDC 171956 Fish, cod, Atlantic, cooked, dry heat, 113 g = 119 kcal"
+   },
+   {
+    "re": "asparagus",
+    "lo": 34,
+    "hi": 104,
+    "source": "USDA FDC 2709837 Asparagus, NS as to form, cooked, 185 g = 83 kcal; USDA FDC 2709841 Asparagus, fresh, cooked with oil, 185 g = 91 kcal; USDA FDC 168390 Asparagus, cooked, boiled, drained, 180 g = 40 kcal"
+   },
+   {
+    "re": "sweet potato",
+    "lo": 46,
+    "hi": 106,
+    "source": "USDA FDC 2709698 Sweet potato, baked, NS as to fat, 80 g = 92 kcal; USDA FDC 2709699 Sweet potato, baked, no added fat, 80 g = 66 kcal; USDA FDC 168483 Sweet potato, cooked, baked in skin, flesh, without salt, 60 g = 54 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "4 oz baked cod, 1 cup asparagus cooked, small baked sweet potato",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H053",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "peach",
+    "lo": 59,
+    "hi": 79,
+    "source": "USDA FDC 2709249 Peach, raw, 150 g = 69 kcal"
+   },
+   {
+    "re": "kiwi",
+    "lo": 41,
+    "hi": 55,
+    "source": "USDA FDC 2709239 Kiwi fruit, raw, 75 g = 48 kcal"
+   },
+   {
+    "re": "walnut",
+    "lo": 158,
+    "hi": 238,
+    "source": "USDA FDC 2707531 Walnuts, excluding honey roasted, 28.35 g = 207 kcal; USDA FDC 170187 Nuts, walnuts, english, 28.35 g = 185 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "peach, a kiwi, and 1 oz walnuts",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H054",
+  "group": "multi_item",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "watermelon",
+    "lo": 40,
+    "hi": 53,
+    "source": "USDA FDC 2709270 Watermelon, raw, 155 g = 46 kcal"
+   },
+   {
+    "re": "pineapple",
+    "lo": 70,
+    "hi": 114,
+    "source": "USDA FDC 2709260 Pineapple, raw, 165 g = 99 kcal; USDA FDC 169124 Pineapple, raw, all varieties, 165 g = 82 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup watermelon then 1 cup pineapple chunks",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H055",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "biryani",
+    "lo": 159,
+    "hi": 216,
+    "source": "USDA FDC 2708985 Biryani with vegetables, 172 g = 187 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup vegetable biryani",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H056",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "samosa",
+    "lo": 527,
+    "hi": 713,
+    "source": "USDA FDC 2708730 Samosa, 200 g = 620 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 large samosas",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H057",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "dal|lentil",
+    "lo": 296,
+    "hi": 400,
+    "source": "USDA FDC 2707427 Dal, 240 g = 348 kcal"
+   },
+   {
+    "re": "roti|chapati|chappatti",
+    "lo": 203,
+    "hi": 275,
+    "source": "USDA FDC 2707713 Bread, chappatti or roti, 80 g = 239 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "cup of dal and two medium rotis",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H058",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "bibimbap",
+    "lo": 105,
+    "hi": 142,
+    "source": "USDA FDC 2708950 Bibimbap, Korean, 162 g = 123 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup bibimbap",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H059",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "california",
+    "lo": 192,
+    "hi": 259,
+    "source": "USDA FDC 2708961 Sushi roll, California, 240 g = 226 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "8 pieces california roll",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H060",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "injera",
+    "lo": 100,
+    "hi": 136,
+    "source": "USDA FDC 2707796 Injera, Ethiopian bread, 127 g = 118 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "one 12 inch injera",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H061",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "tamale",
+    "lo": 621,
+    "hi": 840,
+    "source": "USDA FDC 2708572 Tamale, pork, 420 g = 731 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "3 pork tamales",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H062",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pierogi",
+    "lo": 332,
+    "hi": 448,
+    "source": "USDA FDC 2708720 Pierogi, 200 g = 390 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "5 pierogies",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H063",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "pho",
+    "lo": 321,
+    "hi": 434,
+    "source": "USDA FDC 2707124 Soup, pho, with meat, 490 g = 377 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "2 cups of meat pho",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H064",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "baklava",
+    "lo": 299,
+    "hi": 405,
+    "source": "USDA FDC 2708044 Baklava, 80 g = 352 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "piece of baklava",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H065",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "congee|porridge",
+    "lo": 85,
+    "hi": 114,
+    "source": "USDA FDC 2708418 Congee, 255 g = 99 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "1 cup congee, plain",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H066",
+  "group": "cuisine",
+  "mode": "match",
+  "askOk": false,
+  "expect": [
+   {
+    "re": "falafel",
+    "lo": 192,
+    "hi": 402,
+    "source": "USDA FDC 2707408 Falafel, 68 g = 350 kcal; USDA FDC 172455 Falafel, home-prepared, 68 g = 226 kcal"
+   }
+  ],
+  "turns": [
+   {
+    "text": "4 falafel patties",
+    "items": []
+   }
+  ]
+ },
+ {
+  "id": "H067",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "some kind of sandwich",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H068",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a bowl of soup",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H069",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "leftovers",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H070",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a protein shake thing from the gym",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H071",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a salad i grabbed on the way home",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H072",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "some pasta my roommate made",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H073",
+  "group": "vague",
+  "mode": "vague",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "the wizard burger from Moonlight Diner on 5th",
+    "items": []
+   }
+  ],
+  "why": "Type, size or ingredients are not given, so no reading is certain."
+ },
+ {
+  "id": "H074",
+  "group": "no_match",
+  "mode": "no_match",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "a plate of glorptang",
+    "items": []
+   }
+  ],
+  "why": "Invented word, not a food."
+ },
+ {
+  "id": "H075",
+  "group": "no_match",
+  "mode": "no_match",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "2 zendo crisps bars",
+    "items": []
+   }
+  ],
+  "why": "Invented brand."
+ },
+ {
+  "id": "H076",
+  "group": "no_match",
+  "mode": "no_match",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "my new running shoes",
+    "items": []
+   }
+  ],
+  "why": "Not food."
+ },
+ {
+  "id": "H077",
+  "group": "no_match",
+  "mode": "no_match",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "zero slices of bacon",
+    "items": []
+   }
+  ],
+  "why": "Zero amount."
+ },
+ {
+  "id": "H078",
+  "group": "no_match",
+  "mode": "no_match",
+  "askOk": true,
+  "expect": [],
+  "turns": [
+   {
+    "text": "asdf qwer",
+    "items": []
+   }
+  ],
+  "why": "Keyboard noise."
+ }
+]

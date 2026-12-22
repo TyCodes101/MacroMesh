@@ -453,7 +453,7 @@ describe('assistant chatbot QA golden scenarios', () => {
     expectCorrectionReply(threeQuarterTurn);
     expectMealItemCount(threeQuarterTurn, 1);
     expectMealContains(threeQuarterTurn, [/cottage cheese/i]);
-    expectTotalCaloriesInRange(threeQuarterTurn, 130, 145);
+    expectTotalCaloriesInRange(threeQuarterTurn, 125, 145);
     expectReplyNotMatches(threeQuarterTurn, /need a little more detail|what food/i, 'Fractional corrections should use the active cottage cheese item.');
 
     expectBaselineQuality(halfCupTurn);

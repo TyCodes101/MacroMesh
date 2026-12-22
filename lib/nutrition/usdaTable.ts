@@ -140,6 +140,15 @@ function orReadings(description: string): string[] {
   return readings.filter(text => text !== description);
 }
 
+export const usdaRows = (): readonly UsdaRow[] => rows;
+
+let nameWords: Set<string> | null = null;
+/** Every word (singular) in USDA's food names, for telling a typo from a real food word. */
+export function usdaNameWords(): ReadonlySet<string> {
+  nameWords ??= new Set(rows.flatMap(row => foodWords(row.n)).filter(word => /^[a-z]+$/.test(word)));
+  return nameWords;
+}
+
 const denied = new Set(spoken.deny.map(name => bagKey(foodWords(name))));
 const askFor = new Map(Object.entries(spoken.ask as Record<string, Record<string, number>>).map(([name, labels]) =>
   [bagKey(foodWords(name)), Object.entries(labels).map(([label, id]) => ({ label, id }))] as const));
@@ -198,7 +207,7 @@ export function usdaChoices(name: string): { label: string; row: UsdaRow; asked:
 }
 
 const CONTAINER_WORDS = new Set(['can', 'bottle', 'jar', 'carton', 'box', 'bag', 'packet', 'pouch', 'cup', 'glass', 'mug', 'container', 'package', 'pack']);
-type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string; alts: Set<string> };
+export type Portion = { amount: number; words: Set<string>; marked: boolean; grams: number; text: string; alts: Set<string> };
 
 function parseAmount(text: string) {
   const match = text.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s+/);
@@ -210,7 +219,7 @@ function parseAmount(text: string) {
   return amount > 0 ? { amount, rest: text.slice(match[0].length) } : null;
 }
 
-function portionsOf(row: UsdaRow): Portion[] {
+export function portionsOf(row: UsdaRow): Portion[] {
   const portions: Portion[] = [];
   for (const [text, grams] of row.m) {
     const parsed = parseAmount(text.toLowerCase());
@@ -404,4 +413,5 @@ export function matchUsdaTable(text: string, amountText = text): UsdaTableMatch 
 export function setUsdaTableForTests(next: UsdaRow[] | null) {
   rows = next ?? (table as unknown as { foods: UsdaRow[] }).foods;
   index = null;
+  nameWords = null;
 }

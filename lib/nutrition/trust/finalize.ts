@@ -13,8 +13,8 @@ import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
-import { unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
-import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, statedCountMiss, statedCountMissReason, restaurantCountBecameWeight } from '@/lib/nutrition/trust/restaurantIdentity';
+import { amountAssumed, assumedAmountReason, sliceCutAssumed, sliceCutReason, unusedAmountMiss, unusedAmountReason } from '@/lib/nutrition/trust/amountEvidence';
+import { partialDish, variantMiss, customizationMiss, countMiss, countMissReason, modifierMiss, restaurantItemMiss, restaurantMissReason, sizeMiss, sizeMissReason, sizeUnproven, unsizedReason, statedCountMiss, statedCountMissReason, restaurantCountBecameWeight } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
@@ -145,6 +145,9 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
         notes: [item.notes, reason].filter(Boolean).join(' '),
       };
     }
+    if (isRestaurant && sizeUnproven(item.food_name, item.unit, message || said, item.catalog_food_id)) {
+      return { ...item, confidence_label: 'Estimated', ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, unsizedReason].filter(Boolean).join(' ') };
+    }
   }
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && amountMiss) {
     return {
@@ -240,6 +243,10 @@ function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null |
   // this row's number isn't proven, however sure the food match is.
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && unusedAmountMiss(item, text, siblings)) {
     return demote(unusedAmountReason);
+  }
+  const assumed = amountAssumed(item, text) ? assumedAmountReason : sliceCutAssumed(item, text) ? sliceCutReason : null;
+  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && assumed) {
+    return { ...item, confidence_label: 'Estimated' as const, ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, assumed].filter(Boolean).join(' ') };
   }
   return item;
 }

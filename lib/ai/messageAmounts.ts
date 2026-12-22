@@ -91,10 +91,18 @@ export function expandFoodEmoji(message: string) {
 // Words after a zero that describe a product, not an amount ("0 calorie", "zero sugar").
 const zeroDescriptor = /^(?:%|percent|cal\b|cals?\b|calories?|kcal|sugar|carbs?|net|fat|g\b|grams?\s+(?:of\s+)?(?:sugar|fat|carbs?)|added)/;
 
+const smallNumbers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** "roast beef x2" is "2 roast beef". A size after the x ("10x12", "x 3 oz") is not a count. */
+export function countFirst(message: string) {
+  return message.split(/([,;])/).map(part => part.replace(/^(\s*)(?!(?:make|change|do|set|just|it|that|this|them|those)\b)([a-z][a-z'’ .&-]*[a-z])\s+x\s?([1-9]\d?)\s*$/i, '$1$3 $2')).join('');
+}
+
 // A negative or zero amount in front of a food can't be logged as written.
 // Returns the question to ask, or null when every amount looks usable.
 export function invalidAmountQuestion(message: string): string | null {
-  const text = message.toLowerCase().replace(/[−–—]/g, '-');
+  const text = message.toLowerCase().replace(/[−–—]/g, '-')
+    .replace(/(^|[,;]\s*|\b(?:and|had|ate)\s+)(?:negative|minus)\s+(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (_, before: string, count: string) => `${before}-${smallNumbers.indexOf(count) + 1 || count}`);
 
   // A dash after a number is a range ("2 - 3 eggs"), not a sign.
   const negative = text.match(/(?<!\d\s*)(?:^|[\s,(:;])-\s*(\d+(?:\.\d+)?)\s*([a-z][a-z\s]{0,30})/);

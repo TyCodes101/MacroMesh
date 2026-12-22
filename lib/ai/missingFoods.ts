@@ -4,7 +4,10 @@ import type { ParsedFoodItem } from '@/lib/ai/types';
 import { buildPendingReviewReply, syncPendingMealWithCurrentItems } from '@/lib/ai/mealPendingState';
 import { sumNutrition } from '@/lib/nutrition';
 import { restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
-import { isCommonFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
+import { isCommonFoodWord, oneFood } from '@/lib/nutrition/trust/foodVocabulary';
+import { respelledNote } from '@/lib/nutrition/spokenMeal';
+import { everydayFoodWords } from '@/lib/nutrition/unknownFood';
+import { singular } from '@/lib/nutrition/usdaTable';
 import { isRestaurantPortionAside } from '@/lib/nutrition/menuPortion';
 
 /**
@@ -66,8 +69,6 @@ const sameFood: Record<string, string[]> = {
 
 const stem = (word: string) => (word.length > 4 && word.endsWith('es') ? word.slice(0, -2) : word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word);
 
-/** Phrases where "and" or "with" joins one food, not two. */
-export const oneFood = /\b(?:cookies? (?:and|n) cream|mac(?:aroni)? and cheese|sweet and sour|salt and vinegar|peanut butter and jelly|pb and j|half and half|surf and turf|bread and butter|black and white|rock and roll)\b|\bpizzas? with\b/i;
 const plainSplit = new Set<string>();
 
 /**
@@ -81,7 +82,7 @@ function splitPlainFoods(part: string): string[] {
   if (pieces.length < 2) return [part];
   const plain = pieces.every((piece) => {
     const content = words(piece).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));
-    return content.length > 0 && content.length <= 3 && content.every((word) => isCommonFoodWord(word));
+    return content.length > 0 && content.length <= 3 && content.every((word) => isCommonFoodWord(word) || (content.length === 1 && everydayFoodWords().has(singular(word))));
   });
   // "bowl of cheerios with milk": a serving word in front marks the first piece as its own food.
   const served = !plain && pieces.length === 2 && /^\s*(?:an?\s+)?(?:bowl|cup|plate|glass|mug)\s+of\s+[a-z]/i.test(pieces[0]!) && /\swith\s/i.test(part)
@@ -134,7 +135,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     const previous = parts[index - 1];
     if (previous && isRestaurantPortionAside(previous, part)) return false;
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
-    if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
+    if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word) || plainSplit.has(part) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
     // Covered when any of its food words is in a logged item ("cooked shrimp" -> "Shrimp, cooked").
     return !content.some((word) => {
       const forms = [stem(word), ...(sameFood[word] ?? sameFood[stem(word)] ?? sameFood[word.replace(/s$/, '')] ?? [])];
@@ -152,7 +153,9 @@ function listNames(parts: string[]) {
 }
 
 /** Only the item's own name and the words it was parsed from; original_user_text can be the whole message. */
-export function loggedItemText(item: { food_name: string; userTextSpan?: string | null }, message: string) {
+export function loggedItemText(item: { food_name: string; userTextSpan?: string | null; original_user_text?: string | null; notes?: string | null }, message: string) {
+  // A respelled food keeps the words as typed, so the typo isn't reported as a second, missing food.
+  if (item.notes?.startsWith(respelledNote)) return `${item.food_name} ${item.original_user_text ?? ''}`;
   return [item.food_name, item.userTextSpan !== message ? item.userTextSpan : null].filter(Boolean).join(' ');
 }
 

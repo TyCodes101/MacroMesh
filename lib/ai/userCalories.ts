@@ -21,7 +21,7 @@ function calorieOnlyItem(name: string, calories: number): ParsedFoodItem | null 
 }
 
 export function statedCaloriesAnswer(question: string, message: string): ParsedFoodItem | null {
-  const name = (question.match(/^I don't have nutrition for (.+?) yet\. What is it most like/)
+  const name = (question.match(/^I don't have nutrition for (.+?)(?: yet|, only the .+? calories)\. What is it most like/)
     ?? question.match(/^I can log (.+?), but I need a little more detail/))?.[1];
   if (!name || /\b(?:k?cals?|calories|kcal)\b|^\d+$/i.test(name)) return null;
   const text = message.toLowerCase().replace(/[^a-z0-9.~\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');

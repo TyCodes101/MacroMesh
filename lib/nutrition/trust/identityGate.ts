@@ -1,4 +1,6 @@
+import { isFoodWord } from './foodVocabulary';
 import catalog from '@/data/nutrition-catalog.json';
+import { dietConflict } from '@/lib/nutrition/dietWords';
 import { snackConflict } from '../snackIdentity';
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import { detectBrands, normalizeBrandText, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
@@ -497,6 +499,10 @@ export function checkIdentity(input: {
   let strictest: IdentityCheck | null = null;
   for (const phrase of phrasings) {
     const result = checkOnePhrasing(phrase, input.query, input);
+    if (result.verdict !== 'conflict' && !result.matchedBrand && dietConflict(phrase, input.recordName)) {
+      result.verdict = 'conflict';
+      result.violations.push({ code: 'ID', detail: 'record is not the diet version that was named' });
+    }
     if (!strictest || verdictRank[result.verdict] > verdictRank[strictest.verdict]) strictest = result;
   }
   return strictest ?? { verdict: 'compatible', violations: [], matchedBrand: null };
@@ -619,10 +625,18 @@ export function ingredientOnlyMatch(text: string, name: string) {
     && !detectBrands(name).length && !/\b(?:from|at)\b/i.test(text);
 }
 
+/** "Arbys classic roast beef x2" and "10 piece mcnuggets" say the chain's or product's own name plus a count. */
+function saysMenuName(query: string, name: string) {
+  const words = productKey(query).replace(/ x ?\d+$/, '').replace(/^\d+ (?:(?:pieces?|pcs?|count|ct) )?/, '');
+  const aliases = products.get(productKey(name))?.aliases ?? [];
+  return aliases.some(alias => productKey(alias) === words && (detectBrands(alias).length > 0 || words.split(' ').some(word => !isFoodWord(word))));
+}
+
 export function productConflict(query: string, name: string, brand?: string | null) {
   const words = productKey(query);
   const requested = namedProduct(query);
   if (requested) return productKey(requested.canonicalName) !== productKey(name);
+  if (saysMenuName(query, name)) return false;
   if (words.replace(/^(?:(?:lunch|dinner|breakfast|snack|log|had|i ate) )?\d+(?: \d+)? ?(?:g|kg|oz|lb|grams|ounces|lbs) /, '').replace(/ (?:pls|please|lol)$/, '') === productKey(name)) return false;
   return ingredientOnlyMatch(query, name) || checkIdentity({ query, recordName: name, recordBrand: brand }).verdict === 'conflict';
 }
