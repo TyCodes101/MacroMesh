@@ -41,7 +41,7 @@ describe('trust ui helpers', () => {
       source_name: 'Fallback estimate',
       notes: 'Estimated fallback for unmatched side item',
       catalog_food_id: null,
-    } as ParsedFoodItem)).toBe('AI estimate');
+    } as ParsedFoodItem)).toBe('Typical values');
   });
 
   it('returns richer review presentation for branded matches', () => {
@@ -134,7 +134,7 @@ describe('trust ui helpers', () => {
 
     expect(summary.trustedCount).toBe(2);
     expect(summary.estimatedCount).toBe(1);
-    expect(summary.coverageSummary).toBe('2 of 3 foods matched structured sources');
+    expect(summary.coverageSummary).toBe('2 matched, 1 estimated');
     expect(summary.estimatedSummary).toBe('1 food estimated');
   });
 });
@@ -151,7 +151,7 @@ describe('TrustBadge', () => {
   });
 
   it('renders custom badge copy when provided', () => {
-    render(<TrustBadge trusted compact label="Branded database" tone="branded" />);
+    render(<TrustBadge trusted label="Branded database" tone="branded" />);
     expect(screen.getByText('Branded database')).toBeInTheDocument();
   });
 });

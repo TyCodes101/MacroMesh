@@ -3,7 +3,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
 import { minimumDailyCalorieGoal } from '@/lib/profile-settings';
-import { addDaysUtc, startOfDayUtc } from '@/lib/date';
+import { addDaysUtc, isoDay, startOfDayUtc } from '@/lib/date';
 import { buildWeeklyTrendFromMeals, sumMealTotals } from '@/lib/dashboard-aggregation';
 import { calculateRemainingCalories, toProgressValue } from '@/lib/nutrition';
 import { summarizeStoredItems } from '@/lib/trust';
@@ -173,6 +173,8 @@ export async function getDashboardData(inputDate?: Date | string) {
         detail: 'Log a meal to see verified coverage and source transparency.',
       },
       recentMeals: [],
+      hasRecentHistory: false,
+      canCopyYesterday: false,
       weeklyTrend: buildWeeklyTrendFromMeals([], date, profile.dailyCalorieGoal),
       streaks: buildDashboardStreaks({ currentDate: date, meals: [], proteinGoal: profile.proteinGoal }),
       weeklyInsights: buildWeeklyInsights({ currentDate: date, meals: [] }),
@@ -257,9 +259,9 @@ export async function getDashboardData(inputDate?: Date | string) {
     },
     trustSummary: {
       ...trustSummary,
-      headline: trustSummary.totalCount ? `${trustSummary.coveragePercent}% source coverage` : 'No meals logged yet',
+      headline: trustSummary.totalCount ? trustSummary.coverageSummary : 'No meals logged yet',
       detail: trustSummary.totalCount
-        ? `${trustSummary.trustedCount} foods matched structured nutrition data`
+        ? `${trustSummary.trustedCount} ${trustSummary.trustedCount === 1 ? 'food' : 'foods'} matched structured nutrition data`
         : 'Log a meal to see verified coverage and source transparency.',
     },
     recentMeals: todayMeals.slice(0, 5).map((meal) => {
@@ -281,6 +283,8 @@ export async function getDashboardData(inputDate?: Date | string) {
         coverageSummary: summary.coverageSummary,
       };
     }),
+    hasRecentHistory: weeklyMeals.length > 0,
+    canCopyYesterday: todayMeals.length === 0 && historyMeals.some((meal) => isoDay(meal.date) === isoDay(addDaysUtc(date, -1))),
     weeklyTrend,
     streaks: buildDashboardStreaks({
       currentDate: date,

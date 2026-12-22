@@ -5,9 +5,9 @@ import { sumMealTotals } from '@/lib/dashboard-aggregation';
 import { calculateRemainingCalories, toProgressValue } from '@/lib/nutrition';
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
-import { summarizeTrustCounts } from '@/lib/trust';
+import { summarizeStoredItems, summarizeTrustCounts } from '@/lib/trust';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
-import { buildWeeklyInsights } from '@/lib/weekly-insights';
+import { buildWeeklyInsights, minimumConsistencyDays } from '@/lib/weekly-insights';
 
 type MealLike = {
   date: Date;
@@ -21,6 +21,7 @@ type MealLike = {
   totalSodium: number;
   items?: Array<{
     nutritionSourceType: NutritionSourceType | null;
+    notes?: string | null;
   }>;
 };
 
@@ -29,8 +30,6 @@ type ProfileLike = {
   proteinGoal: number;
   activityLevel: ActivityLevel;
 };
-
-type PatternCardTone = 'live' | 'guide';
 
 type WeeklyDay = {
   date: string;
@@ -80,8 +79,7 @@ function buildDaysWithTotals(meals: MealLike[], inputDate: Date | string): Weekl
       continue;
     }
 
-    const trustedCount = meal.items?.filter((item) => item.nutritionSourceType && item.nutritionSourceType !== 'AI_ESTIMATE').length ?? 0;
-    const estimatedCount = (meal.items?.length ?? 0) - trustedCount;
+    const { trustedCount, estimatedCount } = summarizeStoredItems(meal.items ?? []);
 
     current.calories += meal.totalCalories;
     current.protein += meal.totalProtein;
@@ -126,7 +124,7 @@ function computeMacroBalanceLabel(calories: number, protein: number, carbs: numb
     return 'Fat-heavy so far';
   }
 
-  return 'Balanced enough for a normal day';
+  return 'Balanced so far';
 }
 
 function computeLoggingStreak(days: WeeklyDay[]) {
@@ -160,47 +158,7 @@ function getTopMealType(days: WeeklyDay[]) {
     return 'No repeat meal pattern yet';
   }
 
-  return `${top[0].toLowerCase()} is your most-logged meal`;
-}
-
-function buildPatternCards(days: WeeklyDay[], profile: ProfileLike, todayRemainingCalories: number) {
-  const loggedDays = days.filter((day) => day.logged);
-  const proteinConsistencyDays = days.filter((day) => day.logged && day.protein >= profile.proteinGoal * 0.85).length;
-  const trustTotals = loggedDays.reduce(
-    (acc, day) => ({
-      trusted: acc.trusted + day.trustedCount,
-      estimated: acc.estimated + day.estimatedCount,
-    }),
-    { trusted: 0, estimated: 0 },
-  );
-  const trustSummary = summarizeTrustCounts(trustTotals.trusted, trustTotals.estimated);
-
-  return [
-    {
-      title: 'Logging rhythm',
-      detail: `${loggedDays.length} of the last 7 days have meals logged.`,
-      supporting: loggedDays.length >= 5 ? 'That is strong daily-use momentum for a calm logging routine.' : 'A steadier rhythm usually matters more than a perfect day.',
-      tone: 'live' as PatternCardTone,
-    },
-    {
-      title: 'Protein pace',
-      detail: `${proteinConsistencyDays} of 7 days landed near your protein target.`,
-      supporting: proteinConsistencyDays > 0 ? 'That usually makes the next correction smaller and easier.' : 'A small protein-focused repeat meal can improve consistency quickly.',
-      tone: 'live' as PatternCardTone,
-    },
-    {
-      title: 'Trust coverage',
-      detail: trustSummary.totalCount ? `${trustSummary.coveragePercent}% of this week’s foods matched structured sources.` : 'No source coverage yet.',
-      supporting: trustSummary.totalCount ? trustSummary.estimatedSummary : 'Once meals are logged, this area will explain how much was verified versus estimated.',
-      tone: 'live' as PatternCardTone,
-    },
-    {
-      title: 'Next best step',
-      detail: todayRemainingCalories > 0 ? `You still have about ${todayRemainingCalories} calories remaining today.` : 'Today is already at or above your current calorie target.',
-      supporting: todayRemainingCalories > 0 ? 'A familiar repeat meal can close the day faster than starting from scratch.' : 'Logging the next meal cleanly still matters more than chasing a perfect number.',
-      tone: 'guide' as PatternCardTone,
-    },
-  ];
+  return `${top[0].charAt(0)}${top[0].slice(1).toLowerCase()} is your most-logged meal`;
 }
 
 export function buildInsightsViewModel({
@@ -233,9 +191,11 @@ export function buildInsightsViewModel({
   const averageMealsPerDay = loggedDays.length ? Math.round((loggedDays.reduce((sum, day) => sum + day.loggedMeals, 0) / loggedDays.length) * 10) / 10 : 0;
   const calorieConsistencyDays = weeklyDays.filter((day) => day.logged && Math.abs(day.calories - profile.dailyCalorieGoal) <= profile.dailyCalorieGoal * 0.12).length;
   const proteinConsistencyDays = weeklyDays.filter((day) => day.logged && day.protein >= profile.proteinGoal * 0.85).length;
-  const todayTrustedCount = todayMeals.reduce((sum, meal) => sum + (meal.items?.filter((item) => item.nutritionSourceType && item.nutritionSourceType !== 'AI_ESTIMATE').length ?? 0), 0);
-  const todayEstimatedCount = todayMeals.reduce((sum, meal) => sum + ((meal.items?.length ?? 0) - (meal.items?.filter((item) => item.nutritionSourceType && item.nutritionSourceType !== 'AI_ESTIMATE').length ?? 0)), 0);
-  const trustSummary = summarizeTrustCounts(todayTrustedCount, todayEstimatedCount);
+  const trustSummary = summarizeStoredItems(todayMeals.flatMap((meal) => meal.items ?? []));
+  const weekSources = summarizeTrustCounts(
+    weeklyDays.reduce((sum, day) => sum + day.trustedCount, 0),
+    weeklyDays.reduce((sum, day) => sum + day.estimatedCount, 0),
+  );
   const remainingCalories = calculateRemainingCalories(todayTotals.calories, profile.dailyCalorieGoal);
 
   return {
@@ -264,13 +224,13 @@ export function buildInsightsViewModel({
       proteinConsistency: `${proteinConsistencyDays} of 7 days near protein target`,
       averageCalories: loggedDays.length ? `${averageCalories} avg calories` : 'No weekly average yet',
       averageProtein: loggedDays.length ? `${averageProtein}g avg protein` : 'No protein trend yet',
-      consistencyScore: weeklyInsights.daysLogged ? `${weeklyInsights.consistencyScore}/100 consistency` : 'No consistency score yet',
+      consistencyScore: weeklyInsights.daysLogged >= minimumConsistencyDays ? `${weeklyInsights.consistencyScore} of 100` : `After ${minimumConsistencyDays} logged days`,
       calorieTrend: weeklyInsights.calorieTrend.summary,
       proteinTrend: weeklyInsights.proteinTrend.summary,
-      averageMealsPerDay: loggedDays.length ? `${averageMealsPerDay} meals per logged day` : 'No repeat pace yet',
+      averageMealsPerDay: loggedDays.length ? `${averageMealsPerDay} ${averageMealsPerDay === 1 ? 'meal' : 'meals'} per logged day` : 'No repeat pace yet',
       topMealType: getTopMealType(weeklyDays),
+      sources: weekSources.totalCount ? weekSources.coverageSummary : 'No foods logged yet',
     },
-    patternCards: buildPatternCards(weeklyDays, profile, remainingCalories),
   };
 }
 
@@ -303,6 +263,7 @@ export async function getInsightsData(inputDate?: Date | string) {
         items: {
           select: {
             nutritionSourceType: true,
+            notes: true,
           },
         },
       },
@@ -329,6 +290,7 @@ export async function getInsightsData(inputDate?: Date | string) {
         items: {
           select: {
             nutritionSourceType: true,
+            notes: true,
           },
         },
       },

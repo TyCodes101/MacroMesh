@@ -6,6 +6,7 @@ import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/cu
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
+import { summarizeStoredItems } from '@/lib/trust';
 import type { SaveMealPayload } from '@/lib/meals';
 
 type MealTypeValue = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -245,7 +246,7 @@ export function buildRecentMealSummaries(records: Array<{
       totalCalories: Math.round(meal.totalCalories),
       totalProtein: Math.round(meal.totalProtein),
       itemCount: meal.items.length,
-      trustedCount: meal.items.filter((item) => item.nutritionSourceType && item.nutritionSourceType !== 'AI_ESTIMATE').length,
+      trustedCount: summarizeStoredItems(meal.items).trustedCount,
       confidenceScore: meal.confidenceScore,
       items: meal.items.map(toParsedFoodItem),
     }));
