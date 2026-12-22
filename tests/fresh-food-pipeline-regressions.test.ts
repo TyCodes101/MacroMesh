@@ -173,35 +173,35 @@ describe('fresh food pipeline regressions', () => {
     expect(trace.plausibilityOutcome).toBe('passed');
   });
 
-  it('retains GT kombucha identity while quantity clarification is answered', async () => {
+  it('logs a bottle without asking its printed size, and keeps the kombucha through the follow-ups', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     const conversation = await runQaScenario({
-      name: 'GT kombucha volume clarification',
+      name: 'GT kombucha bottles',
       messages: ["One bottle of GT's Trilogy kombucha", '2 bottles', '16 oz each'],
     });
 
     const [initial, quantity, completed] = conversation.turns;
-    expect(initial.response.next_state.pendingClarificationDetails?.missingFields).toContain('volumePerBottle');
-    expect(quantity.response.next_state.pendingClarificationDetails?.knownFields).toMatchObject({ quantity: '2', unit: 'bottle' });
-    expect(quantity.assistantReply).toMatch(/what size is each bottle|16 oz/i);
+    expect(initial.response.should_ask_clarification).toBe(false);
+    expect(initial.response.meal.items[0]).toMatchObject({ quantity: 1, unit: 'bottle', confidence_label: 'Estimated' });
+    expect(quantity.response.meal.items[0]).toMatchObject({ quantity: 2, unit: 'bottle' });
     expect(completed.response.meal.items).toHaveLength(1);
-    expect(completed.response.meal.items[0]?.quantity).toBe(2);
-    expect(completed.response.meal.items[0]?.unit).toBe('bottle');
-    expect(completed.response.meal.items[0]?.food_name).toMatch(/trilogy|kombucha/i);
+    expect(completed.response.meal.items[0]?.normalizedGrams ?? completed.response.meal.items[0]?.quantity).toBeGreaterThan(880);
+    for (const turn of conversation.turns) expect(turn.response.meal.items[0]?.food_name).toMatch(/^GT's Trilogy Kombucha$/i);
   });
 
-  it('does not repeat the broad LesserEvil clarification after the user says one serving', async () => {
+  it('logs the LesserEvil popcorn once the person says one serving, instead of asking for a printed weight', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     const conversation = await runQaScenario({
-      name: 'LesserEvil serving clarification',
+      name: 'LesserEvil serving',
       messages: ['A bag of LesserEvil Himalayan pink salt popcorn', '1 serving'],
     });
 
     const [initial, answer] = conversation.turns;
-    expect(initial.response.next_state.pendingClarificationDetails?.missingFields).toContain('servingWeight');
-    expect(answer.response.next_state.pendingClarificationDetails?.knownFields).toMatchObject({ quantity: '1', unit: 'serving' });
-    expect(answer.assistantReply).toMatch(/weight.*one serving|28g|scan the label/i);
-    expect(answer.assistantReply).not.toBe(initial.assistantReply);
+    expect(initial.assistantReply).not.toMatch(/weight|28g/i);
+    expect(answer.response.should_ask_clarification).toBe(false);
+    expect(answer.response.meal.items).toHaveLength(1);
+    expect(answer.response.meal.items[0]).toMatchObject({ quantity: 1, unit: 'serving', confidence_label: 'Estimated' });
+    expect(answer.response.meal.items[0]?.food_name).toMatch(/lesserevil.*popcorn/i);
   });
 
   it('treats no bun as a scoped modifier and preserves review before save when the model misclassifies it', async () => {

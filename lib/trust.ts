@@ -75,7 +75,7 @@ function guessedPart(notes: string | null | undefined) {
   if (textIncludes(notes, ['homemade, so the recipe'])) return 'recipe guessed';
   if (textIncludes(notes, ['counted as regular slices'])) return 'regular slices';
   if (textIncludes(notes, ["doesn't say which size"])) return 'size not listed';
-  if (textIncludes(notes, ["didn't say how much", 'usda portion:'])) return 'usual size';
+  if (textIncludes(notes, ["didn't say how much", 'usda portion:', 'at usda\'s size', 'for the usual size'])) return 'usual size';
   return null;
 }
 

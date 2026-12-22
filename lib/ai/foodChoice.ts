@@ -1,6 +1,7 @@
 import { snackChoices } from '@/lib/nutrition/snackIdentity';
 import { usdaChoices } from '@/lib/nutrition/usdaTable';
 import { cleanMealFrame } from './mealFraming';
+import { amountOnly, saysSize, saysUsualAmount } from './spokenPackages';
 import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { brandScopedMatchKey, isPlausibleLearnedFood, learnedFoodMatchKey, shouldRememberUnderLoggedName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -46,6 +47,8 @@ function messagePartFor(item: ParsedFoodItem, message: string) {
 }
 
 export function askedPhrase(item: ParsedFoodItem, message: string, itemCount: number) {
+  // "10 pieces" and "a normal size" answer a question about this food; they don't name it.
+  if (amountOnly(message) || saysSize(message) || saysUsualAmount(message)) return item.food_name;
   const clean = cleanMealFrame(message, true);
   const source = itemCount === 1 ? clean : messagePartFor(item, clean) ?? item.matched_query ?? item.food_name;
   return source.replace(leadIn, '').replace(amountWords, '').replace(/[.!?]+$/, '').trim().slice(0, 80) || item.food_name;

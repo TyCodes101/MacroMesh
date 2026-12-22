@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 
 export function ChatBubble({
@@ -33,6 +34,13 @@ export function ChatBubble({
 }
 
 export function TypingBubble({ title = 'Give me a second', subtitle = 'I’m checking the closest match.' }: { title?: string; subtitle?: string }) {
+  // Shown only while a reply is on its way, so a slow one says it is still coming.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <ChatBubble role="assistant">
       <div className="flex items-center gap-3" role="status">
@@ -42,8 +50,8 @@ export function TypingBubble({ title = 'Give me a second', subtitle = 'I’m che
           <span />
         </div>
         <div>
-          <p className="font-medium">{title}</p>
-          <p className="text-[0.8125rem] mm-secondary">{subtitle}</p>
+          <p className="font-medium">{slow ? 'Still working on it' : title}</p>
+          <p className="text-[0.8125rem] mm-secondary">{slow ? 'This one is taking a little longer than usual.' : subtitle}</p>
         </div>
       </div>
     </ChatBubble>

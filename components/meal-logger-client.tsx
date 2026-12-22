@@ -42,7 +42,7 @@ import {
   summarizeParsedItems,
 } from '@/lib/trust';
 import { useOnlineStatus } from '@/lib/use-online-status';
-import { appFetch, connectionCopy } from '@/lib/client-request';
+import { appFetch, connectionCopy, MEAL_REPLY_TIMEOUT_MS } from '@/lib/client-request';
 import {
   buildQuickFoodFromParsedItem,
   buildQuickListsExport,
@@ -949,7 +949,7 @@ export function MealLoggerClient({
           context: buildAssistantRequestContext(),
           conversationHistory: buildAssistantConversationHistory(trimmedMessage),
         }),
-      });
+      }, MEAL_REPLY_TIMEOUT_MS);
 
       const data = await response.json().catch(() => null);
 
@@ -1038,7 +1038,7 @@ export function MealLoggerClient({
                 }
               : undefined,
         }),
-      });
+      }, MEAL_REPLY_TIMEOUT_MS);
 
       const data = await response.json().catch(() => null);
 

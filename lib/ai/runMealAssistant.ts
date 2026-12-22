@@ -110,7 +110,8 @@ import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { nameForAmount } from '@/lib/food-amount';
 import { isMissedFoodRow, notCountedRow } from '@/lib/ai/missingFoods';
 import { countedDrinks, drinkLabel, namedLabelRow } from '@/lib/nutrition/namedLabel';
-import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
+import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from '@/lib/nutrition/catalog';
+import { packageNamedFor, packagePortion, packagedFoods, packagesInMeal } from '@/lib/nutrition/packagePortion';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { exactRestaurantMeal, exactRestaurantPortion } from '@/lib/nutrition/menuPortion';
@@ -120,6 +121,7 @@ import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { countCorrectionWordMatches, fatAddingPrep, parseBrandReveal, parseNamedCountCorrection, parsePrepCorrection, replaceCountedMenuSize, withPrep } from '@/lib/ai/followUpCorrections';
 import { canonicalFollowUp } from '@/lib/ai/followUpPhrasing';
 import { uncertaintyQuestion } from '@/lib/ai/uncertainFood';
+import { amountOnly, asksAmount, saysSize, saysUsualAmount, withoutPackage } from '@/lib/ai/spokenPackages';
 import { tidyMealChatter } from '@/lib/ai/mealChatter';
 import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
@@ -4416,15 +4418,7 @@ function buildInitialClarificationQuestion(message: string) {
   const normalized = normalizeFoodText(stripEmotionalPreface(message)).trim();
   const lead = '(?:i had |had |ate |i ate |drank |just had )?(?:a |an |one |some )?';
   const bare = (pattern: string) => new RegExp(`^${lead}(?:${pattern})$`).test(normalized);
-  const statesSize = /\b(?:\d+(?:\.\d+)?\s*(?:oz|ounces?|g|grams?|ml)|small|mini|snack|single|individual|large|family|share|100 calorie)\b/.test(normalized);
 
-  // Bottles and bags vary several-fold in size, so the size materially changes the calories.
-  if (/\b(?:bottle|bottles)\b/.test(normalized) && /\b(?:kombucha|fermented tea)\b/.test(normalized) && !statesSize) {
-    return 'What size is each bottle, such as 16 oz?';
-  }
-  if (/\b(?:bag|bags)\b/.test(normalized) && /\bpopcorn\b/.test(normalized) && !statesSize && !/\bmovie\b/.test(normalized)) {
-    return 'What weight is listed beside one serving on the bag, such as 28g?';
-  }
   // A plain omelette with "some" hash browns says nothing about eggs or fillings; a named one (western, denver, cheese) does.
   if (/\bomelettes?\b|\bomelets?\b/.test(normalized)
     && /\bhash\s*browns?|hashbrowns?\b/.test(normalized)
@@ -8644,11 +8638,12 @@ function buildClarificationDetails(message: string, question: string, previous?:
     knownFields.quantity = String(leadingServing.quantity);
     knownFields.unit = leadingServing.unit ?? 'serving';
   }
-  if (/\b(?:bottle|bottles)\b/.test(normalized)) {
-    knownFields.unit = 'bottle';
+  if (/\b(?:bottle|bottles)\b/.test(normalized)) knownFields.unit = 'bottle';
+  // Only what the question asked for is missing. A bag or bottle in the message doesn't need its printed size.
+  if (/\b(?:size|ounces?|oz)\b/i.test(question) && /\bbottles?\b/i.test(question)) {
     if (!missingFields.includes('volumePerBottle')) missingFields.push('volumePerBottle');
   }
-  if (/\bpopcorn\b/.test(normalized) || /\b(?:bag|bags)\b/.test(normalized)) {
+  if (/\bweight\b/i.test(question)) {
     if (!missingFields.includes('servingWeight')) missingFields.push('servingWeight');
   }
 
@@ -8668,10 +8663,10 @@ function buildClarificationDetails(message: string, question: string, previous?:
 
 function buildClarificationQuestionFromDetails(details: PendingClarificationDetails) {
   if (details.missingFields.includes('volumePerBottle')) {
-    return 'What size is each bottle, such as 16 oz?';
+    return 'About how big was each bottle? "Normal size" is fine, or say the ounces.';
   }
   if (details.missingFields.includes('servingWeight')) {
-    return 'What weight is listed beside one serving, such as 28g? You can also scan the label or continue with an estimate.';
+    return 'About how much was it? "Normal size" is fine, or say the ounces or grams.';
   }
   return details.question;
 }
@@ -8824,7 +8819,7 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     .trim();
   const itemLabel = primaryItem ? buildHumanFoodNameFromAssistantItem(primaryItem) : rawLabel;
   // "6 piece chicken nuggets" shows as 6 x "Chicken Nuggets", not "6 6 Piece Chicken Nuggets".
-  const displayName = titleCaseFoodLabel(tidyFallbackLabel(rawLabel.replace(/^(?:\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|twelve)\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '')) || itemLabel || 'Food estimate');
+  const displayName = titleCaseFoodLabel(tidyFallbackLabel(withoutPackage(rawLabel).replace(/^(?:\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|twelve)\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '')) || itemLabel || 'Food estimate');
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
   const unit = dimension ? 'serving' : primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
@@ -9678,8 +9673,10 @@ async function resolveAssistantItemsWithClarification(
   }
 
   // Look every item up concurrently, then apply the same per-item rules in the original order.
+  // "A bag of popcorn" already has a usual size on file, so it needs no search and no question.
+  const packages = new Map(safeItems.map((item) => [item, prepared.learned.has(item) ? null : packageNamedFor(item.name, item.quantity, message)]));
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
-    if (prepared.learned.has(item)) return null;
+    if (prepared.learned.has(item) || packages.get(item)) return null;
     const resolverItem = removeInternalGuardrailModifiers(item);
     const lookupText = [resolverItem.brand ?? '', ...resolverItem.modifiers, resolverItem.name].filter(Boolean).join(' ');
     const forcedTrustedResponse = (messageNeedsForcedTrustedCatalogMatch(lookupText) || (!options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)))
@@ -9711,11 +9708,23 @@ async function resolveAssistantItemsWithClarification(
       resolved.push(learnedItem);
       continue;
     }
+    const packaged = packages.get(item);
+    if (packaged) {
+      resolved.push(packaged);
+      continue;
+    }
     const itemNote = prepared.notes.get(item);
     pendingNote = itemNote ? { note: itemNote, start: resolved.length } : null;
     const response = responses[index];
     if (response?.needs_clarification) {
       // A resolver clarification is a validation decision, not permission to substitute an estimate.
+      // In a meal, it holds up only its own food: the row waits for an answer and the others stay.
+      if (safeItems.length > 1) {
+        const name = buildItemLookupText({ ...item, quantity: 1, unit: null });
+        const waiting = notCountedRow(item.name, name, message, { quantity: item.quantity, unit: item.unit ?? 'serving' });
+        resolved.push({ ...waiting, notes: `${waiting.notes} Detail needed: ${response.clarifying_question ?? 'which item and serving size was it?'}` });
+        continue;
+      }
       return {
         items: [],
         clarificationQuestion: response.clarifying_question ?? 'Which exact item and serving size should I use?',
@@ -10230,10 +10239,114 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  const input = answerWithItsFood({ ...rawInput, message: frameMealMessage(rawInput.message) });
+  const input = answerWithItsFood({ ...rawInput, message: totalOfEach(frameMealMessage(rawInput.message), rawInput.state) });
   const trace = dependencies.trace ?? createFoodPipelineTrace();
+  const usual = await usualAmountAnswer(rawInput, next => runMealAssistant(next, { ...dependencies, trace }));
+  if (usual) {
+    trace.decisionPath ??= 'shortcut:usual_amount';
+    return usual;
+  }
   const response = await runMealClauses(input, { ...dependencies, trace });
   return trace.decisionPath === 'model' ? response : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+}
+
+const MEASURE_UNIT = /^(?:g|grams?|oz|ounces?|ml|lbs?|cups?|tbsp|tsp)$/i;
+const unsureTail = /,?\s*(?:\b(?:but|and)\s+)?(?:\bi\s+)?\b(?:idk|dunno|do\s*n'?t\s+(?:know|remember)|can'?t\s+remember|cant\s+remember|not\s+sure|no\s+idea|forgot)\b.*$/i;
+const questionedAmount = /^(?:(?:i\s+)?(?:just\s+)?(?:had|ate|drank)\s+)?(?:(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|some)\s+)?(?:(?:small|medium|large|big|normal|regular)\s+)?(?:(bags?|box(?:es)?|packs?|packets?|packages?|bottles?|cans?|bowls?|cups?|plates?|servings?)\s+of\s+)?(.+)$/i;
+
+/** One food at the amount people usually have, or null when nothing on file says what that is. */
+function usualAmountOf(text: string, size: string | null): ParsedFoodItem | null {
+  const match = text.trim().replace(/[.!]+$/, '').match(questionedAmount);
+  if (!match) return null;
+  const [, countText, containerText, name] = match as unknown as [string, string?, string?, string?];
+  if (!name) return null;
+  const count = countText && !/^some$/i.test(countText) ? (/^\d/.test(countText) ? Number(countText) : parseCount(countText)) : 1;
+  if (!(count > 0 && count <= 20)) return null;
+  const container = containerText?.toLowerCase().replace(/^boxes$/, 'box').replace(/s$/, '');
+  const packaged = container && packagePortion(`${count} ${size ? `${size} ` : ''}${container} of ${name}`);
+  if (packaged) return packaged;
+  const assumed = (item: ParsedFoodItem) => ({ ...item, is_trusted: false, confidence_label: 'Estimated' as const, original_user_text: text, userTextSpan: text });
+  const bag = packagePortion(`${count} ${size ? `${size} ` : ''}bag of ${name}`);
+  if (size) return bag;
+  const label = snackLabel(name);
+  if (label) {
+    const item = scaleCatalogFood(label, label.servingQuantity * count, label.servingUnit);
+    return { ...assumed(item), notes: `Used ${count === 1 ? 'one label serving' : `${count} label servings`} of ${label.canonicalName}. Change it if you had more or less.` };
+  }
+  if (detectBrands(name).length) return null;
+  // USDA files an omelet and scrambled eggs as one food.
+  const usdaName = /^(?:egg )?omelet(?:te)?s?$/i.test(name) ? 'scrambled eggs' : name;
+  const found = usdaTableItemFor(usdaName, usdaName, text) ?? usdaTableItemFor(`1 serving ${usdaName}`, `1 serving ${usdaName}`, text);
+  const typical = found && usdaName !== name ? { ...found, food_name: titleCaseFoodLabel(name) } : found;
+  if (typical) return assumed(scaleParsedFoodItem(typical, count));
+  if (bag) return bag;
+  const known = householdPortions(name) ?? detectKnownFoodEstimates(name);
+  if (known.length === 1 && known[0]!.calories > 0 && usdaFoodWords(name).every(word => usdaFoodWords(known[0]!.food_name).includes(word))) return assumed(scaleParsedFoodItem(known[0]!, count));
+  const fallback = buildReviewableFallbackEstimate(name, [{ name, brand: null, quantity: count, unit: 'serving', modifiers: [], action: 'add' }]);
+  return fallback && fallback.calories > 0 && !isPlaceholder(fallback) ? assumed({ ...fallback, food_name: titleCaseFoodLabel(name) }) : null;
+}
+
+/**
+ * "Just a normal size" or "idk" after a question about an amount. The person has answered, so use the usual
+ * amount, keep every other food, and never ask the same thing again or send it out to be interpreted.
+ */
+async function usualAmountAnswer(
+  input: MealAssistantRunInput,
+  read: (next: MealAssistantRunInput) => Promise<MealAssistantResponse>,
+): Promise<MealAssistantResponse | null> {
+  const { state, message } = input;
+  if (state.saved || state.editingMealId) return null;
+  const size = saysSize(message);
+  const amount = saysUsualAmount(message) ? null : amountOnly(message);
+  if (!size && !amount && !saysUsualAmount(message)) return null;
+  const context = input.context ?? emptyContext;
+  const review = (items: ParsedFoodItem[]) => finalizeResponse(buildDirectFoodEstimateResponse({
+    input, state: { ...state, currentMealItems: [] }, items, context, intent: 'clarification_answer',
+  }), input, context);
+  const question = state.pendingClarification ?? state.lastAssistantQuestion;
+
+  if (state.currentMealItems.length) {
+    // A new size or amount is a real change to read, and "regular" can name a product ("diet or regular?").
+    if (size || amount) return null;
+    // "Was it Nacho Cheese or Cool Ranch?" isn't answered by a size, so it is asked again with the meal intact.
+    const choosing = Boolean(pendingChoicePhrase(state));
+    if (choosing ? /\bregular\b/i.test(message) : question ? !asksAmount(question) : state.lastAssistantReply?.includes('?')) return null;
+    // The other foods stay as they are; only a food still waiting for numbers needs its usual amount.
+    const items = state.currentMealItems.map(item => isMissedFoodRow(item)
+      ? usualAmountOf(item.userTextSpan ?? item.food_name, null) ?? usualAmountOf(`${item.quantity} ${item.food_name}`, null) : item);
+    return items.every((item): item is ParsedFoodItem => Boolean(item)) ? review(items) : null;
+  }
+  if (!question || !asksAmount(question)) return null;
+  const text = (state.currentMealText ?? '').replace(unsureTail, '').trim();
+  if (!text) return null;
+  const parts = splitFoods(text, pairJoiner).map(part => part.trim()).filter(Boolean);
+  if (!amount) {
+    const whole = usualAmountOf(text, size);
+    const items = whole && !pairJoiner.test(` ${whole.food_name} `) ? [whole] : parts.map(part => usualAmountOf(part, size));
+    if (items.length && items.every((item): item is ParsedFoodItem => Boolean(item))) return review(items);
+  } else if (parts.length > 1) return null;
+
+  // Read the food again with the answer in it, never the answer alone ("large" is not an egg).
+  const food = (text.match(questionedAmount)?.[3] ?? text).replace(/\s+(?:bag|box|pack|package)$/i, '');
+  // Ten pieces of Warheads are 10 Warheads. A menu with no "regular" usually has a medium.
+  const pieces = amount && /s$/i.test(food) ? amount.match(/^(.+?)\s*pieces?$/i)?.[1] : null;
+  for (const reworded of amount ? [...(pieces ? [`${pieces} ${food}`] : []), `${amount} ${food}`] : [`a ${size ?? 'regular'} ${food}`, ...(size ? [] : [`a medium ${food}`])]) {
+    const next = await read({ ...input, message: reworded, state: { ...state, pendingClarification: null, pendingClarificationDetails: null, lastAssistantQuestion: null } });
+    if (next.next_state.currentMealItems.length) return next;
+  }
+  const reply = `No problem. I don't have a usual size for ${food}. A rough guess works, like how many pieces or cups, or tell me the calories if you know them.`;
+  return finalizeResponse(buildDirectResponse({
+    intent: 'clarification_answer', assistantReply: reply, message, activeQuestion: reply,
+    nextState: { ...state, pendingClarification: reply, pendingClarificationDetails: null, lastAssistantQuestion: reply },
+  }), input, context);
+}
+
+/** "16 oz each" about two bottles is 32 oz of it, not 16. */
+function totalOfEach(message: string, state: MealAssistantState) {
+  const each = message.trim().match(/^(?:(?:they|it|those)\s+(?:were|was|are)\s+)?(\d+(?:\.\d+)?)\s*(oz|ounces?|g|grams?|ml)\s+each[.!]?$/i);
+  const item = state.currentMealItems.length === 1 && !state.saved ? state.currentMealItems[0]! : null;
+  if (!each || !item || !(item.quantity > 1) || MEASURE_UNIT.test(item.unit)) return message;
+  return `${Math.round(Number(each[1]) * item.quantity * 100) / 100} ${each[2]}`;
 }
 
 /** "2 slices" after "How much bread did you have?" is 2 slices of bread, not a slice of whatever comes in slices. */
@@ -10249,6 +10362,38 @@ function answerWithItsFood(input: MealAssistantRunInput): MealAssistantRunInput 
 }
 
 async function runMealClauses(rawInput: MealAssistantRunInput, dependencies: MealAssistantDependencies): Promise<MealAssistantResponse> {
+  return await runPackagesApart(rawInput, dependencies) ?? runWholeMeal(rawInput, dependencies);
+}
+
+/**
+ * "A bag of popcorn and a burger": the bag has a usual size on file, so only the burger needs reading.
+ * When the rest turns into a question, the whole message takes the normal path instead.
+ */
+async function runPackagesApart(input: MealAssistantRunInput, dependencies: MealAssistantDependencies) {
+  const { state } = input;
+  if (state.pendingClarification || state.pendingMeal && !state.saved || state.editingMealId || (state.currentMealItems.length && !state.saved)
+    || dependencies.classify || isQuestionLikeText(input.message)) return null;
+  const meal = packagesInMeal(input.message);
+  if (!meal) return null;
+  const rest = await runWholeMeal({ ...input, message: meal.rest }, dependencies);
+  if (rest.should_save_meal) return null;
+  let items = rest.next_state.currentMealItems;
+  if (!items.length || rest.should_ask_clarification || rest.next_state.pendingClarification) {
+    // "A sandwich" alone gets a question. Beside a food that is ready, it gets its usual amount to correct.
+    const usual = splitFoods(meal.rest, pairJoiner).map(part => usualAmountOf(part, null));
+    if (!usual.every((item): item is ParsedFoodItem => Boolean(item))) return null;
+    items = usual;
+  }
+  const path = dependencies.trace?.decisionPath;
+  const response = finalizeResponse(buildDirectFoodEstimateResponse({
+    input, state, items: meal.first ? [...meal.items, ...items] : [...items, ...meal.items],
+    context: input.context ?? emptyContext, intent: 'new_food_item',
+  }), input, input.context ?? emptyContext);
+  if (dependencies.trace) dependencies.trace.decisionPath = path;
+  return response;
+}
+
+async function runWholeMeal(rawInput: MealAssistantRunInput, dependencies: MealAssistantDependencies): Promise<MealAssistantResponse> {
   const response = await runMealAssistantTurn(rawInput, dependencies);
   const originalPath = dependencies.trace?.decisionPath ?? `shortcut:${response.intent}` as const;
   if (dependencies.trace) dependencies.trace.decisionPath = originalPath;
@@ -10408,7 +10553,7 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
 /** The food without its amount. "Taco" in "Taco Bell tacos" is the chain, not a unit. */
 function nameSaid(text: string) {
   const { name } = readAmount(text.toLowerCase());
-  return detectBrands(name).length === detectBrands(text).length ? name : text;
+  return withoutPackage(detectBrands(name).length === detectBrands(text).length ? name : text);
 }
 
 /** "Broccoli cheddar soup and bread" came back as the soup in a bowl and again in a bread bowl. One soup was named. */
@@ -10480,7 +10625,8 @@ function unresolvedFoodParts(input: MealAssistantRunInput, response: MealAssista
   const blob = items.length === 1 && joinedName(items[0]!) && (
     /\s(?:and|&|\+|plus)\s|,/i.test(items[0]!.food_name) || (/\b(?:placeholder|Reviewable fallback estimate)\b/i.test(items[0]!.notes ?? '') || isMissedFoodRow(items[0]!)));
   const dropped = blob || (items.length < parts.length && partMissing);
-  return dropped || items.some(placeholderNamed) ? { parts, dropped } : null;
+  // A food waiting on one detail was already looked up. Reading it again would only repeat the question.
+  return dropped || items.some(item => placeholderNamed(item) && !/\bDetail needed:/.test(item.notes ?? '')) ? { parts, dropped } : null;
 }
 
 async function runMealAssistantTurn(
@@ -10602,7 +10748,7 @@ async function runMealAssistantTurn(
       }), workingInput, context);
     }
     if (needsBagSize(text)) {
-      return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'How many grams or pieces were in the bag of Warheads?'), workingInput, context);
+      return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, 'About how many pieces or grams were in the bag of Warheads?'), workingInput, context);
     }
     const usual = text.trim().match(/^(?:log |i (?:had|ate) )?(?:(one|two|three|[1-9]) (?:of )?)?my (?:usual|normal|regular|favorite) ([a-z][a-z '-]{1,70})[.!]?$/i);
     if (usual) {
@@ -10633,7 +10779,7 @@ async function runMealAssistantTurn(
     // mixed orders and historical menu estimates on the normal path.
     const packaged = !mixedIntent.followUpMessage && (statedCaloriePack(text) ?? explicitPackagedPortion(text) ?? countedDrinks(text));
     const exactOrderItems = packaged ? [packaged] : !mixedIntent.followUpMessage
-      && (countedMenuWithMeasuredSides(text) ?? exactRestaurantMeal(text) ?? restaurantOrderWithMeasuredSide(text));
+      && (packagedFoods(text) ?? countedMenuWithMeasuredSides(text) ?? exactRestaurantMeal(text) ?? restaurantOrderWithMeasuredSide(text));
     if (exactOrderItems) {
       trace.decisionPath = 'shortcut:exact_order';
       return finalizeResponse(buildDirectFoodEstimateResponse({
