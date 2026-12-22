@@ -43,7 +43,7 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfi
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
-import { expandFoodEmoji, expandFoodShorthand, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
+import { expandFoodEmoji, expandFoodShorthand, countDozens, invalidAmountQuestion, plainAmounts } from '@/lib/ai/messageAmounts';
 import { frameMealMessage } from '@/lib/ai/mealFraming';
 import { statedCaloriePack, statedCaloriesAnswer, titleCaseFoodLabel } from '@/lib/ai/userCalories';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
@@ -109,7 +109,7 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { countedCandy, needsBagSize, snackLabelQuestion } from '@/lib/nutrition/snackIdentity';
 import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { nameForAmount } from '@/lib/food-amount';
-import { isMissedFoodRow, notCountedRow, saysNothingEaten } from '@/lib/ai/missingFoods';
+import { isMissedFoodRow, notCountedRow, saysNothingEaten, usdaNamedRow } from '@/lib/ai/missingFoods';
 import { countedDrinks, drinkLabel, namedLabelRow } from '@/lib/nutrition/namedLabel';
 import { findCatalogFoodById, scaleCatalogFood, snackLabel } from '@/lib/nutrition/catalog';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
@@ -360,6 +360,12 @@ function tokenizeText(text: string) {
     .filter(Boolean);
 }
 
+function namesFoodNotInMeal(target: string, items: ParsedFoodItem[]) {
+  // "1.5 cups, with a sliced peach" sizes the food on the card and adds another.
+  const foods = namesAFood(target) && !/^\W*(?:with|and|plus|but)\b/i.test(target) ? usdaFoodWords(target) : [];
+  return foods.length > 0 && !foods.some(word => items.some(item => buildItemTargetHints(item).some(hint => countCorrectionWordMatches(word, hint, true))));
+}
+
 function parseCorrectedServing(message: string) {
   const foodTextWithoutLeadIn = stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase()));
   const normalized = normalizeQuantityNotation(normalizeLeadingDecimalText(foodTextWithoutLeadIn)).trim();
@@ -460,7 +466,7 @@ function hasStrongFoodSignal(text: string) {
   return strongFoodSignalRegex.test(normalizeKnownFoodTypos(text.toLowerCase()));
 }
 
-const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|sprite|dr\.? ?pepper|root beer|7 ?up|fanta|mountain dew|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burritos?|wraps?|subs?|wings?|breadsticks?|yogurts?|smoothies?|salads?|breakfast sandwich(?:es)?|bagels?|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
+const broadReviewableFoodSignalRegex = /\b(?:applebee'?s?|bdubs|buffalo wild wings|ihop|jimmy john'?s?|olive garden|papa john'?s?|qdoba|texas roadhouse|waffle house|wingstop|cheetos?|doritos?|lays|lay s|oreo|oreos|pepsi|coke|sprite|dr\.? ?pepper|root beer|7 ?up|fanta|mountain dew|gatorade|celsius|red bull|monster|nature valley|kind bar|clif|goldfish|ritz|crackers?|berries|asparagus|green beans|corn|beans|burritos?|wraps?|subs?|wings?|nachos|breadsticks?|yogurts?|smoothies?|salads?|breakfast sandwich(?:es)?|bagels?|pancakes?|waffles?|omelettes?|omelets?|hash browns?|breadsticks?|spaghetti|marinara|ranch|dressing|ground beef|turkey|tuna|soups?|bisque|stew|chili|grilled cheese|cream cheese|apple juice|orange juice|hummus)\b/i;
 
 function hasReviewableFoodSignal(text: string) {
   const normalized = normalizeKnownFoodTypos(text.toLowerCase());
@@ -1648,7 +1654,7 @@ function normalizeAssistantDecision(decision: MealAssistantModelOutput, input: M
     nextDecision.action = fallbackAction;
   }
 
-  if (hasActiveMeal && correctedServing && (correctionCueRegex.test(rawNormalizedMessage) || correctionCueRegex.test(normalizedMessage) || quantityOnlyRegex.test(normalizedMessage) || directQuantityRegex.test(normalizedMessage))) {
+  if (hasActiveMeal && correctedServing && !namesFoodNotInMeal(correctedServing.targetText, state.currentMealItems) && (correctionCueRegex.test(rawNormalizedMessage) || correctionCueRegex.test(normalizedMessage) || quantityOnlyRegex.test(normalizedMessage) || directQuantityRegex.test(normalizedMessage))) {
     const targetIndex = resolveDecisionTargetIndex(nextDecision, state, input.message);
     const targetItem = targetIndex >= 0 ? state.currentMealItems[targetIndex] : state.currentMealItems.at(-1) ?? null;
 
@@ -6619,6 +6625,8 @@ async function buildAdaptiveMealMutationReply(
   }
 
   const correctedServing = parseCorrectedServing(input.message);
+  // "6 wings" with eggs and toast on the card is another food, never 6 of the toast.
+  if (correctedServing && namesFoodNotInMeal(correctedServing.targetText, currentItems)) return null;
   if (correctedServing) {
     const targetUnit = normalizeQuantityUnit(targetItem.unit);
     const nextUnit = correctedServing.unit ?? targetUnit;
@@ -8350,11 +8358,15 @@ function startsAnotherMeal(normalized: string) {
 function asAdditionToLiveMeal(message: string, state: MealAssistantState) {
   if (!state.currentMealItems.length || state.saved || state.pendingClarification || state.editingMealId) return message;
   const normalized = stripEmotionalPreface(message).toLowerCase().trim();
-  if (!/^(?:a|an|one|two|three|four|five|six|some|\d+(?:\.\d+)?|half(?: an?)?)\s+\S/.test(normalized)) return message;
+  // "Nachos" on its own is a food too. One bare word ("chicken") may describe what's already there, so only a plural counts.
+  const counted = /^(?:a|an|one|two|three|four|five|six|some|\d+(?:\.\d+)?|half(?: an?)?)\s+\S/.test(normalized);
+  const bare = !counted && !state.activeQuestion && !state.lastAssistantQuestion && /^[a-z]+(?: [a-z]+){0,2}$/.test(normalized) && singularFood(normalized.split(' ').at(-1)!) !== normalized.split(' ').at(-1);
+  if (!counted && !(bare && usdaNamedRow(normalized, message))) return message;
   if (continuationRegex.test(normalized) || fallbackEditLike(normalized) || startsAnotherMeal(normalized)
     || isQuestionLikeText(normalized) || hasAffirmativeSaveCommand(normalized) || removeRegex.test(normalized)
     || /\b(?:i meant|meant|oops|sorry|wrong|my bad|not)\b/.test(normalized)
-    || isNonFoodDialogueMessage(message) || parseCountOnlyCorrection(message) || !hasStrongFoodSignal(normalized)) return message;
+    || isNonFoodDialogueMessage(message) || parseCountOnlyCorrection(message)
+    || !(bare || hasStrongFoodSignal(normalized) || usdaNamedRow(normalized, message))) return message;
   const words = new Set(normalizeText(normalized).split(' ').map(word => word.replace(/(?:es|s)$/, '')).filter(word => word.length >= 3));
   const namesLoggedFood = state.currentMealItems.some(item => normalizeText(item.food_name).split(' ')
     .some(token => token.length >= 3 && words.has(token.replace(/(?:es|s)$/, ''))));
@@ -8641,7 +8653,11 @@ function inferFallbackNutrition(normalized: string) {
     const isFootlong = /\bfootlong\b/.test(normalized);
     return { calories: isFootlong ? 800 : 430, protein: isFootlong ? 36 : 19, carbs: isFootlong ? 92 : 48, fat: isFootlong ? 32 : 16, fiber: isFootlong ? 8 : 4, sugar: isFootlong ? 12 : 6, sodium: isFootlong ? 1700 : 900 };
   }
+  // Per wing (USDA FNDDS chicken wing, 35 g) when they were counted, an order of them when not.
   if (/\bwings?\b/.test(normalized)) {
+    if (/\b(?:[2-9]|\d{2,3})\b[a-z\s]*\bwings?\b|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[a-z\s]*\bwings?\b/.test(normalized)) {
+      return { calories: 90, protein: 8, carbs: 0.5, fat: 6.5, fiber: 0, sugar: 0, sodium: 200 };
+    }
     return { calories: 650, protein: 42, carbs: 18, fat: 44, fiber: 1, sugar: 2, sodium: 1450 };
   }
   if (/\bbreadsticks?\b/.test(normalized)) {
@@ -8891,23 +8907,27 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
   const unit = dimension ? 'serving' : primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
-  // Nuggets are estimated per piece, so "20 nuggets" is 20 of them (the general factor caps at 8).
-  const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized);
+  // Nuggets and counted wings are estimated per piece, so "20 nuggets" is 20 of them (the general factor caps at 8).
+  const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized) || (quantity > 1 && /\bwings?\b/.test(normalized));
   // A weight ("200 g chicken nuggets") is converted to pieces at about 16 g a nugget, never read as a count.
   const gramsPerUnit: Record<string, number> = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6 };
   const weightGrams = gramsPerUnit[unit.toLowerCase()] ? quantity * gramsPerUnit[unit.toLowerCase()]! : null;
-  const isCountUnit = /^(?:piece|pieces|pc|pcs|nuggets?|count|ct|serving|servings)$/i.test(unit);
+  const isCountUnit = /^(?:piece|pieces|pc|pcs|nuggets?|wings?|count|ct|serving|servings)$/i.test(unit);
   const factor = perPiece && weightGrams
     ? Math.min(Math.max(weightGrams / 16, 1), 50)
     : perPiece && isCountUnit
       ? Math.min(Math.max(quantity, 1), 50)
       : quantityFactorForFallback(primaryItem);
   const { unmatched, ...nutrition } = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
+  // USDA's own table may have exactly this food ("nachos" beside a coke), which beats any placeholder.
+  const known = unmatched ? usdaNamedRow(mealDescription(message), message) : null;
+  if (known) return known;
   // These numbers are per serving of an unknown weight, so "150 g pasta" or "1 oz chips" can't be scaled from them.
   // A placeholder (no food category matched) isn't an estimate of the food at all. Neither may show a number:
   // the food goes on the card as Needs Review and not counted, so the total never includes a made-up value.
   // One dish-sized guess can stand for one serving; "3 pancakes" at 3 x 300 multiplies a guess into a wrong total.
   if ((unmatched && (!isDishSizedFood(displayName) || factor > 1)) || (weightGrams && !perPiece)) {
+    // "Nachos" beside a coke: USDA's table has exactly that food, so it isn't uncounted.
     const row = notCountedRow(dimension ? titleCaseFoodLabel(rawLabel) : displayName, message, message, { quantity, unit });
     placeholderEstimates.add(row);
     return row;
@@ -10293,10 +10313,34 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  const input = answerWithItsFood({ ...rawInput, message: frameMealMessage(rawInput.message) });
+  const said = asAdditionToLiveMeal(countDozens(frameMealMessage(rawInput.message)), rawInput.state);
+  const input = answerWithItsFood({ ...rawInput, message: usesOwnAmount(said, dependencies) ? said : plainAmounts(said, rawInput.state.currentMealItems.length > 0 || Boolean(rawInput.state.pendingClarification)) });
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const response = await runMealClauses(input, { ...dependencies, trace });
+  if (trace.decisionPath !== 'model' && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
   return trace.decisionPath === 'model' ? response : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+}
+
+/** The person taught the app their own crackers, so the usual amount doesn't replace theirs. */
+function usesOwnAmount(message: string, dependencies: MealAssistantDependencies) {
+  const learned = dependencies.learnedFoods ?? dependencies.resolveItemNutrition?.learnedFoods ?? [];
+  return learned.length > 0 && splitFoods(message, pairJoiner).some(part => learned.some(food => food.matchKey === learnedFoodMatchKey(readAmount(part.toLowerCase().trim()).name)));
+}
+
+/** "Make it 6 wings" with eggs and toast on the card is about neither of them, so neither changes. */
+function resizedAnotherFood({ message, state }: MealAssistantRunInput, response: MealAssistantResponse) {
+  const before = state.currentMealItems;
+  const after = response.meal.items;
+  return before.length > 1 && after.length === before.length
+    && before.every((item, index) => item.food_name === after[index]!.food_name)
+    && before.some((item, index) => item.quantity !== after[index]!.quantity)
+    && namesFoodNotInMeal(parseCorrectedServing(message)?.targetText ?? '', before);
+}
+
+function askWhichFoodToResize({ message, state }: MealAssistantRunInput) {
+  const question = `Which food should I change? ${state.currentMealItems.map(item => item.food_name).join(', ')}?`;
+  const reply = buildDirectResponse({ intent: 'meal_review', assistantReply: question, nextState: state, message, activeQuestion: 'Which food should I change?' });
+  return { ...reply, should_ask_clarification: true, clarification_question: question };
 }
 
 /** "2 slices" after "How much bread did you have?" is 2 slices of bread, not a slice of whatever comes in slices. */
@@ -10356,6 +10400,7 @@ async function runMealClauses(rawInput: MealAssistantRunInput, dependencies: Mea
 function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
   const { state } = input;
   const found = response.meal.items;
+  if (state.currentMealItems.length && !state.saved) return addUsdaOverGuess(input, response);
   if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved)) return response;
   // Asking what a food is most like helps only when USDA doesn't have it either.
   const asksWhatItIs = response.should_ask_clarification && !/^I don't have nutrition for /.test(response.assistant_reply);
@@ -10367,6 +10412,20 @@ function preferUsdaOverGuess(input: MealAssistantRunInput, response: MealAssista
   if (found.length === foods.length && kept.every(Boolean)) return response;
   const items = foods.map((food, index) => kept[index] ?? food);
   return buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/** "Add cheese and crackers" to a meal under review: USDA's rows, when the first answer added nothing it could count. */
+function addUsdaOverGuess(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  const { state } = input;
+  const said = input.message.trim().match(/^(?:please )?(?:add|and|plus|also(?: (?:had|ate|add))?|i also (?:had|ate))\s+(.+)$/i)?.[1];
+  if (!said || state.pendingClarification || state.editingMealId || response.should_save_meal || isQuestionLikeText(input.message)
+      || messageHasRestaurantCue(normalizeFoodText(said)) || detectBrands(said).length) return response;
+  const before = state.currentMealItems;
+  const after = response.meal.items;
+  if (after.length < before.length || before.some((item, index) => item.food_name !== after[index]!.food_name || item.calories !== after[index]!.calories)) return response;
+  if (!after.slice(before.length).every(isFlatGuess)) return response;
+  const items = readSpokenMeal(said);
+  return items ? buildDirectFoodEstimateResponse({ input, state, items, context: input.context ?? emptyContext, intent: 'add_to_current_meal' }) : response;
 }
 
 /** A chain order whose every item is on that chain's menu uses the menu, not a burger's average for "burger king fries". */

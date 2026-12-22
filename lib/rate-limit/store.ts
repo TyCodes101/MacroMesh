@@ -1,6 +1,28 @@
 import { prisma } from '@/lib/prisma';
-import type { CounterStore } from './core';
+import { day, hour, type CounterStore } from './core';
 import { redisSettings } from './config';
+
+// The longest window is a day, so a counter untouched for three can't be limiting anyone.
+const EXPIRED_MS = 3 * day;
+const PRUNE_EVERY_MS = 6 * hour;
+let prunedAt = Number.NEGATIVE_INFINITY;
+
+/** Clears old counters now and then, a batch at a time. A failure never blocks the request being counted. */
+async function pruneExpired(now: number) {
+  if (now - prunedAt < PRUNE_EVERY_MS) return;
+  prunedAt = now;
+  const cutoff = new Date(now - EXPIRED_MS);
+  try {
+    // The outer date check runs again on the locked row, so a counter reused meanwhile stays.
+    await prisma.$executeRaw`
+      DELETE FROM "RateLimitCounter"
+      WHERE "windowStart" < ${cutoff} AND "key" IN (
+        SELECT "key" FROM "RateLimitCounter" WHERE "windowStart" < ${cutoff} ORDER BY "windowStart" LIMIT 5000
+      )`;
+  } catch {
+    console.warn(JSON.stringify({ event: 'rate_limit.prune_failed' }));
+  }
+}
 
 const postgres: CounterStore = {
   async consume(window) {
@@ -17,6 +39,7 @@ const postgres: CounterStore = {
         OR ("RateLimitCounter"."windowStart" = EXCLUDED."windowStart" AND "RateLimitCounter"."count" <= ${window.limit - window.cost})
       RETURNING "count"
     `;
+    await pruneExpired(Date.now());
     return result.length === 1;
   },
 };

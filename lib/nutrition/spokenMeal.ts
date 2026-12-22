@@ -3,7 +3,7 @@ import { respellings } from '@/lib/nutrition/foodSpelling';
 import { usdaTableItem } from '@/lib/nutrition/providers/usdaTable';
 import { normalizeQuantityUnit } from '@/lib/nutrition/quantityText';
 import { matchUsdaLoosely, namesAFood } from '@/lib/nutrition/usdaLoose';
-import { foodWords, matchUsdaTable, readAmount } from '@/lib/nutrition/usdaTable';
+import { foodWords, matchUsdaTable, readAmount, singular } from '@/lib/nutrition/usdaTable';
 import { mealDescription } from '@/lib/nutrition/weighedFood';
 
 /** Starts the note on a row whose name was a typo, so the person can see what it was read as. */
@@ -42,16 +42,28 @@ function readPlainFood(typed: string): ParsedFoodItem | null {
   return { ...readAs(item, text), is_trusted: false, confidence_label: 'Estimated' };
 }
 
+/** "Ritz crackers" with no number is a serving of them: one 3 g cracker is a small part of what people have. "Tacos" may be one. */
+const TINY = 0.4;
+function namesSeveral(text: string) {
+  const { name, amount } = readAmount(text);
+  const last = name.split(' ').at(-1) ?? '';
+  return !amount.stated && !amount.unit && singular(last) !== last;
+}
+
 function readLoosely(text: string): ParsedFoodItem | null {
-  const match = matchUsdaLoosely(text);
+  const one = matchUsdaLoosely(text);
+  const usual = one && namesSeveral(text) ? matchUsdaLoosely(`1 serving ${text}`) : null;
+  const match = usual && usual.row === one!.row && one!.grams < TINY * usual.grams ? usual : one;
   return match && { ...usdaTableItem(match, text, readAmount(text).name), userTextSpan: text, is_trusted: false, confidence_label: 'Estimated' };
 }
 
 function readName(text: string): ParsedFoodItem | null {
   // "gyro sandwich" is one sandwich. A food USDA doesn't count ("hummus") has no amount to read.
-  const stated = readAmount(text).amount.stated ? text : `1 ${text}`;
-  const match = matchUsdaTable(stated);
-  return match && !match.typicalAmount ? { ...usdaTableItem(match, text, readAmount(text).name), userTextSpan: text } : null;
+  const match = matchUsdaTable(readAmount(text).amount.stated ? text : `1 ${text}`);
+  const usual = namesSeveral(text) ? matchUsdaTable(`1 serving ${text}`) : null;
+  if (usual && (!match || match.grams < TINY * usual.grams)) return { ...usdaTableItem(usual, text, readAmount(text).name), userTextSpan: text };
+  // "A serving of nachos" is USDA's typical amount; a food with no amount at all is still a question.
+  return match && (!match.typicalAmount || /^(?:an?|one|1) serving of /.test(text)) ? { ...usdaTableItem(match, text, readAmount(text).name), userTextSpan: text } : null;
 }
 
 const separator = /\s*(?:[,;]|\s(?:and|&|\+|w\/|with|plus)\s)\s*/gi;
@@ -113,6 +125,8 @@ const massInGrams: Record<string, number> = { g: 1, kg: 1000, oz: 28.3495, lb: 4
 export function answersSpokenFood(row: ParsedFoodItem, reading: ParsedFoodItem) {
   const words = new Set(foodWords(reading.food_name));
   if (!foodWords(row.food_name).some(word => words.has(word))) return false;
+  // One grape doesn't answer "grapes".
+  if (namesSeveral(reading.original_user_text ?? '') && reading.unit === 'serving') return row.quantity !== 1 || row.calories >= TINY * reading.calories;
   const [had, read] = [row, reading].map(item => normalizeQuantityUnit(item.unit) ?? item.unit.toLowerCase()) as [string, string];
   if (massInGrams[had] && massInGrams[read]) {
     return Math.abs(row.quantity * massInGrams[had] - reading.quantity * massInGrams[read]) < 1;
