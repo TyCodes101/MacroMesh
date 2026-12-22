@@ -600,6 +600,8 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(left("the pickles from my burger", ["Burger", "Fries"]), ["Burger", "Fries"])
         XCTAssertEqual(left("the mayo", ["Turkey sandwich with mayo", "Fries"]), ["Turkey sandwich with mayo", "Fries"])
         XCTAssertEqual(left("the chicken", ["Chicken breast", "Chicken wings"]), ["Chicken breast", "Chicken wings"])
+        XCTAssertEqual(left("the chicken", ["Chicken noodle soup", "Apple"]), ["Chicken noodle soup", "Apple"])
+        XCTAssertEqual(left("the soup", ["Chicken noodle soup", "Apple"]), ["Apple"])
     }
 
     func testWrongTargetCorrectionResolvesNamedItemOnly() {

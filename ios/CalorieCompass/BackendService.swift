@@ -718,8 +718,18 @@ struct MealAssistantClientLogic {
             significantTokens(in: item.food_name.lowercased().components(separatedBy: " with ")[0])
         }
         let named = names.indices.filter { wanted.isSubset(of: names[$0]) && !wanted.isDisjoint(with: heads[$0]) }
-        return named.count == 1 ? named[0] : nil
+        guard named.count == 1 else { return nil }
+        // "the chicken" is an ingredient of a chicken noodle soup. The soup goes only when "soup" is said.
+        let dish = heads[named[0]].intersection(dishWords)
+        return dish.isEmpty || !dish.isDisjoint(with: wanted) ? named[0] : nil
     }
+
+    /// Same list as `dishNouns` in lib/ai/removeFood.ts.
+    private static let dishWords: Set<String> = [
+        "sandwich", "soup", "salad", "burrito", "bowl", "wrap", "pizza", "burger", "cheeseburger", "hamburger", "omelet",
+        "omelette", "smoothie", "shake", "taco", "quesadilla", "casserole", "pie", "cake", "sub", "stew", "curry",
+        "lasagna", "roll", "plate", "platter", "bagel", "toast", "latte", "coffee",
+    ]
 
     private static func significantTokens(in text: String) -> Set<String> {
         let ignored: Set<String> = ["a", "an", "the", "of", "with", "and", "to", "that", "it"]
