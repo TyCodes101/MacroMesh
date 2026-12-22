@@ -98,9 +98,14 @@ export function packagesInMeal(message: string) {
 
 /** The package the person named for this one food in a longer meal ("eggs, toast and a bag of popcorn"). */
 export function packageNamedFor(name: string, quantity: number, message: string): ParsedFoodItem | null {
+  // Sharing a word isn't enough: a baked potato is not the bag of potato chips.
   const words = foodWords(name);
+  const sameFood = (said: string) => {
+    const named = foodWords(said);
+    return words.length > 0 && words.at(-1) === named.at(-1) && words.every(word => named.includes(word));
+  };
   const found = splitFoods(message, foodJoiner).map(part => packagePortion(part.trim()))
     .filter((item): item is ParsedFoodItem => Boolean(item))
-    .filter(item => item.quantity === quantity && words.some(word => foodWords(item.userTextSpan ?? '').includes(word)));
+    .filter(item => item.quantity === quantity && sameFood(item.userTextSpan ?? ''));
   return found.length === 1 ? found[0]! : null;
 }
