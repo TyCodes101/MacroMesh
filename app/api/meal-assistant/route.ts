@@ -11,13 +11,14 @@ import { prisma } from '@/lib/prisma';
 import { findHotfix } from '@/lib/nutrition/trust/hotfixes';
 import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoods';
+import { readableMessage } from '@/lib/ai/foodLines';
 import { flagIgnoredCorrection } from '@/lib/ai/ignoredCorrection';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { warmFoodTables } from '@/lib/ai/warmFoodTables';
 import { createHash } from 'node:crypto';
 import { applyMealContract, parsePortionCorrection } from '@/lib/ai/mealContract';
-import { alignAssistantTrustCopy, finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
+import { alignAssistantTrustCopy, finalizeAssistantResponse, settledFoods } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
@@ -91,14 +92,15 @@ async function handleTurn(request: Request) {
         message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
       });
     }
-    const { message, state: echo, context, conversationHistory } = await parseJsonRequest(
+    const { message: typed, state: echo, context, conversationHistory } = await parseJsonRequest(
       request,
       mealAssistantRequestSchema,
       'That meal update request was incomplete. Please try again.',
       limits.assistantBody,
     );
     let state = echo;
-    if (message.length > limits.mealText) {
+    const message = readableMessage(typed);
+    if (typed.length > limits.mealText) {
       return makeResponse({ error: 'Keep each food description under 1,000 characters.' }, 413);
     }
     const user = await getCurrentUserWithProfile();
@@ -230,7 +232,8 @@ async function handleTurn(request: Request) {
     const environment = getFoodPipelineEnvironmentStatus();
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
-    const finalized = flagIgnoredCorrection(noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message), message), message), message, state);
+    const before = state.saved ? [] : previousItems(state);
+    const finalized = flagIgnoredCorrection(noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message, before), message), message), message, state);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
     const rules = await loadFoodHotfixes();
     const finalizedResponse = alignAssistantTrustCopy(applyHotfixesToAssistant(finalized, rules, said));
@@ -246,7 +249,7 @@ async function handleTurn(request: Request) {
       ? { ...finalizedResponse, assistant_reply: `${finalizedResponse.assistant_reply} I'll remember that's your ${choicePhrase}.` }
       : finalizedResponse;
     // Not sure the record is the food they named: ask which one instead of presenting a guess.
-    const screenedResponse = askAboutUncertainFood(confirmed, message);
+    const screenedResponse = askAboutUncertainFood(confirmed, message, settledFoods(before, confirmed.meal.items, message));
     if (owner) {
       const next = screenedResponse.next_state;
       const items = next.currentMealItems.length ? next.currentMealItems : next.pendingMeal?.items ?? [];

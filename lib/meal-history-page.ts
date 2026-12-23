@@ -34,7 +34,7 @@ export function decodeMealHistoryCursor(raw: string): MealHistoryCursor {
     const parsed: unknown = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
     if (typeof parsed !== 'object' || parsed === null) throw new MealHistoryCursorError();
     const { d, c, i } = parsed as Record<string, unknown>;
-    if (typeof d !== 'string' || typeof c !== 'string' || typeof i !== 'string' || !i) throw new MealHistoryCursorError();
+    if (typeof d !== 'string' || typeof c !== 'string' || typeof i !== 'string' || !i || i.includes('\0')) throw new MealHistoryCursorError();
     const date = new Date(d);
     const createdAt = new Date(c);
     if (Number.isNaN(date.getTime()) || Number.isNaN(createdAt.getTime())) throw new MealHistoryCursorError();

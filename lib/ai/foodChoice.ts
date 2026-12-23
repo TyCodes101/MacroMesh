@@ -74,15 +74,15 @@ function listOptions(options: string[]) {
 
 export type FoodChoice = { askedFor: string; options: string[] };
 
-/** Turn 1: ask about the first uncertain food (one question at a time). */
-export function askAboutUncertainFood(response: MealAssistantResponse, message: string): MealAssistantResponse & { food_choice?: FoodChoice } {
+/** Turn 1: ask about the first uncertain food (one question at a time), never one this message isn't about. */
+export function askAboutUncertainFood(response: MealAssistantResponse, message: string, settled: (item: ParsedFoodItem) => boolean = () => false): MealAssistantResponse & { food_choice?: FoodChoice } {
   const items = response.meal?.items ?? [];
   // A save already happened (or is happening): keep its acknowledgment, there's no draft left to fix.
   if (!items.length || response.next_state.pendingClarification || response.next_state.saved || response.should_save_meal) return response;
   // A quantity edit or a removal is not a new identity claim. Preserve the existing
   // review flag without asking which food "change the rice to 140g" is.
   if (response.intent === 'quantity_change' || response.intent === 'remove_item') return response;
-  const target = items.find(isUncertainIdentity);
+  const target = items.find((item) => isUncertainIdentity(item) && !settled(item));
   if (!target) return response;
   const askedFor = askedPhrase(target, message, items.length);
   const current = target.food_name.toLowerCase();
