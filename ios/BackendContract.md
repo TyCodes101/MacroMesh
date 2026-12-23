@@ -2,6 +2,10 @@
 
 This document captures the backend contract the native iOS foundation expects. It should stay aligned with the Next.js API routes.
 
+## `GET /api/meal-assistant`
+
+Sent when Log opens, at most once every four minutes, unless the person declined AI logging. It starts the chat's server, carries no meal text, and answers 204. The app ignores the answer.
+
 ## `POST /api/meal-assistant`
 
 Purpose: run the conversational food logging assistant and return the next chat state plus reviewable meal items.

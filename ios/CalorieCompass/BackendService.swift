@@ -1737,6 +1737,18 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
+    private static var chatWokenAt = Date.distantPast
+
+    /// Starts the chat's server while the person is still typing, so the first reply doesn't wait for it.
+    /// Sends no meal text, and the answer doesn't matter: the first message works the same without it.
+    @MainActor
+    static func wakeChat() {
+        // The server stays awake for a while, and Log appears again on every tab switch.
+        guard Date().timeIntervalSince(chatWokenAt) > 240, let urlRequest = request(path: "api/meal-assistant") else { return }
+        chatWokenAt = Date()
+        URLSession.shared.dataTask(with: urlRequest).resume()
+    }
+
     static func discardDraft(_ id: String) {
         guard let urlRequest = request(path: "api/meal-assistant", method: "DELETE",
                                        queryItems: [URLQueryItem(name: "draftId", value: id)]) else { return }
