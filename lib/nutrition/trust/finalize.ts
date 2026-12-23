@@ -10,7 +10,7 @@ import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
-import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
+import { fiberAdjustedKcal, hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
@@ -60,6 +60,8 @@ function countBecameSpoons(item: LabeledItem, said?: string | null, message?: st
   }
   return false;
 }
+
+const isTypedLabel = (item: LabeledItem) => item.source_name === 'User-provided nutrition label';
 
 // Count words can be part of a chain name. A literal record with its own
 // native serving needs no fuzzy dish or count inference.
@@ -186,6 +188,14 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
         notes: [item.notes, 'Check the listed calories against the macros.'].filter(Boolean).join(' ') };
     }
+    // Numbers the person copied from a label are the source. They need a look only when the calories
+    // don't fit the macros, which also catches carbs or fat left blank.
+    if (isTypedLabel(item) && item.is_trusted && item.review_status !== 'required') {
+      if (Math.abs(fiberAdjustedKcal(item) - item.calories) <= Math.max(25, item.calories * 0.2)
+        || Math.abs(macroKcal(item) - item.calories) <= Math.max(25, item.calories * 0.2)) return item;
+      return { ...item, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false,
+        notes: [item.notes, "The calories don't match the protein, carbs and fat. Check for a number you left out."].filter(Boolean).join(' ') };
+    }
     const unsupported = item.confidence_label === 'Verified' && !sameFood;
     if (unsupported && item.is_trusted && item.review_status !== 'required') {
       if (matchesDefaultPanel(item)) return item;
@@ -237,7 +247,8 @@ function isHomemadeItem(item: LabeledItem, message?: string | null) {
  */
 function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null | undefined, siblings: LabeledItem[], said = text): T {
   if (item.confidence_label === 'Needs Review') return item;
-  if (exactServing(item, text)) return item;
+  // The label form has its own serving fields.
+  if (exactServing(item, text) || isTypedLabel(item)) return item;
   const demote = (reason: string) => ({
     ...item,
     confidence_label: 'Needs Review' as const,

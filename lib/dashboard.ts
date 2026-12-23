@@ -11,6 +11,7 @@ import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/cu
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
 import { buildDashboardStreaks } from '@/lib/growth-metrics';
 import { buildWeeklyInsights } from '@/lib/weekly-insights';
+import { loggedOrder } from '@/lib/meal-rows';
 
 const historyDays = 13;
 const longestCountedStreak = 730;
@@ -187,7 +188,7 @@ export async function getDashboardData(inputDate?: Date | string) {
 
   const todayMeals = (await prisma.meal.findMany({
     where,
-    include: { items: true },
+    include: { items: loggedOrder },
     orderBy: { createdAt: 'desc' },
   })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
 

@@ -27,7 +27,7 @@ it('uses one user-scoped read for both the trend and requested history', async (
   const data = await read('?includeWeights=1');
   expect(weights).toHaveBeenCalledTimes(1);
   expect(weights).toHaveBeenCalledWith({
-    where: { userId: 'guest' }, take: 30, orderBy: { date: 'desc' },
+    where: { userId: 'guest' }, take: 30, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     select: { id: true, date: true, weightLbs: true },
   });
   expect(data.weightTrend.latestWeightLbs).toBe(180);

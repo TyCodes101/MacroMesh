@@ -23,10 +23,11 @@ const counts: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five
 const alias: Record<string, string[]> = {
   noodle: ['pasta'], spaghetti: ['pasta'], penne: ['pasta'], pasta: ['spaghetti', 'penne', 'noodle', 'macaroni'], guac: ['guacamole'], guacamole: ['guac'],
   fry: ['fries'], fries: ['fry'], soda: ['coke', 'cola', 'pepsi', 'sprite'], coke: ['cola', 'coca'], oj: ['orange'], pb: ['peanut'], burger: ['cheeseburger', 'hamburger', 'mcdouble', 'whopper'],
-  veggie: ['vegetable'], vegetable: ['veggie'], mayo: ['mayonnaise'],
+  veggie: ['vegetable'], vegetable: ['veggie'], mayo: ['mayonnaise'], oat: ['oatmeal'], oats: ['oatmeal'], oatmeal: ['oat', 'oats'],
 };
 
-const tokens = (text: string) => text.toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
+/** The words that name a food, singular, without filler such as "the" and "of". */
+export const nameWords = (text: string) => text.toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
   .filter((word) => word && !filler.has(word)).map((word) => singular(word));
 const list = (names: string[], joiner: string) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${joiner} ${names.at(-1)}`);
 const has = (row: Set<string>, word: string) => row.has(word) || (alias[word] ?? []).some((other) => row.has(other) || row.has(singular(other)));
@@ -35,11 +36,13 @@ const has = (row: Set<string>, word: string) => row.has(word) || (alias[word] ??
 export function removalTarget(message: string): { target: string; from: string | null } | null {
   const text = message.toLowerCase().trim().replace(/[.!]+$/, '')
     .replace(/^(?:(?:nvm|nevermind|never mind|actually|ok|okay|oh|wait|please|can you|could you)[,\s]+)+/, '');
-  const taken = text.match(/^take\s+(?:off|out|away)\s+(.+)$/) ?? text.match(/^(?:remove|delete|drop|get rid of)\s+(.+)$/);
+  const taken = text.match(/^take\s+(?:off|out|away)\s+(.+)$/) ?? text.match(/^(?:remove|delete|drop|get rid of)\s+(.+)$/)
+    // "I never ate the rice", "didn't have the eggs", "skipped the coke".
+    ?? text.match(/^(?:i\s+)?(?:(?:didn[’']?t|did not|never)\s+(?:actually\s+|really\s+|even\s+)?(?:have|had|eat|ate|drink|drank|get|got|order|ordered)|skipped)\s+(?:any\s+(?:of\s+)?)?(.+)$/);
   const lifted = taken ? null : text.match(/^take\s+(.+?)\s+(?:off|out)(?:\s+(?:of\s+)?(.+))?$/);
   if (!taken && !lifted) return null;
   // Another edit in the same message, or a question, belongs to the general editor.
-  if (/\?|\b(?:add|change|make|swap|replace|instead|but|then|because|save|log|not|everything|whole|meal type)\b/.test(text)) return null;
+  if (/\?|\b(?:add|change|make|swap|replace|instead|but|then|because|save|log|(?<!did )not|everything|whole|meal type)\b/.test(text)) return null;
   if (lifted) return { target: lifted[1]!, from: lifted[2] ?? null };
   const from = taken![1]!.match(/^(.+?)\s+(?:from|off(?:\s+of)?|out of|on|in)\s+(.+)$/);
   return from ? { target: from[1]!, from: from[2]! } : { target: taken![1]!, from: null };
@@ -48,11 +51,11 @@ export function removalTarget(message: string): { target: string; from: string |
 type Match = { kind: 'one'; index: number } | { kind: 'many'; indexes: number[] } | { kind: 'part'; index: number } | { kind: 'none' };
 
 export function matchRow(target: string, rows: Row[]): Match {
-  const wanted = [...new Set(tokens(target))];
+  const wanted = [...new Set(nameWords(target))];
   if (!wanted.length) return { kind: 'none' };
   const described = rows.map((row) => {
-    const head = tokens(row.food_name.split(/,|\(|\bwith\b|\bw\//i)[0]!);
-    return { name: tokens(row.food_name), head, all: new Set([...tokens(row.food_name), ...head]), said: new Set(tokens(row.userTextSpan ?? '')) };
+    const head = nameWords(row.food_name.split(/,|\(|\bwith\b|\bw\//i)[0]!);
+    return { name: nameWords(row.food_name), head, all: new Set([...nameWords(row.food_name), ...head]), said: new Set(nameWords(row.userTextSpan ?? '')) };
   });
   const one = (indexes: number[]): Match | null => (indexes.length === 1 ? { kind: 'one', index: indexes[0]! } : indexes.length ? { kind: 'many', indexes } : null);
   const where = (test: (row: (typeof described)[number]) => boolean) => described.flatMap((row, index) => (test(row) ? [index] : []));
@@ -86,14 +89,14 @@ export function resolveRemoval(message: string, rows: Row[]): Removal | null {
   // "it" and "the last one" are answered from the conversation, not from names.
   if (/^(?:it|that|this|them|those|these|(?:the\s+)?(?:last|first|second|third|other)\b.*)$/.test(asked.target.trim())) return null;
   // "Remove all" and "delete the meal" clear the card, which has its own handler.
-  if (tokens(asked.target).every((word) => mealWords.test(word))) return null;
-  const fromMeal = !asked.from || tokens(asked.from).every((word) => mealWords.test(word));
+  if (nameWords(asked.target).every((word) => mealWords.test(word))) return null;
+  const fromMeal = !asked.from || nameWords(asked.from).every((word) => mealWords.test(word));
   const amount = asked.target.match(/^(\d+|one|two|three|four|five|six)\s+(?:of\s+)?(.+)$/);
   if (!amount && /\d|^(?:half|a quarter|some|a bit|a little)\b/.test(asked.target)) return null;
   // The Chipotle bowl editor can take cheese out of its own recipe.
   if (/\bcheese\b/.test(asked.target) && rows.some((row) => /chipotle|bowl/i.test(row.food_name))) return null;
   const target = amount ? amount[2]! : asked.target;
-  const shown = tokens(target).length ? target.replace(/^(?:the|my|that|this|those|these|all(?:\s+the)?)\s+/, '').replace(/\s+(?:please|pls|too|nvm)$/, '') : target;
+  const shown = nameWords(target).length ? target.replace(/^(?:the|my|that|this|those|these|all(?:\s+the)?)\s+/, '').replace(/\s+(?:please|pls|too|nvm)$/, '') : target;
 
   const single = matchRow(target, rows);
   if (single.kind === 'one') {
@@ -106,7 +109,7 @@ export function resolveRemoval(message: string, rows: Row[]): Removal | null {
     }
     return count && logged > count ? { kind: 'reduce', index: single.index, quantity: logged - count } : { kind: 'remove', indexes: [single.index] };
   }
-  const pieces = target.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).filter((piece) => tokens(piece).length);
+  const pieces = target.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).filter((piece) => nameWords(piece).length);
   if (pieces.length > 1 && single.kind === 'none') {
     const found = pieces.map((piece) => matchRow(piece, rows));
     if (found.every((match) => match.kind === 'one')) {
@@ -124,7 +127,7 @@ export function resolveRemoval(message: string, rows: Row[]): Removal | null {
     return { kind: 'reply', reply: `${dish.food_name} is one food on the card, so I can't take just the ${shown} out. Nothing changed. Edit its numbers on the card, or say “remove ${dish.food_name}” to take all of it out.` };
   }
   // Only a food we recognize is certainly missing. Other words ("my drink") go to the assistant.
-  const recognized = pieces.every((piece) => tokens(piece).some((word) => !/^(?:drink|food|side|topping|dessert|snack|thing|stuff|beverage)$/.test(word) && (isCommonFoodWord(word) || everydayFoodWords().has(word))));
+  const recognized = pieces.every((piece) => nameWords(piece).some((word) => !/^(?:drink|food|side|topping|dessert|snack|thing|stuff|beverage)$/.test(word) && (isCommonFoodWord(word) || everydayFoodWords().has(word))));
   if (!recognized) return null;
   const missing = pieces.filter((piece) => matchRow(piece, rows).kind === 'none').map((piece) => piece.replace(/^(?:the|my)\s+/, ''));
   return { kind: 'reply', reply: `I don't see ${list(missing.length ? missing : [shown], 'or')} in this meal, so nothing changed. It has ${list(rows.map((row) => row.food_name), 'and')}.` };

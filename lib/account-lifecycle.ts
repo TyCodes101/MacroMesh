@@ -1,6 +1,7 @@
 import { buildGuestUserEmail, guestSessionCookieName, isGuestUser } from '@/lib/auth-session';
 import { revokeAppleRefreshToken } from '@/lib/auth/apple-account-tokens';
 import { prisma } from '@/lib/prisma';
+import { loggedOrder } from '@/lib/meal-rows';
 
 type CountResult = { count: number };
 type GuestUserRecord = { id: string; email: string | null; demo: boolean | null };
@@ -471,6 +472,22 @@ function serializeProfile(profile: ExportRecord | null | undefined) {
   };
 }
 
+/** The stored daily row can lag behind the meals, so the export adds the day up from the meals it lists. */
+function dayTotals(meals: ExportRecord[], date: unknown) {
+  const day = toIso(date)?.slice(0, 10);
+  const ofDay = meals.filter((meal) => toIso(meal.date)?.slice(0, 10) === day);
+  const total = (key: string) => Math.round(ofDay.reduce((sum, meal) => sum + Number(meal[key] ?? 0), 0) * 100) / 100;
+  return {
+    calories: total('totalCalories'),
+    protein: total('totalProtein'),
+    carbs: total('totalCarbs'),
+    fat: total('totalFat'),
+    fiber: total('totalFiber'),
+    sugar: total('totalSugar'),
+    sodium: total('totalSodium'),
+  };
+}
+
 export async function exportNativeAccountData({
   accountUserId,
   client = lifecyclePrisma,
@@ -490,12 +507,12 @@ export async function exportNativeAccountData({
   const [meals, reusableMeals, dailyLogs, weightEntries, adaptiveCheckIns, authProviders, nativeSessions] = await Promise.all([
     client.meal.findMany({
       where: { userId: accountUserId },
-      include: { items: true },
+      include: { items: loggedOrder },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     }),
     client.reusableMeal.findMany({
       where: { userId: accountUserId },
-      include: { items: true },
+      include: { items: loggedOrder },
       orderBy: [{ lastUsedAt: 'desc' }, { createdAt: 'desc' }],
     }),
     client.dailyLog.findMany({
@@ -504,7 +521,7 @@ export async function exportNativeAccountData({
     }),
     client.weightEntry.findMany({
       where: { userId: accountUserId },
-      orderBy: { date: 'desc' },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     }),
     client.adaptiveCheckIn ? client.adaptiveCheckIn.findMany({
       where: { userId: accountUserId },
@@ -557,13 +574,7 @@ export async function exportNativeAccountData({
     dailyLogs: dailyLogs.map((log) => ({
       id: log.id,
       date: toIso(log.date),
-      calories: log.calories,
-      protein: log.protein,
-      carbs: log.carbs,
-      fat: log.fat,
-      fiber: log.fiber,
-      sugar: log.sugar,
-      sodium: log.sodium,
+      ...dayTotals(meals, log.date),
       createdAt: toIso(log.createdAt),
       updatedAt: toIso(log.updatedAt),
     })),

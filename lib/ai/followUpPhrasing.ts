@@ -21,9 +21,10 @@ export function canonicalFollowUp(message: string, state: Pick<MealAssistantStat
   if (!state.currentMealItems.length || state.saved || state.pendingClarification) return message;
   const text = message.toLowerCase().replace(/\s+/g, ' ').trim();
   const added = text.match(new RegExp(`${lead}(?:i\\s+)?(?:(?:also|forgot(?:\\s+to\\s+(?:add|log|mention))?)\\s+(?:had|ate|drank|got)?|forgot(?:\\s+to\\s+(?:add|log|mention))?)\\s*(?:the\\s+|about\\s+(?:the\\s+)?)?(.+)$`));
-  if (added && /\d|\b(?:a|an|one|two|three|some|half)\b/.test(added[1]!) && !/^(?:one more|another|a second)\b/.test(added[1]!)) return `add ${tidy(added[1]!)}`;
+  if (added && /\d|\b(?:a|an|one|two|three|some|half)\b/.test(added[1]!) && !/^(?:one more|another|a second)\b/.test(added[1]!)) return `add ${tidy(added[1]!.replace(/^add\s+/, ''))}`;
   const removed = text.match(new RegExp(`${lead}(?:scratch|take off|take out|get rid of|nix|ditch|toss|cross off|cut)\\s+(?:the\\s+)?(.+)$`));
-  if (removed) return `remove ${tidy(removed[1]!)}`;
+  // "Cut the rice in half" is a smaller portion, not no rice.
+  if (removed && !/\b(?:in|by) (?:half|a third|thirds|a quarter|quarters)\b|\bdown\b/.test(removed[1]!)) return `remove ${tidy(removed[1]!)}`;
   const swapped = text.match(new RegExp(`${lead}(?:swap|switch|change|replace)\\s+(?:that|it|this)(?:\\s+out)?\\s+(?:for|with)\\s+(.+)$`));
   if (swapped && state.currentMealItems.length === 1) {
     const name = state.currentMealItems[0]!.food_name.toLowerCase();
