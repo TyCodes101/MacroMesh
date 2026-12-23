@@ -2,6 +2,7 @@ import { countFirst, expandFoodNicknames, normalizeMealPhrasing } from './messag
 import { tidyMessyMeal } from './messyInput';
 import { tidySpokenPackages } from './spokenPackages';
 import { stripCountedLogFraming } from '@/lib/nutrition/quantityText';
+import { correctMealSpelling } from '@/lib/nutrition/trust/mealSpelling';
 import { correctMealFoodTypos } from '@/lib/nutrition/trust/foodVocabulary';
 
 const amount = String.raw`(?:\d|[¼½¾⅓⅔]|(?:one|two|three|four|five|six|seven|eight|nine|ten|half|a couple|a dozen)\b)`;
@@ -47,7 +48,8 @@ export function cleanMealFrame(message: string, lookup = false) {
 const sliceCut = new RegExp(String.raw`(?<=(?:^|\s)(?:\d+|an?|one|two|three|four|five|six)\s+)(?:really\s+|very\s+)?(?:thick|thin)(?:[- ]cut)?\s+(?=slices?\b)`, 'gi');
 
 /** The route retains the original user message for evidence and draft history. */
-export function frameMealMessage(message: string): string {
+export function frameMealMessage(typed: string): string {
+  const message = correctMealSpelling(typed);
   // The measured-side resolver uses each clause's own source and amount.
   if (!message.includes('?') && measuredSideFrame(message.trim())) return message.trim();
   const clean = cleanMealFrame(tidySpokenPackages(message)).replace(sliceCut, '').replace(/^(?:the (?:entry|log) should omit|leave off|scratch|take out)\s+(?:the\s+)?(?=\p{L})/iu, 'remove ');

@@ -71,7 +71,8 @@ it('answers messages typed the way people type them', async () => {
   const { POST } = await import('@/app/api/meal-assistant/route');
   const all = loadRealUsers();
   expect(all).toHaveLength(1000);
-  const cases = store ? onePerConversation(all) : all;
+  const only = process.env.REAL_USERS_ONLY?.split(',');
+  const cases = (store ? onePerConversation(all) : all).filter((c) => !only || only.includes(c.id));
   const results: Awaited<ReturnType<typeof talk>>[] = [];
   let next = 0;
   await Promise.all(Array.from({ length: liveUsd ? 6 : 1 }, async () => {

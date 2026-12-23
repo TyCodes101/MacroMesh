@@ -108,6 +108,11 @@ const occasion = /\b(?:morning|afternoon|evening|night|day|party|shift|trip|game
 const setsTheScene = (part: string, next: string | undefined) => Boolean(next && ateVerb.test(next)) && occasion.test(part) && !amountCue.test(part)
   && !detectBrands(part).length && !words(part).some(isCommonFoodWord);
 
+/** "So I got home", "want to log lunch" and "had a lil snack" are the story around the food. */
+const storyVerb = /^\s*(?:(?:so|then|and|but|ok|okay|well|yeah|like)\s+)*(?:(?:i|we)\s+)?(?:(?:also|just|really|finally)\s+)*(?:(?:got|get|went|go|came|come|woke|left)\s+(?:up|home|back|out|to|in)\b|(?:want(?:ed)?|need(?:ed)?|have|had|going|tryn?a|gotta|wanna)\s+(?:to\s+)?(?:log|track|record|eat|add)\b|(?:was|am|m|were|felt|feeling)\s+(?:so\s+|really\s+|super\s+)?(?:hungry|starving|tired|bored|lazy|craving))/i;
+const justAMeal = /^\s*(?:(?:i\s+)?(?:had|ate|have)\s+)?(?:(?:a|an|my|some)\s+)?(?:(?:lil|little|quick|small|light|big|late|early|tiny)\s+)*(?:snack|snacky|meal|bite|breakfast|lunch|dinner|treat|munchies)\s*$/i;
+const tellsAStory = (part: string) => storyVerb.test(part) || justAMeal.test(part);
+
 /** "Before cooking" and "nothing else in it" describe the food beside them. */
 const asideAboutFood = /^\s*(?:(?:weighed |measured )?(?:before|after) (?:cooking|baking|frying|boiling|draining)|(?:and )?(?:nothing|not(?:hing)? (?:much|anything)) else(?: (?:in|on|with) (?:it|them|that))?)[.!]*\s*$/i;
 
@@ -147,7 +152,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const dishParts = built ? built[2]!.toLowerCase() : '';
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
-    if (saysNothingEaten(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
+    if (saysNothingEaten(part) || tellsAStory(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
     // A comma often separates a product from its scale reading. Keep
     // named sides ("40 g nuts after work") in the missing-food check.
     if (index && readWeight(mealDescription(part))) return false;

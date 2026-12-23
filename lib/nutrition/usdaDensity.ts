@@ -103,7 +103,9 @@ export function usdaDensityEstimate(input: {
   const portion = unit && !/^(?:servings?|portions?|bowls?|plates?|orders?|whole)$/.test(unit)
     ? usdaPortion(choice.row, { quantity: input.quantity, unit: sized ? null : unit, size: sized, stated: true, name: input.name })
     : null;
-  const usdaGrams = portion && !portion.typicalAmount ? portion : null;
+  // USDA's "slice" of banana is 9 g. A portion 4x off the parser's weight measures something else.
+  const otherPiece = portion && input.modelGrams && Math.max(portion.grams, input.modelGrams) > 4 * Math.min(portion.grams, input.modelGrams);
+  const usdaGrams = portion && !portion.typicalAmount && !otherPiece ? portion : null;
   // On USDA's default row the guess was far off, and either its grams or its calories may be the wrong half
   // ("hot dog on a bun", 150 g at 300 kcal). Only USDA's own amount is safe there: a measure the person
   // gave, or one of the food as USDA counts it ("1 sandwich").

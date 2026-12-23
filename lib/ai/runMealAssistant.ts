@@ -81,6 +81,7 @@ import {
   migratePendingMealState,
   syncPendingMealWithCurrentItems,
   updatePendingMealType,
+  formatPendingMealItemTitle,
 } from '@/lib/ai/mealPendingState';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
@@ -1656,7 +1657,11 @@ function normalizeAssistantDecision(decision: MealAssistantModelOutput, input: M
     nextDecision.action = fallbackAction;
   }
 
-  if (hasActiveMeal && correctedServing && !namesFoodNotInMeal(correctedServing.targetText, state.currentMealItems) && (correctionCueRegex.test(rawNormalizedMessage) || correctionCueRegex.test(normalizedMessage) || quantityOnlyRegex.test(normalizedMessage) || directQuantityRegex.test(normalizedMessage))) {
+  // "Premier protein" after "protein shake" names the product. It isn't a new amount of the old one.
+  const namesProduct = decision.intent === 'correction' && decision.items.length === 1 && Boolean(decision.items[0]!.brand)
+    && !/\d/.test(input.message) && detectBrands(input.message).length > 0
+    && !state.currentMealItems.some((item) => detectBrands(item.food_name).some((brand) => detectBrands(input.message).some((said) => said.canonical === brand.canonical)));
+  if (hasActiveMeal && correctedServing && !namesProduct && !namesFoodNotInMeal(correctedServing.targetText, state.currentMealItems) && (correctionCueRegex.test(rawNormalizedMessage) || correctionCueRegex.test(normalizedMessage) || quantityOnlyRegex.test(normalizedMessage) || directQuantityRegex.test(normalizedMessage))) {
     const targetIndex = resolveDecisionTargetIndex(nextDecision, state, input.message);
     const targetItem = targetIndex >= 0 ? state.currentMealItems[targetIndex] : state.currentMealItems.at(-1) ?? null;
 
@@ -2178,6 +2183,12 @@ function repairResolvedNutritionItem(item: MealAssistantItem, resolvedItem: Pars
           providerServingUnit: providerBasis?.provider_unit ?? resolvedItem.unit,
           providerServingWeightGrams: providerBasis?.provider_weight_grams ?? resolvedItem.normalizedGrams,
         });
+
+    // "1 medium" banana is the one banana USDA counted.
+    if (!quantityScaledItem && resolvedItem.quantity === item.quantity && /^(?:medium|regular|whole|each|items?|pieces?)$/i.test(userFacingUnit ?? '')
+        && resolvedItem.providerCandidateId?.startsWith('usda:') && /\bUSDA portion: 1 (?!slice|piece|cup|tbsp|tablespoon|teaspoon|oz|ounce|fl)/.test(resolvedItem.notes ?? '')) {
+      return { ...resolvedItem, matched_query: resolvedItem.matched_query ?? lookupText, original_user_text: resolvedItem.original_user_text ?? lookupText };
+    }
 
     // A defaulted amount is not the person's, so the source's own serving stands.
     if (!quantityScaledItem && amountIsDefault(item)) {
@@ -5684,6 +5695,8 @@ function statesAmount(text: string) {
 function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodText: string, statedAmount: boolean): ParsedFoodItem[] {
   if (items.length !== 1) return items;
   let item = items[0]!;
+  // "Large" after a medium fries is a new amount, so the old weight goes.
+  if (/\b(?:small|medium|large|xl|extra large|king size|family size|party size|venti|grande|tall|footlong)\b/i.test(foodText)) return items;
   const verdict = checkIdentity({ query: foodText, recordName: item.food_name }).verdict;
   if (verdict === 'conflict' && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')) {
     item = {
@@ -9394,6 +9407,45 @@ function asOneServing(resolved: ParsedFoodItem): ParsedFoodItem | null {
   };
 }
 
+/** Two readings of one portion more than 4x apart are not the same portion: a USDA "slice" of banana is 9 g. */
+function farApart(a: number, b: number) {
+  return a > 0 && b > 0 && Math.max(a, b) > 4 * Math.min(a, b);
+}
+
+const officialCount = /\b(\d+)[\s-]*(?:piece|pieces|pc|count|ct)\b/i;
+
+/** The menu lists nuggets by the box, so 4 pieces of a 10 piece is four tenths of it. The scaled number is an estimate. */
+function scaleOfficialCount(item: MealAssistantItem, resolved: ParsedFoodItem): ParsedFoodItem | null {
+  const listed = Number(resolved.food_name.match(officialCount)?.[1] ?? 0);
+  const wanted = item.quantity;
+  if (!(listed > 1) || !(wanted > 0) || wanted === listed || !/^(?:pieces?|pcs?|counts?|ct|nuggets?|wings?|tenders?|strips?)$/i.test(item.unit?.trim() ?? '')) return null;
+  // The row may already hold more than one box.
+  const boxes = /^(?:count|ct|pieces?|pcs?)$/i.test(resolved.unit ?? '') ? resolved.quantity / listed : resolved.quantity;
+  if (!(boxes > 0)) return null;
+  const factor = wanted / listed / boxes;
+  return {
+    ...scaleParsedFoodItem(resolved, factor),
+    food_name: resolved.food_name.replace(officialCount, '').replace(/\s{2,}/g, ' ').replace(/[\s,]+$/, '').trim(),
+    quantity: wanted,
+    unit: 'piece',
+    is_trusted: false,
+    confidence_label: 'Estimated',
+    review_status: 'recommended',
+    nutrition_basis: null,
+    notes: `Scaled from ${resolved.source_name ?? 'the menu'}: ${listed} pieces are ${Math.round(resolved.calories / boxes)} calories.`,
+  };
+}
+
+/** The record came in a size the person didn't have, and its serving says nothing about theirs. */
+function servingDoesNotFit(item: MealAssistantItem, resolved: ParsedFoodItem) {
+  if (!/could not be converted/.test(resolved.notes ?? '')) return false;
+  // "1000 big macs" against a menu row for 1 burger: a count is a count.
+  if (/^(?:counts?|items?|pieces?|whole|each|burgers?|sandwich(?:es)?)$/i.test(item.unit?.trim() ?? '') && resolved.quantity === item.quantity) return false;
+  const sized = /\b(?:family|party|king|share|sharing|large|xl|jumbo)\b/i.test(`${item.name} ${item.unit ?? ''} ${item.modifiers.join(' ')}`);
+  // One bag or pack is usually what the label calls a serving.
+  return sized || !/^(?:bags?|packs?|packages?|packets?|servings?|items?|bars?|cups?)$/i.test(item.unit?.trim() ?? '');
+}
+
 function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
   const estimate = withPlausibleCount(withConsistentEstimate(item)).estimate;
   if (!estimate) return null;
@@ -9493,7 +9545,7 @@ function recordHeadIsDifferentFood(query: string, recordName: string) {
 }
 
 // Preparation words that change the food when the user never said them.
-const unrequestedPrepWords = ['dirty', 'pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
+const unrequestedPrepWords = ['dirty', 'stuffed', 'pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
 
 function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const queryText = query.toLowerCase();
@@ -9586,13 +9638,17 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   const identityProblems = checkIdentity({ query, recordName: resolved.food_name }).violations
     .filter((violation) => !(violation.code === 'BRAND' && violation.detail.endsWith('record is generic')));
   if (identityProblems.length || recordAddsUnrequestedPrep(`${query} ${cleanItem.unit ?? ''}`, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)
-    || unaskedBrandedProduct(cleanItem, resolved)) {
+    || unaskedBrandedProduct(cleanItem, resolved)
+    || brandNotSaid(resolved.catalog_food_id, query)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
   // A USDA household portion for the amount the person stated ("4 slices of bacon", "6 oz ground
   // turkey") is data; the model's own calorie guess is not (decision 0001). Keep the USDA numbers.
-  if (/\bUSDA portion:/.test(resolved.notes ?? '') && resolved.providerCandidateId?.startsWith('usda:')) return resolvedItems;
+  if (/\bUSDA portion:/.test(resolved.notes ?? '') && resolved.providerCandidateId?.startsWith('usda:') && !farApart(resolved.calories, estimate.calories)) return resolvedItems;
+
+  const scaled = scaleOfficialCount(cleanItem, resolved);
+  if (scaled) return [scaled];
 
   const strict = isGenericReferenceRecord(resolved);
   // "the 42 gram fairlife shake": 42 g is the protein line, so the amount is one serving.
@@ -9613,6 +9669,10 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
 
   // A barcode, exact branded, official restaurant or learned record keeps its label numbers. The AI
   // estimate is the bottom rung: when it disagrees, the record stays and the amount is flagged.
+  if (servingDoesNotFit(cleanItem, resolved)) {
+    const guess = buildModelEstimateItem(item, `The published serving (${resolved.food_name}, ${Math.round(resolved.calories)} kcal) is another size, so this is an estimate.`);
+    if (guess) return [guess];
+  }
   if (labelRungs.has(rung)) {
     const reason = estimateIsImpossible(estimate)
       ? null
@@ -10353,9 +10413,23 @@ export async function runMealAssistant(
     trace.decisionPath ??= 'shortcut:usual_amount';
     return usual;
   }
-  const response = await runMealClauses(input, { ...dependencies, trace });
+  const response = answerCalorieQuestion(rawInput.message, await runMealClauses(input, { ...dependencies, trace }));
   if (trace.decisionPath !== 'model' && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
   return trace.decisionPath === 'model' ? preferRecordsOverModelGuess(input, response) : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+}
+
+const asksAboutFood = /^\s*(?:(?:hey|ok|okay|so|um|yo|wait)[,\s]+)*(?:how (?:many|much) (?:cal|cals|calories|kcals?|protein|carbs?|fat)\b|(?:what(?:'?s| is| are)? )?(?:the )?(?:cal|cals|calories|macros|protein) (?:in|for|of)\b|(?:can|should|could) i (?:eat|have)\b|(?:what if|if) i (?:eat|ate|have|had)\b)/i;
+
+/** "How many calories in a banana" gets the number. The card stays in case they had one. */
+function answerCalorieQuestion(message: string, response: MealAssistantResponse): MealAssistantResponse {
+  const items = response.meal.items;
+  if (!asksAboutFood.test(message) || response.intent !== 'new_food_item' || !items.length || response.should_ask_clarification || response.should_save_meal) return response;
+  if (!items.every((item) => item.calories > 0)) return response;
+  const totals = sumTotals(items);
+  const names = items.map((item) => (item.quantity === 1 ? `1 ${formatPendingMealItemTitle(item)}` : formatPendingMealItemTitle(item)));
+  const listed = names.length < 2 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  const reply = `${listed}: ${items.every((item) => item.confidence_label === 'Verified' || item.confidence_label === 'Matched') ? '' : 'about '}${Math.round(totals.calories)} calories, with ${Math.round(totals.protein)}g protein, ${Math.round(totals.carbs)}g carbs and ${Math.round(totals.fat)}g fat. Nothing is logged yet. Save it if you had it.`;
+  return { ...response, assistant_reply: reply, next_state: { ...response.next_state, lastAssistantReply: reply } };
 }
 
 /** The person taught the app their own crackers, so the usual amount doesn't replace theirs. */
@@ -10455,7 +10529,9 @@ async function usualAmountAnswer(
       ? usualAmountOf(item.userTextSpan ?? item.food_name, null) ?? usualAmountOf(`${item.quantity} ${item.food_name}`, null) : item);
     return items.every((item): item is ParsedFoodItem => Boolean(item)) ? review(items) : null;
   }
-  if (!question || !asksAmount(question)) return null;
+  // "2 cups" after "What kind of pasta was it?" is the only detail they have, so read 2 cups of pasta.
+  const asksKind = Boolean(question) && !asksAmount(question!);
+  if (!question || (asksKind && !amount)) return null;
   const text = withoutUncertainty(state.currentMealText ?? '');
   if (!text) return null;
   const parts = splitFoods(text, pairJoiner).map(part => part.trim()).filter(Boolean);
@@ -10473,6 +10549,7 @@ async function usualAmountAnswer(
     const next = await read({ ...input, message: reworded, state: { ...state, pendingClarification: null, pendingClarificationDetails: null, lastAssistantQuestion: null } });
     if (next.next_state.currentMealItems.length) return next;
   }
+  if (asksKind) return null;
   const reply = `No problem. I don't have a usual size for ${food}. A rough guess works, like how many pieces or cups, or tell me the calories if you know them.`;
   return finalizeResponse(buildDirectResponse({
     intent: 'clarification_answer', assistantReply: reply, message, activeQuestion: reply,

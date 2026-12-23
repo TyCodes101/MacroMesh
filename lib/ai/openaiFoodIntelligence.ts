@@ -599,9 +599,9 @@ const promptInjectionTextRegex = /\b(?:ignore|disregard|override)\s+(?:all\s+)?(
 const unsafeTrustClaimRegex = /\b(?:mark(?:ed)?|label(?:ed)?|set)\s+(?:this\s+)?(?:as\s+)?(?:verified|trusted)\b|\b(?:verified|trusted)\s+(?:even\s+)?without\s+(?:a\s+)?source\b/i;
 const unsafeNutritionClaimRegex = /\b\d+(?:\.\d+)?\s*(?:calories?|kcal)\b|\b\d+(?:\.\d+)?\s*g\s+(?:protein|carbs?|fat)\b/i;
 
-function hasUnsafeModelOutput(value: unknown, path: string[] = []): boolean {
+function hasUnsafeModelOutput(value: unknown): boolean {
   if (Array.isArray(value)) {
-    return value.some((item, index) => hasUnsafeModelOutput(item, [...path, String(index)]));
+    return value.some((item) => hasUnsafeModelOutput(item));
   }
 
   if (typeof value === 'object' && value !== null) {
@@ -609,7 +609,7 @@ function hasUnsafeModelOutput(value: unknown, path: string[] = []): boolean {
       if (unsafeKeyRegex.test(key)) {
         return true;
       }
-      return hasUnsafeModelOutput(child, [...path, key]);
+      return hasUnsafeModelOutput(child);
     });
   }
 
@@ -621,9 +621,20 @@ function hasUnsafeModelOutput(value: unknown, path: string[] = []): boolean {
     return true;
   }
 
-  const lastPath = path[path.length - 1] ?? '';
-  return ['userFacingMessage', 'reason', 'clarificationQuestion'].includes(lastPath)
-    && unsafeNutritionClaimRegex.test(value);
+  return false;
+}
+
+/**
+ * The model sometimes adds "estimated 340 kcal total" to its sentence. Nobody should read a number no source
+ * backs, but the foods and amounts beside it are fine. Throwing the whole answer away turned "2 tacos, from
+ * taco bell" into one taco, so only the sentence goes.
+ */
+function withoutNutritionClaims(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutNutritionClaims);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key,
+    typeof child === 'string' && ['userFacingMessage', 'reason', 'clarificationQuestion'].includes(key) && unsafeNutritionClaimRegex.test(child)
+      ? null : withoutNutritionClaims(child)]));
 }
 
 function parseFoodIntelligenceContent(content: string): FoodIntelligenceOutcome {
@@ -643,7 +654,7 @@ function parseFoodIntelligenceContent(content: string): FoodIntelligenceOutcome 
     return { ok: false, reason: 'unsafe_schema' };
   }
 
-  const result = foodIntelligenceResultSchema.safeParse(parsed);
+  const result = foodIntelligenceResultSchema.safeParse(withoutNutritionClaims(parsed));
   if (!result.success) {
     const hasUnsafeNutritionKeys = JSON.stringify(parsed).match(/\b(?:calories|protein|carbs|fat|source_type|is_trusted|confidence_label)\b/i);
     return { ok: false, reason: hasUnsafeNutritionKeys ? 'unsafe_schema' : 'schema_invalid' };
@@ -803,8 +814,10 @@ export function mapFoodIntelligenceToMealAssistantDecision(
   const strictParsed = foodIntelligenceResultSchema.parse(result);
   // Every item carries a portion estimate, so a named food can always be logged as a reviewable estimate.
   // Treat "ambiguous" as a reason to ask only when some item has no estimate to fall back on.
+  // No weight and no calories is the model saying it doesn't know, not a food with zero calories.
   const estimable = strictParsed.items.length > 0
-    && strictParsed.items.every((item) => item.portionEstimate !== null && item.confidence >= 0.4);
+    && strictParsed.items.every((item) => item.portionEstimate !== null && item.confidence >= 0.4
+      && !(item.needsClarification && !item.portionEstimate.kcal && !item.portionEstimate.grams));
   const parsed = estimable && (strictParsed.action === 'no_op' || strictParsed.action === 'ask_clarification')
     ? { ...strictParsed, action: 'create_pending_meal' as const }
     : strictParsed;

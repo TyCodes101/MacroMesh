@@ -74,6 +74,11 @@ function getVocabulary() {
   return all;
 }
 
+/** Every catalog, brand and common food word. */
+export const foodVocabularyWords = (): ReadonlySet<string> => getVocabulary();
+/** The common foods a misspelled word can be read as. */
+export const spellingTargets = () => [...words(commonFoods), ...words(descriptors)];
+
 function editDistance(a: string, b: string, limit: number) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index);

@@ -1,4 +1,5 @@
 import { nameForAmount, pluralUnit } from '@/lib/food-amount';
+import { spokenName } from '@/lib/nutrition/plainFoodName';
 import type { MealAssistantState, PendingMeal } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 
@@ -472,10 +473,12 @@ function buildPendingMealDisplayTitle(rawText: string | null | undefined, items:
   return `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
 }
 
-function formatPendingMealItemTitle(item: ParsedFoodItem) {
+const countedWhole = /\b(egg|egg white|egg yolk|banana|apple|orange|peach|pear|pancake|pizza|tortilla|burger|taco|cookie)$/i;
+
+export function formatPendingMealItemTitle(item: ParsedFoodItem) {
   const quantity = Number(item.quantity || 0);
   const unit = item.unit.trim();
-  const name = item.food_name.trim();
+  const name = spokenName(item).trim();
   const lowerUnit = unit.toLowerCase();
 
   if (!quantity || quantity === 1) {
@@ -491,8 +494,10 @@ function formatPendingMealItemTitle(item: ParsedFoodItem) {
   }
 
   // A size is an adjective, not a unit: "2 large eggs", never "2 larges of eggs".
-  if (/^(?:extra[- ]?)?(?:small|medium|large|jumbo|whole)$/.test(lowerUnit)) {
-    return `${formatQuantity(quantity)} ${lowerUnit} ${name}`;
+  // "2 large egg" of an egg is the same two large eggs.
+  const size = lowerUnit.match(/^((?:extra[- ]?)?(?:small|medium|large|jumbo|whole))(?: eggs?(?: whites?| yolks?)?)?$/);
+  if (size && (size[1] === lowerUnit || /\begg/i.test(name))) {
+    return `${formatQuantity(quantity)} ${size[1]} ${quantity > 1 ? name.replace(countedWhole, (word) => word.replace(/[a-z]+$/i, pluralUnit)) : name}`;
   }
 
   // Abbreviations don't take an s: "300 ml", "6.8 fl oz", "2 tbsp".

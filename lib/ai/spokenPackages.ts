@@ -7,7 +7,8 @@ const count = String.raw`(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine
 const container = String.raw`(?:box(?:es)?|bags?|packs?|packets?|packages?|cans?|bottles?|cups?|bowls?|bars?|slices?|pieces?|servings?|sleeves?|tubs?|cartons?|plates?|scoops?)`;
 
 // "X the candy": the kind of food, said so it isn't taken for something else. The name is X.
-const kindAfterName = /(?<=[a-z]) the (?:candy|candies|snack|chips|cereal|drink|soda|bar)(?=\s*(?:[,.;!]|$)|\s+(?:and|then|plus|with)\b)/gi;
+// "Remove the chips" and "I ate the cereal" name the food itself.
+const kindAfterName = /(?<=[a-z])(?<!\b(?:remove|delete|drop|scratch|skip|cancel|off|out|add|log|save|change|swap|switch|replace|make|only|just|also|actually|not|no|for|to|from|with|of|and|or|on|in|all|had|have|ate|eat|drank|drink|finished|was|were|is|forgot|like|then|plus|half|instead)) the (?:candy|candies|snack|chips|cereal|drink|soda|bar)(?=\s*(?:[,.;!]|$)|\s+(?:and|then|plus|with)\b)/gi;
 const then = /(?:\s*,\s*|\s+)(?:and\s+)?then\s+(?:i\s+(?:had|ate|drank)\s+)?(?=\S)/gi;
 // The food is one clause with no amount of its own, so "2 boxes of it" can only mean that food.
 const countAfterName = new RegExp(

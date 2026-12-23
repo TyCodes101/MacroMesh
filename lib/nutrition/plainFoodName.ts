@@ -14,6 +14,8 @@ const CUTS = new Set(['breast', 'thigh', 'drumstick', 'wing', 'wings', 'leg', 'f
 const KIND_HEADS = new Set(['fish', 'shellfish']);
 const COOKING = /^(?:scrambled|fried|boiled|hard[- ]boiled|poached|grilled|baked|roasted|steamed|broiled|pan[- ]seared|sauteed|toasted|air[- ]popped)$/i;
 const STATE = /^(?:cooked|raw|plain|frozen|fresh|dried|canned|scrambled|fried|boiled|hard[- ]boiled|poached|grilled|baked|roasted|steamed|broiled|pan[- ]seared|sauteed|toasted|air[- ]popped)$/i;
+// Nobody says "raw lettuce", and "raw eggs" for "2 eggs" reads like a mistake. Meat and grains keep the word: it changes the number.
+const RAW_SAYS_NOTHING = /^(?:eggs?|lettuce|tomato(?:es)?|cucumbers?|bananas?|apples?|oranges?|grapes?|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|watermelon|cantaloupe|honeydew|melon|mango(?:es)?|pineapple|peach(?:es)?|pears?|plums?|kiwi|cherr(?:y|ies)|avocados?|celery|radish(?:es)?|arugula|lemons?|limes?|clementines?|grapefruit)$/i;
 const PROPER = new Map([['greek', 'Greek'], ['swiss', 'Swiss'], ['american', 'American'], ['italian', 'Italian'], ['french', 'French'], ['thai', 'Thai'], ['mexican', 'Mexican']]);
 
 function wordsOf(part: string) {
@@ -50,9 +52,11 @@ export function plainFoodName(name: string): string {
   if (KIND_HEADS.has(parts[0]!.toLowerCase()) && parts.length > 1 && !trailing(parts[1]!)) parts = parts.slice(1);
   const head = parts[0]!;
   // "reduced fat (2%)", "fat free (skim)": people say "2%" and "skim".
-  const rest = parts.slice(1).filter((part) => !NOISE.test(part.trim()))
+  const rest = parts.slice(1).filter((part) => !NOISE.test(part.trim()) && !(/^raw$/i.test(part.trim()) && RAW_SAYS_NOTHING.test(head.trim())))
     .map((part) => part.replace(/^.*\((\d+(?:\.\d+)?%|skim)\)\s*$/i, '$1'));
-  const cuts = rest.filter((part) => !trailing(part) && wordsOf(part).every((word) => CUTS.has(word.toLowerCase())));
+  // "Egg, white, raw" is egg white. "White egg" is a shell color.
+  const eggPart = (part: string) => /^eggs?$/i.test(head) && /^(?:whites?|yolks?)(?: only)?$/i.test(part.trim());
+  const cuts = rest.filter((part) => !trailing(part) && (eggPart(part) || wordsOf(part).every((word) => CUTS.has(word.toLowerCase()))));
   const after = rest.filter((part) => trailing(part));
   let before = rest.filter((part) => !cuts.includes(part) && !after.includes(part));
   // "Cooked, Scrambled": the method already says cooked.
@@ -69,6 +73,12 @@ type Named = { food_name: string; source_type?: string | null; brand?: string | 
 
 function plainable(item: Named) {
   return (item.source_type === 'GENERIC_REFERENCE' || item.source_type === 'AI_ESTIMATE') && !item.brand && !item.catalog_food_id;
+}
+
+/** The name a reply should use in the middle of a sentence, before the response is finalized. */
+export function spokenName(item: Named) {
+  const plain = plainable(item) ? plainFoodName(item.food_name) : item.food_name;
+  return plain === item.food_name || PROPER.has(plain.split(' ')[0]!.toLowerCase()) ? plain : plain.charAt(0).toLowerCase() + plain.slice(1);
 }
 
 function rename<T extends Named>(items: T[] | null | undefined, renamed: Map<string, string>): T[] | null | undefined {

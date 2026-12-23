@@ -29,5 +29,6 @@ export function canonicalFollowUp(message: string, state: Pick<MealAssistantStat
     const name = state.currentMealItems[0]!.food_name.toLowerCase();
     return `swap ${name} for ${tidy(swapped[1]!)}`;
   }
-  return message;
+  // "And make it 2 toast" changes the toast on the card. The "and" doesn't add a food.
+  return message.replace(/^\s*(?:and|oh|also|then|ok|okay)\s+(?:and\s+)?(?=(?:make|change)\s+(?:it|that|the)\b)/i, '');
 }
