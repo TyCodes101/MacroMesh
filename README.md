@@ -4,6 +4,10 @@ Describe a meal, check the portions and nutrition sources, then save it to your 
 
 [Open the web app](https://macromesh-app.vercel.app/) · [Read the case study](https://tylercox.dev/work/macromesh) · [Architecture](docs/architecture.md)
 
+**Benchmark result:** Improved branded-food matching from **3/25 to 21/25 passing cases** on the same fixed offline test set.
+
+![MacroMesh guest dashboard showing daily calorie and macro targets](screenshots/today-guest.webp)
+
 ## Try it
 
 Enter “two eggs and a slice of toast” in the meal logger. Review both foods and change the egg count to three. Check that the toast stays at one slice. You can leave the preview without saving or confirm it and check the updated totals on Today.
@@ -24,7 +28,7 @@ Enter “two eggs and a slice of toast” in the meal logger. Review both foods 
 | A save request may be repeated | Enforce idempotency and transaction-safe uniqueness constraints |
 | Changes may break prior matching behavior | Keep fixed benchmarks, regression tests, and release gates |
 
-An internal fixed branded-food benchmark improved from **3/25 to 21/25 passing cases**. A separately recorded **offline test benchmark passed 1,000/1,000 cases** on its documented run. These metrics describe internal tests, **not 100% real-world nutrition accuracy**.
+A separate documented offline benchmark passed **1,000/1,000 cases**.
 
 For deeper implementation details, see the [architecture map](docs/architecture.md), [decision records](docs/decisions/README.md), [Food Intelligence architecture](docs/food-intelligence/ARCHITECTURE.md), [food resolution pipeline](docs/FOOD_RESOLUTION_PIPELINE.md), [benchmark record](docs/benchmarks/nutrition-accuracy-baseline.md), and [release checklist](docs/RELEASE_CHECKLIST.md).
 
