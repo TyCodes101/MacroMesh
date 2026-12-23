@@ -20,17 +20,17 @@ export function ReportFood({ mealId, foods }: { mealId:string; foods:string[] })
         setStatus(response.ok && (await response.json()).accepted ? 'sent' : 'error');
       } catch { setStatus('error'); }
     }}>
-      <select name="food" aria-label="Reported food" className="min-h-11 min-w-0 rounded-xl border px-2 text-base">
+      <select name="food" aria-label="Reported food" className="app-select min-w-0 px-4 text-base">
         {foods.map((food,i) => <option key={i}>{food}</option>)}
       </select>
       <fieldset className="min-w-0 flex flex-wrap gap-2">
         <legend className="mb-2 font-semibold">What went wrong?</legend>
-        {Object.entries(reasons).map(([value,title]) => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 has-checked:bg-slate-100 has-checked:border-[var(--mm-accent)]">
+        {Object.entries(reasons).map(([value,title]) => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] px-3 has-checked:bg-slate-100 has-checked:border-[var(--mm-accent)]">
           <input required type="radio" name="reason" value={value} />{title}
         </label>)}
       </fieldset>
       <label>Add a note (optional)
-        <textarea name="note" maxLength={200} className="mt-1 block w-full rounded-xl border p-2 text-base" />
+        <textarea name="note" maxLength={200} className="app-textarea mt-1 block px-4 py-3 text-base" />
       </label>
       <p className="mm-secondary">This sends the food, its numbers and your note. It doesn’t change your meal.</p>
       {status === 'error' && <p role="alert">Couldn’t send. Refresh your meal and try again.</p>}
