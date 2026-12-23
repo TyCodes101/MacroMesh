@@ -16,13 +16,21 @@ import {
 import { validateNutritionFacts, type NutritionFacts } from '@/lib/nutrition/providers/nutritionPlausibility';
 import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
 import { getCalorieApiConfiguration } from '@/lib/nutrition/providers/providerConfig';
-import { requestProviderJson } from '@/lib/nutrition/providers/providerHttp';
+import { NutritionProviderError, requestProviderJson } from '@/lib/nutrition/providers/providerHttp';
 
 const CALORIE_API_ORIGIN = 'https://calorieapiadmin.com';
 const SEARCH_CACHE_TTL_MS = 15 * 60 * 1_000;
 const DETAILS_CACHE_TTL_MS = 6 * 60 * 60 * 1_000;
 const BARCODE_CACHE_TTL_MS = 6 * 60 * 60 * 1_000;
 const BARCODE_MISS_TTL_MS = 5 * 60 * 1_000;
+// A refused key or a spent quota won't recover within a meal, so stop asking for a while instead of on every food.
+const REFUSED_PAUSE_MS = 10 * 60 * 1_000;
+let refusedUntil = 0;
+
+/** Tests only. */
+export function resetCalorieApiPause() {
+  refusedUntil = 0;
+}
 
 const numericValue = z.preprocess((value) => {
   if (typeof value === 'string' && value.trim()) return Number(value);
@@ -292,6 +300,11 @@ async function searchFoods(query: NormalizedFoodQuery) {
         init: { headers: providerHeaders(config.apiKey as string) },
         schema: searchEnvelopeSchema,
         timeoutMs: config.timeoutMs,
+      }).catch((error: unknown) => {
+        if (error instanceof NutritionProviderError && ['quota_exhausted', 'unauthorized', 'forbidden'].includes(error.category)) {
+          refusedUntil = Date.now() + REFUSED_PAUSE_MS;
+        }
+        throw error;
       });
       if (!result) return [];
 
@@ -358,6 +371,7 @@ export const calorieApiProvider: NutritionLookupProvider = {
   id: 'calorie-api',
   capabilities: { search: true, barcode: true, details: true, suggest: false },
   getStatus() {
+    if (Date.now() < refusedUntil) return { configured: false, reason: 'calorie_api_refused' };
     const config = getCalorieApiConfiguration();
     return {
       configured: config.configured,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { warmFoodTables } from '@/lib/ai/warmFoodTables';
 import { buildFoodSearchResponse } from '@/lib/food-search';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { usdaTableProvider } from '@/lib/nutrition/providers/usdaTable';
@@ -67,4 +68,35 @@ it('does not wait on outside databases for a food the bundled USDA table has', a
   called.length = 0;
   await run('zorbin crumble four', true);
   expect(called).toEqual(expect.arrayContaining(['open-food-facts', 'fatsecret', 'rewrite']));
+});
+
+it('starts the second search while a slow first one is still waiting', async () => {
+  const looked: string[] = [];
+  let secondStartedEarly = false;
+  let firstDone = false;
+  await runMealAssistant({ message: 'zorbin stew', state: buildQaState() }, {
+    classify: async () => ({
+      intent: 'new_food_item', action: 'add_food', operations: [], assistant_reply: '', contains_food_to_log: true, contains_quantity_update: false,
+      target_item: null, target_item_id: null, target_item_index: null, should_mutate_pending_meal: true, assistant_reply_goal: '',
+      items: [{ name: 'zorbin stew', brand: null, quantity: 1, unit: 'cup', modifiers: [], action: 'add' as const, databaseName: 'zorbin stew, prepared',
+        estimate: { calories: 200, protein: 10, carbs: 20, fat: 8, grams: 240 } }] as never,
+      corrections: [], should_lookup_nutrition: true, should_save_meal: false, should_ask_clarification: false, clarification_question: null, confidence: 'medium',
+    }),
+    generateAssistantReply: async () => null,
+    resolveItemNutrition: async ({ item }) => {
+      looked.push(item.name);
+      if (item.name.endsWith('prepared')) secondStartedEarly = !firstDone;
+      else { await wait(600); firstDone = true; }
+      return null;
+    },
+  });
+  expect(secondStartedEarly).toBe(true);
+  expect(looked.filter(name => name.endsWith('prepared'))).toHaveLength(1);
+});
+
+it('warms the food lists without asking anything outside the server', async () => {
+  const fetchMock = vi.fn(async () => new Response('{}', { status: 404 }));
+  vi.stubGlobal('fetch', fetchMock);
+  await warmFoodTables();
+  expect(fetchMock).not.toHaveBeenCalled();
 });

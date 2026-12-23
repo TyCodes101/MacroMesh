@@ -14,6 +14,7 @@ import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoo
 import { flagIgnoredCorrection } from '@/lib/ai/ignoredCorrection';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { warmFoodTables } from '@/lib/ai/warmFoodTables';
 import { createHash } from 'node:crypto';
 import { applyMealContract, parsePortionCorrection } from '@/lib/ai/mealContract';
 import { alignAssistantTrustCopy, finalizeAssistantResponse } from '@/lib/nutrition/trust/finalize';
@@ -58,9 +59,18 @@ export async function POST(request: Request) {
   return response;
 }
 
+/** The logger calls this when it opens, so a server that just started is ready before the first message is sent. */
+export async function GET(request: Request) {
+  const limited = await guardRoute(request, 'lookup');
+  if (limited) return limited;
+  await warmFoodTables();
+  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+}
+
 async function handleTurn(request: Request) {
   const headerRequestId = request.headers.get('x-request-id')?.trim();
   const requestId = headerRequestId && /^[a-zA-Z0-9._:-]{1,128}$/.test(headerRequestId) ? headerRequestId : undefined;
+  const startedAt = Date.now();
   const trace = createFoodPipelineTrace({ requestId });
   const makeResponse = (body: unknown, status = 200) => {
     finishFoodPipelineTrace(trace, {
@@ -106,10 +116,26 @@ async function handleTurn(request: Request) {
         next_state: state,
       });
     }
-    const limited = await guardRoute(request, 'ai', 4);
-    if (limited) return limited;
     const owner = user?.id && process.env.DATABASE_URL && (echo.supportsDrafts || echo.draftId) ? user.id : null;
-    const stored = owner ? await readDraft(owner, echo).catch(() => null) : null;
+    const toMemoryMeal = (meal: FavoriteMealSummary) => ({
+      id: meal.id,
+      title: meal.title,
+      rawText: meal.rawText,
+      mealType: meal.mealType,
+      totalCalories: meal.totalCalories,
+      confidenceScore: meal.confidenceScore ?? 0.82,
+      lastUsedAt: meal.lastUsedAt,
+      items: meal.items ?? [],
+    });
+    // None of these needs another's answer, so the reply waits for the slowest one and not for all in turn.
+    const [limited, stored, favoriteMeals, recentMeals, learnedFoods] = await Promise.all([
+      guardRoute(request, 'ai', 4, user?.id),
+      owner ? readDraft(owner, echo).catch(() => null) : null,
+      context?.favoriteMeals?.length ? context.favoriteMeals : getFavoriteMeals(user).then(meals => meals.map(toMemoryMeal)),
+      context?.recentMeals?.length ? context.recentMeals : getRecentMeals(user).then(meals => meals.map(toMemoryMeal)),
+      getLearnedFoods(user?.id),
+    ]);
+    if (limited) return limited;
     // Bind relative increments to the owner's original draft revision, including thin retries.
     const countEdit = parsePortionCorrection(message);
     const countRequest = stored && echo.draftVersion && countEdit && ('add' in countEdit || 'factor' in countEdit)
@@ -128,21 +154,6 @@ async function handleTurn(request: Request) {
     }
     const draft = stored ? reconcileDraft(echo, stored) : null;
     if (draft) state = restoreDraft(echo, draft);
-    const toMemoryMeal = (meal: FavoriteMealSummary) => ({
-      id: meal.id,
-      title: meal.title,
-      rawText: meal.rawText,
-      mealType: meal.mealType,
-      totalCalories: meal.totalCalories,
-      confidenceScore: meal.confidenceScore ?? 0.82,
-      lastUsedAt: meal.lastUsedAt,
-      items: meal.items ?? [],
-    });
-    const [favoriteMeals, recentMeals, learnedFoods] = await Promise.all([
-      context?.favoriteMeals?.length ? context.favoriteMeals : getFavoriteMeals().then(meals => meals.map(toMemoryMeal)),
-      context?.recentMeals?.length ? context.recentMeals : getRecentMeals().then(meals => meals.map(toMemoryMeal)),
-      getLearnedFoods(user?.id),
-    ]);
 
     const assistantInput = {
       message: Array.from(message).slice(0, 1000).join(''),
@@ -176,6 +187,7 @@ async function handleTurn(request: Request) {
     const target = priorQuestion?.kind === 'choice' && priorQuestion.options.includes(message.trim()) ? priorQuestion.index : null;
     const original = target == null ? null : state.currentMealItems[target];
     // Resolve a tapped option alone so it cannot append a duplicate or replace a neighbour.
+    const loadedMs = Date.now() - startedAt;
     const firstResponse = await runMealAssistant(original ? {
       ...assistantInput, state: mealAssistantStateSchema.parse({ mealType: state.mealType }),
       message: original.quantity === 1 ? message : original.quantity + ' ' + message, conversationHistory: [],
@@ -213,7 +225,7 @@ async function handleTurn(request: Request) {
     });
     if (trace.openaiIntent.attempted) {
       log.info('openai.intent', { route: '/api/meal-assistant', userHash: aiLogIdentity(user?.id),
-        elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
+        elapsedMs: trace.openaiIntent.durationMs, loadedMs, totalMs: Date.now() - startedAt, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
     }
     const environment = getFoodPipelineEnvironmentStatus();
     // Only the person's own words can allow a large amount: this message and their earlier turns.

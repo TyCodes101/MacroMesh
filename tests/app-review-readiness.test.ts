@@ -109,7 +109,7 @@ describe('App Review readiness', () => {
     const refusal = await mealAssistant(limited);
     expect(refusal.status).toBe(429);
     await expect(refusal.json()).resolves.toMatchObject({ error: expect.stringContaining('food search') });
-    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(limited, 'ai', 4);
+    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(limited, 'ai', 4, undefined);
     expect(mocks.runMealAssistant).not.toHaveBeenCalled();
 
     const allowed = request();
@@ -120,7 +120,7 @@ describe('App Review readiness', () => {
       meal: { items: [] },
     });
     expect((await mealAssistant(allowed)).status).toBe(200);
-    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(allowed, 'ai', 4);
+    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(allowed, 'ai', 4, undefined);
     expect(mocks.runMealAssistant).toHaveBeenCalledOnce();
   });
 

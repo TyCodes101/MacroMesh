@@ -43,6 +43,7 @@ import {
 } from '@/lib/nutrition/knownFoodFallback';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
+import { warmFoodTables } from '@/lib/ai/warmFoodTables';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
 import { expandFoodEmoji, expandFoodShorthand, countDozens, invalidAmountQuestion, plainAmounts } from '@/lib/ai/messageAmounts';
@@ -2717,6 +2718,7 @@ function buildKnownEstimateLookupText(item: ParsedFoodItem) {
 // Item lookups are independent network calls (USDA, branded providers, the food-search resolver).
 // Run a few at once instead of one after another; results keep input order.
 const ITEM_LOOKUP_CONCURRENCY = 4;
+const SECOND_SEARCH_DELAY_MS = 300;
 
 async function mapInOrderWithConcurrency<T, R>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
@@ -8527,7 +8529,10 @@ async function runChunkedFoodIntelligence(input: MealAssistantRunInput): Promise
 
 async function classifyWithModel(input: MealAssistantRunInput, trace?: FoodPipelineTrace): Promise<MealAssistantModelOutput> {
   const startedAt = Date.now();
-  const intelligence = await runChunkedFoodIntelligence(input) ?? await runOpenAIFoodIntelligence(input);
+  // Once the question is on its way, index the food lists the answer will need. Any earlier would hold the question up.
+  const warm = setTimeout(() => void warmFoodTables(), 250);
+  const intelligence = await (async () => await runChunkedFoodIntelligence(input) ?? runOpenAIFoodIntelligence(input))()
+    .finally(() => clearTimeout(warm));
   if (trace) {
     trace.decisionPath = intelligence.ok ? 'model' : 'fallback';
     recordOpenAIIntent(trace, {
@@ -9935,7 +9940,9 @@ async function resolveAssistantItemsWithClarification(
   };
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     if (prepared.learned.has(item) || packages.get(item)) return null;
-    const response = await firstLookup(item);
+    // A first search that is still waiting on an outside database often ends in the second one, so don't queue them.
+    const slow = setTimeout(() => void secondSearch(item).catch(() => {}), SECOND_SEARCH_DELAY_MS);
+    const response = await firstLookup(item).finally(() => clearTimeout(slow));
     if (safeItems.length > 1 && needsSecondSearch(item, response)) await secondSearch(item);
     return response;
   });

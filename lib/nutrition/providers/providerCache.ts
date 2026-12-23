@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { after } from 'next/server';
+
 import { getPersistentLookupStore, type PersistentLookupStore } from '@/lib/nutrition/providers/persistentLookupStore';
 
 type CacheEntry<T> = {
@@ -29,6 +31,16 @@ function remember(key: string, value: unknown, ttlMs: number) {
     const oldest = entries.keys().next().value;
     if (oldest === undefined) break;
     entries.delete(oldest);
+  }
+}
+
+/** Nobody needs to wait for the shared copy to be written. `after` keeps the server alive until it is. */
+async function afterReply(write: Promise<unknown>) {
+  try {
+    after(() => write);
+  } catch {
+    // Outside a request (scripts, tests) nothing keeps the process alive, so wait here.
+    await write;
   }
 }
 
@@ -67,7 +79,7 @@ export async function withProviderCache<T>(args: {
       if (stored !== null) return { value: stored as T | null, stored: true };
     }
     const value = await args.load();
-    if (store && value !== null) await store.set(args.key, value, args.persistTtlMs!);
+    if (store && value !== null) await afterReply(store.set(args.key, value, args.persistTtlMs!));
     return { value, stored: false };
   })();
   inFlight.set(args.key, request);
