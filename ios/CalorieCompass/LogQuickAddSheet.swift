@@ -22,7 +22,7 @@ struct QuickAddSheet: View {
                     LabeledField(title: "Name", prompt: "Optional", text: $name)
                 }
                 if let barcode, !barcode.isEmpty {
-                    Section("Barcode") {
+                    FormSection("Barcode") {
                         Text(barcode)
                             .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -100,7 +100,7 @@ struct CustomFoodEditorSheet: View {
                     LabeledField(title: "Brand", prompt: "Optional", text: $brand)
                     LabeledField(title: "Barcode", prompt: "Optional", text: $barcode, keyboard: .numberPad)
                 }
-                Section("One serving") {
+                FormSection("One serving") {
                     LabeledField(title: "Amount", prompt: "Required", text: $servingQuantity, keyboard: .decimalPad)
                     LabeledField(title: "Unit", prompt: "Required", text: $servingUnit)
                     LabeledField(title: "Calories", prompt: "Required", text: $calories, keyboard: .decimalPad)

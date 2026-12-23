@@ -83,7 +83,7 @@ struct UnsavedMealCard: View {
                 Button("Open \(meal.mealType)", action: onOpen)
                     .font(.mm(.subheadline, .semibold))
                     .tint(MacroMeshTokens.accent)
-                    .frame(minHeight: 44)
+                    .buttonStyle(TextButtonStyle())
                     .accessibilityLabel("Go back to your unsaved \(meal.mealType)")
             }
         }
@@ -111,7 +111,7 @@ struct LearnedMealSuggestionCard: View {
                     Button("Add food", action: onAdd)
                         .font(.mm(.subheadline, .semibold))
                         .foregroundStyle(MacroMeshTokens.accent)
-                        .frame(minHeight: 44)
+                        .buttonStyle(TextButtonStyle())
                     .accessibilityHint("Adds this previously confirmed food to the pending meal. Nothing is saved yet.")
                 }
 
@@ -238,7 +238,7 @@ struct AIConsentSheet: View {
                 Text(AIMealLoggingConsent.disclosure)
                 Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
                     .foregroundStyle(MacroMeshTokens.accent)
-                    .frame(minHeight: 44)
+                    .buttonStyle(TextButtonStyle())
                 Button("Allow AI logging") { onAnswer(true) }
                     .buttonStyle(PrimaryCTAButtonStyle())
                 Button("Not now") { onAnswer(false) }

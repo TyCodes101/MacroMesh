@@ -219,7 +219,7 @@ private struct WeightSummary: View {
         Button("Log weight", action: onLogWeight)
             .font(.mm(.subheadline, .semibold))
             .foregroundStyle(MacroMeshTokens.accent)
-            .frame(minHeight: 44)
+            .buttonStyle(TextButtonStyle())
     }
 
     private var changeText: String? {
@@ -568,6 +568,7 @@ private struct WeighInList: View {
     static let collapsedCount = 5
     let rows: [Row]
     @State private var showsAll = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func rows(from response: WeightEntriesResponse?) -> [Row] {
         let entries = WeightChartSanitizer.dedupeLatestPerDay(WeightChartSanitizer.sanitize(entries: response?.entries ?? []))
@@ -584,10 +585,14 @@ private struct WeighInList: View {
                 VStack(alignment: .leading, spacing: 4) {
                     SectionHeader("Weigh-ins")
                     ForEach(showsAll ? rows : Array(rows.prefix(Self.collapsedCount))) { row in
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        let stacked = dynamicTypeSize.isAccessibilitySize
+                        let layout = stacked
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                        layout {
                             Text(row.date, format: .dateTime.month(.abbreviated).day())
                                 .foregroundStyle(MacroMeshTokens.textPrimary)
-                            Spacer(minLength: 8)
+                            if !stacked { Spacer(minLength: 8) }
                             if let change = row.change, abs(change) >= 0.05 {
                                 Text(String(format: "%+.1f", change))
                                     .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -604,7 +609,7 @@ private struct WeighInList: View {
                         Button("Show more") { showsAll = true }
                             .font(.mm(.callout, .medium))
                             .foregroundStyle(MacroMeshTokens.accent)
-                            .frame(minHeight: 44)
+                            .buttonStyle(TextButtonStyle())
                     }
                 }
             }

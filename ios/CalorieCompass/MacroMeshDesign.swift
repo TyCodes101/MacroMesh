@@ -265,6 +265,43 @@ struct SecondaryCTAButtonStyle: ButtonStyle {
     }
 }
 
+/// A button that is only words. Its whole 44-point row can be tapped, not just the letters.
+struct TextButtonStyle: ButtonStyle {
+    var fullWidth = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(configuration.role == .destructive ? MacroMeshTokens.destructive : MacroMeshTokens.accent)
+            .multilineTextAlignment(fullWidth ? .center : .leading)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// A titled part of a form. The system would shrink and gray the title, and some versions put it in capitals.
+struct FormSection<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        Section {
+            content
+        } header: {
+            Text(title)
+                .font(.mm(.headline))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .textCase(nil)
+        }
+    }
+}
+
 struct SectionHeader: View {
     let title: String
     let subtitle: String?

@@ -44,7 +44,7 @@ private struct AgeEligibilityView: View {
             Text("MacroMesh is available to people ages 13 and up. Your answer stays on this device.")
             if declined {
                 Text("You must be at least 13 to use MacroMesh. You can close the app now.")
-                Button("Back") { declined = false }.frame(minHeight: 44)
+                Button("Back") { declined = false }.buttonStyle(TextButtonStyle())
             } else {
                 Button("Yes, I’m 13 or older") {
                     eligible = true
@@ -52,7 +52,7 @@ private struct AgeEligibilityView: View {
                     CrashReporting.configure(consent: UserDefaults.standard.bool(forKey: AppErrorReporter.preferenceKey))
                 }
                     .buttonStyle(PrimaryCTAButtonStyle())
-                Button("No, I’m under 13") { declined = true }.frame(maxWidth: .infinity, minHeight: 44)
+                Button("No, I’m under 13") { declined = true }.buttonStyle(TextButtonStyle(fullWidth: true))
             }
         }
         .foregroundStyle(MacroMeshTokens.textPrimary)

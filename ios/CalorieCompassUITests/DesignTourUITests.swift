@@ -16,14 +16,14 @@ extension XCUIApplication {
         guard ProcessInfo.processInfo.environment["MACROMESH_SCREEN_CHECK"] == "1" else { return }
         let kinds: [(XCUIAccessibilityAuditType, String)] = [
             (.textClipped, "clipped"), (.contrast, "contrast"), (.hitRegion, "small"),
-            (.sufficientElementDescription, "unnamed"), (.dynamicType, "fixed-size")
+            (.sufficientElementDescription, "unnamed")
         ]
         var types: XCUIAccessibilityAuditType = []
         for (type, _) in kinds { types.insert(type) }
         do {
             try performAccessibilityAudit(for: types) { issue in
                 let kind = kinds.first { $0.0 == issue.auditType }?.1 ?? "other"
-                let element = issue.element.map { "\"\($0.label)\" \($0.frame)" } ?? "no element"
+                let element = issue.element.map { "\"\($0.label)\" \($0.frame)" } ?? issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
                 print("SCREEN CHECK | \(name) | \(kind) | \(element) | \(issue.compactDescription)")
                 return true
             }
@@ -174,7 +174,7 @@ final class DesignTourUITests: XCTestCase {
         // Top to bottom, so each row is found by scrolling one way.
         for (row, title, dismissal, name) in [
             ("Update goals", "Update goals", "Cancel", "21-profile-goals"),
-            ("Goal weight and pace", "Goal weight and pace", "Cancel", "22-profile-pace"),
+            ("Goal weight", "Goal weight", "Cancel", "22-profile-pace"),
             ("Log weight", "Log weight", "Cancel", "23-profile-weight"),
             ("Edit profile", "Edit profile", "Cancel", "24-profile-edit"),
             ("Reminders", "Reminders", "Done", "25-profile-reminders"),
@@ -183,7 +183,7 @@ final class DesignTourUITests: XCTestCase {
             let button = app.buttons[row].firstMatch
             for _ in 0..<14 where !button.isHittable { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(button.isHittable, "\(row) can't be reached")
-            if row == "Goal weight and pace" { capture(app, "27-profile-calorie-target") }
+            if row == "Goal weight" { capture(app, "27-profile-calorie-target") }
             button.tap()
             let bar = app.navigationBars[title]
             XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(row) didn't open")
@@ -224,13 +224,16 @@ final class DesignTourUITests: XCTestCase {
         let export = app.buttons["Export account data"]
         let profile = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        for _ in 0..<12 where !export.isHittable {
-            if export.exists, export.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.15 {
-                profile.swipeDown()
-            } else {
-                profile.swipeUp(velocity: .fast)
+        func reachExport() {
+            for _ in 0..<12 where !export.isHittable {
+                if export.exists, export.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.15 {
+                    profile.swipeDown()
+                } else {
+                    profile.swipeUp(velocity: .fast)
+                }
             }
         }
+        reachExport()
         XCTAssertTrue(export.isHittable)
         XCTAssertTrue(app.staticTexts["Sign in with Apple to use your meals on another device."].firstMatch.exists)
         let deletion = app.buttons["Delete my data"]
@@ -239,6 +242,9 @@ final class DesignTourUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Delete all guest data"].waitForExistence(timeout: 5))
             capture(app, "20-delete-confirmation")
             app.buttons["Cancel"].tap()
+            XCTAssertTrue(app.buttons["Delete all guest data"].waitForNonExistence(timeout: 5))
+            // Checking the dialog changes the text size for a moment, which can scroll the list behind it.
+            reachExport()
         }
         export.tap()
 

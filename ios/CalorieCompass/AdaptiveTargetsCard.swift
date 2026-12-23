@@ -170,7 +170,7 @@ struct AdaptiveTargetsCard: View {
                     .accessibilityHint("Imports weight from Apple Health and smart scales.")
                 }
             }
-            Button("Goal weight and pace") { showGoalSheet = true }
+            Button("Goal weight") { showGoalSheet = true }
                 .buttonStyle(SecondaryCTAButtonStyle())
         }
     }
@@ -294,6 +294,7 @@ struct AdaptiveGoalSheet: View {
                     LabeledField(title: "Goal weight (lbs)", prompt: "Optional", text: $goalWeight, keyboard: .decimalPad)
                 } footer: {
                     Text(goalWeightIsUsable ? "Reach it and your target switches to maintain." : "Enter a weight from 50 to 1,000 lbs, or leave it blank.")
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
                 if settings.goal != "MAINTAIN" {
                     Section {
@@ -302,12 +303,13 @@ struct AdaptiveGoalSheet: View {
                         }
                     } footer: {
                         Text("MacroMesh never plans to lose more than 1% of your body weight a week or go below a safe minimum.")
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
             }
             .plainFormBackground()
             .font(.mm(.body))
-            .navigationTitle("Goal weight and pace")
+            .navigationTitle("Goal weight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

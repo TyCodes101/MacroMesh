@@ -186,7 +186,7 @@ struct MealDetailView: View {
     var body: some View {
         Form {
             if !validationMessages.isEmpty {
-                Section("Needs attention") {
+                FormSection("Needs attention") {
                     ForEach(validationMessages, id: \.self) { message in
                         Label(message, systemImage: "exclamationmark.triangle")
                             .font(.mm(.footnote))
@@ -196,7 +196,7 @@ struct MealDetailView: View {
             }
 
             if editing {
-                Section("Summary") {
+                FormSection("Summary") {
                     LabeledContent("Title") {
                         TextField("Title", text: $draft.title)
                             .textInputAutocapitalization(.sentences)
@@ -218,7 +218,7 @@ struct MealDetailView: View {
                 Section { mealHeading.listRowSeparator(.hidden) }
             }
 
-            Section("Foods") {
+            FormSection("Foods") {
                 if draft.items.isEmpty {
                     Text(editing ? "Add a food to keep this meal." : "No food details are available for this meal.")
                         .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -238,7 +238,7 @@ struct MealDetailView: View {
                 }
                 if editing {
                     Button("Add a food", systemImage: "plus") { foodPick = .add }
-                        .frame(minHeight: 44)
+                        .buttonStyle(TextButtonStyle())
                 }
             }
             .disabled(isMutating)
@@ -378,8 +378,7 @@ struct MealDetailView: View {
                     .accessibilityLabel("Remove \(item.food_name)")
             }
             .font(.mm(.subheadline))
-            .buttonStyle(.borderless)
-            .frame(minHeight: 44)
+            .buttonStyle(TextButtonStyle())
         }
         .textFieldStyle(.plain)
     }
@@ -464,6 +463,8 @@ struct DecimalField: View {
     @Binding var value: Double
     var allowsZero = true
     var onFocusChange: ((Bool) -> Void)? = nil
+    /// A field that stands alone needs a full-height tap area. In a form the row provides it.
+    var minHeight: CGFloat? = nil
     @State private var text = ""
     @FocusState private var focused: Bool
 
@@ -472,6 +473,9 @@ struct DecimalField: View {
             .keyboardType(.decimalPad)
             .focused($focused)
             .accessibilityLabel(label)
+            .frame(minHeight: minHeight)
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
             .onAppear { text = DecimalInput.text(value) }
             .onChange(of: text) { _, typed in
                 guard focused, let number = DecimalInput.parse(typed), allowsZero || number > 0,

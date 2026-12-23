@@ -282,7 +282,7 @@ struct PremiumHistoryView: View {
                 HStack {
                     Text(olderError).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary)
                     Spacer(minLength: 8)
-                    Button("Try again", action: loadOlderMeals).frame(minHeight: 44)
+                    Button("Try again", action: loadOlderMeals).buttonStyle(TextButtonStyle())
                 }
             }
         }
@@ -401,7 +401,7 @@ struct PremiumHistoryView: View {
                 }
                 .font(.mm(.body, .medium))
                 .foregroundStyle(MacroMeshTokens.accent)
-                .frame(minHeight: 44)
+                .buttonStyle(TextButtonStyle())
                 .accessibilityLabel("Close search")
             }
             Menu {

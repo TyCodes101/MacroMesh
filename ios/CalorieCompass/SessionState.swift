@@ -261,9 +261,7 @@ struct SessionBannerView: View {
             if let onRetry {
                 Button("Try again", action: onRetry)
                     .font(.mm(.footnote, .semibold))
-                    .foregroundStyle(MacroMeshTokens.accent)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .buttonStyle(.plain)
+                    .buttonStyle(TextButtonStyle())
             }
             if let onDismiss {
                 Button(action: onDismiss) {
