@@ -66,8 +66,9 @@ final class DesignTourUITests: XCTestCase {
         let save = app.buttons["Save meal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.frame.contains(save.frame))
-        XCTAssertTrue(app.frame.contains(app.buttons["Send meal description"].frame))
+        XCTAssertTrue(app.frame.contains(save.frame), "Save meal \(save.frame) is outside the app \(app.frame)")
+        let send = app.buttons["Send meal description"]
+        XCTAssertTrue(app.frame.contains(send.frame), "Send \(send.frame) is outside the app \(app.frame)")
         save.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)

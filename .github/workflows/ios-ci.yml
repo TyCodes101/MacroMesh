@@ -31,7 +31,7 @@ on:
       - '.github/workflows/ios-ci.yml'
 
 concurrency:
-  group: ios-ci-${{ github.head_ref || github.ref_name }}
+  group: ios-ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
