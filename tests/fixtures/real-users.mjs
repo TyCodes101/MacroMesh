@@ -35,24 +35,38 @@ export function typo(text, seed) {
   return words.join(' ');
 }
 
-export function loadRealUsers() {
+function readFoods(wanted) {
+  return wanted.split(' ; ').map((food) => {
+    const [, re, lo, hi] = food.trim().match(/^(.+) (\d+)-(\d+)$/);
+    return { re, lo: Number(lo), hi: Number(hi) };
+  });
+}
+
+function readCases(file, letter) {
   const cases = [];
   let group = '';
-  for (const line of readFileSync(new URL('./real-users.txt', import.meta.url), 'utf8').split('\n')) {
+  for (const line of readFileSync(new URL(file, import.meta.url), 'utf8').split('\n')) {
     if (line.startsWith('## ')) group = line.slice(3);
     if (!line.trim() || line.startsWith('#')) continue;
     const bar = line.indexOf(' | ');
     const turns = line.slice(0, bar).split(' >> ').map((text) => ({ text }));
     const wanted = line.slice(bar + 3).trim();
-    const number = String(cases.length + 1).padStart(3, '0');
-    cases.push({
-      id: `R${number}`, group, turns, mode: ['none', 'ask'].includes(wanted) ? wanted : 'foods',
-      expect: ['none', 'ask'].includes(wanted) ? [] : wanted.split(' ; ').map((food) => {
-        const [, re, lo, hi] = food.trim().match(/^(.+) (\d+)-(\d+)$/);
-        return { re, lo: Number(lo), hi: Number(hi) };
-      }),
-    });
+    const mode = ['none', 'ask'].includes(wanted) ? wanted : 'foods';
+    // "a OR b": one row for the dish and a row per part are both fair answers.
+    const answers = mode === 'foods' ? wanted.split(' OR ').map(readFoods) : [[]];
+    cases.push({ id: `${letter}${String(cases.length + 1).padStart(3, '0')}`, group, turns, mode, expect: answers[0], others: answers.slice(1) });
   }
+  return cases;
+}
+
+/** 1,000 messages no fix was tuned on. This is the score that counts. */
+export function loadFreshUsers() {
+  const cases = readCases('./real-users-fresh.txt', 'F');
+  return cases.map((_, index) => cases[(index * 11) % cases.length]);
+}
+
+export function loadRealUsers() {
+  const cases = readCases('./real-users.txt', 'R');
   const sloppy = cases.filter((c) => c.mode === 'foods').flatMap((c, index) => {
     const text = typo(c.turns[0].text, index + 1);
     return text ? [{ ...c, id: `${c.id}t`, group: 'sloppy typing', turns: [{ text }, ...c.turns.slice(1)] }] : [];
@@ -85,6 +99,10 @@ function paired(expect, rows, fits, used = new Set(), i = 0) {
 
 /** Returns what went wrong in a conversation, or an empty list. */
 export function gradeRealUser(c, turns) {
+  return [c.expect, ...(c.others ?? [])].map((expect) => gradeAnswer({ ...c, expect }, turns)).sort((a, b) => a.length - b.length)[0];
+}
+
+function gradeAnswer(c, turns) {
   const last = turns.at(-1);
   const rows = last.rows;
   const issues = [];

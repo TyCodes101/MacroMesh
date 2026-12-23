@@ -1958,7 +1958,10 @@
         "fairlife shake 30g",
         "fairlife 30g shake",
         "fairlife protein shake 30g",
-        "fairlife shake"
+        "fairlife shake",
+        "fairlife chocolate shake",
+        "fairlife vanilla shake",
+        "fairlife strawberry shake"
       ]
     },
     {
@@ -2678,6 +2681,8 @@
         "flaming hot cheetos",
         "cheetos flamin hot",
         "cheetos flaming hot",
+        "cheetos crunchy flamin hot",
+        "cheetos crunchy flamin' hot",
         "cheetos"
       ]
     },

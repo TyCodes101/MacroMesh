@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
 import { buildQaState } from './utils/assistantQaHarness';
 import { resolveCorpusNutrition } from './utils/corpusNutrition';
-import { gradeRealUser, loadRealUsers, onePerConversation } from './fixtures/real-users.mjs';
+import { gradeRealUser, loadFreshUsers, loadRealUsers, onePerConversation } from './fixtures/real-users.mjs';
 import { ReplayStore, withReplay } from '@/lib/testing/replay-fetch';
 
 // REAL_USERS_STORE runs the same messages with the AI model, answered from recorded replies. A miss costs money,
@@ -30,6 +30,7 @@ vi.mock('@/lib/observability/log', async (orig) => {
 });
 vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn(async () => null), aiLogIdentity: () => 'anon' }));
 
+type RealUser = ReturnType<typeof loadRealUsers>[number];
 type Row = { food_name: string; quantity: number; unit: string; calories: number; confidence_label?: string; source_name?: string };
 
 async function talk(POST: (request: Request) => Promise<Response>, c: ReturnType<typeof loadRealUsers>[number]) {
@@ -57,7 +58,7 @@ async function talk(POST: (request: Request) => Promise<Response>, c: ReturnType
 }
 
 it('answers messages typed the way people type them', async () => {
-  const store = storeDir ? new ReplayStore(storeDir, 'replay', { maxLiveCalls: liveUsd ? 1000 : 0, maxLiveUsd: liveUsd }) : null;
+  const store = storeDir ? new ReplayStore(storeDir, 'replay', { maxLiveCalls: liveUsd ? 3000 : 0, maxLiveUsd: liveUsd }) : null;
   if (!liveUsd) vi.stubEnv('OPENAI_API_KEY', store ? 'offline-placeholder' : '');
   vi.stubEnv('FOOD_PIPELINE_DEBUG', '1');
   const network = globalThis.fetch;
@@ -69,13 +70,14 @@ it('answers messages typed the way people type them', async () => {
   };
   vi.stubGlobal('fetch', store ? withReplay(outside, store, 'replay') : outside);
   const { POST } = await import('@/app/api/meal-assistant/route');
-  const all = loadRealUsers();
+  const fresh = process.env.REAL_USERS_SET === 'fresh';
+  const all = fresh ? loadFreshUsers() : loadRealUsers();
   expect(all).toHaveLength(1000);
   const only = process.env.REAL_USERS_ONLY?.split(',');
-  const cases = (store ? onePerConversation(all) : all).filter((c) => !only || only.includes(c.id));
+  const cases = (store && !fresh ? onePerConversation(all) : all).filter((c: RealUser) => !only || only.includes(c.id));
   const results: Awaited<ReturnType<typeof talk>>[] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: liveUsd ? 6 : 1 }, async () => {
+  await Promise.all(Array.from({ length: liveUsd ? 8 : 1 }, async () => {
     // A spent budget stops the run: an answer without the model is not what a person would have seen.
     while (next < cases.length && !(liveUsd && store?.stats.openaiBlocked)) {
       const at = next++;
@@ -83,4 +85,4 @@ it('answers messages typed the way people type them', async () => {
     }
   }));
   if (process.env.REAL_USERS_OUT) writeFileSync(process.env.REAL_USERS_OUT, results.filter(Boolean).map((r) => JSON.stringify(r)).join('\n') + '\n');
-}, 1_200_000);
+}, 2_400_000);

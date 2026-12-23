@@ -140,7 +140,7 @@ describe('offline chat logs what was said', () => {
 
   it('counts nuggets per piece and reads quarter pounder as a burger, not a quarter', async () => {
     const [nuggets] = await offlineLog('6 piece chicken nuggets');
-    expect(nuggets!.food_name).toBe('Chicken Nuggets');
+    expect(nuggets!.food_name).toBe('Chicken nuggets');
     expect(nuggets!.calories).toBeLessThan(400);
     // A weight is converted to pieces (about 16 g each), not read as 200 nuggets.
     const [byWeight] = await offlineLog('200 g chicken nuggets');

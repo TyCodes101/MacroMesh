@@ -113,6 +113,8 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-replay-placeholder' }}
           REAL_USERS_STORE: ${{ github.workspace }}/.replay-store/real-users
           REAL_USERS_LIVE_USD: ${{ steps.plan.outputs.live }}
+          # only=fresh sends the 1,000 messages no fix was tuned on.
+          REAL_USERS_SET: ${{ github.event.inputs.only }}
           REAL_USERS_OUT: ${{ github.workspace }}/real-users.jsonl
         run: |
           npm ci --no-audit --no-fund

@@ -14,7 +14,7 @@ import { foodVocabularyWords, isFoodWord, spellingTargets } from './foodVocabula
 /** Everyday English words one or two letters from a food word. Taken from the SCOWL lists (npm wordlist-english, sizes 10 to 55). */
 const realWords = new Set(nearWords);
 /** Foods and brands people type that the common food list doesn't carry. */
-const moreTargets = `alfredo bibimbap biryani bulgogi burgers carbonara cheeseburgers cheesesteak chowmein cookout elote
+const moreTargets = `cheetos doritos pringles alfredo bibimbap biryani bulgogi burgers carbonara cheeseburgers cheesesteak chowmein cookout elote
 frosted hotdog hotdogs milkshakes mozzarella nutella nuggets omelette pancakes pastrami pepperoni protein samosas sausages
 shawarma sliders tamales tenders tikka masala dumplings burritos brownies meatball strawberries blueberries spinach
 cinnamon chicken cucumbers avocados smoothies yogurts gatorade eggs beers wine whiskey tequila vodka fried grilled
@@ -62,8 +62,12 @@ let targets: { food: string[]; brand: string[] } | null = null;
 function getTargets() {
   if (targets) return targets;
   const food = [...new Set([...spellingTargets(), ...moreTargets])].filter((word) => word.length >= 4);
-  const brand = [...new Set(brandLexicon.flatMap((entry) => [entry.canonical, ...entry.aliases])
-    .flatMap((name) => normalizeBrandText(name).trim().split(' ')))].filter((word) => word.length >= 5 && /^[a-z]+$/.test(word));
+  const nameWords = (name: string) => normalizeBrandText(name).trim().split(' ').filter((word) => word.length >= 5 && /^[a-z]+$/.test(word));
+  // The brand list carries its own misspellings ("little ceasars"). Those are never what a typo is corrected to.
+  const brand = [...new Set(brandLexicon.flatMap((entry) => {
+    const own = nameWords(entry.canonical);
+    return [...own, ...entry.aliases.flatMap(nameWords).filter((word) => !own.some((other) => other !== word && singular(other) !== singular(word) && edits(word, other) <= 2))];
+  }))].filter((word) => word !== 'chris');
   targets = { food, brand };
   return targets;
 }
@@ -73,9 +77,12 @@ export function targetWords() {
   return [...food, ...brand];
 }
 
+let allTargets: Set<string> | null = null;
+const getAllTargets = () => (allTargets ??= new Set(targetWords()));
+
 function isKnown(word: string) {
   return foodVocabularyWords().has(word) || foodVocabularyWords().has(word.replace(/s$/, '')) || isFoodWord(word)
-    || usdaNameWords().has(word) || usdaNameWords().has(singular(word)) || realWords.has(word) || sayings.has(word) || targetWords().includes(word);
+    || usdaNameWords().has(word) || usdaNameWords().has(singular(word)) || realWords.has(word) || sayings.has(word) || getAllTargets().has(word);
 }
 
 function closestTarget(word: string, choices: string[]) {
@@ -92,7 +99,8 @@ function closestTarget(word: string, choices: string[]) {
   if (found.length > 1 && new Set(found.map((target) => singular(target))).size === 1) {
     found = [found.find((target) => target.endsWith('s') === word.endsWith('s')) ?? found[0]!];
   }
-  return found.length === 1 ? { target: found[0]!, count: best } : null;
+  // "Cheetios" is as close to Cheerios as to Cheetos, so it stays for the reader to ask about.
+  return found.length ? { target: found.length === 1 ? found[0]! : null, count: best } : null;
 }
 
 const remembered = new Map<string, string | null>();

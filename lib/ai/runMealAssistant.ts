@@ -112,7 +112,7 @@ import { keepNamedFallbackFoods } from '@/lib/nutrition/fallbackIdentity';
 import { nameForAmount } from '@/lib/food-amount';
 import { isMissedFoodRow, notCountedRow, saysNothingEaten, usdaNamedRow } from '@/lib/ai/missingFoods';
 import { countedDrinks, drinkLabel, namedLabelRow } from '@/lib/nutrition/namedLabel';
-import { findCatalogFoodById, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from '@/lib/nutrition/catalog';
+import { findCatalogFoodById, getCatalogFoods, scaleCatalogFood, scaleParsedFoodItem, snackLabel } from '@/lib/nutrition/catalog';
 import { packageNamedFor, packagePortion, packagedFoods, packagesInMeal } from '@/lib/nutrition/packagePortion';
 import { dominosSlice, mergeSplitPizzaToppings } from '@/lib/nutrition/pizzaToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -9066,6 +9066,13 @@ function buildStatedCaloriesEdit(input: MealAssistantRunInput, currentItems: Par
   });
 }
 
+/** One serving of a product the message names in full: "hot cheetos", "1 serving of Cheetos Crunchy Flamin' Hot". */
+function catalogProductNamed(message: string) {
+  const product = normalizeText(message).replace(/^(?:i\s+)?(?:just\s+)?(?:had|ate|drank)\s+/, '').replace(/^(?:1|a|an|one|some)\s+(?:serving of\s+)?/, '');
+  const food = getCatalogFoods().find((row) => row.brand && ` ${product} `.includes(` ${normalizeText(row.brand)} `) && [row.canonicalName, ...row.aliases].some((alias) => normalizeText(alias) === product));
+  return food ? scaleCatalogFood(food, food.servingQuantity, food.servingUnit) : null;
+}
+
 function shouldCreateReviewableFallbackForMessage(message: string, state: MealAssistantState) {
   const normalized = normalizeFoodText(stripEmotionalPreface(message));
   if (!normalized || !hasReviewableFoodSignal(normalized)) {
@@ -9118,6 +9125,8 @@ function buildReviewableFallbackFoodResponse(
   }
   const drinks = countedDrinks(foodText);
   if (drinks) return buildDirectFoodEstimateResponse({ input, state: input.state, items: [drinks], context, intent: 'new_food_item' });
+  const product = placeholderEstimates.has(fallbackEstimate) ? catalogProductNamed(foodText) : null;
+  if (product) return buildDirectFoodEstimateResponse({ input, state: input.state, items: [{ ...product, original_user_text: input.message }], context, intent: 'new_food_item' });
   // A placeholder is not an estimate of the named food: ask instead, unless a meal under review would be lost.
   if (placeholderEstimates.has(fallbackEstimate) && !namesKnownFoodKind(fallbackEstimate.food_name) && !(input.state.currentMealItems.length && !input.state.saved)) {
     return buildInitialClarificationResponse(input, unknownFoodQuestion(fallbackEstimate.food_name));
@@ -12196,6 +12205,19 @@ async function runMealAssistantTurn(
       input: workingInput,
       state,
       items: hydratedItems,
+      intent: state.currentMealItems.length && !state.saved ? 'add_to_current_meal' : 'new_food_item',
+      followUpMessage: mixedIntent.followUpMessage,
+      context,
+    }), workingInput, context);
+  }
+
+  // "How much Hot Cheetos did you have?" when the whole message is the product: one label serving, editable on the card.
+  const namedProduct = decision.should_ask_clarification && !decision.items.length && !state.pendingClarification ? catalogProductNamed(workingInput.message) : null;
+  if (namedProduct) {
+    return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: workingInput,
+      state,
+      items: [{ ...namedProduct, original_user_text: rawInput.message }],
       intent: state.currentMealItems.length && !state.saved ? 'add_to_current_meal' : 'new_food_item',
       followUpMessage: mixedIntent.followUpMessage,
       context,
