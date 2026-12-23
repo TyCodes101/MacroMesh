@@ -385,7 +385,9 @@ describe('fifth live run findings', () => {
     ], { 'baby carrots': createQaItem({ food_name: 'Baby Toddler carrots, Stage 1', quantity: 1, unit: 'tbsp', calories: 4 }) });
 
     expect(logged.food_name).not.toMatch(/toddler|stage/i);
-    expect(logged.calories).toBe(30);
+    // USDA raw carrots at the parser's 85 g, in place of the parser's own 30.
+    expect(logged.notes).toMatch(/USDA FoodData Central FDC 2709660: Carrots, raw/);
+    expect(logged.calories).toBe(37);
   });
 
   it('never logs a crowd-sourced brand for a food named without one', async () => {

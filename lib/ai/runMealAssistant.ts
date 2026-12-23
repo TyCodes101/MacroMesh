@@ -96,6 +96,7 @@ import { readSpokenOrder, sharesItemName, sizeNotOnFile } from '@/lib/nutrition/
 import { namesAFood } from '@/lib/nutrition/usdaLoose';
 import { answersSpokenFood, readSpokenMeal } from '@/lib/nutrition/spokenMeal';
 import { foodWords as usdaFoodWords, isReviewedUsdaName, readAmount, singular as singularFood } from '@/lib/nutrition/usdaTable';
+import { spokenServing } from '@/lib/nutrition/spokenServing';
 import { usdaDensityEstimate, withoutUnsaidRaw } from '@/lib/nutrition/usdaDensity';
 import { dietVersion, findCatalogFoodMatch } from '@/lib/nutrition/catalog';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
@@ -9551,7 +9552,40 @@ function servingDoesNotFit(item: MealAssistantItem, resolved: ParsedFoodItem) {
   return sized || !/^(?:bags?|packs?|packages?|packets?|servings?|items?|bars?|cups?)$/i.test(item.unit?.trim() ?? '');
 }
 
+/** A package label or a hand-checked USDA row for the amount the person said, before any AI calorie guess. */
+function buildSpokenServingItem(item: MealAssistantItem): ParsedFoodItem | null {
+  const cleanItem = removeInternalGuardrailModifiers(item);
+  const brand = cleanItem.brand?.trim();
+  const serving = spokenServing({ name: cleanItem.name, brand, quantity: cleanItem.quantity, unit: cleanItem.unit, modifiers: item.modifiers, modelGrams: item.estimate?.grams });
+  if (!serving) return null;
+  const { grams, sourceName, sourceId, note, ...nutrition } = serving;
+  const usda = sourceName === 'USDA FoodData Central';
+  return {
+    food_name: titleCaseFoodLabel(brand && !cleanItem.name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${cleanItem.name}` : cleanItem.name),
+    quantity: cleanItem.quantity,
+    unit: cleanItem.unit?.trim() || 'serving',
+    ...nutrition,
+    notes: note,
+    is_trusted: false,
+    source_type: 'GENERIC_REFERENCE',
+    source_name: sourceName,
+    confidence_label: 'Estimated',
+    match_type: 'ai_estimate',
+    matched_query: buildItemLookupText(item),
+    original_user_text: null,
+    provider_used: usda ? 'usda-fdc' : null,
+    used_ai_fallback: true,
+    catalog_food_id: null,
+    providerCandidateId: usda ? `usda:${sourceId}` : null,
+    sourceId,
+    normalizedGrams: grams,
+    confidence: 0.6,
+  };
+}
+
 function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
+  const sourced = buildSpokenServingItem(item);
+  if (sourced) return sourced;
   const estimate = withPlausibleCount(withConsistentEstimate(item)).estimate;
   if (!estimate) return null;
   const parsed = removeInternalGuardrailModifiers(item);
@@ -9897,7 +9931,9 @@ async function resolveAssistantItemsWithClarification(
   // The catalog fast path skips the per-item checks, so it must not change the size, flavor or preparation
   // the person named ("a mini snickers" is not a Snickers Bar; "quest cookies and cream" is not the chocolate chip cookie).
   if (trustedMessageResponse?.items.length && hasHighPriorityBrandedCatalogMatch(trustedMessageResponse.items)
-    && !trustedMessageResponse.items.some((catalogItem) => recordAddsUnrequestedPrep(message, catalogItem.food_name))) {
+    && !trustedMessageResponse.items.some((catalogItem) => recordAddsUnrequestedPrep(message, catalogItem.food_name))
+    // "Cream cheese rangoon 6" names no chain, so Panda Express's row can't answer it. The parser may have read the brand earlier in the chat.
+    && !trustedMessageResponse.items.some((catalogItem) => brandNotSaid(catalogItem.catalog_food_id, [message, ...safeItems.map((item) => item.brand ?? '')].join(' ')))) {
     return {
       items: hardenResolvedItems({
         message,
@@ -10947,6 +10983,8 @@ function preferRecordsOverModelGuess(input: MealAssistantRunInput, response: Mea
   const preferred = preferMenuOverGuess(input, preferUsdaOverGuess(input, response, item => item.source_type === 'AI_ESTIMATE'));
   const rows = preferred.meal.items;
   if (preferred === response || rows.length !== found.length) return response;
+  // "Crab rangoon" and "philly cheesesteak" name no chain, so one chain's row can't replace the food already found.
+  if (rows.some(row => brandNotSaid(row.catalog_food_id, input.message))) return response;
   const agrees = rows.every((row, index) => {
     const guess = found[index]!;
     return sharesItemName(guess.food_name, row.food_name)
