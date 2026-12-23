@@ -6,7 +6,7 @@ import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 import { mealTypes, savedMealItemsSchema } from '@/lib/ai/foodItemContract';
 
-import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError } from '@/lib/persistence';
+import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError, sessionEndedResponse } from '@/lib/persistence';
 import { buildReusableMealSummaryFromRecord, createFavoriteMealTemplate, getReusableMealLibrary } from '@/lib/reusable-meals';
 
 const requestSchema = z.object({
@@ -40,6 +40,8 @@ export async function POST(request: Request) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
     if (error instanceof SavedFoodNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
+    const ended = sessionEndedResponse(error);
+    if (ended) return ended;
     logWriteFailure('favorite.route', error);
 
     if (error instanceof z.ZodError) {

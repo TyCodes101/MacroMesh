@@ -50,7 +50,7 @@ export async function GET(request: Request) {
       }),
       prisma.weightEntry.findMany({
         where: { userId: user.id },
-        orderBy: { date: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 30,
         select: { id: true, date: true, weightLbs: true },
       }),

@@ -3,6 +3,7 @@ import { hasDatabaseConnectionString } from '@/lib/current-user';
 import { learnedFoodsFromMealEdit, learnedFoodSourceName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { log } from '@/lib/observability/log';
 import { prisma } from '@/lib/prisma';
+import { loggedOrder } from '@/lib/meal-rows';
 
 // Corrected foods are stored as hidden (non-favorite) reusable meals with one item, the same way custom
 // foods are. That keeps them inside the account export, account deletion and guest-to-account move with
@@ -56,7 +57,7 @@ export async function getLearnedFoods(userId: string | null | undefined): Promis
   try {
     const records = await prisma.reusableMeal.findMany({
       where: { userId, isFavorite: false, rawText: { startsWith: learnedFoodPrefix } },
-      include: { items: true },
+      include: { items: loggedOrder },
       orderBy: { updatedAt: 'desc' },
       take: maxLearnedFoods,
     });

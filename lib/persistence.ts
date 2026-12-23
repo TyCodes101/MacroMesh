@@ -9,6 +9,20 @@ export class SavedFoodNotFoundError extends Error {
   }
 }
 
+/** No guest or account session: it expired, was revoked, or its data was deleted. Answered as 401 so apps re-bootstrap. */
+export class NoCurrentUserError extends Error {
+  constructor() {
+    super('No user found. Complete onboarding first.');
+    this.name = 'NoCurrentUserError';
+  }
+}
+
+export function sessionEndedResponse(error: unknown) {
+  return error instanceof NoCurrentUserError
+    ? Response.json({ error: 'Your session ended. Reopen the app to keep logging.', code: 'SESSION_REQUIRED' }, { status: 401 })
+    : null;
+}
+
 type SaveKind = 'meal' | 'favorite' | 'profile';
 
 type EnvLike = Partial<Record<'DATABASE_URL' | 'DATABASE_URL_UNPOOLED' | 'VERCEL', string>>;

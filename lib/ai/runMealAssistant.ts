@@ -1,5 +1,6 @@
 import { foldDishFillings } from '@/lib/nutrition/dishFillings';
 import { matchRow, resolveRemoval, type Removal } from '@/lib/ai/removeFood';
+import { namedAmountEdit } from '@/lib/ai/namedAmountEdit';
 import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
 import { calendarDayInTimeZone } from '@/lib/calendar-day';
 import { householdPortions } from '@/lib/nutrition/householdPortions';
@@ -2365,11 +2366,15 @@ function formatUnitForQuantity(unit: string, quantity: number) {
     return quantity === 1 ? 'piece' : 'pieces';
   }
 
-  if (normalized.endsWith('s') && quantity === 1) {
+  if (/[^s]s$/.test(normalized) && quantity === 1) {
     return normalized.slice(0, -1);
   }
 
-  if (!normalized.endsWith('s') && quantity !== 1 && !['oz', 'tbsp'].includes(normalized)) {
+  if (/(?:ss|ch|sh|x)$/.test(normalized) && quantity !== 1) {
+    return `${normalized}es`;
+  }
+
+  if (!normalized.endsWith('s') && quantity !== 1 && !/^(?:(?:fl )?oz|tbsp|tsp|ml|l|kg|lb)$/.test(normalized)) {
     return `${normalized}s`;
   }
 
@@ -6292,6 +6297,25 @@ async function buildSizeOnlyCorrectionReply(
   });
 }
 
+function buildCountChangeResponse(message: string, state: MealAssistantState, items: ParsedFoodItem[], updated: ParsedFoodItem): MealAssistantResponse {
+  return buildDirectResponse({
+    intent: 'quantity_change',
+    assistantReply: `Updated that to ${formatParsedItemLabel(updated)}. About ${Math.round(sumTotals(items).calories)} calories total.`,
+    nextState: {
+      ...state,
+      activeQuestion: null,
+      currentMealItems: items,
+      userCorrections: [...state.userCorrections, message],
+      currentMealText: buildMealTextFromItems(items),
+      confidenceScore: getConfidenceScore(items),
+      saved: false,
+      pendingClarification: null,
+      lastAssistantQuestion: null,
+    },
+    message,
+  });
+}
+
 function buildRemovalReply(removal: Removal, message: string, state: MealAssistantState): MealAssistantResponse {
   if (removal.kind === 'reply') {
     return buildDirectResponse({ intent: 'correction', assistantReply: removal.reply, nextState: state, message });
@@ -8192,7 +8216,7 @@ function classifyFallback({ message, state }: MealAssistantRunInput): MealAssist
     };
   }
 
-  if (followUpMacroRegex.test(normalized) || (hasActiveMeal && /\b(?:carbs?|fat|protein|calories?)\b/i.test(normalized) && /\?/.test(normalized))) {
+  if (followUpMacroRegex.test(normalized) || (hasActiveMeal && /\b(?:carbs?|fat|protein|calories?)\b/i.test(normalized) && (/\?/.test(normalized) || /^(?:what'?s|what is|what are|how much|how many)\b/.test(normalized)))) {
     return {
       intent: 'macro_question',
       assistant_reply: 'Let me check that.',
@@ -8615,7 +8639,7 @@ function applyRemovedItems(currentItems: ParsedFoodItem[], itemsToRemove: MealAs
 }
 
 /** Words around a food that say when, where or how the person ate it ("had", "after work", "pls"). */
-const labelChatter = new Set(['i', 'had', 'ate', 'just', 'got', 'grabbed', 'myself', 'a', 'an', 'the', 'my', 'some', 'can', 'u', 'you', 'log', 'pls', 'please',
+const labelChatter = new Set(['add', 'i', 'had', 'ate', 'just', 'got', 'grabbed', 'myself', 'a', 'an', 'the', 'my', 'some', 'can', 'u', 'you', 'log', 'pls', 'please',
   'lol', 'lmao', 'btw', 'rn', 'today', 'earlier', 'yesterday', 'tonight', 'now', 'real', 'quick', 'at', 'from', 'for', 'after', 'before', 'on', 'the', 'way',
   'home', 'work', 'school', 'class', 'gym', 'post', 'pre', 'lunch', 'dinner', 'breakfast', 'brunch', 'noon', 'morning', 'night', 'situation', 'snacking',
   'made', 'lil', 'little', 'snack', 'meal', 'prep', 'leftovers', 'this', 'that', 'it', 'in', 'of', 'weighed', 'out', 'drive', 'thru', 'stopped', 'ate', 'all',
@@ -10486,7 +10510,7 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  const said = asAdditionToLiveMeal(countDozens(totalOfEach(frameMealMessage(slashedSandwich(rawInput.message)), rawInput.state)), rawInput.state);
+  const said = asAdditionToLiveMeal(countDozens(totalOfEach(frameMealMessage(slashedSandwich(canonicalFollowUp(rawInput.message, rawInput.state))), rawInput.state)), rawInput.state);
   const input = answerWithItsFood({ ...rawInput, typedMessage: rawInput.typedMessage ?? rawInput.message, message: usesOwnAmount(said, dependencies) ? said : plainAmounts(said, rawInput.state.currentMealItems.length > 0 || Boolean(rawInput.state.pendingClarification)) });
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const reread = startedOver(rawInput) ?? withItsMilk(rawInput);
@@ -10502,7 +10526,12 @@ export async function runMealAssistant(
     return usual;
   }
   const response = answerCalorieQuestion(rawInput.message, await runMealClauses(input, { ...dependencies, trace }));
-  if (trace.decisionPath !== 'model' && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
+  if (trace.decisionPath !== 'model' && !namedAmountEdit(rawInput.message, rawInput.state.currentMealItems) && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
+  if (trace.decisionPath !== 'model' && !dependencies.classify) {
+    const separate = await readListedFoods(rawInput, response, dependencies);
+    if (separate) return separate;
+  }
+  if (trace.decisionPath !== 'model' && !dependencies.classify && droppedLiveMeal(rawInput, response)) return keepLiveMeal(rawInput, response);
   return trace.decisionPath === 'model' ? preferRecordsOverModelGuess(input, response) : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
 }
 
@@ -10526,6 +10555,63 @@ function usesOwnAmount(message: string, dependencies: MealAssistantDependencies)
   return learned.length > 0 && splitFoods(message, pairJoiner).some(part => learned.some(food => food.matchKey === learnedFoodMatchKey(readAmount(part.toLowerCase().trim()).name)));
 }
 
+const listedAmount = /^(?:\d+(?:\.\d+)?|an?|half|one|two|three|four|five|six|seven|eight|nine|ten)\s*[a-z]/i;
+
+/**
+ * Without a model, "4 oz chicken breast, half an avocado, 1 cup oatmeal" could lose a food or read 4 oz as 1.
+ * When every part of a list starts with its own amount and the answer doesn't hold them all, each part is
+ * read alone. The list is used only if every part turns into exactly one food with real numbers.
+ */
+async function readListedFoods(rawInput: MealAssistantRunInput, response: MealAssistantResponse, dependencies: MealAssistantDependencies) {
+  const { state } = rawInput;
+  if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved) || response.should_save_meal || isQuestionLikeText(rawInput.message)) return null;
+  const parts = normalizeQuantityNotation(rawInput.message)
+    .replace(/^\s*(?:for (?:breakfast|lunch|dinner|a snack)\s*[:,]?\s*)?(?:(?:i|just)\s+)*(?:(?:had|ate|drank)\s+)?/i, '')
+    .split(/\s*(?:\n|;|\+|,(?:\s*and\b)?|\band\b|&)\s*/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > MAX_MERGED_ITEMS || !parts.every((part) => listedAmount.test(part))) return null;
+  const rows = response.meal.items;
+  const answered = (part: string) => {
+    const said = part.match(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?|tbsps?|tablespoons?|tsps?|teaspoons?)\b/i);
+    return !said || rows.some((row) => row.quantity === Number(said[1]) && normalizeQuantityUnit(row.unit) === normalizeQuantityUnit(said[2]!));
+  };
+  if (rows.length >= parts.length && rows.every((row) => row.calories > 0 || row.confidence_label !== 'Needs Review') && parts.every(answered)) return null;
+  const items: ParsedFoodItem[] = [];
+  for (const part of parts) {
+    const alone = await runMealAssistant({ ...rawInput, message: part, typedMessage: part }, { ...dependencies, classify: async (input) => classifyFallback(input), trace: createFoodPipelineTrace() });
+    const [item] = alone.meal.items;
+    if (alone.should_ask_clarification || alone.meal.items.length !== 1 || !(item!.calories > 0 || item!.confidence_label !== 'Needs Review')) return null;
+    items.push(item!);
+  }
+  return buildDirectFoodEstimateResponse({ input: rawInput, state, items, context: rawInput.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/** Without a model, a message nobody could place used to replace the whole meal under review. */
+function droppedLiveMeal({ message, state }: MealAssistantRunInput, response: MealAssistantResponse) {
+  if (!state.currentMealItems.length || state.saved || state.pendingClarification || state.editingMealId || response.should_save_meal) return false;
+  if (response.intent !== 'new_food_item' || !response.meal.items.length || startsAnotherMeal(message.toLowerCase()) || startNewRegex.test(message) || /\b(?:replace|swap|instead)\b/i.test(message)) return false;
+  const after = new Set(response.meal.items.map((item) => item.food_name));
+  return !state.currentMealItems.some((item) => after.has(item.food_name));
+}
+
+/** A food it could read joins the meal. Anything else leaves the card alone and says so. */
+function keepLiveMeal(input: MealAssistantRunInput, response: MealAssistantResponse): MealAssistantResponse {
+  const { message, state } = input;
+  const readable = !/\b(?:was|were|is|are)\b/i.test(message)
+    && response.meal.items.every((item) => item.calories > 0 && item.confidence_label !== 'Needs Review' && !placeholderEstimates.has(item));
+  // "Sorry, baked salmon" corrects the food, so the new one takes its place.
+  if (readable && (state.currentMealItems.length === 1 || /^(?:sorry|no|oops|wait|i meant)\b/i.test(message.trim()))) return response;
+  if (readable) {
+    return buildDirectFoodEstimateResponse({ input, state, items: response.meal.items, context: input.context ?? emptyContext, intent: 'add_to_current_meal' });
+  }
+  const names = state.currentMealItems.map((item) => item.food_name).join(', ');
+  return buildDirectResponse({
+    intent: 'meal_review',
+    assistantReply: `I couldn't tell what to change, so nothing changed. The card still has ${names}. Say "add" and a food, or edit a row on the card.`,
+    nextState: state,
+    message,
+  });
+}
+
 /** "Make it 6 wings" with eggs and toast on the card is about neither of them, so neither changes. */
 function resizedAnotherFood({ message, state }: MealAssistantRunInput, response: MealAssistantResponse) {
   const before = state.currentMealItems;
@@ -10533,7 +10619,7 @@ function resizedAnotherFood({ message, state }: MealAssistantRunInput, response:
   return before.length > 1 && after.length === before.length
     && before.every((item, index) => item.food_name === after[index]!.food_name)
     && before.some((item, index) => item.quantity !== after[index]!.quantity)
-    && namesFoodNotInMeal(parseCorrectedServing(message)?.targetText ?? '', before);
+    && namesFoodNotInMeal(parseCorrectedServing(message)?.targetText ?? message.match(/^(?:(?:no|oh|wait|sorry)[\s,]+)*(?:actually[\s,]+an?|(?:double|triple|halve|half(?: of)?) (?:the|my))\s+(.+)$/i)?.[1] ?? '', before);
 }
 
 function askWhichFoodToResize({ message, state }: MealAssistantRunInput) {
@@ -11326,6 +11412,17 @@ async function runMealAssistantTurn(
 
   // Resolve relative servings before reading half as an absolute quantity.
   const canEdit = state.currentMealItems.length && !state.saved && !state.pendingClarification;
+  const amountEdit = canEdit ? namedAmountEdit(rawInput.message, state.currentMealItems) ?? namedAmountEdit(rawInput.typedMessage ?? '', state.currentMealItems) : null;
+  if (amountEdit) {
+    const logged = state.currentMealItems[amountEdit.index]!;
+    // The record behind the row gives the exact number; without one, the row scales from its own.
+    const fromRecord = 'factor' in amountEdit.change && logged.nutrition_basis
+      ? scaleSelectedItemToServing(logged, Math.round(logged.quantity * amountEdit.change.factor * 100) / 100, logged.unit) : null;
+    const resized = fromRecord ?? applyCountCorrection(logged, amountEdit.change);
+    const updated = resized && !fromRecord && 'factor' in amountEdit.change ? { ...resized, calories: Math.round(logged.calories * amountEdit.change.factor * 100) / 100 } : resized;
+    if (updated) return finalizeResponse(buildCountChangeResponse(rawInput.message, state,
+      state.currentMealItems.map((item, index) => (index === amountEdit.index ? updated : item)), updated), workingInput, context);
+  }
   const relativeEdit = canEdit ? parsePortionCorrection(rawInput.message) : null;
   if (canEdit && (mealFraction(rawInput.message) || parseNamedCountCorrection(rawInput.message)) || relativeEdit && 'factor' in relativeEdit) {
     const relative = buildCountOnlyCorrectionReply({ ...statefulWorkingInput, message: rawInput.message }, state.currentMealItems);

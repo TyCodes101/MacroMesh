@@ -36,7 +36,7 @@ export async function GET() {
 
     const entries = await prisma.weightEntry.findMany({
       where: { userId: user.id },
-      orderBy: { date: 'desc' },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: 30,
     });
 

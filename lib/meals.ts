@@ -14,8 +14,9 @@ import { mealCorrectionEvents } from '@/lib/nutrition/trust/feedback';
 import { log } from '@/lib/observability/log';
 import { getRequestToday } from '@/lib/request-day';
 import { nonnegativeNutritionValue, sanitizeNumber, sumNutrition } from '@/lib/nutrition';
-import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
+import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess, NoCurrentUserError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
+import { loggedOrder } from '@/lib/meal-rows';
 
 export type SaveMealPayload = {
   draftId?: string;
@@ -31,13 +32,7 @@ export type SaveMealPayload = {
   items: ParsedFoodItem[];
 };
 
-/** No guest or account session: it expired, was revoked, or its data was deleted. Answered as 401 so apps re-bootstrap. */
-export class NoCurrentUserError extends Error {
-  constructor() {
-    super('No user found. Complete onboarding first.');
-    this.name = 'NoCurrentUserError';
-  }
-}
+export { NoCurrentUserError };
 
 export class DuplicateMealSaveError extends Error {
   constructor(readonly existingMealId: string) {
@@ -147,7 +142,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
       if (idempotencyKey) {
         const where = { userId: user.id, idempotencyKey };
         if (payload.draftId) {
-          repeated = await tx.meal.findFirst({ where, include: { items: true } });
+          repeated = await tx.meal.findFirst({ where, include: { items: loggedOrder } });
           if (repeated) return repeated;
         } else {
           const existing = await tx.meal.findFirst({ where, select: { id: true } });
@@ -188,7 +183,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
             create: normalizedItems,
           },
         },
-        include: { items: true },
+        include: { items: loggedOrder },
       });
 
       await upsertDailyLogForDate(user.id, date, tx);
@@ -221,7 +216,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && idempotencyKey) {
       const where = { userId: user.id, idempotencyKey };
       if (payload.draftId) {
-        const existing = await prisma.meal.findFirst({ where, include: { items: true } });
+        const existing = await prisma.meal.findFirst({ where, include: { items: loggedOrder } });
         if (existing) return resolveRepeat(existing);
       } else {
         const existing = await prisma.meal.findFirst({ where, select: { id: true } });
@@ -327,7 +322,7 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
             create: normalizedItems,
           },
         },
-        include: { items: true },
+        include: { items: loggedOrder },
       });
 
       await upsertDailyLogForDate(user.id, existingMeal.date, tx);
