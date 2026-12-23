@@ -8,6 +8,7 @@ The look both apps share: a plain page, hairlines between sections instead of ca
 - One accent, `#1F47B8` in light mode and `#9DB7FF` in dark. Protein, carbs and fat have their own colors, used only on their bars, including History's.
 - Today opens on the one block of color: a blue band (`dayBand`) with the calories left over a shelf of today's foods. The shelf's board fills as the calories do. Nothing else gets a filled background like it.
 - Motion shows what changed: a saved meal drops onto the shelf, totals count to their new value, bars grow from where they were. Nothing moves with reduced motion on.
+- On the web, small changes take `--mm-fast`, things that open or arrive take `--mm-base`, both with `--mm-ease`. Menus, dialogs and amounts use recipes from transitions.dev, copied into `app/globals.css`. `npx transitions-dev add <name> --dir /tmp/transitions` prints more of them. Copy the part you need and keep our tokens; don't add a component library for motion.
 - After a save the review clears itself and Today opens. No "Saved" screen waits to be dismissed.
 - Figtree everywhere, with tabular figures for numbers. It ships with the iPhone app in `Fonts/` under the SIL Open Font License.
 - Every food and meal is one row: picture, name, a quiet line, calories on the right. An estimate shows as "~440" in gray, so nobody has to open it to see that it is one.

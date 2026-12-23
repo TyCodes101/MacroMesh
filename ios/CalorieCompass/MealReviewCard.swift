@@ -491,6 +491,7 @@ struct MealReviewTotals: View {
     let items: [MealItem]
     var showsMacros = true
     @ObservedObject private var budget = TodayBudget.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func total(_ value: KeyPath<MealItem, Double>) -> Double { items.reduce(0) { $0 + $1[keyPath: value] } }
 
@@ -515,6 +516,9 @@ struct MealReviewTotals: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Changing an amount rolls the totals to their new values.
+        .contentTransition(reduceMotion ? .identity : .numericText(value: calories))
+        .animation(MacroMeshTokens.Motion.snappy(reduceMotion: reduceMotion), value: calories)
     }
 
     private func amount(_ calories: Double) -> some View {
@@ -540,13 +544,14 @@ private struct MealReviewItemRow: View {
     let onRemove: (MealItem.ID) -> Void
     var onFindExact: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded = false
 
     private var trust: FoodTrustPresentation { item.trust }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { expanded.toggle() } label: {
+            Button(action: toggle) {
                 FoodRow(
                     name: item.name,
                     detail: trust.badge,
@@ -564,7 +569,7 @@ private struct MealReviewItemRow: View {
                 HStack(spacing: 0) {
                     ServingAdjuster(item: $item)
                     Spacer(minLength: 4)
-                    Button { expanded.toggle() } label: {
+                    Button(action: toggle) {
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -588,6 +593,10 @@ private struct MealReviewItemRow: View {
             .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : 62)
         }
         .padding(.bottom, 10)
+    }
+
+    private func toggle() {
+        withAnimation(MacroMeshTokens.Motion.snappy(reduceMotion: reduceMotion)) { expanded.toggle() }
     }
 
     @ViewBuilder

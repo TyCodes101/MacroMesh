@@ -135,6 +135,14 @@ export function sanitizeChatText(text: string) {
     .replace(/[\u2013\u2014]/g, '-');
 }
 
+const reviewRecap =
+  /^(?:Ready to review|Reviewing) [^!?\n]+ for (?:breakfast|lunch|dinner|snack): (\d+) calories, P\d+g C\d+g F\d+g\. ([^.?!\n]+)\. Save when ready\.$/;
+
+/** The review under a reply already lists the foods and macros, so a plain recap shrinks to its total. The iPhone app does the same. */
+export function shortenReviewRecap(text: string) {
+  return text.replace(reviewRecap, 'About $1 calories. $2.');
+}
+
 export function buildMealReference(prompt: string, items: ParsedFoodItem[]) {
   if (items.length === 1) {
     return items[0]?.food_name ?? shorten(cleanPromptForReply(prompt) || 'that meal');
