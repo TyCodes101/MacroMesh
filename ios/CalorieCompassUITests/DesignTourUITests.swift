@@ -66,9 +66,11 @@ final class DesignTourUITests: XCTestCase {
         let save = app.buttons["Save meal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.frame.contains(save.frame), "Save meal \(save.frame) is outside the app \(app.frame)")
+        // Compare in screen points: on an iPad the iPhone-only app is scaled, and app.frame stays in iPhone points.
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(window.contains(save.frame), "Save meal \(save.frame) is outside the window \(window)")
         let send = app.buttons["Send meal description"]
-        XCTAssertTrue(app.frame.contains(send.frame), "Send \(send.frame) is outside the app \(app.frame)")
+        XCTAssertTrue(window.contains(send.frame), "Send \(send.frame) is outside the window \(window)")
         save.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
