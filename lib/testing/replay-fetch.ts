@@ -49,6 +49,7 @@ export type ReplayStats = {
   blockedSamples: string[];
   /** First misses of the run (method, path, key prefix): shows which prompts changed. */
   missSamples: string[];
+  failures: string[];
   maxLiveCalls: number;
   maxLiveUsd: number;
 };
@@ -144,7 +145,7 @@ export class ReplayStore {
     }
     this.stats = {
       mode, storeEntriesAtStart: this.entries.size, hits: 0, freeLiveCalls: 0, openaiLiveCalls: 0, openaiLiveUsd: 0,
-      openaiBlocked: 0, blockedSamples: [], missSamples: [], maxLiveCalls: caps.maxLiveCalls, maxLiveUsd: caps.maxLiveUsd,
+      openaiBlocked: 0, blockedSamples: [], missSamples: [], failures: [], maxLiveCalls: caps.maxLiveCalls, maxLiveUsd: caps.maxLiveUsd,
     };
     this.flushStats();
   }
@@ -248,6 +249,7 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
     try {
       response = await original(input, init);
     } catch (error) {
+      if (store.stats.failures.length < 20) store.stats.failures.push(`${sample} -> ${error instanceof Error ? error.name : 'error'}`);
       if (paid) {
         countReplayUsage('');
         store.stats.openaiLiveUsd += 0.01;
@@ -267,6 +269,10 @@ export function withReplay(original: FetchLike, store: ReplayStore, mode: Replay
       store.stats.openaiLiveUsd += costUsd;
     }
     const contentType = response.headers.get('content-type') ?? 'application/json';
+    if (!shouldStore(response.status) && store.stats.failures.length < 20) {
+      const code = text.match(/"(?:code|type)"\s*:\s*"([\w-]+)"/)?.[1] ?? '';
+      store.stats.failures.push(`${sample} -> ${response.status} ${code}`.trim());
+    }
     if (shouldStore(response.status)) {
       store.put({
         k: key, host, method, path: sanitizedPath(url), status: response.status, contentType, body: text,
