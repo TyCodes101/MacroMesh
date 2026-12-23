@@ -7,7 +7,7 @@ export function titleCaseFoodLabel(value: string) {
     .join(' ');
 }
 
-function calorieOnlyItem(name: string, calories: number): ParsedFoodItem | null {
+export function calorieOnlyItem(name: string, calories: number): ParsedFoodItem | null {
   if (!Number.isFinite(calories) || calories < 1 || calories > 3000) return null;
   return {
     food_name:titleCaseFoodLabel(name), quantity:1, unit:'serving', calories,

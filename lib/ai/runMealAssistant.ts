@@ -1,4 +1,6 @@
 import { foldDishFillings } from '@/lib/nutrition/dishFillings';
+import { trailingCountFirst } from '@/lib/ai/messyInput';
+import { describedRow, foodThenCalories, restatedAmount } from '@/lib/ai/restatedFood';
 import { matchRow, resolveRemoval, type Removal } from '@/lib/ai/removeFood';
 import { namedAmountEdit } from '@/lib/ai/namedAmountEdit';
 import { isFoodNoun } from '@/lib/nutrition/trust/foodVocabulary';
@@ -47,7 +49,7 @@ import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } f
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
 import { expandFoodEmoji, expandFoodShorthand, countDozens, invalidAmountQuestion, plainAmounts } from '@/lib/ai/messageAmounts';
 import { frameMealMessage } from '@/lib/ai/mealFraming';
-import { foodWithItsNumbers, statedCaloriePack, statedCaloriesAnswer, titleCaseFoodLabel } from '@/lib/ai/userCalories';
+import { calorieOnlyItem, foodWithItsNumbers, statedCaloriePack, statedCaloriesAnswer, titleCaseFoodLabel } from '@/lib/ai/userCalories';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -1355,6 +1357,7 @@ function changedMeasure(current: string | null | undefined, next: string | null 
   const to = normalizeQuantityUnit(next) ?? '';
   if (!from || !to || from === to) return null;
   if (volumeMl[from] && volumeMl[to]) return volumeMl[to]! / volumeMl[from]!;
+  if (volumeMl[to] && /^(?:servings?|portions?|orders?)$/.test(from)) return 'other';
   return (volumeMl[to] && weightUnitGrams[from]) || (volumeMl[from] && weightUnitGrams[to]) ? 'other' : null;
 }
 
@@ -1557,11 +1560,8 @@ async function applyDecisionOperations(args: {
           }
           continue;
         }
-        if (nextUnit && /^(?:servings?|portions?|orders?)$/i.test((targetItem.unit ?? '').trim()) && /^(?:cups?|tbsp|tsp|fl oz)$/i.test(nextUnit.trim())
-          && await lookUpAtAmount()) {
-          continue;
-        }
-        // "1/4 cup" after 1 oz of almonds is a different measure. A quarter of the ounce is not a quarter cup.
+        // "1/4 cup" after 1 oz of almonds is a different measure. A quarter of the ounce is not a quarter cup,
+        // and 3 tbsp after 1 serving is not 3 servings.
         const measures = changedMeasure(targetItem.unit, nextUnit);
         if (measures === 'other' && await lookUpAtAmount()) continue;
         const inOldUnit = typeof measures === 'number' ? nextQuantity * measures : nextQuantity;
@@ -10563,7 +10563,13 @@ export async function runMealAssistant(
     trace.decisionPath ??= 'shortcut:usual_amount';
     return usual;
   }
-  const response = answerCalorieQuestion(rawInput.message, await runMealClauses(input, { ...dependencies, trace }));
+  const restated = await withRestatedAmount(rawInput, next => runMealAssistant(next, { ...dependencies, trace }));
+  if (restated) return restated;
+  const response = withDescribedFood(rawInput, answerCalorieQuestion(rawInput.message, await runMealClauses(input, { ...dependencies, trace })));
+  const counted = trailingCountFirst(rawInput.message);
+  if (trace.decisionPath !== 'model' && counted !== rawInput.message && !rawInput.state.pendingClarification && !(rawInput.state.currentMealItems.length && !rawInput.state.saved)) {
+    return runMealAssistant({ ...rawInput, message: counted, typedMessage: undefined }, dependencies);
+  }
   if (trace.decisionPath !== 'model' && !namedAmountEdit(rawInput.message, rawInput.state.currentMealItems) && resizedAnotherFood(input, response)) return askWhichFoodToResize(input);
   if (trace.decisionPath !== 'model' && !dependencies.classify) {
     const separate = await readListedFoods(rawInput, response, dependencies);
@@ -10573,21 +10579,57 @@ export async function runMealAssistant(
   return trace.decisionPath === 'model' ? preferRecordsOverModelGuess(input, response) : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
 }
 
+const isOpenCard = (state: MealAssistantState) => state.currentMealItems.length > 0 && !state.saved && !state.pendingClarification;
+
+/** Looks up one row again at the amount the person just gave. Every other row stays as it is. */
+async function withRestatedAmount(input: MealAssistantRunInput, run: (next: MealAssistantRunInput) => Promise<MealAssistantResponse>) {
+  const { state } = input;
+  const restated = isOpenCard(state) ? restatedAmount(input.message, state.currentMealItems) : null;
+  if (!restated) return null;
+  const looked = await run({ ...input, message: restated.food, typedMessage: undefined, conversationHistory: [], state: { ...state, ...emptyCard, editingMealId: null, sourceReusableMealId: null } });
+  const [found] = looked.meal.items;
+  const logged = state.currentMealItems[restated.index]!;
+  if (looked.should_ask_clarification || looked.meal.items.length !== 1 || !(found!.calories > 0) || !sharesItemName(logged.food_name, found!.food_name)) return null;
+  const items = state.currentMealItems.map((item, index) => (index === restated.index ? found! : item));
+  return finalizeResponse(buildCountChangeResponse(input.message, state, items, found!), input, input.context ?? emptyContext);
+}
+
+/** A message that only describes a food on the card replaces that row. */
+function withDescribedFood(input: MealAssistantRunInput, response: MealAssistantResponse) {
+  if (!isOpenCard(input.state) || response.should_save_meal) return response;
+  const index = describedRow(input.message, input.state.currentMealItems, response.meal.items);
+  if (index === null) return response;
+  const found = response.meal.items.at(-1)!;
+  const items = input.state.currentMealItems.map((item, position) => (position === index ? found : item));
+  return finalizeResponse(buildCountChangeResponse(input.message, input.state, items, found), input, input.context ?? emptyContext);
+}
+
 /** The person read the calories off the package, so their number replaces the one we would have looked up. */
-async function withStatedNumbers(input: MealAssistantRunInput, run: (next: MealAssistantRunInput) => Promise<MealAssistantResponse>) {
+async function withStatedNumbers(typed: MealAssistantRunInput, run: (next: MealAssistantRunInput) => Promise<MealAssistantResponse>) {
+  // "It had 850 calories" answers a question about the burrito, so that question is settled.
+  const answer = typed.state.currentMealItems.length ? null : foodThenCalories(typed.message, typed.state.previousUserMessage);
+  const input = answer ? { ...typed, state: { ...typed.state, ...emptyCard, activeQuestion: null } } : typed;
   const { state } = input;
   if ((state.currentMealItems.length && !state.saved) || state.pendingClarification || state.editingMealId) return null;
-  const stated = foodWithItsNumbers(input.message);
+  const stated = foodWithItsNumbers(answer ?? input.message);
   if (!stated) return null;
   const looked = await run({ ...input, message: stated.food, typedMessage: undefined });
+  // "A sandwich, 450 calories" needs no questions about the bread.
+  const vague = looked.should_ask_clarification && !looked.meal.items.length && !/^\d/.test(stated.food) && /^(?:For the|What kind of|Which|(?:Could|Can) you)\b.*\?/.test(looked.assistant_reply)
+    ? calorieOnlyItem(stated.food.replace(/^(?:an?|one|some|the)\s+/i, ''), stated.calories) : null;
+  if (vague) return numbersResponse(input, { ...vague, ...stated.macros });
   const asked = looked.should_ask_clarification && /^I don't have nutrition for /.test(looked.assistant_reply);
   if (looked.should_save_meal || (!asked && (looked.should_ask_clarification || looked.meal.items.length !== 1))) return null;
   if (!asked && looked.meal.items[0]!.calories === stated.calories && !Object.keys(stated.macros).length) return looked;
   const set = await run({ ...input, message: `${stated.calories} calories`, typedMessage: undefined, state: looked.next_state });
   const [item] = set.meal.items;
   if (set.meal.items.length !== 1 || item!.calories !== stated.calories) return null;
+  return numbersResponse(input, { ...item!, ...stated.macros });
+}
+
+function numbersResponse(input: MealAssistantRunInput, item: ParsedFoodItem) {
   return buildDirectFoodEstimateResponse({
-    input, state, items: [{ ...item!, ...stated.macros, original_user_text: input.message }], context: input.context ?? emptyContext, intent: 'new_food_item',
+    input, state: input.state, items: [{ ...item, original_user_text: input.message }], context: input.context ?? emptyContext, intent: 'new_food_item',
   });
 }
 
@@ -11096,7 +11138,7 @@ function askInsteadOfGuessing(input: MealAssistantRunInput, response: MealAssist
   const [, dish, drink] = input.message.toLowerCase().match(/^(.+?) with ((?:an?|\d+|two|three) [a-z .']+?)[.!]?$/) ?? [];
   if (dish && drink && drinkLabel(readAmount(drink).name)) {
     const label = drinkLabel(readAmount(drink).name)!;
-    const isDrink = (row: ParsedFoodItem) => row.catalog_food_id === label.id || about(row, drink);
+    const isDrink = (row: ParsedFoodItem) => row.catalog_food_id === label.id || row.food_name === label.canonicalName || about(row, drink);
     // "Chicken wrap with a large Dr Pepper" as one row is the wrap's estimate under both names.
     const merged = checked.findIndex(row => row.source_type === 'AI_ESTIMATE' && row.food_name.toLowerCase().endsWith(` with ${drink}`));
     if (merged >= 0) checked[merged] = { ...checked[merged]!, food_name: titleCaseFoodLabel(nameSaid(dish)) };

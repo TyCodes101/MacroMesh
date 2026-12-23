@@ -1756,8 +1756,8 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
         {
           key: 'ranch',
           label: 'Ranch',
-          quantity: 1,
-          unit: 'serving',
+          quantity: 2,
+          unit: 'tbsp',
           calories: 130,
           protein: 0,
           carbs: 2,

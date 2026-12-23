@@ -27,11 +27,18 @@ const descriptor = String.raw`(?:cooked|raw|skinless|boiled|steamed|plain|nonfat
 
 const nicknames: Array<[RegExp, string]> = [
   [/\b(?:chkn|chikn|chix)\b/gi, 'chicken'],
+  [/\bnug(?:s|gies)\b/gi, 'nuggets'],
   [/\bchoc\b/gi, 'chocolate'],
   [/\bevoo\b/gi, 'olive oil'],
   // "PB" alone is peanut butter; "PB&J" and "PB and J" are read elsewhere as the sandwich.
   [/\bpb\b(?!\s*(?:&|and|n)\s*j\b|j\b)/gi, 'peanut butter'],
 ];
+
+/** Nicknames go before the spelling fixer, which reads "nugs" as a typo of "nuts". */
+export const spellOutNicknames = (text: string) => nicknames.reduce((said, [pattern, phrase]) => said.replace(pattern, phrase), text);
+
+/** "Chicken nuggets 10" is 10 chicken nuggets. The AI reads that by itself; the rules need the count in front. */
+export const trailingCountFirst = (text: string) => text.replace(/^\s*((?:(?!(?:i|it|was|were|is|are|had|have|make|made|to|only|just|like|about|add|no|and|of|than|change|remove)\b)[a-z']+\s+){0,3}(?!(?:guys|jacks?|lbs|grams|calories|cals|minutes|hours|days|carbs|this|was|heinz)\b)[a-z']{3,}s)\s+x?(\d{1,2})\s*[.!]*$/i, '$2 $1');
 
 const emoji = /\p{Extended_Pictographic}\uFE0F?/u;
 const joiner = /(?:\d|\bx|\band|\bplus|\bwith|\badd|[,+&])\s*$/i;
@@ -111,7 +118,7 @@ export function tidyMessyMeal(message: string) {
     .replace(/^([a-z][a-z ]*?)\s+[-–—=]\s+(?=\d)/i, '$1: ')
     .replace(/(?:^|\s)(\d+)\s*x\s+(?=[a-z])/gi, ' $1 ')
     .replace(/\s+x\s*1\b/gi, '');
-  for (const [pattern, phrase] of nicknames) text = text.replace(pattern, phrase);
+  text = spellOutNicknames(text);
 
   const hasAmount = () => /\d|\b(?:an?|one|half)\s/i.test(text);
   text = text.replace(/\blike\s+(?=\d)/gi, '');
