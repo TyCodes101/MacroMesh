@@ -88,7 +88,7 @@ async function loadInputs(db: Db, userId: string, today: string, alreadyRead?: C
     db.weightEntry.findMany({
       where: { userId, date: { gte: addDaysUtc(todayDate, -WEIGHT_LOOKBACK_DAYS), lte: todayDate } },
       select: { date: true, weightLbs: true },
-      orderBy: { date: 'asc' },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
     }),
     db.meal.findMany({
       where: { userId, date: { gte: addDaysUtc(todayDate, -adaptiveConfig.windowDays), lt: todayDate } },

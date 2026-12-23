@@ -31,6 +31,8 @@ export function parseNamedCountCorrection(message: string) {
   const word = pack?.[2] ?? pieces![1];
   const target = (pack?.[1] ?? pieces![2]).trim();
   if (!target || /^(?:order|orders|pack|packs|box|boxes|serving|servings|total|count)$/.test(target)) return null;
+  // "5 oz chicken breast" is a weight, not five of something.
+  if (/^(?:g|grams?|kg|oz|ounces?|fl oz|lbs?|pounds?|ml|l|lit(?:er|re)s?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?)\b/.test(target)) return null;
   const count = /^\d/.test(word) ? Number(word) : numbers.indexOf(word) + 1;
   return count > 0 && count <= 24 ? { target, count, pack: Boolean(pack), explicit: false } : null;
 }

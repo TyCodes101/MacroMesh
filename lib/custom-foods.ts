@@ -1,9 +1,10 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
-import { logWriteFailure, logWriteStart, logWriteSuccess, SavedFoodNotFoundError } from '@/lib/persistence';
+import { logWriteFailure, logWriteStart, logWriteSuccess, NoCurrentUserError, SavedFoodNotFoundError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { createFavoriteMealTemplate } from '@/lib/reusable-meals';
 import { normalizeServingUnit } from '@/lib/food-scaling';
+import { loggedOrder } from '@/lib/meal-rows';
 
 const customFoodPrefix = 'Custom food:';
 const customFoodBarcodePrefix = 'Custom food barcode:';
@@ -178,7 +179,7 @@ export async function getCustomFoods() {
 
   const records = await prisma.reusableMeal.findMany({
     where: { userId: user.id, rawText: { startsWith: customFoodPrefix } },
-    include: { items: true },
+    include: { items: loggedOrder },
     orderBy: { updatedAt: 'desc' },
     take: 30,
   });
@@ -197,7 +198,7 @@ export async function deleteCustomFood(customFoodId: string) {
   }
   const user = await getCurrentUserWithProfile();
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   logWriteStart('custom-food.delete', { userId: user.id, customFoodId });

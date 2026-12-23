@@ -85,6 +85,10 @@ export async function parseMealText(
     if (resolvedEstimate) {
       return finalizeParsedResponse(analysis, resolvedEstimate);
     }
+    // Digits alone tell a model nothing, so a barcode no database has goes back to the person.
+    if (options?.barcode && !options.nutritionLabel) {
+      return buildUnavailableResponse(effectiveText, mealType, "I couldn't find that barcode. What is the food, and how much did you have?");
+    }
   }
 
   if (!clarification.needsClarification) {

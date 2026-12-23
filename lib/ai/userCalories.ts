@@ -38,3 +38,24 @@ export function statedCaloriePack(message: string): ParsedFoodItem | null {
   if (!match || /\b(?:and|or|with|without|except|plus|then|instead)\b/i.test(match[2])) return null;
   return calorieOnlyItem(match[2], Number(match[1]));
 }
+
+export type FoodWithNumbers = { food: string; calories: number; macros: Partial<Record<'protein' | 'carbs' | 'fat', number>> };
+
+/** "Protein bar, 210 calories, 20g protein": one food and the numbers the person read off it. */
+export function foodWithItsNumbers(message: string): FoodWithNumbers | null {
+  if (/[?;+\n]|\b(?:per|each|left|goal|budget|under|over|less than|more than|zero|low|add|make|change|remove)\b/i.test(message)) return null;
+  const amount = /(?:\b(?:about|around|roughly|like|only|says?|label says|had|has|is|was|that was|which was|at)\s+)*(\d{2,4})[\s-]*(?:k?cals?|calories|calorie)\b(?!\s+(?:\w+\s+)?(?:packs?|packets?|bags?|pouch|pouches|cups?|packages?)\b)/gi;
+  const calories = [...message.matchAll(amount)];
+  if (calories.length !== 1) return null;
+  const macros: FoodWithNumbers['macros'] = {};
+  const rest = message.replace(amount, ' , ')
+    .replace(/(?:\band\s+|\bwith\s+)?\b(\d{1,3}(?:\.\d)?)\s*g(?:rams?)?\s+(?:of\s+)?(protein|carbs?|fat)\b/gi, (_match, grams: string, name: string) => {
+      macros[name.toLowerCase().replace(/^carb$/, 'carbs') as 'protein'] = Number(grams);
+      return ' , ';
+    })
+    .replace(/^(?:\s|i\b|we\b|just\b|had\b|ate\b|a label\b|my\b)+/i, '')
+    .replace(/[()]/g, ' ').replace(/(?:\s*,\s*|\s+(?:and|with|for|that|which|label|it)\s*(?=,|$))+/gi, ', ').replace(/^[\s,.]+|[\s,.!]+$/g, '').replace(/^(a|an|\d+)\s*,\s*/i, '$1 ').replace(/\s+/g, ' ').trim();
+  // Two foods and one number: nothing says which food it belongs to.
+  if (!/[a-z]{3}/i.test(rest) || /,|&|\b(?:and|with|then|today|total)\b/i.test(rest)) return null;
+  return { food: rest, calories: Number(calories[0]![1]), macros };
+}

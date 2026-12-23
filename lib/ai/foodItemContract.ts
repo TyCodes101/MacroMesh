@@ -19,6 +19,7 @@ const grams = z.number().nonnegative().max(100_000);
  * - `alternates` is dropped (it's a review-time hint, never stored).
  */
 export const savedFoodItemSchema = parsedFoodItemSchema.omit({ alternates: true }).extend({
+  food_name: parsedFoodItemSchema.shape.food_name.refine((name) => name.trim().length > 0),
   quantity: z.number().positive().max(100_000),
   calories: z.number().nonnegative().max(100_000),
   protein: grams,
