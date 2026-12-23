@@ -629,9 +629,9 @@ export function ingredientOnlyMatch(text: string, name: string) {
     && !detectBrands(name).length && !/\b(?:from|at)\b/i.test(text);
 }
 
-/** "Arbys classic roast beef x2" and "10 piece mcnuggets" say the chain's or product's own name plus a count. */
-function saysMenuName(query: string, name: string) {
-  const words = productKey(query).replace(/ x ?\d+$/, '').replace(/^\d+ (?:(?:pieces?|pcs?|count|ct) )?/, '');
+/** "A big mac", "arbys classic roast beef x2" and "10 piece mcnuggets" say the chain's or product's own name plus a count. */
+export function saysMenuName(query: string, name: string) {
+  const words = productKey(query).replace(/^(?:i )?(?:just )?(?:had|ate|got) /, '').replace(/^(?:an?|one) /, '').replace(/ x ?\d+$/, '').replace(/^\d+ (?:(?:pieces?|pcs?|count|ct) )?/, '');
   const aliases = products.get(productKey(name))?.aliases ?? [];
   return aliases.some(alias => productKey(alias) === words && (detectBrands(alias).length > 0 || words.split(' ').some(word => !isFoodWord(word))));
 }

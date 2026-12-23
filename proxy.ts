@@ -16,7 +16,21 @@ function isNativeClientRequest(request: NextRequest) {
     || Boolean(request.headers.get('x-calorie-compass-native-session')?.trim());
 }
 
+/** No saved record has an address like this: a zero byte (which Postgres refuses) or a broken % sequence. */
+function isJunkAddress({ pathname, search }: { pathname: string; search: string }) {
+  if (/%00/.test(pathname + search)) return true;
+  try {
+    decodeURIComponent(pathname);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/api/') && isJunkAddress(request.nextUrl)) {
+    return NextResponse.json({ error: "We couldn't find that." }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (request.nextUrl.pathname === '/api/version' || request.nextUrl.pathname === '/api/session/guest' || request.nextUrl.pathname === '/api/events'
     || request.cookies.get(guestSessionCookieName)?.value || isNativeClientRequest(request)) {
     return NextResponse.next();

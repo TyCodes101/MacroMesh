@@ -65,9 +65,15 @@ export function loadFreshUsers() {
   return cases.map((_, index) => cases[(index * 11) % cases.length]);
 }
 
-/** Written 2026-12-23 and kept out of every fix until its one real-AI run. */
+/** Its one real-AI run was 2026-12-23. Fixes were tuned on it since, so it is a regression set now. */
 export function loadSealedUsers() {
   const cases = readCases('./real-users-sealed.txt', 'S');
+  return cases.map((_, index) => cases[(index * 11) % cases.length]);
+}
+
+/** Written 2026-12-23 for the next real-AI run, mostly corrections. Kept out of every fix until then. */
+export function loadSealedTwoUsers() {
+  const cases = readCases('./real-users-sealed-2.txt', 'T');
   return cases.map((_, index) => cases[(index * 11) % cases.length]);
 }
 

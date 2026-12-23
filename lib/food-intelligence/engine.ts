@@ -88,8 +88,9 @@ export function foodIntelligenceResultToMealResponse(
     items: result.items.map((item) => result.needsReview
       ? {
           ...item,
+          // "required" is what a saved row reads as Needs Review, so an estimate can't carry it.
           confidence_label: item.confidence_label === 'Estimated' ? 'Estimated' : 'Needs Review',
-          review_status: 'required',
+          review_status: item.confidence_label === 'Estimated' ? 'recommended' : 'required',
           notes: [item.notes, result.reason].filter(Boolean).join(' '),
         }
       : item),

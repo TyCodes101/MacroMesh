@@ -4,7 +4,7 @@ import { exactCountedMenuMention } from '@/lib/ai/foodMentions';
 import { readWeight } from '../weighedFood';
 import { confirmedReference, explicitWeight } from '../exactWeight';
 import { normalizeFoodQuery } from '../normalizeFoodQuery';
-import { omittedVariant, ingredientOnlyMatch, namedProduct, productConflict } from '@/lib/nutrition/trust/identityGate';
+import { omittedVariant, ingredientOnlyMatch, namedProduct, productConflict, saysMenuName } from '@/lib/nutrition/trust/identityGate';
 import { consistentPortion, sourcePortion, matchesDefaultPanel, matchesReferencePortion } from '@/lib/nutrition/scaling';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -165,11 +165,15 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   }
   if (trusted && item.food_name) {
     const food = source?.food;
-    const sameFood = food && food.canonicalName.toLowerCase() === item.food_name.trim().toLowerCase();
+    // A menu row may show one of the record's own reviewed names ("McDouble", "McDonald's medium fries").
+    // A generic record's names are looser: "toast" also stands for rye toast.
+    const shown = item.food_name.trim().toLowerCase();
+    const sameFood = food && (food.canonicalName.toLowerCase() === shown
+      || (item.source_type === 'OFFICIAL_RESTAURANT' && food.aliases.some(alias => alias.toLowerCase() === shown)));
     const phrase = identityText === undefined ? message ?? said : identityText;
     // A complete, exact menu name proves identity more specifically than the packaged-food matcher.
     const exactMenuIdentity = sameFood && item.source_type === 'OFFICIAL_RESTAURANT' && phrase
-      && exactCountedMenuMention(phrase)?.catalog_food_id === item.catalog_food_id;
+      && (exactCountedMenuMention(phrase)?.catalog_food_id === item.catalog_food_id || saysMenuName(phrase, food.canonicalName));
     const named = !exactMenuIdentity && phrase && namedProduct(phrase);
     const wrongProduct = phrase && named ? productConflict(phrase, item.food_name) :
       phrase && !food?.brand && ingredientOnlyMatch(phrase, item.food_name);
@@ -317,8 +321,25 @@ function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null
   return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item), said);
 }
 
-export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null): T {
-  const items = meal.items.map((item) => finalizeItemInMeal(item, said, message, meal.items));
+type Settled = (item: LabeledItem) => boolean;
+
+const sameFood = (a: LabeledItem, b: LabeledItem) => a.food_name === b.food_name && a.quantity === b.quantity && a.unit === b.unit
+  && Math.round(a.calories) === Math.round(b.calories) && a.confidence_label === b.confidence_label;
+
+/**
+ * "Large fries" after a Big Mac is about the fries. A food that was already on the card, is unchanged and isn't
+ * named keeps the label it earned from its own message. When nothing on the card changed, the message may be
+ * about any of them, so none is settled.
+ */
+export function settledFoods(before: LabeledItem[], after: LabeledItem[], message?: string | null): Settled {
+  const kept = after.filter((item) => before.some((old) => sameFood(old, item)));
+  if (!before.length || (kept.length === after.length && before.length === after.length)) return () => false;
+  const words = new Set((message ?? '').toLowerCase().match(/[a-z]{3,}/g)?.map((word) => word.replace(/s$/, '')));
+  return (item) => kept.some((food) => sameFood(food, item)) && !(item.food_name ?? '').toLowerCase().match(/[a-z]{3,}/g)?.some((word) => words.has(word.replace(/s$/, '')));
+}
+
+export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null, settled: Settled = () => false): T {
+  const items = meal.items.map((item) => settled(item) ? finalizeFoodItem(item) : finalizeItemInMeal(item, said, message, meal.items));
   // Totals follow the items only when the absurdity guard changed an amount.
   const amountsChanged = items.some((item, index) => item.calories !== meal.items[index]!.calories);
   return { ...meal, items, ...(amountsChanged && meal.totals ? { totals: sumTotals(items) } : {}) };
@@ -333,11 +354,12 @@ export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: 
 export function guardAssistantAmounts<T extends {
   meal: { items: ParsedFoodItem[]; totals: Totals };
   next_state: { currentMealItems?: ParsedFoodItem[] | null; pendingMeal?: { items?: ParsedFoodItem[] | null; totals?: Totals } | null };
-}>(response: T, said?: string | null, message?: string | null): T {
-  const meal = finalizeMealResponse(response.meal, said, message);
+}>(response: T, said?: string | null, message?: string | null, before: ParsedFoodItem[] = []): T {
+  const settled = settledFoods(before, response.meal.items, message);
+  const meal = finalizeMealResponse(response.meal, said, message, settled);
   const state = response.next_state;
-  const current = state.currentMealItems?.map((item, _index, all) => finalizeItemInMeal(item, said, message, all));
-  const pendingItems = state.pendingMeal?.items?.map((item, _index, all) => finalizeItemInMeal(item, said, message, all));
+  const current = state.currentMealItems?.map((item, _index, all) => settled(item) ? finalizeFoodItem(item) : finalizeItemInMeal(item, said, message, all));
+  const pendingItems = state.pendingMeal?.items?.map((item, _index, all) => settled(item) ? finalizeFoodItem(item) : finalizeItemInMeal(item, said, message, all));
   const same = (next: ParsedFoodItem[] | undefined, prev: ParsedFoodItem[] | null | undefined) => !next || next.every((item, index) => item === prev?.[index]);
   if (same(meal.items, response.meal.items) && same(current, state.currentMealItems) && same(pendingItems, state.pendingMeal?.items)) return response;
   const pending = pendingItems && state.pendingMeal
@@ -453,8 +475,8 @@ export function askToCheckLargeAmounts(response: MealAssistantResponse): MealAss
 }
 
 /** The whole exit check for a meal-assistant reply: labels on every copy of the items, then the large-amount reply. */
-export function finalizeAssistantResponse(response: MealAssistantResponse, said?: string | null, message?: string | null): MealAssistantResponse {
-  return plainNamesInResponse(alignAssistantTrustCopy(askToCheckLargeAmounts(guardAssistantAmounts(response, said, message))));
+export function finalizeAssistantResponse(response: MealAssistantResponse, said?: string | null, message?: string | null, before: ParsedFoodItem[] = []): MealAssistantResponse {
+  return plainNamesInResponse(alignAssistantTrustCopy(askToCheckLargeAmounts(guardAssistantAmounts(response, said, message, before))));
 }
 
 export function alignAssistantTrustCopy<T extends MealAssistantResponse>(response: T): T {

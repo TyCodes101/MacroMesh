@@ -10673,7 +10673,8 @@ function usesOwnAmount(message: string, dependencies: MealAssistantDependencies)
   return learned.length > 0 && splitFoods(message, pairJoiner).some(part => learned.some(food => food.matchKey === learnedFoodMatchKey(readAmount(part.toLowerCase().trim()).name)));
 }
 
-const listedAmount = /^(?:\d+(?:\.\d+)?|an?|half|one|two|three|four|five|six|seven|eight|nine|ten)\s*[a-z]/i;
+const listedAmount = /^(?:\d+(?:\.\d+)?\s*|(?:an?|half|one|two|three|four|five|six|seven|eight|nine|ten)\s+)[a-z]/i;
+const leadingMeasure = /^(?:(?:an?|half(?:\s+an?)?|\d+(?:\.\d+)?)\s+)?(?:(?:glass|cup|mug|bottle|can|bowl|plate|bag|slice|piece)(?:es|s)?\s+(?:of\s+)?)?/i;
 
 /**
  * Without a model, "4 oz chicken breast, half an avocado, 1 cup oatmeal" could lose a food or read 4 oz as 1.
@@ -10683,8 +10684,10 @@ const listedAmount = /^(?:\d+(?:\.\d+)?|an?|half|one|two|three|four|five|six|sev
 async function readListedFoods(rawInput: MealAssistantRunInput, response: MealAssistantResponse, dependencies: MealAssistantDependencies) {
   const { state } = rawInput;
   if (state.pendingClarification || state.editingMealId || (state.currentMealItems.length && !state.saved) || response.should_save_meal || isQuestionLikeText(rawInput.message)) return null;
-  const parts = normalizeQuantityNotation(rawInput.message)
-    .replace(/^\s*(?:for (?:breakfast|lunch|dinner|a snack)\s*[:,]?\s*)?(?:(?:i|just)\s+)*(?:(?:had|ate|drank)\s+)?/i, '')
+  const text = normalizeQuantityNotation(rawInput.message)
+    .replace(/^\s*(?:for (?:breakfast|lunch|dinner|a snack)\s*[:,]?\s*)?(?:(?:i|just)\s+)*(?:(?:had|ate|drank)\s+)?/i, '');
+  // "1 tbsp honey with 3 strips of bacon" measures two foods. "A hot dog with a bun" is one.
+  const parts = (/^\d/.test(text) ? text.replace(/\s+with\s+(?=\d)/gi, ', ') : text)
     .split(/\s*(?:\n|;|\+|,(?:\s*and\b)?|\band\b|&)\s*/).map((part) => part.trim()).filter(Boolean);
   if (parts.length < 2 || parts.length > MAX_MERGED_ITEMS || !parts.every((part) => listedAmount.test(part))) return null;
   const rows = response.meal.items;
@@ -10693,12 +10696,17 @@ async function readListedFoods(rawInput: MealAssistantRunInput, response: MealAs
     return !said || rows.some((row) => row.quantity === Number(said[1]) && normalizeQuantityUnit(row.unit) === normalizeQuantityUnit(said[2]!));
   };
   if (rows.length >= parts.length && rows.every((row) => row.calories > 0 || row.confidence_label !== 'Needs Review') && parts.every(answered)) return null;
+  // "A venison steak, 6 oz" is one food and its weight.
+  if (parts.some((part) => /^(?:(?:about|around|like|roughly|maybe)\s+)*(?:\d+(?:\.\d+)?|an?|half(?: an?)?|[a-z]+)\s*(?:oz|ounces?|g|grams?|lbs?|pounds?|ml|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|slices?|pieces?|servings?)$/i.test(part))) return null;
   const items: ParsedFoodItem[] = [];
   for (const part of parts) {
     const alone = await runMealAssistant({ ...rawInput, message: part, typedMessage: part }, { ...dependencies, classify: async (input) => classifyFallback(input), trace: createFoodPipelineTrace() });
-    const [item] = alone.meal.items;
-    if (alone.should_ask_clarification || alone.meal.items.length !== 1 || !(item!.calories > 0 || item!.confidence_label !== 'Needs Review')) return null;
-    items.push(item!);
+    const read = alone.should_ask_clarification || alone.meal.items.length !== 1 ? undefined : alone.meal.items[0]!;
+    // The whole message may already hold this food at the amount given ("a glass of orange juice").
+    const item = read && (read.calories > 0 || read.confidence_label !== 'Needs Review') ? read
+      : rows.find((row) => row.calories > 0 && row.confidence_label !== 'Needs Review' && answered(part) && itemCoversTerm([row], part.replace(leadingMeasure, '')) && !items.includes(row));
+    if (!item) return null;
+    items.push(item);
   }
   return buildDirectFoodEstimateResponse({ input: rawInput, state, items, context: rawInput.context ?? emptyContext, intent: 'new_food_item' });
 }

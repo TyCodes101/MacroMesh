@@ -26,6 +26,8 @@ export function statedCaloriesAnswer(question: string, message: string): ParsedF
   if (!name || /\b(?:k?cals?|calories|kcal)\b|^\d+$/i.test(name)) return null;
   const text = message.toLowerCase().replace(/[^a-z0-9.~\s]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
   const match = text.match(/^(?:(?:it s|it was|its|about|around|roughly|maybe|like|~|the label says|label says|says)\s*)*(\d{1,4})\s*(?:k?cals?|calories|kcal)?(?:\s+(?:total|in total|for all of it|for the whole thing))?$/);
+  // A bare "3" after "2 cookies" is a count. Only a stated unit makes a number that small calories.
+  if (match && Number(match[1]) < 20 && !/k?cal/.test(text)) return null;
   return match ? calorieOnlyItem(name, Number(match[1])) : null;
 }
 

@@ -1,0 +1,278 @@
+# Conversations written 2026-12-23, after PR 255 went live, and before any of them was sent to the app or the AI.
+# Kept unseen until its one real-AI run. Do not tune a fix on it before then.
+## fix the amount
+2 slices of cheese pizza >> it was 3 slices | pizza 750-960
+a cup of white rice and 4 oz grilled chicken >> make the rice half a cup | rice 95-130 ; chicken 160-220
+bowl of oatmeal, 1 cup >> no 2 cups | oat 280-340
+2 eggs and toast >> 4 eggs actually | egg 280-400 ; toast|bread 65-120
+an apple and 2 tbsp peanut butter >> only 1 tbsp of the pb | apple 70-125 ; peanut 90-105
+6 chicken nuggets >> i had 9 | nugget 380-480
+8 oz whole milk >> 12 oz | milk 215-240
+a banana >> two bananas | banana 180-240
+1 cup greek yogurt with 1 tbsp honey >> honey was 2 tbsp | yogurt 120-240 ; honey 116-135
+3 oz salmon and 1 cup broccoli >> salmon was 6 oz | salmon 280-380 ; broccoli 25-60
+protein shake 1 scoop whey with water >> two scoops | whey|protein|shake 200-300
+a glass of red wine >> had 2 glasses | wine 230-270
+10 almonds >> more like 20 | almond 130-165
+1 tbsp olive oil on a salad >> it was a tsp not a tbsp | oil 38-45 ; salad 5-120
+half a bagel with cream cheese >> i ended up eating the whole bagel | bagel 230-370 ; cream cheese 50-150 OR bagel 300-500
+12 oz sirloin >> 8 oz | sirloin|steak|beef 380-580
+2 pancakes with syrup >> 3 pancakes same syrup | pancake 230-560 ; syrup 50-220 OR pancake 320-760
+one string cheese >> x2 | cheese 140-200
+1 cup cooked pasta w half cup marinara >> 2 cups pasta | pasta|spaghetti|penne 380-450 ; marinara|sauce 40-110
+handful of blueberries >> it was a full cup | blueberr 80-90
+2 slices bacon, 2 eggs, coffee >> 3 slices of bacon | bacon 110-160 ; egg 135-210 ; coffee 0-10
+turkey sandwich >> i only ate half | turkey|sandwich 130-300
+100g chicken breast >> 150g | chicken 230-260
+16 oz latte with whole milk >> 12 oz | latte 130-190
+5 crackers and 1 oz brie >> 10 crackers | cracker 120-230 ; brie 90-100
+a quarter cup of cashews >> third of a cup | cashew 230-280
+1 corn tortilla and 1/2 cup refried beans >> 3 tortillas | tortilla 150-210 ; bean 100-140
+2 beers >> one was light | beer 230-280 OR beer 140-160 ; light 90-115
+1 oz of cheddar >> 2 | cheddar 210-240
+3 meatballs with 1 cup spaghetti >> 5 meatballs | meatball 250-480 ; spaghetti|pasta 190-230
+## swap the food
+chicken breast 4 oz and green beans >> it was thigh not breast | thigh 190-280 ; bean 20-60
+a coke >> diet | coke|cola 0-5
+turkey sandwich on white >> it was wheat bread and ham not turkey | ham|sandwich 200-480 OR ham 40-130 ; wheat|bread 130-240
+1 cup whole milk >> skim actually | milk|skim 80-92
+2 tbsp peanut butter and celery >> almond butter not peanut | almond 185-215 ; celery 3-20
+bowl of white rice >> brown | rice 200-340
+beef burrito >> chicken | burrito 350-750
+grilled salmon 5 oz >> sorry it was tilapia | tilapia 155-200
+a blueberry muffin >> chocolate chip not blueberry | muffin 330-520
+2 scrambled eggs >> just the whites | egg 30-40
+caesar salad >> swap it for a garden salad no dressing | salad 10-110
+a pepsi >> i meant dr pepper | dr pepper|pepper 145-160
+apple pie slice >> pumpkin pie | pumpkin 280-400
+a regular redbull 8.4oz >> sugar free | red ?bull 5-15
+sourdough toast w butter >> it was rye | rye|toast|bread 65-130 ; butter 30-105
+half cup vanilla ice cream >> it was frozen yogurt | yogurt|froyo 90-160
+corn flakes 1 cup w half cup 2% milk >> frosted flakes not corn flakes | frosted|flake 100-160 ; milk 55-65
+iced coffee with 2 tbsp heavy cream >> it was oat milk not cream | coffee 0-10 ; oat 5-25 OR coffee 5-35
+4 oz ground beef 80/20 cooked >> ground turkey | turkey 170-260
+wheat thins 16 crackers >> no those were triscuits, 6 of them | triscuit 115-130
+## change how it was made
+2 eggs >> fried in a tbsp of butter | egg 135-200 ; butter 95-110 OR egg 230-320
+chicken wings 6 >> they were breaded and fried | wing 420-780
+baked potato >> with 2 tbsp sour cream | potato 150-290 ; sour cream 45-65
+coffee >> add a splash of cream and one sugar | coffee 0-10 ; cream 10-60 ; sugar 14-20 OR coffee 25-80
+a burger >> no bun | burger|patty|beef 180-420
+a hamburger >> with cheese | burger 300-650 OR burger 250-540 ; cheese 45-115
+spinach salad with chicken >> dressing on the side, didnt use it | salad|spinach 5-120 ; chicken 100-280 OR salad 100-380
+tuna 1 can in water >> mixed w 1 tbsp mayo | tuna 90-190 ; mayo 90-105
+oatmeal 1 cup >> made with whole milk not water | oat 230-330 OR oat 140-170 ; milk 75-155
+steak 6 oz >> cooked in 1 tbsp olive oil | steak|beef 290-480 ; oil 115-125
+two slices toast >> dry no butter | toast|bread 130-230
+latte 16oz >> it was with oat milk | latte 150-290
+grilled cheese >> made it with 2 slices of cheese and 1 tbsp butter | grilled cheese 330-520 OR bread 130-230 ; cheese 90-230 ; butter 95-110
+popcorn 3 cups >> it had butter | popcorn 110-240 OR popcorn 90-110 ; butter 30-110
+smoothie with banana and strawberries >> also spinach in it | banana 90-125 ; strawberr 20-60 ; spinach 2-15 OR smoothie 120-320
+## take something off
+burger, fries and a shake >> didnt finish the shake, take it off | burger 250-650 ; fries|fry 220-500
+eggs, bacon, toast, oj >> no toast | egg 70-210 ; bacon 50-170 ; orange|oj|juice 80-170
+chicken, rice and beans >> scratch the beans | chicken 120-300 ; rice 180-260
+2 tacos and a margarita >> remove the margarita | taco 280-500
+yogurt, granola, honey, berries >> leave off the honey | yogurt 80-220 ; granola 100-300 ; berr 20-85
+salad, soup, bread >> i didnt eat the bread | salad 10-250 ; soup 60-250
+steak and potato and wine >> forget the wine | steak 300-700 ; potato 120-290
+ramen and an egg roll >> no egg roll | ramen 350-650
+pizza 2 slices and a coke >> the coke wasnt mine | pizza 480-680
+cereal w milk and a banana >> minus the banana | cereal 90-250 ; milk 40-155 OR cereal 150-400
+sushi, miso soup, edamame >> remove the first one | miso|soup 30-90 ; edamame 90-200
+turkey sub, chips, cookie >> delete the last one | turkey|sub 280-650 ; chip 130-250
+toast with butter and jam >> no jam | toast|bread 65-120 ; butter 30-105 OR toast 100-220
+## add something
+grilled chicken salad >> plus 2 tbsp ranch | salad|chicken 150-450 ; ranch 110-160 OR chicken 120-280 ; salad|lettuce 10-120 ; ranch 110-160
+black coffee >> and a croissant | coffee 0-10 ; croissant 230-340
+2 eggs >> and 2 slices of toast with 1 tbsp butter | egg 135-210 ; toast|bread 130-230 ; butter 95-110
+a turkey wrap >> oh and a pickle and chips | turkey|wrap 250-560 ; pickle 0-20 ; chip 130-250
+rice and beans >> forgot a tbsp of sour cream | rice 180-260 ; bean 110-260 ; sour cream 20-32
+bowl of cereal >> with a cup of 2% milk | cereal 90-250 ; milk 115-130
+chicken noodle soup 1 cup >> 5 saltines too | soup|noodle 60-150 ; saltine|cracker 55-75
+apple >> also a cheese stick and 10 almonds | apple 70-125 ; cheese 70-100 ; almond 65-85
+protein bar 200 calories >> and a banana | bar 200-200 ; banana 90-125
+pasta w meat sauce 2 cups >> plus garlic bread 1 slice | pasta|spaghetti|sauce 450-800 ; garlic|bread 100-230
+## several changes in a row
+2 eggs, 1 slice toast, 1 cup oj >> 3 eggs >> remove the oj | egg 205-300 ; toast|bread 65-120
+chicken 6 oz, 1 cup rice >> brown rice >> and only 4 oz chicken | chicken 160-230 ; rice 210-260
+a bagel >> with cream cheese 2 tbsp >> only ate half of the bagel | bagel 115-185 ; cream cheese 85-110
+coffee w 1 tbsp sugar >> it was 2 tsp of sugar >> add a donut | coffee 0-10 ; sugar 30-34 ; donut|doughnut 190-330 OR coffee 30-45 ; donut|doughnut 190-330
+2 slices pizza >> pepperoni >> 3 slices | pizza 840-1080
+1 cup yogurt >> plain greek nonfat >> add half cup granola | yogurt 120-150 ; granola 200-300
+turkey burger >> no bun >> add 1 slice cheddar | turkey 150-280 ; cheddar 75-120
+1 banana 1 apple >> 2 apples >> and take off the banana | apple 150-250
+steak 8oz and fries >> steak was 10 oz >> no fries, side salad | steak 500-850 ; salad 10-150
+oatmeal half cup dry >> 1 tbsp brown sugar in it >> and a handful of raisins | oat 140-160 ; sugar 35-55 ; raisin 80-160
+ham sandwich >> on rye >> with swiss | ham 280-560 OR ham 40-130 ; rye|bread 130-190 ; swiss 80-120
+2 cups popcorn, 1 beer >> it was 4 cups >> and 2 beers | popcorn 110-240 ; beer 200-320
+4 oz shrimp, 1 cup pasta >> fettuccine alfredo sauce half cup too >> make it 6 oz shrimp | shrimp 140-200 ; pasta|fettuccine 190-230 ; alfredo|sauce 170-260
+1 cup milk >> almond milk unsweetened >> 2 cups | almond|milk 55-85
+sweet potato >> medium baked >> with 1 tbsp butter | potato 90-130 ; butter 95-110
+## answer its question
+i had some chicken >> grilled breast >> about 5 oz | chicken 200-260
+soup >> tomato >> a cup | tomato|soup 70-170
+a sandwich >> turkey and cheese | turkey|sandwich 300-560
+a smoothie >> strawberry banana 16 oz | smoothie|strawberry 180-400
+a salad >> cobb | cobb|salad 400-850
+milk >> 1 cup 2% | milk 115-130
+a bar >> kind dark chocolate nuts and sea salt | kind|bar 180-200
+cereal >> cheerios, 1 and a half cups | cheerio 135-145
+wings >> 8 buffalo bone in | wing|buffalo 600-900
+steak >> ribeye 10 oz | rib ?eye|steak 650-950
+yogurt >> chobani strawberry one cup container | chobani|yogurt 110-150
+rice >> white 1 and 1/2 cups cooked | rice 290-320
+a drink >> large sweet tea | tea 130-300
+pasta >> penne with vodka sauce, about 2 cups | penne|pasta 480-850
+## mcdonalds starbucks and friends
+mcdonalds big mac and medium fries | big mac 580-600 ; fries 310-330
+big mac meal large with coke | big mac 580-600 ; fries 470-490 ; coke|cola 280-300
+10 pc mcnuggets with bbq sauce | nugget 400-420 ; bbq|barbe 40-50
+2 mcdoubles >> only one mcdouble | mcdouble 380-400
+egg mcmuffin and a hash brown | mcmuffin 300-310 ; hash 140-145
+mcdonalds filet o fish | filet|fish 370-400
+grande caramel macchiato | macchiato 240-260
+grande caffe latte 2% >> venti | latte 230-260
+starbucks tall caffe latte | latte 140-160
+venti pike place black | pike|coffee 0-5
+starbucks butter croissant and a grande cappuccino | croissant 240-260 ; cappuccino 130-150
+taco bell 3 crunchy tacos | taco 500-515
+taco bell crunchwrap supreme | crunchwrap 520-540
+bean burrito from taco bell x2 | burrito 700-760
+cheesy gordita crunch and a large baja blast | gordita 490-510 ; baja|mountain dew|blast 400-430
+wendys dave's single | dave 570-610
+jr bacon cheeseburger from wendys and small chili | bacon 370-390 ; chili 230-260
+small chocolate frosty | frosty 340-360
+kfc original recipe chicken breast | breast 380-400
+kfc drumstick original x2 and a biscuit | drumstick 250-270 ; biscuit 180-190
+one of those famous bowls from kfc | bowl 720-750
+mcdonalds sausage mcmuffin with egg >> no egg | mcmuffin 390-410
+mcchicken and small fry | mcchicken 390-410 ; fries|fry 220-240
+quarter pounder with cheese >> it was a double | quarter|double 730-750
+chicken quesadilla taco bell >> and nacho fries | quesadilla 500-530 ; fries 310-340
+wendys 10 pc spicy nuggets | nugget 460-480
+grande iced caramel macchiato w oat milk | macchiato 180-300
+mcdonalds vanilla cone | cone 190-210
+chipotle chicken bowl with white rice black beans mild salsa and cheese | chicken|bowl 600-700 OR chicken 180-180 ; rice 210-210 ; bean 130-130 ; salsa 25-25 ; cheese 110-110
+subway 6 inch turkey on wheat no cheese no sauce | turkey|sub 250-300
+## home portions
+bowl of spaghetti and meatballs | spaghetti|meatball 480-900 OR spaghetti|pasta 200-450 ; meatball 150-420
+plate of nachos with beef | nacho 500-1200
+bowl of chicken curry with rice | curry 380-800 OR curry 200-500 ; rice 190-330
+slice of lasagna | lasagna 290-480
+slice of quiche | quiche 280-500
+shepherds pie, a good helping | shepherd|pie 300-620
+bowl of mac n cheese | mac 330-620
+chicken pot pie, one of the little frozen ones | pot pie 350-450
+cup of beef stew | stew 170-300
+stir fry with chicken and veg, no rice | stir|chicken 200-450
+2 enchiladas chicken | enchilada 380-680
+scoop of potato salad | potato 130-260
+a piece of cornbread with butter | cornbread 130-240 ; butter 30-105 OR cornbread 170-320
+bowl of clam chowder | chowder|clam 180-400
+tuna casserole one cup | casserole|tuna 250-420
+meatloaf 1 slice and mashed potatoes | meatloaf 170-350 ; potato 110-250
+like 4 bbq pork ribs | rib 350-800
+fried rice, takeout, like 1 cup | rice 230-370
+2 stuffed peppers | pepper 380-720
+eggplant parm serving | eggplant 280-560
+handful of trail mix | trail 130-220
+slice of banana bread | banana 190-340
+bowl of pho | pho 350-650
+2 slices of french toast w syrup | french 250-460 ; syrup 50-220 OR french 320-640
+omelette 3 egg with ham and cheese | omelet 330-520 OR egg 205-300 ; ham 20-90 ; cheese 70-120
+## odd ways to say it
+brekky: 2 eggz n bacn 3 strips | egg 135-210 ; bacon 110-160
+half dozen oysters raw | oyster 40-100
+a couple of oreos | oreo 95-110
+1/2 pb sandwich | peanut|sandwich 150-230
+1 1/2 cups of grapes | grape 145-165
+one and a half slices of pizza | pizza 380-540
+two and a half cups of air popped popcorn | popcorn 70-85
+¾ cup of cottage cheese 2% | cottage 125-155
+chix brst 200g | chicken 310-345
+pb 32g | peanut 185-200
+250ml semi skimmed milk | milk 115-130
+rice 1c, chix 4oz, brocc 1c | rice 190-260 ; chicken 160-220 ; broccoli 25-60
+kcal for 100 g avocado | avocado 155-170
+dbl cheeseburger w/ no onions | cheeseburger 400-800
+a dozen shrimp cocktail | shrimp 60-140
+sm apple lg banana | apple 70-85 ; banana 115-130
+like 3/4 of a burrito, chicken | burrito 260-620
+split a large order of fries with my wife | fries 200-280
+finished my kids mac and cheese like half a cup | mac 150-220
+ate everything: burger bun fries ketchup 2 packets | burger 180-650 ; fries 220-500 ; ketchup 15-30 OR burger 180-420 ; bun 110-200 ; fries 220-500 ; ketchup 15-30
+## messages with stated numbers
+quest bar 190 cal 21 protein | quest|bar 190-190
+homemade soup i worked it out at 240 calories | soup 240-240
+sandwich 450 cals >> it was 540 | sandwich 540-540
+muscle milk 160 calories 25g protein and a banana | muscle|milk 160-160 ; banana 90-125
+costco muffin 690 | muffin 690-690
+350 calorie frozen burrito >> and salsa 2 tbsp | burrito 350-350 ; salsa 5-20
+two protein cookies 220 each | cookie 440-440
+fairlife shake 150 cal, 30g pro, 4 carb, 2.5 fat | fairlife|shake 150-150
+half of a 600 calorie sandwich | sandwich 300-300
+3 servings of chips at 140 a serving | chip 420-420
+## questions and small talk
+how much protein is in 3 eggs | none
+thanks! | none
+how am i doing today | none
+what should i eat for dinner | none
+ugh i ate so bad today | none
+can you log my workout 30 min run | none
+is pizza bad for you | none
+nothing to log yet today | none
+didnt end up having dinner | none
+delete my account | none
+whats the capital of france | none
+i dont like mushrooms | none
+im thinking about getting tacos later | none
+a banana >> how many carbs is that | banana 90-125
+2 eggs >> ok cool | egg 135-210
+chicken salad >> is that healthy? | chicken|salad 150-560
+## unclear on purpose
+same thing i always get | ask
+some stuff from the fridge | ask
+leftovers | ask
+a bowl | ask
+2 of those | ask
+dinner at my moms | ask
+a flumbo wrap thing | ask
+snacks | ask
+## drinks
+gin and tonic | gin|tonic 140-220
+2 shots of tequila | tequila 180-220
+white claw | claw|seltzer 95-110
+16 oz ipa | ipa|beer 210-320
+2 vodka sodas w lime | vodka 180-280
+a whiskey sour | whiske?y 140-260
+small hot cocoa made with water, no whip | cocoa|chocolate 80-190
+chai latte 12oz | chai 130-250
+gatorade 20 oz | gatorade 130-150
+la croix | croix|water 0-0
+kombucha bottle | kombucha 40-140
+black coffee x3 | coffee 0-15
+20 oz bottle of lemonade | lemonade 210-310
+2 cups coconut water | coconut 85-125
+green juice 12 oz | juice|green 60-210
+## food from everywhere
+2 samosas | samosa 220-620
+chicken tikka masala 1 cup | tikka 230-450
+naan 1 piece | naan 240-330
+pad see ew, takeout, half of it | pad see|noodle 280-560
+beef bibimbap bowl | bibimbap 450-850
+3 pork gyoza | gyoza|dumpling|potsticker 110-220
+3 falafel balls and 2 tbsp tzatziki | falafel 130-240 ; tzatziki 20-60
+lamb gyro no fries | gyro 450-850
+jollof rice 1 cup | jollof|rice 200-380
+2 arepas with cheese | arepa 380-800
+beef empanada | empanada 220-450
+half a pork banh mi | banh 200-370
+california roll 8 pieces | california|roll 250-370
+butter chicken with 1 cup basmati | butter chicken 300-600 ; basmati|rice 190-260
+a bowl of congee | congee 90-260
+2 tamales pork | tamale 380-680
+3 cheese pierogi with sour cream | pierog 150-300 ; sour cream 20-130
+baklava piece | baklava 180-420
+6 stuffed grape leaves | grape|dolma 170-360
+ceviche 1 cup | ceviche 120-260

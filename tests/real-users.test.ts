@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { MealAssistantTranscriptMessage } from '@/lib/ai/mealAssistantSchema';
 import { buildQaState } from './utils/assistantQaHarness';
 import { resolveCorpusNutrition } from './utils/corpusNutrition';
-import { gradeRealUser, loadFreshUsers, loadRealUsers, loadSealedUsers, onePerConversation } from './fixtures/real-users.mjs';
+import { gradeRealUser, loadFreshUsers, loadRealUsers, loadSealedTwoUsers, loadSealedUsers, onePerConversation } from './fixtures/real-users.mjs';
 import { ReplayStore, withReplay } from '@/lib/testing/replay-fetch';
 
 // REAL_USERS_STORE runs the same messages with the AI model, answered from recorded replies. A miss costs money,
@@ -71,8 +71,8 @@ it('answers messages typed the way people type them', async () => {
   vi.stubGlobal('fetch', store ? withReplay(outside, store, 'replay') : outside);
   const { POST } = await import('@/app/api/meal-assistant/route');
   const fresh = process.env.REAL_USERS_SET === 'fresh';
-  const sealed = process.env.REAL_USERS_SET === 'sealed';
-  const all = sealed ? loadSealedUsers() : fresh ? loadFreshUsers() : loadRealUsers();
+  const sealed = /^sealed(-2)?$/.test(process.env.REAL_USERS_SET ?? '');
+  const all = sealed ? (process.env.REAL_USERS_SET === 'sealed-2' ? loadSealedTwoUsers() : loadSealedUsers()) : fresh ? loadFreshUsers() : loadRealUsers();
   if (!sealed) expect(all).toHaveLength(1000);
   const only = process.env.REAL_USERS_ONLY?.split(',');
   const cases = (store && !fresh && !sealed ? onePerConversation(all) : all).filter((c: RealUser) => !only || only.includes(c.id));
