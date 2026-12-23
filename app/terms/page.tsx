@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { OPERATOR, POLICY_LAST_UPDATED, PRIVACY_POLICY_PATH, SUPPORT_EMAIL } from '@/lib/legal';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service · MacroMesh',
+  title: 'Terms of Service, MacroMesh',
   description: 'Terms for using MacroMesh, including your account, nutrition estimates, AI features, content and choices.',
 };
 

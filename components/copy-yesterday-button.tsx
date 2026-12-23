@@ -33,7 +33,7 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        setMessage(data?.reason === 'localOnly' ? 'Copy Yesterday needs a live backend for now.'
+        setMessage(data?.reason === 'localOnly' ? 'Copying isn’t available right now.'
           : data?.error ?? 'We couldn’t copy yesterday right now.');
         setLoading(false);
         return;
@@ -44,7 +44,7 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
           data?.reason === 'empty'
             ? 'No meals to copy from yesterday.'
             : data?.reason === 'alreadyHasMeals'
-              ? 'Yesterday’s meals already copied (or you already logged today).'
+              ? 'You already logged meals today, so nothing was copied.'
               : 'Nothing copied.',
         );
         setLoading(false);
@@ -75,8 +75,7 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
       {message ? <p className="text-xs leading-5 mm-secondary">{message}</p> : null}
       <AppModal
         open={confirmOpen}
-        title="Copy yesterday"
-        description="Copy yesterday's saved meals to today. This only works while today is still empty."
+        title="Copy yesterday’s meals to today?"
         onClose={() => {
           if (!loading) setConfirmOpen(false);
         }}
@@ -91,12 +90,7 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
             </button>
           </>
         }
-      >
-        <div className="text-sm leading-6 mm-secondary">
-          <p className="font-medium text-slate-900">The copied meals save right away and today’s totals update.</p>
-          <p className="mt-2">You can edit or delete any of them afterward. If you already logged today, nothing is copied.</p>
-        </div>
-      </AppModal>
+      />
     </div>
   );
 }

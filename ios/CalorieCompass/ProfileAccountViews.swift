@@ -1,63 +1,6 @@
 import AuthenticationServices
 import SwiftUI
 
-struct AccountStatusSection: View {
-    let response: SessionResponse?
-
-    private var title: String {
-        response?.account?.title ?? "Account tools are in progress"
-    }
-
-    private var description: String {
-        response?.account?.description ?? "Sign in with Apple is optional. You can keep using MacroMesh as a guest at any time."
-    }
-
-    private var providers: [AuthProviderSnapshot] {
-        response?.account?.providers ?? [
-            AuthProviderSnapshot(
-                id: "apple",
-                label: "Continue with Apple",
-                status: "planned",
-                detail: "Export your data as a guest or sign in to access meals across devices."
-            )
-        ]
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Account status")
-                .font(.mm(.headline))
-            Text(title)
-                .font(.mm(.subheadline, .semibold))
-            Text(description)
-                .font(.mm(.footnote))
-                .foregroundColor(MacroMeshTheme.muted)
-            ForEach(providers) { provider in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(provider.displayLabel)
-                            .font(.mm(.subheadline, .medium))
-                        Spacer()
-                        Text(provider.isAvailable ? "Available" : "In progress")
-                            .font(.mm(.caption))
-                            .foregroundColor(provider.isAvailable ? .green : .secondary)
-                    }
-                    if let detail = provider.detail {
-                        Text(detail)
-                            .font(.mm(.caption))
-                            .foregroundColor(MacroMeshTheme.muted)
-                    }
-                }
-                .padding(12)
-                .background(MacroMeshTokens.field, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
-            }
-        }
-        .padding(.top, 12)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Account status. Apple sign-in is optional and guest mode remains available.")
-    }
-}
-
 struct AccountSignInEntryPoint: View {
     let authSession: AuthSession
     let onSessionChanged: () -> Void
@@ -75,15 +18,17 @@ struct AccountSignInEntryPoint: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(authSession.isGuest ? "Guest mode" : "Account")
                 .font(.mm(.headline))
-            Text(accountContent.message)
-                .font(.mm(.footnote))
-                .foregroundColor(MacroMeshTheme.muted)
+            if let message = accountContent.message {
+                Text(message)
+                    .font(.mm(.footnote))
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+            }
 
             if authSession.isSignedIn {
                 Button {
                     migrateGuestData()
                 } label: {
-                    Label("Migrate guest data", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Move guest data to this account", systemImage: "arrow.triangle.2.circlepath")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SecondaryCTAButtonStyle())
@@ -140,13 +85,13 @@ struct AccountSignInEntryPoint: View {
             case .idle:
                 EmptyView()
             case .signingIn:
-                ProgressView("Signing in with Apple...")
+                ProgressView("Signing in…")
                     .font(.mm(.caption))
             case .signingOut:
-                ProgressView("Signing out...")
+                ProgressView("Signing out…")
                     .font(.mm(.caption))
             case .migratingGuest:
-                ProgressView("Migrating guest data...")
+                ProgressView("Moving guest data…")
                     .font(.mm(.caption))
             case .exportingAccount:
                 if exportToShare == nil {
@@ -154,16 +99,16 @@ struct AccountSignInEntryPoint: View {
                         .font(.mm(.caption))
                 }
             case .deletingAccount:
-                ProgressView("Deleting account data...")
+                ProgressView("Deleting data…")
                     .font(.mm(.caption))
             case .success(let message):
                 Text(message)
                     .font(.mm(.caption))
-                    .foregroundColor(.green)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
             case .error(let message):
                 Text(message)
                     .font(.mm(.caption))
-                    .foregroundColor(.red)
+                    .foregroundStyle(MacroMeshTokens.destructive)
             }
         }
         .padding(.top, 12)
@@ -191,7 +136,7 @@ struct AccountSignInEntryPoint: View {
                 switch serviceResult {
                 case .success(.signedIn):
                     Telemetry.shared.record(.appleSignIn)
-                    interactionState = .success("Signed in. Refreshing account status...")
+                    interactionState = .success("Signed in.")
                     onSessionChanged()
                 case .success(.unavailable(let message)):
                     interactionState = .error(message)
@@ -214,7 +159,7 @@ struct AccountSignInEntryPoint: View {
             DispatchQueue.main.async {
                 switch result {
                 case .success:
-                    interactionState = .success("Signed out. Guest mode is available.")
+                    interactionState = .success("Signed out.")
                     onSessionChanged()
                 case .failure(let error):
                     interactionState = .error(error.localizedDescription)
@@ -287,7 +232,7 @@ struct AccountSignInEntryPoint: View {
                     OnboardingState.reset()
                     MealRatingPrompt.reset()
                     Telemetry.shared.dataDeleted(isGuest: isGuest)
-                    interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted. Guest mode is available.")
+                    interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted.")
                     // The next person on this device confirms their age before a new guest session starts.
                     // Clearing the flag swaps in the age check; ContentView starts the session after it, so don't refresh here.
                     (OnboardingSimulation.defaults ?? .standard).set(false, forKey: MacroMeshApp.ageEligibilityKey)
@@ -296,16 +241,6 @@ struct AccountSignInEntryPoint: View {
                 }
             }
         }
-    }
-}
-
-struct SessionAndPrivacyNote: View {
-    var body: some View {
-        Text("Your nutrition data belongs to you. MacroMesh supports Sign in with Apple, export, and account deletion — and nothing is saved until you review it.")
-            .font(.mm(.footnote))
-            .foregroundColor(MacroMeshTheme.muted)
-            .padding(.top, 8)
-            .accessibilityLabel("Your nutrition data belongs to you. MacroMesh supports Apple sign in, export, and account deletion.")
     }
 }
 
@@ -331,7 +266,7 @@ private enum AuthInteractionState: Equatable {
 
 struct AccountManagementVisibility: Equatable {
     let canUseAccountActions: Bool
-    let message: String
+    let message: String?
 }
 
 enum AccountManagementContent {
@@ -343,13 +278,13 @@ enum AccountManagementContent {
         if session.isSignedIn {
             return AccountManagementVisibility(
                 canUseAccountActions: true,
-                message: "You’re signed in. You can migrate guest data, export your account, delete account data, or sign out."
+                message: nil
             )
         }
 
         return AccountManagementVisibility(
             canUseAccountActions: false,
-            message: "You can log meals and delete your data as a guest. Sign in with Apple if you want an account."
+            message: "Sign in with Apple to use your meals on another device."
         )
     }
 

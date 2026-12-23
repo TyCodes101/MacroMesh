@@ -12,7 +12,7 @@ enum MealCoach {
         }
         guard let meal = candidates.max(by: { ($0.totalProtein ?? 0) < ($1.totalProtein ?? 0) }),
               let name = meal.rawText, let protein = meal.totalProtein, let calories = meal.totalCalories else { return nil }
-        return "\(proteinLeft.displayWhole) g protein left. Repeating \(name) would add about \(protein.displayWhole) g for \(calories.displayWhole) cal."
+        return "\(proteinLeft.displayWhole) g protein left. Repeating \(name) would add about \(protein.displayWhole) g for \(calories.displayWhole) calories."
     }
 }
 
@@ -26,65 +26,18 @@ enum DashboardFreshness: Equatable {
     }
 }
 
-struct DashboardInsight: Equatable {
+struct DashboardQuickAction: Identifiable {
     let title: String
-    let message: String
-    let icon: String
-}
-
-struct DashboardQuickAction: Equatable, Identifiable {
-    let id: String
-    let title: String
-    let subtitle: String
     let icon: String
     let launch: LogToolLaunch
-}
+    var id: String { title }
 
-struct DashboardV1Model: Equatable {
-    let caloriesUsedText: String
-    let calorieGoalText: String
-    let remainingCaloriesText: String
-    let proteinProgressText: String
-    let primaryInsight: DashboardInsight
-    let secondaryInsights: [DashboardInsight]
-    let quickActions: [DashboardQuickAction]
-
-    static func build(dashboard: DashboardResponse?, localTargets: GoalTargets? = nil) -> DashboardV1Model {
-        let used = dashboard?.displayedCalories ?? 0
-        let goal = localTargets.map { Double($0.dailyCalorieGoal) } ?? dashboard?.displayedGoalCalories ?? 2_000
-        let remaining = max(goal - used, 0)
-        let protein = dashboard?.displayedProtein ?? 0
-        let proteinGoal = localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120
-        let meals = dashboard?.mealCount ?? dashboard?.recentMeals?.count ?? 0
-
-        let title = dashboard?.dailySummary?.title?.nilIfBlank ?? (used > 0 ? "Steady progress" : "Ready for your first log")
-        let message = dashboard?.dailySummary?.description?.nilIfBlank ?? (used > 0 ? "Keep protein visible and review each serving before saving." : "Start with one meal to build today's picture.")
-
-        let secondaryInsights = [
-            DashboardInsight(title: "Protein", message: "\(format(protein))/\(format(proteinGoal)) g logged", icon: "bolt.heart.fill"),
-            DashboardInsight(title: "Meals", message: meals == 1 ? "1 meal saved today" : "\(meals) meals saved today", icon: "fork.knife"),
-            DashboardInsight(title: "Review", message: "Nothing logs until you confirm it.", icon: "checkmark.seal.fill")
-        ]
-
-        return DashboardV1Model(
-            caloriesUsedText: "\(format(used)) cal",
-            calorieGoalText: "\(format(goal)) goal",
-            remainingCaloriesText: "\(format(remaining)) cal",
-            proteinProgressText: "\(format(protein))/\(format(proteinGoal)) g",
-            primaryInsight: DashboardInsight(title: title, message: message, icon: "sparkles"),
-            secondaryInsights: secondaryInsights,
-            quickActions: [
-                DashboardQuickAction(id: "food-search", title: "Food Search", subtitle: "Find verified foods", icon: "magnifyingglass", launch: .foodSearch),
-                DashboardQuickAction(id: "scan-barcode", title: "Scan Barcode", subtitle: "Use camera or UPC", icon: "barcode.viewfinder", launch: .barcodeCamera),
-                DashboardQuickAction(id: "quick-add", title: "Quick Add", subtitle: "Calories and macros", icon: "plus.circle.fill", launch: .quickAdd),
-                DashboardQuickAction(id: "scan-label", title: "Scan Label", subtitle: "OCR text capture", icon: "doc.text.viewfinder", launch: .nutritionLabel)
-            ]
-        )
-    }
-
-    private static func format(_ value: Double) -> String {
-        value == floor(value) ? String(value.displayWhole) : String(format: "%.1f", value)
-    }
+    static let all = [
+        DashboardQuickAction(title: "Food Search", icon: "magnifyingglass", launch: .foodSearch),
+        DashboardQuickAction(title: "Scan Barcode", icon: "barcode.viewfinder", launch: .barcodeCamera),
+        DashboardQuickAction(title: "Quick Add", icon: "plus.circle.fill", launch: .quickAdd),
+        DashboardQuickAction(title: "Scan Label", icon: "doc.text.viewfinder", launch: .nutritionLabel)
+    ]
 }
 
 struct DashboardView: View {
@@ -132,7 +85,7 @@ struct DashboardView: View {
                         if let openSetup {
                             NoticeBox {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    SectionHeader("Set your targets", subtitle: "Choose daily calorie and macro targets for you.")
+                                    SectionHeader("Set your daily targets")
                                     Button("Start setup", action: openSetup)
                                         .buttonStyle(PrimaryCTAButtonStyle())
                                 }
@@ -141,7 +94,7 @@ struct DashboardView: View {
                         if let retryTargets {
                             NoticeBox {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(targetRetryMessage ?? "Your targets are on this iPhone. Try saving them to your profile again.")
+                                    Text(targetRetryMessage ?? "Your targets aren’t saved to your profile yet.")
                                         .foregroundStyle(MacroMeshTokens.textPrimary)
                                     Button(retryingTargets ? "Saving targets…" : "Retry saving targets", action: retryTargets)
                                         .foregroundStyle(MacroMeshTokens.accent)
@@ -152,7 +105,6 @@ struct DashboardView: View {
                             }
                         }
                         mealsSection
-                        streaksSection
                     }
                 }
                 .padding(.horizontal, MacroMeshTokens.margin)
@@ -227,10 +179,6 @@ struct DashboardView: View {
         if let sessionStatus, let dismissSessionStatus, sessionStore.state.authSession.mode != .guest {
             SessionBannerView(model: sessionStatus, onRetry: sessionStore.refresh, onDismiss: dismissSessionStatus)
         }
-    }
-
-    private var v1Model: DashboardV1Model {
-        DashboardV1Model.build(dashboard: dashboard, localTargets: localTargets)
     }
 
     private var calorieGoal: Double {
@@ -318,7 +266,7 @@ struct DashboardView: View {
     private var logField: some View {
         HStack(spacing: 0) {
             Menu {
-                ForEach(v1Model.quickActions) { action in
+                ForEach(DashboardQuickAction.all) { action in
                     Button(action.title, systemImage: action.icon) { openLog(tool: action.launch) }
                 }
             } label: {
@@ -352,31 +300,6 @@ struct DashboardView: View {
             .foregroundStyle(MacroMeshTokens.accent)
             .frame(width: 46, height: 52)
             .contentShape(Rectangle())
-    }
-
-    private var streaksSection: some View {
-        let layout = dynamicTypeSize >= .xxLarge
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return AppCard {
-            layout {
-                streak("\(dashboard?.streaks?.currentStreakDays ?? 0)d", "logging streak")
-                streak("\(dashboard?.streaks?.mealsLoggedThisWeek ?? 0)", "meals this week")
-                streak("\(dashboard?.streaks?.proteinGoalHitDaysThisWeek ?? 0)/7", "protein goal days")
-            }
-        }
-    }
-
-    private func streak(_ value: String, _ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value)
-                .font(.mm(.title3, .bold).monospacedDigit())
-                .foregroundStyle(MacroMeshTokens.textPrimary)
-            Text(title)
-                .font(.mm(.footnote))
-                .foregroundStyle(MacroMeshTokens.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private struct TimelineMeal: Identifiable {
@@ -458,7 +381,7 @@ struct DashboardView: View {
         if error.localizedCaseInsensitiveContains("profile") || error.localizedCaseInsensitiveContains("no data") {
             return "Try again to load Today’s meals and targets."
         }
-        return "We couldn’t refresh today yet. Nothing was changed."
+        return "We couldn’t refresh Today."
     }
 
     /// Lets Log say what a meal would leave of today's calories.

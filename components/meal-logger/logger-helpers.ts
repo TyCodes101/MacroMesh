@@ -15,12 +15,6 @@ export const mealTypeOptions = [
   { value: 'snack', label: 'Snack' },
 ] as const;
 
-export const promptExamples = [
-  'Chipotle bowl with white rice, double chicken, cheese, corn salsa, lettuce, and green salsa',
-  '42g Fairlife shake',
-  '3 scrambled eggs and 2 slices of toast',
-];
-
 export type LocalAssistantAction =
   | { kind: 'none' }
   | { kind: 'barcode'; reply: string }
@@ -250,81 +244,12 @@ export function chooseClientPhrase(seed: string, variants: string[]) {
   return variants[hashClientText(seed) % variants.length] ?? variants[0] ?? '';
 }
 
+/** What the chat says while a reply is on its way. */
 export function buildTypingCopy(message: string) {
-  if (/\b(?:suggest|recommend|idea|lighter|healthier|sweet|dessert|snack)\b/i.test(message)) {
-    return {
-      title: 'Thinking this through',
-      subtitle: 'Lining up something that fits the moment.',
-    };
-  }
-
-  if (/\b(?:what about|how about|carbs?|fat|protein|compare|versus|vs\b)\b/i.test(message)) {
-    return {
-      title: 'Staying on that thread',
-      subtitle: 'Using the current meal and conversation context.',
-    };
-  }
-
-  if (/\b(?:same|usual|again|repeat|yesterday)\b/i.test(message)) {
-    return {
-      title: 'Pulling that back in',
-      subtitle: 'Checking your recent go-tos and usual meals.',
-    };
-  }
-
-  if (/\b(?:protein|calories|on track|tonight|snack)\b/i.test(message)) {
-    return {
-      title: 'Checking today so far',
-      subtitle: 'Using your goals and what you’ve logged already.',
-    };
-  }
-
-  return {
-    title: 'Give me a second',
-    subtitle: 'I’m checking the closest match.',
-  };
-}
-
-export function buildTypingSequence(message: string) {
-  const first = buildTypingCopy(message);
-
-  if (/\b(?:suggest|recommend|idea|lighter|healthier|sweet|dessert|snack)\b/i.test(message)) {
-    return [
-      first,
-      { title: 'Still thinking', subtitle: 'Keeping it practical and easy to say yes to.' },
-      { title: 'Almost there', subtitle: 'Landing on the option that fits best.' },
-    ];
-  }
-
-  if (/\b(?:what about|how about|carbs?|fat|protein|compare|versus|vs\b)\b/i.test(message)) {
-    return [
-      first,
-      { title: 'Still on it', subtitle: 'Holding the meal and today’s context together.' },
-      { title: 'Almost there', subtitle: 'Making sure the answer stays on the same thread.' },
-    ];
-  }
-
-  if (/\b(?:same|usual|again|repeat|yesterday)\b/i.test(message)) {
-    return [
-      first,
-      { title: 'Checking your patterns', subtitle: 'Looking through your recent meals and usual picks.' },
-      { title: 'Almost there', subtitle: 'Pulling back the closest match.' },
-    ];
-  }
-
-  if (/\b(?:protein|calories|on track|tonight|snack)\b/i.test(message)) {
-    return [
-      first,
-      { title: 'Still checking', subtitle: 'Using today’s goals and what you’ve logged so far.' },
-      { title: 'Almost there', subtitle: 'Keeping the answer short and useful.' },
-    ];
-  }
-
-  return [
-    first,
-    { title: 'Still on it', subtitle: 'Matching the meal and smoothing the details.' },
-    { title: 'Almost there', subtitle: 'Getting this into a clean log.' },
-  ];
+  if (/\b(?:suggest|recommend|ideas?|lighter|healthier)\b/i.test(message)) return 'Finding ideas…';
+  if (/\b(?:same|usual|again|repeat|yesterday)\b/i.test(message)) return 'Checking your recent meals…';
+  if (/\b(?:how much|on track|left)\b/i.test(message)) return 'Checking your day…';
+  return 'Looking up your food…';
 }
 
 export function buildQuickSuggestions(args: {
@@ -383,39 +308,6 @@ export function buildQuickSuggestions(args: {
   return suggestions.slice(0, 4);
 }
 
-export function formatGoalValue(value: number | null | undefined, suffix = '') {
-  if (value === null || value === undefined) {
-    return 'Set after onboarding';
-  }
-
-  const rounded = Math.round(value);
-  return `${rounded < 0 ? '+' : ''}${Math.abs(rounded).toLocaleString('en-US')}${suffix}`;
-}
-
-export function buildLoggerSnapshot(args: {
-  remainingCalories?: number | null;
-  remainingProtein?: number | null;
-  todayMealCount?: number | null;
-}) {
-  return [
-    {
-      label: args.remainingCalories !== null && args.remainingCalories !== undefined && args.remainingCalories < 0 ? 'Over target' : 'Calories left',
-      value: formatGoalValue(args.remainingCalories, ''),
-      detail: args.remainingCalories !== null && args.remainingCalories !== undefined && args.remainingCalories < 0 ? 'Still useful data' : 'For today',
-    },
-    {
-      label: 'Protein left',
-      value: formatGoalValue(args.remainingProtein, 'g'),
-      detail: 'Toward your goal',
-    },
-    {
-      label: 'Meals today',
-      value: String(args.todayMealCount ?? 0),
-      detail: 'Logged so far',
-    },
-  ];
-}
-
 export function shouldShowStarterPanel(args: {
   itemsLength: number;
   entryMode: EntryMode;
@@ -437,14 +329,14 @@ export function detectLocalAssistantAction(message: string): LocalAssistantActio
   if (barcodeCommand.test(normalized)) {
     return {
       kind: 'barcode',
-      reply: 'Barcode mode is open. Scan it or type the digits and I’ll check the packaged-food match first.',
+      reply: 'Type the digits under the barcode.',
     };
   }
 
   if (labelCommand.test(normalized)) {
     return {
       kind: 'label',
-      reply: 'Label mode is open. Drop in the numbers and I’ll turn it into a clean packaged-food entry.',
+      reply: 'Type the numbers from the label. Only calories are required.',
     };
   }
 

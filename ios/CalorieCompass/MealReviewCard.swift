@@ -301,7 +301,6 @@ struct FoodTrustPresentation: Equatable {
 
     let badge: String
     let explanation: String
-    let systemImage: String
     let tone: Tone
 
     static func build(
@@ -332,7 +331,6 @@ struct FoodTrustPresentation: Equatable {
                 return .init(
                     badge: "Needs Review",
                     explanation: "Base nutrition was found, but the requested changes still need your review.",
-                    systemImage: "exclamationmark.circle.fill",
                     tone: .review
                 )
             }
@@ -340,7 +338,6 @@ struct FoodTrustPresentation: Equatable {
                 return .init(
                     badge: "Estimated",
                     explanation: userEnteredExplanation,
-                    systemImage: "pencil",
                     tone: .review
                 )
             }
@@ -348,14 +345,12 @@ struct FoodTrustPresentation: Equatable {
                 return .init(
                     badge: "Estimated",
                     explanation: "Estimated because no exact database entry was available. Check the serving and nutrition.",
-                    systemImage: "sparkles",
                     tone: .review
                 )
             }
             return .init(
                 badge: "Needs Review",
                 explanation: "The identity or serving is uncertain. Check it before saving.",
-                systemImage: "exclamationmark.circle.fill",
                 tone: .review
             )
         }
@@ -364,7 +359,6 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: "Barcode Match",
                 explanation: "Matched to the product barcode. Confirm the package serving before saving.",
-                systemImage: "barcode.viewfinder",
                 tone: .trusted
             )
         }
@@ -372,7 +366,6 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: label == "custom" || source.contains("custom food") ? "Your Food" : "Previously Logged",
                 explanation: "Loaded from nutrition you previously confirmed.",
-                systemImage: label == "custom" ? "person.crop.circle.fill" : "clock.arrow.circlepath",
                 tone: .trusted
             )
         }
@@ -382,7 +375,6 @@ struct FoodTrustPresentation: Equatable {
                 explanation: modifierResolution == "deterministic_database"
                     ? "Matched to official restaurant nutrition with supported adjustments."
                     : "Matched to an exact item from official restaurant nutrition.",
-                systemImage: "fork.knife.circle.fill",
                 tone: .trusted
             )
         }
@@ -390,7 +382,6 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: "USDA Match",
                 explanation: "Matched to a USDA generic food and serving.",
-                systemImage: "leaf.circle.fill",
                 tone: .trusted
             )
         }
@@ -398,7 +389,6 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: "Community Product",
                 explanation: "Matched to a community product record. Compare it with the package label.",
-                systemImage: "person.2.circle.fill",
                 tone: .trusted
             )
         }
@@ -406,7 +396,6 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: "Branded Product",
                 explanation: "Matched by brand and product identity from a nutrition database.",
-                systemImage: "checkmark.seal.fill",
                 tone: .trusted
             )
         }
@@ -414,7 +403,6 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: "Structured Match",
                 explanation: "Matched to a structured generic food reference. Check the serving for your meal.",
-                systemImage: "checkmark.circle.fill",
                 tone: .trusted
             )
         }
@@ -422,14 +410,12 @@ struct FoodTrustPresentation: Equatable {
             return .init(
                 badge: "Database Match",
                 explanation: "Matched to structured nutrition data. Check the serving before saving.",
-                systemImage: "checkmark.circle.fill",
                 tone: .trusted
             )
         }
         return .init(
             badge: "Review",
             explanation: "Check the food identity, serving, and nutrition before saving.",
-            systemImage: "eye.circle.fill",
             tone: .review
         )
     }
@@ -613,7 +599,7 @@ private struct MealReviewItemRow: View {
         note(reviewNote ?? trust.explanation)
             .accessibilityLabel("\(trust.badge). \(reviewNote ?? trust.explanation)")
         if let onFindExact {
-            Button("Not right? Pick the exact food", action: onFindExact)
+            Button("Pick a different food", action: onFindExact)
                 .font(.mm(.subheadline, .semibold))
                 .foregroundStyle(MacroMeshTokens.accent)
                 .frame(minHeight: 44)

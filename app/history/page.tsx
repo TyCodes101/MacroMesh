@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 type HistoryPageProps = {
   searchParams?: Promise<{
     updated?: string | string[];
+    day?: string | string[];
   }>;
 };
 
@@ -24,6 +25,7 @@ function pickFirst(value?: string | string[]) {
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const params = searchParams ? await searchParams : undefined;
   const updated = pickFirst(params?.updated);
+  const day = pickFirst(params?.day);
   const timing = startTiming('/history');
   const [history, favorites, timeZone, user] = await timing.data(() => Promise.all([getMealHistory(), getFavoriteMeals(), getRequestTimeZone(), getCurrentUserWithProfile()]))
     .finally(() => timing.finish());
@@ -35,6 +37,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
       today={calendarDayInTimeZone(new Date(), timeZone)}
       calorieGoal={user?.profile?.dailyCalorieGoal ?? null}
       updatedMealId={updated}
+      initialDay={day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null}
     />
   );
 }

@@ -14,7 +14,7 @@ struct FoodSearchSheet: View {
     var onScanLabel: (() -> Void)? = nil
     var onScanBarcode: (() -> Void)? = nil
     var onDescribeWithAI: ((String) -> Void)? = nil
-    /// "Not right?" on the review card opens search already filled with the food's name.
+    /// "Pick a different food" on the review card opens search already filled with the food's name.
     var initialQuery: String = ""
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
@@ -84,17 +84,12 @@ struct FoodSearchSheet: View {
                             ProgressView("Searching foods")
                                 .frame(maxWidth: .infinity, minHeight: 120)
                                 .foregroundStyle(MacroMeshTokens.textSecondary)
-                        } else if results.isEmpty && submittedQuery.isEmpty {
-                            FoodSearchEmptyState(
-                                title: "Search verified foods",
-                                message: "Try a restaurant item, brand, common food, favorite, or recent meal."
-                            )
-                        } else if results.isEmpty && errorMessage == nil {
+                        } else if results.isEmpty && errorMessage == nil && !submittedQuery.isEmpty {
                             FoodSearchEmptyState(
                                 title: "No matches found",
                                 message: onScanLabel == nil
                                     ? "Try the brand, or a simpler name."
-                                    : "Packaged food? Scan the barcode, or snap the label if we don't have it."
+                                    : "For packaged food, scan the barcode or the label."
                             )
                             // Barcode first for packaged foods, then the label, then typing it in.
                             if let onScanBarcode, BarcodeCameraPermissionState.current != .unavailable {
@@ -102,7 +97,7 @@ struct FoodSearchSheet: View {
                                     .buttonStyle(LogToolButtonStyle.primary)
                             }
                             if let onScanLabel {
-                                Button("Snap the label", action: onScanLabel)
+                                Button("Scan label", action: onScanLabel)
                                     .buttonStyle(LogToolButtonStyle.secondary)
                             }
                             if let onCreateCustomFood {
@@ -110,7 +105,7 @@ struct FoodSearchSheet: View {
                                     .buttonStyle(LogToolButtonStyle.secondary)
                             }
                             if let onDescribeWithAI, aiConsent.canSend {
-                                Button("Describe it to the assistant") { onDescribeWithAI(submittedQuery) }
+                                Button("Describe it") { onDescribeWithAI(submittedQuery) }
                                     .buttonStyle(LogToolButtonStyle.secondary)
                             }
                             if let onQuickAdd {
@@ -130,7 +125,7 @@ struct FoodSearchSheet: View {
                 .scrollDismissesKeyboard(.immediately)
                 .accessibilityIdentifier("Food search results")
                 if let onQuickAdd, results.isEmpty && !isLoading && (submittedQuery.isEmpty || errorMessage != nil) {
-                    Button("Quick Add Calories/Macros") {
+                    Button("Quick add") {
                         onQuickAdd()
                     }
                     .buttonStyle(LogToolButtonStyle.secondary)
@@ -305,7 +300,7 @@ struct FoodSearchResultRow: View {
             .buttonStyle(.plain)
             if showingDetails {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(result.protein.displayWhole)g protein · \(result.carbs.displayWhole)g carbs · \(result.fat.displayWhole)g fat")
+                    Text("\(result.protein.displayWhole) g protein, \(result.carbs.displayWhole) g carbs, \(result.fat.displayWhole) g fat")
                     Text(trustPresentation.explanation)
                     if let reason = result.reason, !reason.isEmpty {
                         Text(reason)

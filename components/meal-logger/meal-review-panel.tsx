@@ -189,25 +189,26 @@ export function MealReviewPanel({
                       </label>
                     ))}
                   </div>
-                  <div className="text-[0.8125rem] leading-5 mm-secondary">
-                    <p>
-                      <span className="font-medium text-slate-700">Source: {getItemSourceLabel(item)}.</span> {trust.helperText}
-                    </p>
-                    {item.notes ? <p className="mt-1.5">{item.notes}</p> : null}
-                  </div>
+                  {/* The row above already names the source, except where it says what to check instead. */}
+                  {item.notes || trust.confidenceLabel === 'Needs Review' ? (
+                    <div className="text-[0.8125rem] leading-5 mm-secondary">
+                      {trust.confidenceLabel === 'Needs Review' ? <p>Source: {getItemSourceLabel(item)}</p> : null}
+                      {item.notes ? <p>{item.notes}</p> : null}
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => onToggleFavoriteFood(item)}
-                      aria-label={favorited ? 'Unfavorite' : 'Favorite'}
+                      aria-pressed={favorited}
                       className="app-button-secondary inline-flex items-center gap-2 px-4 text-sm font-medium"
                     >
-                      <Star className={clsx('h-4 w-4', favorited && 'fill-current')} style={{ color: 'var(--estimated)' }} aria-hidden="true" />
-                      {favorited ? 'Favorite food' : 'Add to favorite foods'}
+                      <Star className={clsx('h-4 w-4', favorited && 'fill-current')} aria-hidden="true" />
+                      {favorited ? 'Remove from favorites' : 'Add to favorites'}
                     </button>
                     <button type="button" onClick={() => onRemoveItem(index)} className="app-button-secondary inline-flex items-center gap-2 px-4 text-sm font-medium text-rose-700">
                       <X className="h-4 w-4" aria-hidden="true" />
-                      Remove item
+                      Remove food
                     </button>
                   </div>
                 </div>
@@ -220,7 +221,7 @@ export function MealReviewPanel({
       <div className="flex items-center justify-between border-t py-1" style={{ borderColor: 'var(--separator)' }}>
         <button type="button" onClick={onAddItem} className="mm-link gap-2 text-[0.9375rem]">
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add item
+          Add food
         </button>
         <button
           type="button"

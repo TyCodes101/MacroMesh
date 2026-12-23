@@ -44,13 +44,13 @@ describe('profile settings client flows', () => {
   it('saves preferences to device storage', async () => {
     render(<PreferencesSettingsForm />);
 
-    await screen.findByText('Save preferences');
+    await screen.findByText('Save start screen');
 
-    fireEvent.change(screen.getByLabelText('Default start screen'), {
+    fireEvent.change(screen.getByLabelText('Screen that opens first in this browser'), {
       target: { value: 'history' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save start screen' }));
 
     await waitFor(() => {
       expect(JSON.parse(window.localStorage.getItem('calorie-compass.preferences') || '{}')).toMatchObject({
@@ -130,10 +130,10 @@ describe('profile settings client flows', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Nutrition preferences'), {
+    fireEvent.change(screen.getByLabelText('Food preferences'), {
       target: { value: 'high protein, quick breakfast' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save account changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -217,14 +217,13 @@ describe('profile settings client flows', () => {
       />,
     );
 
-    expect(screen.getByText(/reset clears logged meals/i)).toBeInTheDocument();
     expect(screen.queryByText(/reset demo data/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset meal history' }));
 
     expect(confirmSpy).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: /reset meal history/i });
-    expect(within(dialog).getByText(/your profile, goals, and nutrition preferences will stay in place/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/clears logged meals and favorites. Your profile and goals stay/)).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: /reset history/i }));
 

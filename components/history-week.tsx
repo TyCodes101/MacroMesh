@@ -108,7 +108,7 @@ export function HistoryWeek({
       <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm mm-secondary">
         {macros.map(({ key, label }) => (
           <span key={key} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: `var(--mm-${key})` }} aria-hidden="true" />
+            <span className="h-2.5 w-2.5" style={{ background: `var(--mm-${key})` }} aria-hidden="true" />
             {label}
           </span>
         ))}

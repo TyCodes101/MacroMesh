@@ -76,7 +76,7 @@ describe('quick lists panel', () => {
     expect(screen.getByText('Recent foods')).toBeInTheDocument();
     expect(screen.getByText('Meal templates')).toBeInTheDocument();
     expect(screen.getByText('Greek yogurt')).toBeInTheDocument();
-    expect(screen.getAllByText('190 cal, 18g protein')).toHaveLength(2);
+    expect(screen.getAllByText('190 calories, 18 g protein')).toHaveLength(2);
     expect(screen.getByText('Usual breakfast')).toBeInTheDocument();
     expect(screen.getByText('2 foods')).toBeInTheDocument();
   });
@@ -131,29 +131,26 @@ describe('quick lists panel', () => {
     expect(screen.getByRole('button', { name: /import favorites/i })).toBeInTheDocument();
   });
 
-  it('asks to clear recents, and blocks it when there are none', () => {
+  it('asks to clear recent foods', () => {
     const props = renderPanel({ settingsOpen: 'recents' });
-    fireEvent.click(screen.getByRole('button', { name: /clear recents/i }));
+    fireEvent.click(screen.getByRole('button', { name: /clear recent foods/i }));
     expect(props.onClearRecents).toHaveBeenCalledTimes(1);
   });
 
-  it('disables Clear recents with no recent foods and shows each empty state', () => {
+  it('hides recent foods when there are none and shows what to do in the empty lists', () => {
     renderPanel({ settingsOpen: 'recents', hasRecents: false, filtered: { favorites: [], recents: [], templates: [] } });
 
-    expect(screen.getByRole('button', { name: /clear recents/i })).toBeDisabled();
-    expect(screen.getByText(/^No favorite foods yet/)).toBeInTheDocument();
-    expect(screen.getByText(/^No recent foods yet/)).toBeInTheDocument();
-    expect(screen.getByText(/^No meal templates yet/)).toBeInTheDocument();
+    expect(screen.queryByText('Recent foods')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/^None yet/)).toHaveLength(2);
   });
 
-  it('caps favorites at six and templates at four', () => {
+  it('shows five rows, then the rest on request', () => {
     const favorites = Array.from({ length: 8 }, (_, index) => buildFood({ id: `fav_${index}`, name: `Favorite ${index}` }));
-    const templates = Array.from({ length: 6 }, (_, index) => buildTemplate({ id: `tpl_${index}`, name: `Template ${index}` }));
-    renderPanel({ filtered: { favorites, recents: [], templates } });
+    renderPanel({ filtered: { favorites, recents: [], templates: [] } });
 
-    expect(screen.getByText('Favorite 5')).toBeInTheDocument();
-    expect(screen.queryByText('Favorite 6')).not.toBeInTheDocument();
-    expect(screen.getByText('Template 3')).toBeInTheDocument();
-    expect(screen.queryByText('Template 4')).not.toBeInTheDocument();
+    expect(screen.getByText('Favorite 4')).toBeInTheDocument();
+    expect(screen.queryByText('Favorite 5')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByText('Favorite 7')).toBeInTheDocument();
   });
 });

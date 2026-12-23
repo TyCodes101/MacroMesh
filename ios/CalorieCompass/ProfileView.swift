@@ -1,5 +1,4 @@
 import AuthenticationServices
-import Charts
 import Foundation
 import SwiftUI
 
@@ -32,7 +31,6 @@ struct ProfileView: View {
     @State private var dashboard: DashboardResponse?
     @State private var weightEntries: WeightEntriesResponse?
     @State private var profileActionMessage: String?
-    @State private var showWeeklyReport = false
     @State private var showReminders = false
     @State private var showPrivacyAbout = false
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
@@ -45,20 +43,11 @@ struct ProfileView: View {
             ZStack {
                 MacroMeshTokens.groupedBackground.ignoresSafeArea()
                 if loading && profile == nil {
-                    VStack(spacing: 12) {
-                        ProgressView()
-                        Text("Preparing your profile…")
-                            .font(.mm(.headline))
-                            .foregroundStyle(MacroMeshTokens.textPrimary)
-                        Text("MacroMesh is loading your guest defaults.")
-                            .font(.mm(.caption))
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                    }
-                    .padding()
-                } else if let error = error, profile == nil {
-                    ProfileFallbackView(message: profileFallbackMessage(error), retry: loadProfile)
+                    ProgressView("Loading Profile")
+                } else if let error, profile == nil {
+                    ProfileFallbackView(message: error, retry: loadProfile)
                 } else if profile == nil {
-                    ProfileFallbackView(message: "We couldn’t load Profile yet. Your guest session is safe — try again.", retry: loadProfile)
+                    ProfileFallbackView(message: "We couldn’t load Profile.", retry: loadProfile)
                 } else if editing {
                     ScrollView {
                         ProfileEditorCard(
@@ -89,8 +78,7 @@ struct ProfileView: View {
                         ),
                         onUpdateGoals: { showGoalWizard = true },
                         onLogWeight: { showWeightSheet = true },
-                        onWeeklyReport: { showWeeklyReport = true },
-                        onCustomFoods: { NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil) },
+                        onCustomFoods: { LogHandoff.shared.send(.tool(.customFood)) },
                         onReminders: { showReminders = true },
                         onPrivacyAbout: { showPrivacyAbout = true },
                         onEditProfile: {
@@ -102,12 +90,6 @@ struct ProfileView: View {
                                 authSession: sessionStore.state.authSession,
                                 onSessionChanged: sessionStore.refresh
                             )
-                            if sessionStore.state.authSession.isSignedIn {
-                                AccountStatusSection(response: sessionStore.state.sessionResponse)
-                                SessionAndPrivacyNote()
-                            } else {
-                                GuestProfileNote()
-                            }
                             if let profileActionMessage {
                                 Text(profileActionMessage)
                                     .font(.mm(.footnote))
@@ -115,11 +97,12 @@ struct ProfileView: View {
                             }
                             if showSuccess {
                                 Text("Profile updated.")
-                                    .foregroundStyle(MacroMeshTokens.verified)
+                                    .font(.mm(.footnote))
+                                    .foregroundStyle(MacroMeshTokens.textSecondary)
                             }
                         },
                         privacyRows: {
-                            Toggle("AI meal logging", isOn: Binding(
+                            Toggle("AI logging", isOn: Binding(
                                 get: { aiConsent.canSend },
                                 set: { enabled in
                                     if enabled {
@@ -136,7 +119,7 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Profile")
-            .alert("Allow AI meal logging?", isPresented: $showAIConsent) {
+            .alert("Allow AI logging?", isPresented: $showAIConsent) {
                 Button("Allow AI logging") {
                     aiConsent = .granted
                     Telemetry.shared.record(.consent, ["granted": .flag(true)])
@@ -167,9 +150,6 @@ struct ProfileView: View {
                 WeightEntrySheet(weightEntries: weightEntries, latestWeight: weightEntries?.trend.latestWeightLbs ?? profile?.weightLbs) { weight in
                     logWeight(weight)
                 }
-            }
-            .sheet(isPresented: $showWeeklyReport) {
-                WeeklyReportSheet(analytics: analytics, dashboard: dashboard, weightEntries: weightEntries)
             }
             .sheet(isPresented: $showReminders) {
                 RemindersEntrySheet()
@@ -223,13 +203,6 @@ struct ProfileView: View {
         }
     }
 
-    private func profileFallbackMessage(_ error: String) -> String {
-        if error.localizedCaseInsensitiveContains("profile") || error.localizedCaseInsensitiveContains("no data") {
-            return "We couldn’t load Profile details yet. Guest defaults are still available — reload in a moment."
-        }
-        return "We couldn’t refresh Profile yet. Nothing was changed — check your connection and try again."
-    }
-
     private func saveProfile() {
         saving = true; saveError = nil
         guard let candidate = dirtyProfile else {
@@ -258,7 +231,7 @@ struct ProfileView: View {
         let candidate = result.applying(to: profile)
         dirtyProfile = candidate
         saving = true
-        profileActionMessage = "Saving goal setup..."
+        profileActionMessage = "Saving goals…"
         BackendService.saveProfile(candidate) { saveResult in
             DispatchQueue.main.async {
                 saving = false
@@ -279,7 +252,7 @@ struct ProfileView: View {
     }
 
     private func logWeight(_ weight: Double) {
-        profileActionMessage = "Saving weight..."
+        profileActionMessage = "Saving weight…"
         BackendService.createWeightEntry(weightLbs: weight) { result in
             DispatchQueue.main.async {
                 switch result {
@@ -302,17 +275,8 @@ struct ProfileFallbackView: View {
     let retry: () -> Void
 
     var body: some View {
-        EmptyStateCard(title: "Profile unavailable", message: message, buttonTitle: "Reload profile", action: retry)
+        EmptyStateCard(title: "Profile unavailable", message: message, buttonTitle: "Try again", action: retry)
             .padding(MacroMeshTokens.margin)
-    }
-}
-
-struct GuestProfileNote: View {
-    var body: some View {
-        Text("You can keep using MacroMesh as a guest. Edit Profile lets you tune local defaults without changing sign-in or account settings.")
-            .font(.mm(.footnote))
-            .foregroundColor(MacroMeshTheme.muted)
-            .padding(.top, 4)
     }
 }
 

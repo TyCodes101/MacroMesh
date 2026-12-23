@@ -160,16 +160,14 @@ describe('meal logger client', () => {
       />,
     );
 
-    const todaySnapshot = screen.getByLabelText(/today snapshot/i);
-    expect(within(todaySnapshot).getByText(/calories left/i)).toBeInTheDocument();
-    expect(within(todaySnapshot).getByText(/protein left/i)).toBeInTheDocument();
     expect(screen.getByText(/half a Chipotle chicken bowl and a Fairlife shake/i)).toBeInTheDocument();
+    expect(screen.getByText(/sent to OpenAI/)).toBeInTheDocument();
     expect(screen.queryByText('Favorites')).not.toBeInTheDocument();
     // Opening the page must not scroll it past the greeting.
     expect(window.HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
-    for (const name of ['Barcode', 'Nutrition label', 'Saved foods', 'Try example']) {
+    for (const name of ['Barcode', 'Nutrition label', 'Saved foods']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
   });
@@ -433,7 +431,7 @@ describe('meal logger client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(await screen.findByText(/barcode mode is open/i)).toBeInTheDocument();
+    expect(await screen.findByText(/type the digits under the barcode/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/barcode digits/i)).toBeInTheDocument();
   });
 
@@ -897,7 +895,7 @@ describe('meal logger client', () => {
     fireEvent.change(screen.getByLabelText('Barcode digits'), {
       target: { value: '5449000000996' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /use barcode/i }));
+    fireEvent.click(screen.getByRole('button', { name: /look up barcode/i }));
 
     await waitFor(() => {
       expect(screen.getAllByText(/coca-cola classic/i).length).toBeGreaterThan(0);
@@ -915,7 +913,7 @@ describe('meal logger client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More ways to log' }));
     fireEvent.click(screen.getByRole('button', { name: 'Barcode' }));
     fireEvent.change(screen.getByLabelText('Barcode digits'), { target: { value: '049000028911' } });
-    fireEvent.click(screen.getByRole('button', { name: /use barcode/i }));
+    fireEvent.click(screen.getByRole('button', { name: /look up barcode/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/parse-meal', expect.anything()));
     expect(fetchMock.mock.calls.at(-1)?.[1]?.headers).toMatchObject({ 'x-macromesh-ai-consent': 'denied' });
   });
@@ -972,7 +970,7 @@ describe('meal logger client', () => {
     fireEvent.change(screen.getByLabelText('Protein (g)'), {
       target: { value: '42' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /use label/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add food/i }));
 
     await waitFor(() => {
       expect(screen.getAllByText(/fairlife core power elite/i).length).toBeGreaterThan(0);
@@ -1024,12 +1022,12 @@ describe('meal logger client', () => {
     const input = within(dialog).getByLabelText(/template name/i);
 
     fireEvent.change(input, { target: { value: 'Post-lift shake' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: /^save$/i }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
 
     expect(await within(dialog).findByText(/already exists/i)).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'Breakfast base' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: /^save$/i }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
 
     await waitFor(() => {
       const state = JSON.parse(window.localStorage.getItem(quickListsStorageKey) ?? '{}');

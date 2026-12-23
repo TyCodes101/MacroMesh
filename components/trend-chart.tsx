@@ -1,6 +1,4 @@
-'use client';
-
-import { Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { CSSProperties } from 'react';
 
 export type TrendPoint = {
   date: string;
@@ -8,47 +6,35 @@ export type TrendPoint = {
   goal: number;
 };
 
+const barSpace = 144;
+/** Room above the tallest bar for its number. */
+const numberSpace = 24;
+
 function dayName(date: string, weekday: 'short' | 'long') {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday, timeZone: 'UTC' });
 }
 
-const axisTick = { fill: 'var(--muted-foreground)', fontSize: 12 };
-
-/** Calories for each of the last seven days, with the daily goal as a dashed line. */
+/** Calories for each of the last seven days, drawn like the week in History, with the daily goal as a dashed line. */
 export function TrendChart({ data }: { data: TrendPoint[] }) {
   const goal = data[0]?.goal ?? 0;
-  const summary = data.map((day) => `${dayName(day.date, 'long')} ${Math.round(day.calories)}`).join(', ');
+  const highest = Math.max(goal, ...data.map((day) => day.calories), 1);
 
   return (
-    <div>
-      <div className="h-56 w-full min-w-0" role="img" aria-label={`Calories by day against a goal of ${goal}: ${summary}`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} accessibilityLayer={false}>
-            <XAxis dataKey="date" tickFormatter={(value: string) => dayName(value, 'short')} tick={axisTick} axisLine={false} tickLine={false} interval={0} />
-            <YAxis
-              width={44}
-              tick={axisTick}
-              tickFormatter={(value: number) => value.toLocaleString('en-US')}
-              axisLine={false}
-              tickLine={false}
-              domain={[0, (highest: number) => Math.max(highest, goal)]}
-            />
-            <Tooltip
-              cursor={{ fill: 'var(--separator)' }}
-              labelFormatter={(value) => dayName(String(value), 'long')}
-              formatter={(value) => [`${Math.round(Number(value)).toLocaleString('en-US')} cal`, 'Logged']}
-              contentStyle={{ backgroundColor: 'var(--background)', borderColor: 'var(--border)', borderRadius: 10, color: 'var(--foreground)' }}
-              itemStyle={{ color: 'var(--foreground)' }}
-            />
-            <Bar dataKey="calories" fill="var(--mm-accent)" radius={8} maxBarSize={32} isAnimationActive={false} />
-            <ReferenceLine y={goal} stroke="var(--muted-foreground)" strokeDasharray="5 5" />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <p className="mm-numeric mt-2 flex items-center gap-2 text-[0.8125rem] mm-secondary">
-        <span className="w-5 border-t border-dashed" style={{ borderColor: 'currentColor' }} aria-hidden="true" />
-        Daily goal: {goal.toLocaleString('en-US')} cal
-      </p>
-    </div>
+    <figure>
+      <ol className="week-bars mt-5" style={{ paddingTop: numberSpace }}>
+        {goal ? <li className="week-goal" style={{ top: numberSpace + barSpace * (1 - goal / highest) }} aria-hidden="true" /> : null}
+        {data.map((day, index) => (
+          <li key={day.date} className="week-bar">
+            <span className="week-bar-space week-bar-space-numbered">
+              {day.calories ? <span className="week-bar-number mm-numeric">{Math.round(day.calories).toLocaleString('en-US')}</span> : null}
+              <span className="week-bar-fill" style={{ height: day.calories ? Math.max(6, (barSpace * day.calories) / highest) : 3, '--i': index } as CSSProperties} />
+            </span>
+            <span aria-hidden="true">{dayName(day.date, 'short')}</span>
+            <span className="sr-only">{dayName(day.date, 'long')}{day.calories ? ' calories' : ', no meals'}</span>
+          </li>
+        ))}
+      </ol>
+      {goal ? <figcaption className="mm-numeric mt-4 text-sm mm-secondary">Dashed line is your {goal.toLocaleString('en-US')} goal</figcaption> : null}
+    </figure>
   );
 }
