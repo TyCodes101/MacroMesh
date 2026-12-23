@@ -106,7 +106,8 @@ final class ProfileHistoryDashboardTests: XCTestCase {
     }
 
     func testHistoryWeekAveragesOnlyDaysWithMeals() {
-        let now = Date()
+        // One in the morning, when a meal without a time (filed at noon) is still hours ahead.
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
         func meal(_ calories: Double, daysAgo: Int) -> MealResponse {
             let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)!
             let day = Calendar.current.dateComponents([.year, .month, .day], from: date)
@@ -129,6 +130,8 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         let match = FoodIconMatcher.shared
         XCTAssertEqual(match.icon(for: "Oatmeal with berries"), "oatmeal")
         XCTAssertEqual(match.icon(for: "Lobster roll"), "plate", "An unknown food gets a plain plate, not a near miss")
+        XCTAssertEqual(match.shelf(for: ["Banana", "Lobster roll", "Oatmeal", "Bananas"]), ["oatmeal", "banana"])
+        XCTAssertEqual(match.shelf(for: ["Lobster roll"]), ["plate"])
         XCTAssertNotNil(UIFont(name: "Figtree-Bold", size: 12), "Figtree registers at launch")
     }
 }

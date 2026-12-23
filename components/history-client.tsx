@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
+import { ArrivalToast } from '@/components/arrival-toast';
 import { FoodIcon } from '@/components/food-icon';
 import { HistoryWeek, buildHistoryWeek, shiftDay } from '@/components/history-week';
 import { MealRow } from '@/components/meal-row';
@@ -93,29 +94,35 @@ function ConfirmDialog({
 export function HistoryClient({
   initialHistory,
   initialFavorites,
-  initialNotice,
   timeZone = null,
   today,
   calorieGoal = null,
+  updatedMealId = null,
 }: {
   initialHistory: MealHistoryGroup[];
   initialFavorites: FavoriteMealSummary[];
-  initialNotice: NoticeState | null;
   timeZone?: string | null;
   /** The person's calendar day. Without it, History opens on the newest day with a meal. */
   today?: string;
   calorieGoal?: number | null;
+  /** A meal that was just edited. History opens on its day. */
+  updatedMealId?: string | null;
 }) {
   const router = useRouter();
   const [history, setHistory] = useState(initialHistory);
   const [favorites, setFavorites] = useState(initialFavorites);
-  const [notice, setNotice] = useState<NoticeState | null>(initialNotice);
+  const [notice, setNotice] = useState<NoticeState | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const isOnline = useOnlineStatus();
   const [newestDay] = useState(() => today ?? initialHistory[0]?.date ?? new Date().toISOString().slice(0, 10));
-  const [lastDay, setLastDay] = useState(newestDay);
-  const [selectedDay, setSelectedDay] = useState(newestDay);
+  const [updatedDay] = useState(() => initialHistory.find((group) => group.meals.some((meal) => meal.id === updatedMealId))?.date ?? newestDay);
+  const [lastDay, setLastDay] = useState(() => {
+    let day = newestDay;
+    while (shiftDay(day, -6) > updatedDay) day = shiftDay(day, -7);
+    return day;
+  });
+  const [selectedDay, setSelectedDay] = useState(updatedDay);
 
   const totalMeals = useMemo(() => flattenMealCount(history), [history]);
   const hasHistory = totalMeals > 0;
@@ -187,6 +194,8 @@ export function HistoryClient({
         ) : null}
         {notice ? <Notice tone={notice.tone === 'success' ? 'info' : 'error'}>{notice.text}</Notice> : null}
 
+        {updatedMealId ? <ArrivalToast>Changes saved</ArrivalToast> : null}
+
         <h1 className={hasHistory ? 'sr-only' : 'mm-title'}>History</h1>
 
         {hasHistory ? (
@@ -223,6 +232,7 @@ export function HistoryClient({
                         fat={meal.totalFat}
                         trustedCount={meal.trustedCount}
                         estimatedCount={meal.estimatedCount}
+                        isNew={meal.id === updatedMealId}
                         action={
                           <button
                             type="button"

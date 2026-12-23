@@ -36,7 +36,8 @@ enum HistorySorting {
 
         let mealsWithDates: [(MealResponse, Date)] = meals.compactMap { meal in
             guard let date = meal.localMealDate else { return nil }
-            guard date <= now.addingTimeInterval(futureToleranceSeconds) else { return nil }
+            // A meal without a time counts as noon, which is still ahead in the early morning. Today's meals always belong.
+            guard date <= now.addingTimeInterval(futureToleranceSeconds) || calendar.isDate(date, inSameDayAs: now) else { return nil }
             return (meal, date)
         }
 

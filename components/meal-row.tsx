@@ -17,6 +17,8 @@ type MealRowProps = {
   fat: number;
   trustedCount: number;
   estimatedCount: number;
+  /** Just saved, so the row slides in and glows once. */
+  isNew?: boolean;
   /** Shown under the actions once the row is open. */
   children?: ReactNode;
   /** Sits at the end of the action row. */
@@ -31,11 +33,11 @@ function trustWord(trustedCount: number, estimatedCount: number) {
 }
 
 /** A saved meal in Today and History. It opens in place to its macros, sources and actions. */
-export function MealRow({ id, title, mealType, time, timeZone, calories, protein, carbs, fat, trustedCount, estimatedCount, children, action }: MealRowProps) {
+export function MealRow({ id, title, mealType, time, timeZone, calories, protein, carbs, fat, trustedCount, estimatedCount, isNew = false, children, action }: MealRowProps) {
   const certain = estimatedCount === 0 && trustedCount > 0;
 
   return (
-    <details className="meal-row">
+    <details className={isNew ? 'meal-row meal-row-new' : 'meal-row'}>
       <summary>
         <FoodIcon name={title} />
         <span className="min-w-0 flex-1">

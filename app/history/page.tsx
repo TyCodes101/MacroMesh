@@ -27,18 +27,14 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const timing = startTiming('/history');
   const [history, favorites, timeZone, user] = await timing.data(() => Promise.all([getMealHistory(), getFavoriteMeals(), getRequestTimeZone(), getCurrentUserWithProfile()]))
     .finally(() => timing.finish());
-  const initialNotice = updated
-    ? { tone: 'success' as const, text: 'Meal updated. Your history reflects the latest saved version.' }
-    : null;
-
   return (
     <HistoryClient
       initialHistory={history}
       initialFavorites={favorites}
-      initialNotice={initialNotice}
       timeZone={timeZone}
       today={calendarDayInTimeZone(new Date(), timeZone)}
       calorieGoal={user?.profile?.dailyCalorieGoal ?? null}
+      updatedMealId={updated}
     />
   );
 }

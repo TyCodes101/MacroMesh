@@ -6,7 +6,13 @@ export type FoodIconShape =
   | ["ellipse", number, number, number, number, string]
   | ["rect", number, number, number, number, number, string];
 
-type FoodIcon = { tile: string; words: string[]; shapes: FoodIconShape[] };
+type FoodIcon = {
+  tile: string;
+  /** The lowest point of the drawing on its 40-unit grid. */
+  base: number;
+  words: string[];
+  shapes: FoodIconShape[];
+};
 
 /** The iPhone app bundles the same file, so both apps draw and match icons the same way. */
 export const foodIcons = data.icons as unknown as Record<string, FoodIcon>;
@@ -46,4 +52,14 @@ export function foodIconFor(name: string): string {
     }
   }
   return match;
+}
+
+/**
+ * One picture for each kind of food eaten, oldest first, for a shelf with room for `limit`.
+ * `foods` lists the newest first. Foods without a picture are left out unless nothing else was eaten.
+ */
+export function shelfIcons(foods: string[], limit = 12): string[] {
+  const icons = [...new Set(foods.map(foodIconFor))];
+  const drawn = icons.filter((icon) => icon !== data.fallback);
+  return (drawn.length ? drawn : icons).slice(0, limit).reverse();
 }

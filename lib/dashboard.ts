@@ -290,6 +290,7 @@ export async function getDashboardData(inputDate?: Date | string) {
         totalFat: Math.round(meal.totalFat),
         confidenceScore: meal.confidenceScore,
         itemCount: meal.items.length,
+        foods: meal.items.map((item) => item.foodName),
         createdAt: meal.createdAt.toISOString(),
         trustedCount: summary.trustedCount,
         estimatedCount: summary.estimatedCount,

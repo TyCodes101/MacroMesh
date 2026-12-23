@@ -1,13 +1,17 @@
+import type { CSSProperties } from 'react';
+
 type MacroProgressProps = {
   label: string;
   current: number;
   goal: number;
   percent: number;
+  /** Where the bar starts growing from: its place before the meal just saved. */
+  percentBefore?: number;
   /** CSS colour for the bar, for example `var(--mm-protein)`. */
   color: string;
 };
 
-export function MacroProgress({ label, current, goal, percent, color }: MacroProgressProps) {
+export function MacroProgress({ label, current, goal, percent, percentBefore = 0, color }: MacroProgressProps) {
   const clampedPercent = Math.max(0, Math.min(percent, 100));
   // Whole grams, rounded the same way the iOS app shows them.
   const currentValue = Math.round(current);
@@ -25,7 +29,7 @@ export function MacroProgress({ label, current, goal, percent, color }: MacroPro
         aria-valuenow={clampedPercent}
         aria-valuetext={`${currentValue} of ${goalValue} grams`}
       >
-        <div className="mm-fill" style={{ width: `${clampedPercent}%`, background: color }} />
+        <div className="mm-fill" style={{ width: `${clampedPercent}%`, background: color, '--from': `${percentBefore}%` } as CSSProperties} />
       </div>
       <span className="mm-numeric text-right mm-secondary">
         <span className="font-semibold text-slate-950">{currentValue}</span> / {goalValue} g

@@ -33,7 +33,7 @@ describe('history client', () => {
   });
 
   it('opens on today, shows a day when its bar is tapped, and moves by week', () => {
-    render(<HistoryClient today="2026-12-22" calorieGoal={2200} initialFavorites={[]} initialNotice={null}
+    render(<HistoryClient today="2026-12-22" calorieGoal={2200} initialFavorites={[]}
       initialHistory={[{ date: '2026-12-20', meals: [meal('Chicken bowl', 440)] }, { date: '2026-12-10', meals: [meal('Oatmeal', 320)] }]} />);
     expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
@@ -47,7 +47,7 @@ describe('history client', () => {
   });
 
   it('labels a saved meal with its source counts and prints its time in the given zone', () => {
-    render(<HistoryClient timeZone="America/New_York" initialFavorites={[]} initialNotice={null} initialHistory={[{ date: '2026-12-20', meals: [{
+    render(<HistoryClient timeZone="America/New_York" initialFavorites={[]} initialHistory={[{ date: '2026-12-20', meals: [{
       id: 'm1', title: 'Eggs and toast', mealType: 'dinner', time: '2026-12-21T01:05:00.000Z', totalCalories: 300,
       totalProtein: 20, totalCarbs: 30, totalFat: 10, trustedCount: 1, estimatedCount: 1,
     }] }]} />);
@@ -61,7 +61,7 @@ describe('history client', () => {
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
 
-    render(<HistoryClient initialHistory={[]} initialFavorites={[]} initialNotice={null} />);
+    render(<HistoryClient initialHistory={[]} initialFavorites={[]} />);
 
     await waitFor(() => expect(screen.queryByText(/you are offline right now/i)).not.toBeInTheDocument());
   });
@@ -70,7 +70,7 @@ describe('history client', () => {
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
 
-    render(<HistoryClient initialHistory={[]} initialFavorites={[]} initialNotice={null} />);
+    render(<HistoryClient initialHistory={[]} initialFavorites={[]} />);
 
     expect(await screen.findByText(/you are offline right now/i)).toBeInTheDocument();
   });

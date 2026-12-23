@@ -21,9 +21,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <div className={clsx('app-shell text-slate-900', immersiveLogger ? 'app-shell-immersive' : 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8')}>
       {!immersiveLogger ? (
-        <header className="md:border-b" style={{ borderColor: 'var(--separator)' }}>
+        <header className="app-header">
           <div className="app-screen-wide flex min-w-0 items-center justify-between gap-4 pt-4 md:py-2">
-            <p className="font-bold tracking-[-0.02em]" style={{ color: 'var(--mm-accent)' }}>MacroMesh</p>
+            <p className="app-brand">MacroMesh</p>
             {showNav ? <TopNav /> : null}
           </div>
         </header>

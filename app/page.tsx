@@ -2,9 +2,11 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { DefaultStartScreenRedirect } from '@/components/default-start-screen-redirect';
+import { AnimatedNumber } from '@/components/animated-number';
+import { ArrivalToast } from '@/components/arrival-toast';
 import { MacroProgress } from '@/components/macro-progress';
 import { MealRow } from '@/components/meal-row';
-import { Notice } from '@/components/notice';
+import { PantryShelf } from '@/components/pantry-shelf';
 import { TrendChartPanel } from '@/components/trend-chart-panel';
 import { getDashboardData } from '@/lib/dashboard';
 import { countLabel } from '@/lib/food-amount';
@@ -48,6 +50,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   // In the person's zone, not the server's (UTC), so the date matches their clock.
   const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: timeZone ?? undefined });
   const { weeklyInsights, streaks } = dashboard;
+  // A meal saved in the chat arrives without its id. It is the newest one.
+  const arrivedMeal = saved ? (dashboard.recentMeals.find((meal) => meal.id === saved) ?? dashboard.recentMeals[0]) : undefined;
+  const changedMealId = arrivedMeal?.id ?? updated;
+  const percentOf = (amount: number, goal: number) => (goal > 0 ? Math.max(0, Math.min(100, Math.round((amount / goal) * 100))) : 0);
+  const macros = [
+    { label: 'Protein', key: 'protein', color: 'var(--mm-protein)', added: arrivedMeal?.totalProtein },
+    { label: 'Carbs', key: 'carbs', color: 'var(--mm-carbs)', added: arrivedMeal?.totalCarbs },
+    { label: 'Fat', key: 'fat', color: 'var(--mm-fat)', added: arrivedMeal?.totalFat },
+  ] as const;
   const week = [
     { label: 'Streak', value: countLabel(streaks.currentStreakDays, 'day'), detail: `Longest in two weeks: ${streaks.longestStreakDays}` },
     {
@@ -63,27 +74,43 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     <>
       <DefaultStartScreenRedirect disabled={Boolean(saved || updated)} />
       <div className="app-page app-screen flex min-w-0 flex-col gap-6 py-4 md:py-8">
-        <OfflineStatus />
-        {saved || updated ? (
-          <Notice>{saved ? 'Saved, and today’s totals are already updated.' : 'Updated, and the latest totals are already reflected here.'}</Notice>
-        ) : null}
-
-        <section aria-labelledby="today-heading">
-          <h1 id="today-heading" className="text-xl font-semibold">
+        <section className="day-band" aria-labelledby="today-heading">
+          <h1 id="today-heading" className="text-lg font-semibold">
             <span className="sr-only">Today, </span>
             {todayLabel}
           </h1>
-          <p className="mt-3 flex flex-wrap items-baseline gap-x-2.5">
-            <span className="day-total">{Math.abs(dashboard.remainingCalories).toLocaleString('en-US')}</span>
-            <span className="mm-numeric text-[1.0625rem] mm-secondary">
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-2.5">
+            <AnimatedNumber
+              className="day-total"
+              value={Math.abs(dashboard.remainingCalories)}
+              from={arrivedMeal ? Math.abs(dashboard.remainingCalories + arrivedMeal.totalCalories) : undefined}
+            />
+            <span className="day-caption mm-numeric text-[1.0625rem]">
               {isOver ? `calories over your ${calorieGoal.toLocaleString('en-US')} goal` : `of ${calorieGoal.toLocaleString('en-US')} calories left`}
             </span>
           </p>
-          <div className="mt-6 grid gap-3">
-            <MacroProgress label="Protein" current={dashboard.totals.protein} goal={dashboard.macroGoals.protein} percent={dashboard.macroProgress.protein} color="var(--mm-protein)" />
-            <MacroProgress label="Carbs" current={dashboard.totals.carbs} goal={dashboard.macroGoals.carbs} percent={dashboard.macroProgress.carbs} color="var(--mm-carbs)" />
-            <MacroProgress label="Fat" current={dashboard.totals.fat} goal={dashboard.macroGoals.fat} percent={dashboard.macroProgress.fat} color="var(--mm-fat)" />
-          </div>
+          <PantryShelf
+            foods={dashboard.recentMeals.flatMap((meal) => meal.foods)}
+            newFoods={arrivedMeal?.foods}
+            percent={percentOf(caloriesEaten, calorieGoal)}
+            percentBefore={arrivedMeal ? percentOf(caloriesEaten - arrivedMeal.totalCalories, calorieGoal) : 0}
+          />
+        </section>
+
+        <OfflineStatus />
+
+        <section className="grid gap-3" aria-label="Macros">
+          {macros.map(({ label, key, color, added }) => (
+            <MacroProgress
+              key={key}
+              label={label}
+              current={dashboard.totals[key]}
+              goal={dashboard.macroGoals[key]}
+              percent={dashboard.macroProgress[key]}
+              percentBefore={added === undefined ? 0 : percentOf(dashboard.totals[key] - added, dashboard.macroGoals[key])}
+              color={color}
+            />
+          ))}
         </section>
 
         <section className="app-section" aria-labelledby="today-meals-heading">
@@ -108,6 +135,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     fat={meal.totalFat}
                     trustedCount={meal.trustedCount}
                     estimatedCount={meal.estimatedCount}
+                    isNew={meal.id === changedMealId}
                   />
                 </li>
               ))}
@@ -160,6 +188,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </section>
           </>
         ) : null}
+
+        {saved || updated ? <ArrivalToast>{saved ? 'Meal saved' : 'Changes saved'}</ArrivalToast> : null}
 
         <div className="log-field">
           <Link href="/logger">Add food or describe a meal</Link>

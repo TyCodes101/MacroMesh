@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { CSSProperties } from 'react';
 
 import type { MealHistoryGroup } from '@/lib/history';
 
@@ -15,7 +16,14 @@ function dayLabel(day: string, options: Intl.DateTimeFormatOptions) {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 }
 
-export type HistoryWeekDay = { date: string; calories: number; mealCount: number };
+export type HistoryWeekDay = { date: string; calories: number; mealCount: number; protein: number; carbs: number; fat: number };
+
+/** Bottom of the bar first. Red and green stay apart so the order reads without telling those two colors apart. */
+const macros = [
+  { key: 'protein', label: 'Protein', caloriesPerGram: 4 },
+  { key: 'carbs', label: 'Carbs', caloriesPerGram: 4 },
+  { key: 'fat', label: 'Fat', caloriesPerGram: 9 },
+] as const;
 
 /** The seven days ending on `lastDay`, oldest first. */
 export function buildHistoryWeek(history: MealHistoryGroup[], lastDay: string): HistoryWeekDay[] {
@@ -23,7 +31,8 @@ export function buildHistoryWeek(history: MealHistoryGroup[], lastDay: string): 
   return Array.from({ length: 7 }, (_, index) => {
     const date = shiftDay(lastDay, index - 6);
     const meals = mealsByDay.get(date) ?? [];
-    return { date, calories: Math.round(meals.reduce((sum, meal) => sum + meal.totalCalories, 0)), mealCount: meals.length };
+    const total = (key: 'totalCalories' | 'totalProtein' | 'totalCarbs' | 'totalFat') => Math.round(meals.reduce((sum, meal) => sum + meal[key], 0));
+    return { date, calories: total('totalCalories'), mealCount: meals.length, protein: total('totalProtein'), carbs: total('totalCarbs'), fat: total('totalFat') };
   });
 }
 
@@ -75,9 +84,10 @@ export function HistoryWeek({
         <span className="text-[1.0625rem] mm-secondary">{average === null ? 'No meals this week' : 'calories a day'}</span>
       </p>
 
-      <div className="week-bars mt-5">
+      {/* Keyed by week, so the bars grow again for the week that comes into view. */}
+      <div key={days[0].date} className="week-bars mt-5">
         {goal ? <div className="week-goal" style={{ top: barSpace * (1 - goal / highest) }} aria-hidden="true" /> : null}
-        {days.map((day) => (
+        {days.map((day, index) => (
           <button
             key={day.date}
             type="button"
@@ -87,13 +97,23 @@ export function HistoryWeek({
             onClick={() => onSelectDay(day.date)}
           >
             <span className="week-bar-space">
-              <span className="week-bar-fill" style={{ height: day.calories ? Math.max(6, (barSpace * day.calories) / highest) : 3 }} />
+              <span className="week-bar-fill" style={{ height: day.calories ? Math.max(6, (barSpace * day.calories) / highest) : 3, '--i': index } as CSSProperties}>
+                {macros.map(({ key, caloriesPerGram }) => (day[key] ? <span key={key} style={{ flexGrow: day[key] * caloriesPerGram, background: `var(--mm-${key})` }} /> : null))}
+              </span>
             </span>
             {dayLabel(day.date, { weekday: 'short' })}
           </button>
         ))}
       </div>
-      {goal ? <p className="mm-numeric mt-3 text-sm mm-secondary">Dashed line is your {goal.toLocaleString('en-US')} goal</p> : null}
+      <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm mm-secondary">
+        {macros.map(({ key, label }) => (
+          <span key={key} className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: `var(--mm-${key})` }} aria-hidden="true" />
+            {label}
+          </span>
+        ))}
+        {goal ? <span className="mm-numeric">Dashed line is your {goal.toLocaleString('en-US')} goal</span> : null}
+      </p>
     </section>
   );
 }
