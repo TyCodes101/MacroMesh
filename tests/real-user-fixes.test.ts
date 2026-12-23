@@ -91,6 +91,15 @@ describe('follow-ups change only what they name', () => {
     expect(result.meal.items[0]!.quantity).toBe(10);
   });
 
+  it('sizes the fries and keeps the burger', async () => {
+    const result = await chat(
+      ['cheeseburger and fries', [food('cheeseburger', 1, 'burger', 150, 400), food('french fries', 1, 'serving', 117, 340)]],
+      ['large fries', [food('french fries', 1, 'large', 154, 480)]],
+    );
+    expect(result.meal.items).toHaveLength(2);
+    expect(names(result)).toMatch(/cheeseburger.*fries/);
+  });
+
   it('still adds a second food when they say add', async () => {
     const result = await chat(['pizza', [food('cheese pizza', 1, 'slice', 107, 285)]], ['add 2 slices of pepperoni pizza', [food('pepperoni pizza', 2, 'slice', 220, 620)], add]);
     expect(result.meal.items).toHaveLength(2);
@@ -177,6 +186,10 @@ describe('amounts', () => {
 describe('words', () => {
   it.each(['samoas 2', 'eggland hard boiled egg 1'])('leaves a real product name alone: %s', (message) => {
     expect(correctMealSpelling(message)).toBe(message);
+  });
+
+  it('keeps a plural plural', () => {
+    expect(correctMealSpelling('200 g arpicots')).toBe('200 g apricots');
   });
 
   it('names a cooked fish and an order with a list readably', () => {

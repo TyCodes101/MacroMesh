@@ -112,6 +112,8 @@ function correction(word: string) {
     const brand = closestTarget(word, getTargets().brand);
     fixed = (food && brand ? (brand.count < food.count ? brand : food) : food ?? brand)?.target ?? null;
   }
+  // "Arpicots" is "apricots": the s was theirs, not part of the slip.
+  if (fixed && word.endsWith('s') && /[^shoxyz]$/.test(fixed) && (slips(word.slice(0, -1), fixed) ?? 9) < (slips(word, fixed) ?? 9)) fixed += 's';
   if (remembered.size > 5000) remembered.clear();
   remembered.set(word, fixed);
   return fixed;

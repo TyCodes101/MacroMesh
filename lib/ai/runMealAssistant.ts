@@ -12596,7 +12596,11 @@ async function runMealAssistantTurn(
           nextState.currentMealItems = lookedUpItems;
         }
       } else if (decision.intent === 'new_food_item') {
-        nextState.currentMealItems = lookedUpItems;
+        // "Large fries" after "big mac and fries" sizes the fries. The Big Mac stays.
+        const logged = state.saved ? [] : nextState.currentMealItems;
+        const sized = logged.length > 1 ? rowWithNewDetail(lookedUpItems, logged, state, input.typedMessage ?? input.message) : -1;
+        nextState.currentMealItems = sized >= 0 ? logged.map((item, index) => (index === sized ? lookedUpItems[0]! : item)) : lookedUpItems;
+        if (sized >= 0) decision.intent = 'correction';
       } else if (decision.intent === 'add_to_current_meal') {
         const logged = nextState.currentMealItems;
         const dishIndex = dishWhosePartsAreListed(lookedUpItems, logged, new Set(logged), input.message);
