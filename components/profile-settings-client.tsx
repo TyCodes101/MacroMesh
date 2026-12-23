@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
+import { NumberInput } from '@/components/number-input';
 import { AppModal } from '@/components/app-modal';
 import type { AccountFoundationSnapshot } from '@/lib/auth-session';
 import type { ProfileSettingsSnapshot } from '@/lib/profile-settings';
@@ -261,27 +262,25 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
       title="Nutrition targets"
       badge={<SaveState saving={saving} saved={saved} error={error} />}
     >
-      <section className="app-section min-w-0">
+      <form className="app-section min-w-0" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-2 text-sm text-slate-600">
+          <label className="grid gap-2 text-sm text-slate-600">
             <span>Daily calorie target</span>
-            <input
-              type="number"
+            <NumberInput
               value={dailyCalorieGoal}
-              onChange={(event) => {
-                setDailyCalorieGoal(Number(event.target.value));
+              onChange={(value) => {
+                setDailyCalorieGoal(value);
                 setSaved(false);
               }}
               className="app-input px-4 py-3"
             />
           </label>
-          <label className="space-y-2 text-sm text-slate-600">
+          <label className="grid gap-2 text-sm text-slate-600">
             <span>Daily protein target (g)</span>
-            <input
-              type="number"
+            <NumberInput
               value={proteinGoal}
-              onChange={(event) => {
-                setProteinGoal(Number(event.target.value));
+              onChange={(value) => {
+                setProteinGoal(value);
                 setSaved(false);
               }}
               className="app-input px-4 py-3"
@@ -290,11 +289,11 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
         </div>
 
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="submit" disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving…' : 'Save targets'}
           </button>
         </div>
-      </section>
+      </form>
     </SectionLayout>
   );
 }
@@ -324,7 +323,7 @@ export function PreferencesSettingsForm() {
     <SectionLayout title="Start screen" badge={<SaveState saving={saving} saved={saved} error={error} />}>
       <section className="app-section min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-2 text-sm text-slate-600">
+          <label className="grid gap-2 text-sm text-slate-600">
             <span>Screen that opens first in this browser</span>
             <select
               value={preferences.defaultScreen}
@@ -362,6 +361,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetError, setResetError] = useState(false);
   const [guestDeleteOpen, setGuestDeleteOpen] = useState(false);
   const [deletingGuest, setDeletingGuest] = useState(false);
   const [guestDeleteError, setGuestDeleteError] = useState(false);
@@ -426,6 +426,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
 
   async function resetMealHistory() {
     setResetting(true);
+    setResetError(false);
     setDataActionNotice(null);
 
     try {
@@ -440,7 +441,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
       setResetConfirmOpen(false);
       router.refresh();
     } catch {
-      setDataActionNotice('We couldn’t reset your meal history right now. Please try again.');
+      setResetError(true);
     } finally {
       setResetting(false);
     }
@@ -453,35 +454,37 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
     >
       <section className="app-section min-w-0">
         <div className="grid gap-4">
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Display name</span>
-            <input
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setSaved(false);
-              }}
-              className="app-input px-4 py-3"
-            />
-          </label>
-          <label className="space-y-2 text-sm text-slate-600">
-            <span>Food preferences</span>
-            <textarea
-              value={nutritionPreferences}
-              onChange={(event) => {
-                setNutritionPreferences(event.target.value);
-                setSaved(false);
-              }}
-              className="app-textarea min-h-28 px-4 py-3"
-              placeholder="Example: high protein, avoid heavy dairy, quick breakfasts on weekdays"
-            />
-          </label>
+          <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+            <label className="grid gap-2 text-sm text-slate-600">
+              <span>Display name</span>
+              <input
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setSaved(false);
+                }}
+                className="app-input px-4 py-3"
+              />
+            </label>
+            <label className="grid gap-2 text-sm text-slate-600">
+              <span>Food preferences</span>
+              <textarea
+                value={nutritionPreferences}
+                onChange={(event) => {
+                  setNutritionPreferences(event.target.value);
+                  setSaved(false);
+                }}
+                className="app-textarea min-h-28 px-4 py-3"
+                placeholder="Example: high protein, avoid heavy dairy, quick breakfasts on weekdays"
+              />
+            </label>
 
-          <div className="flex justify-end">
-            <button type="button" onClick={save} disabled={saving || saved !== false || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-              {saving ? 'Saving…' : 'Save changes'}
-            </button>
-          </div>
+            <div className="flex justify-end">
+              <button type="submit" disabled={saving || saved !== false || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </form>
 
           <div className="app-section">
             <p className="font-semibold text-slate-900">{account?.mode === 'guest' ? 'You’re using a guest profile' : 'You’re signed in'}</p>
@@ -496,14 +499,14 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
 
           <div className="app-section text-[0.9375rem] text-slate-600">
             <p className="font-semibold text-slate-900">Your data</p>
-            <Link className="mt-1 inline-block underline" href="/privacy#data-collection">What MacroMesh collects and why</Link>
+            <Link className="inline-flex min-h-11 items-center underline" href="/privacy#data-collection">What MacroMesh collects and why</Link>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" onClick={exportData} disabled={exporting || resetting} className="app-button-secondary inline-flex items-center justify-center gap-2 px-4 py-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60">
               {exporting ? 'Preparing export…' : 'Export my data'}
             </button>
-            <button type="button" onClick={() => setResetConfirmOpen(true)} disabled={resetting || exporting} className="inline-flex items-center min-h-11 justify-center gap-2 rounded-2xl bg-rose-50 px-4 text-sm font-medium text-rose-700 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={() => { setResetError(false); setResetConfirmOpen(true); }} disabled={resetting || exporting} className="inline-flex items-center min-h-11 justify-center gap-2 rounded-2xl bg-rose-50 px-4 text-sm font-medium text-rose-700 disabled:cursor-not-allowed disabled:opacity-60">
               {resetting ? 'Resetting…' : 'Reset meal history'}
             </button>
           </div>
@@ -514,7 +517,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             </button>
           )}
           {dataActionNotice ? (
-            <div className={`rounded-2xl px-4 py-3 text-sm ${dataActionNotice.includes('couldn’t') ? 'bg-rose-50 text-rose-700' : 'bg-slate-100'}`}>
+            <div role="status" className={`rounded-2xl px-4 py-3 text-sm ${dataActionNotice.includes('couldn’t') ? 'bg-rose-50 text-rose-700' : 'bg-slate-100'}`}>
               {dataActionNotice}
             </div>
           ) : null}
@@ -549,7 +552,9 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             </button>
           </>
         }
-      />
+      >
+        {resetError ? <p role="alert" className="text-sm text-rose-700">We couldn’t reset your meal history. Try again.</p> : null}
+      </AppModal>
     </SectionLayout>
   );
 }

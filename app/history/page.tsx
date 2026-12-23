@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { HistoryClient } from '@/components/history-client';
 import { getMealHistory } from '@/lib/history';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -6,6 +8,8 @@ import { getFavoriteMeals } from '@/lib/reusable-meals';
 import { startTiming } from '@/lib/observability/timing';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'History, MacroMesh' };
 
 type HistoryPageProps = {
   searchParams?: Promise<{

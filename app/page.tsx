@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -14,6 +15,8 @@ import { CopyYesterdayButton } from '@/components/copy-yesterday-button';
 import { OfflineStatus } from '@/components/offline-status';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Today, MacroMesh' };
 
 type DashboardPageProps = {
   searchParams?: Promise<{
@@ -141,7 +144,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           ) : null}
         </section>
 
-        {saved || updated ? <ArrivalToast>{saved ? 'Meal saved' : 'Changes saved'}</ArrivalToast> : null}
+        {saved || updated ? <ArrivalToast address="/">{saved ? 'Meal saved' : 'Changes saved'}</ArrivalToast> : null}
 
         <div className="log-field">
           <Link href="/logger">Add food or describe a meal</Link>

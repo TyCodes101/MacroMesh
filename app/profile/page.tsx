@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
@@ -7,6 +8,8 @@ import { buildProfileSettingsSnapshot } from '@/lib/profile-settings';
 import { profileSections } from '@/lib/profile-sections';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Profile, MacroMesh' };
 
 export default async function ProfilePage() {
   const user = await getCurrentUserWithProfile();
