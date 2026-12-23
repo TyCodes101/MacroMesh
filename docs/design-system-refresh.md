@@ -20,6 +20,7 @@ The look both apps share: a plain page, hairlines between sections instead of ca
 - Bars and chart marks are square, lines are straight, and a single point still shows. No icons, gradients or badges as decoration.
 - A screen that loads keeps its final layout, and picking a day or tab never changes font weight. On the web, the chosen day lives in the address.
 - Text follows the person's size setting, rows stack at large sizes, and controls are at least 44 points.
+- On the web, number fields use `NumberInput`, so a person can empty one and type. If an action in a dialog fails, the reason shows in that dialog; the page behind it can't be seen. Success is a short toast.
 
 ## Where it lives
 

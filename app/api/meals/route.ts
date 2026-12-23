@@ -23,6 +23,7 @@ import { mapMealForNative } from '@/lib/native-meals';
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
 import { createPersistenceTraceId, getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
+import { loggedOrder } from '@/lib/meal-rows';
 
 const requestSchema = z.object({
   meal_type: z.enum(mealTypes),
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
 
     const rows = await timing.data(() => prisma.meal.findMany({
       where: buildMealHistoryWhere(user.id, page.cursor),
-      include: { items: true },
+      include: { items: loggedOrder },
       orderBy: mealHistoryOrderBy,
       take: page.limit + 1,
     }));

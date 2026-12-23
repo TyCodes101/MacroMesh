@@ -1,10 +1,10 @@
 import { getCurrentUserWithProfile } from '@/lib/current-user';
-import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
+import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess, NoCurrentUserError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 
 function requireUser<T>(value: T | null): T {
   if (!value) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   return value;

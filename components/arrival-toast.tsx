@@ -3,20 +3,20 @@
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-/** Says what was just saved, then goes away by itself. Also drops the note from the address, so a reload doesn't repeat it. */
-export function ArrivalToast({ children }: { children: string }) {
+/** Says what was just done, then goes away by itself. `address` replaces the one that carried the note, so a reload doesn't repeat it. */
+export function ArrivalToast({ children, address }: { children: string; address?: string }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     // Shown after the first render, because a screen reader only announces a status that changes.
     const show = window.setTimeout(() => setVisible(true), 50);
     const hide = window.setTimeout(() => setVisible(false), 3000);
-    window.history.replaceState(null, '', window.location.pathname);
+    if (address) window.history.replaceState(null, '', address);
     return () => {
       window.clearTimeout(show);
       window.clearTimeout(hide);
     };
-  }, []);
+  }, [address]);
 
   return (
     <div role="status" className="arrival-toast" data-visible={visible}>

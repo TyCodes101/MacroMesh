@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma';
 import { isFixtureMealRecord } from '@/lib/meal-display';
 import { logWriteFailure } from '@/lib/persistence';
 import { getRequestToday } from '@/lib/request-day';
+import { loggedOrder } from '@/lib/meal-rows';
 
 export async function POST(request: Request) {
   const limited = await guardRoute(request, 'write');
@@ -35,14 +36,14 @@ export async function POST(request: Request) {
           userId: user.id,
           date: { gte: today, lt: tomorrow },
         },
-        include: { items: true },
+        include: { items: loggedOrder },
       }),
       prisma.meal.findMany({
         where: {
           userId: user.id,
           date: { gte: yesterday, lt: today },
         },
-        include: { items: true },
+        include: { items: loggedOrder },
         orderBy: { createdAt: 'asc' },
       }),
     ]);

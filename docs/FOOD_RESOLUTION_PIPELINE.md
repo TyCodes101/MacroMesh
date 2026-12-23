@@ -55,7 +55,8 @@ The default command only reports presence/configuration and never makes network 
 5. FatSecret Platform when configured.
 6. Calorie API when configured and its candidate passes identity, serving, and nutrition plausibility gates.
 7. Configured commercial provider.
-8. A cautious AI estimate only when no reliable provider match exists.
+8. A package label (`data/package-labels.json`) or a hand-checked USDA dish portion (`data/usda-dishes.json`) for the amount the person said, through `lib/nutrition/spokenServing.ts`. It answers only when the row's name covers every word used, and is always `Estimated`.
+9. A cautious AI estimate only when nothing above matches.
 
 `Verified` is reserved for an exact authoritative record, `Matched` is used for strong database matches such as USDA, `Estimated` is used for AI or derived approximations, and `Needs Review` is used for ambiguity or identity/serving conflicts. An AI estimate can never become `Verified`.
 

@@ -2,15 +2,15 @@
 
 Open MacroMesh to start in guest mode. You can log meals without signing in. In Log, use Food Search, Enter Barcode, Scan Label, or Quick Add. Review the values before saving.
 
-If you submit a meal description in Log, MacroMesh asks for permission to share the description and relevant meal context with OpenAI to identify foods and portions. Choose **Not now** to continue using the food tools. Change your choice in **Profile → AI meal logging**.
+If you submit a meal description in Log, MacroMesh asks for permission to share the description and relevant meal context with OpenAI to identify foods and portions. Choose **Not now** to continue using the food tools. Change your choice with the **AI logging** switch in **Profile**.
 
 Guests can delete their data from **Profile → Delete my data**. If you sign in with Apple, you can delete your account from **Profile → Delete account**. Both actions ask for confirmation.
 
-Apple Health is optional. You can choose "Log weight" in Profile without granting access. In Profile, "Update my target weekly" lets the app adjust your calorie target based on your weight trend. A single weigh-in does not immediately reset your goal.
+Apple Health is optional. You can choose "Log weight" in Profile without granting access. In Profile, "Update calories and protein weekly" lets the app adjust your calorie target based on your weight trend. A single weigh-in does not immediately reset your goal.
 
 Nutrition values are estimates and are provided for meal tracking. MacroMesh does not provide medical advice. There are no in-app purchases.
 
-For the reviewer, try "two eggs and toast" with AI permission, or use Quick Add without permission. Open More food tools to enter a barcode or scan a label, confirm portions, then save. No demo credentials are needed.
+For the reviewer, try "two eggs and toast" with AI permission, or use Quick Add without permission. In Log, tap **+** (More food tools) to enter a barcode or scan a label, confirm portions, then save. No demo credentials are needed.
 
 ## Internal verification table (omit when pasting)
 

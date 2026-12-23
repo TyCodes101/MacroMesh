@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
 import { revalidateFoodIntelligenceItems } from '@/lib/food-intelligence/engine';
-import { isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError } from '@/lib/persistence';
+import { isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError, sessionEndedResponse } from '@/lib/persistence';
 import { repeatReusableMeal } from '@/lib/reusable-meals';
 import { guardRoute } from '@/lib/rate-limit/route';
 
@@ -39,6 +39,8 @@ export async function POST(request: Request, context: { params: Promise<{ reusab
     if (error instanceof SavedFoodNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }
+    const ended = sessionEndedResponse(error);
+    if (ended) return ended;
     logWriteFailure('favorite.route.repeat', error, { reusableMealId });
 
     if (isDatabaseWriteError(error)) {

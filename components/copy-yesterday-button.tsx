@@ -72,7 +72,7 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
         {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
         Copy yesterday
       </button>
-      {message ? <p className="text-xs leading-5 mm-secondary">{message}</p> : null}
+      {message && !confirmOpen ? <p role="status" className="text-sm mm-secondary">{message}</p> : null}
       <AppModal
         open={confirmOpen}
         title="Copy yesterday’s meals to today?"
@@ -90,7 +90,9 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
             </button>
           </>
         }
-      />
+      >
+        {message ? <p role="alert" className="text-sm text-rose-700">{message}</p> : null}
+      </AppModal>
     </div>
   );
 }

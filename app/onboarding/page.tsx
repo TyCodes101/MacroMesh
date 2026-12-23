@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { ActivityLevel, GoalType } from '@prisma/client';
 
 import { OnboardingForm } from '@/components/onboarding-form';
@@ -5,6 +6,8 @@ import { getPreferredUserName } from '@/lib/auth-session';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Set up, MacroMesh' };
 
 export default async function OnboardingPage() {
   const user = await getCurrentUserWithProfile();

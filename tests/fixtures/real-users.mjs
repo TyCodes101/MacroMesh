@@ -65,6 +65,12 @@ export function loadFreshUsers() {
   return cases.map((_, index) => cases[(index * 11) % cases.length]);
 }
 
+/** Written 2026-12-23 and kept out of every fix until its one real-AI run. */
+export function loadSealedUsers() {
+  const cases = readCases('./real-users-sealed.txt', 'S');
+  return cases.map((_, index) => cases[(index * 11) % cases.length]);
+}
+
 export function loadRealUsers() {
   const cases = readCases('./real-users.txt', 'R');
   const sloppy = cases.filter((c) => c.mode === 'foods').flatMap((c, index) => {

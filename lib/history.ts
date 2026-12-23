@@ -5,6 +5,7 @@ import { addDaysUtc, isoDay } from '@/lib/date';
 import { getRequestToday } from '@/lib/request-day';
 import { summarizeStoredItems } from '@/lib/trust';
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
+import { loggedOrder } from '@/lib/meal-rows';
 
 export type MealHistoryEntry = {
   id: string;
@@ -51,7 +52,7 @@ export async function getMealHistory(): Promise<MealHistoryGroup[]> {
   const today = await getRequestToday();
   const meals = (await prisma.meal.findMany({
     where: { userId, date: { gte: addDaysUtc(today, -29), lt: addDaysUtc(today, 1) } },
-    include: { items: true },
+    include: { items: loggedOrder },
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
   })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
 

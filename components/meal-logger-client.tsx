@@ -128,6 +128,8 @@ export function MealLoggerClient({
   today = null,
 }: QuickLogProps) {
   const router = useRouter();
+  // A meal from another day was opened in History, so Back returns to that day.
+  const editingDay = initialDraft?.day && today && initialDraft.day !== today ? initialDraft.day : null;
   const firstName = userName?.trim()?.split(/\s+/)[0] ?? null;
   const initialMealType = initialDraft?.mealType ?? defaultMealType ?? getDefaultMealType();
   const [entryMode, setEntryMode] = useState<EntryMode>('chat');
@@ -1491,7 +1493,7 @@ export function MealLoggerClient({
   return (
     <div ref={screenRef} className={clsx('logger-assistant-screen flex min-w-0 flex-col', leaving && 'logger-leaving')} inert={leaving}>
       <header className="logger-assistant-topbar app-screen">
-        <Link href="/" aria-label="Back to Today" className="logger-topbar-button">
+        <Link href={editingDay ? `/history?day=${editingDay}` : '/'} aria-label={editingDay ? 'Back to History' : 'Back to Today'} className="logger-topbar-button">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
         <h1 className="logger-topbar-title">{editingMealId ? 'Edit meal' : 'Log a meal'}</h1>
@@ -1829,7 +1831,7 @@ export function MealLoggerClient({
           </>
         }
       >
-        <label className="space-y-2 text-sm text-slate-600">
+        <label className="grid gap-2 text-sm text-slate-600">
           <span>Template name</span>
           <input
             aria-label="Template name"
@@ -1860,7 +1862,7 @@ export function MealLoggerClient({
           </>
         }
       >
-        <label className="space-y-2 text-sm text-slate-600">
+        <label className="grid gap-2 text-sm text-slate-600">
           <span>Template name</span>
           <input
             aria-label="Template name"

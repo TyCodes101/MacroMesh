@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft } from 'lucide-react';
 
+import { NumberInput } from '@/components/number-input';
 import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 
 const termsAcceptanceKey = 'macromesh.termsAccepted';
@@ -47,6 +48,15 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Each step replaces the last, so move focus to its heading: it gets read out, and Tab continues from there.
+  const formRef = useRef<HTMLFormElement>(null);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    formRef.current?.querySelector('h1')?.focus();
+  }, [step]);
+
   const progress = useMemo(() => ((step + 1) / steps.length) * 100, [step]);
 
   function goNext() {
@@ -58,7 +68,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
   }
 
   async function finish() {
-    if (!agreed) return;
+    if (!agreed || saving) return;
     try {
       window.localStorage.setItem(termsAcceptanceKey, JSON.stringify({ terms: TERMS_PATH, at: new Date().toISOString() }));
     } catch {
@@ -95,7 +105,15 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
   }
 
   return (
-    <div className="space-y-6">
+    <form
+      ref={formRef}
+      className="space-y-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (step < steps.length - 1) goNext();
+        else void finish();
+      }}
+    >
         <div
           className="grid gap-1.5"
           style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
@@ -116,7 +134,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
       {step === 0 ? (
         <section>
-          <h1><label htmlFor="onboarding-name" className="mm-title">What should we call you?</label></h1>
+          <h1 tabIndex={-1}><label htmlFor="onboarding-name" className="mm-title">What should we call you?</label></h1>
           <input
             id="onboarding-name"
             autoComplete="given-name"
@@ -129,7 +147,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
       {step === 1 ? (
         <section className="space-y-4">
-          <h1 className="mm-title">What’s your goal?</h1>
+          <h1 tabIndex={-1} className="mm-title">What’s your goal?</h1>
           <div className="grid gap-3">
             {goalOptions.map((option) => {
               const active = form.goal === option.value;
@@ -160,30 +178,28 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 2 ? (
         <section className="space-y-5">
           <div>
-            <h1 className="mm-title">Set your daily targets</h1>
+            <h1 tabIndex={-1} className="mm-title">Set your daily targets</h1>
             <p className="mt-2 text-[0.8125rem] leading-5 mm-secondary">
               Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Daily calorie target</span>
               {form.dailyCalorieGoal < 1200 && (
                 <span className="text-sm text-slate-600">MacroMesh uses a minimum goal of 1,200 calories.</span>
               )}
-              <input
-                type="number"
+              <NumberInput
                 value={form.dailyCalorieGoal}
-                onChange={(event) => setForm((current) => ({ ...current, dailyCalorieGoal: Number(event.target.value) }))}
+                onChange={(value) => setForm((current) => ({ ...current, dailyCalorieGoal: value }))}
                 className="app-input mm-numeric px-4 py-3 text-[2rem] font-bold"
               />
             </label>
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Daily protein target (g)</span>
-              <input
-                type="number"
+              <NumberInput
                 value={form.proteinGoal}
-                onChange={(event) => setForm((current) => ({ ...current, proteinGoal: Number(event.target.value) }))}
+                onChange={(value) => setForm((current) => ({ ...current, proteinGoal: value }))}
                 className="app-input mm-numeric px-4 py-3 text-[2rem] font-bold"
               />
             </label>
@@ -193,21 +209,21 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
       {step === 3 ? (
         <section className="space-y-5">
-          <h1 className="mm-title">About you</h1>
+          <h1 tabIndex={-1} className="mm-title">About you</h1>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Age</span>
-              <input type="number" min={13} max={120} value={form.age} onChange={(event) => setForm((current) => ({ ...current, age: Number(event.target.value) }))} className="app-input px-4 py-3" />
+              <NumberInput min={13} max={120} value={form.age} onChange={(value) => setForm((current) => ({ ...current, age: value }))} className="app-input px-4 py-3" />
             </label>
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Height (cm)</span>
-              <input type="number" value={form.heightCm} onChange={(event) => setForm((current) => ({ ...current, heightCm: Number(event.target.value) }))} className="app-input px-4 py-3" />
+              <NumberInput value={form.heightCm} onChange={(value) => setForm((current) => ({ ...current, heightCm: value }))} className="app-input px-4 py-3" />
             </label>
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Weight (lb)</span>
-              <input type="number" value={form.weightLbs} onChange={(event) => setForm((current) => ({ ...current, weightLbs: Number(event.target.value) }))} className="app-input px-4 py-3" />
+              <NumberInput value={form.weightLbs} onChange={(value) => setForm((current) => ({ ...current, weightLbs: value }))} className="app-input px-4 py-3" />
             </label>
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Activity level, optional</span>
               <select value={form.activityLevel} onChange={(event) => setForm((current) => ({ ...current, activityLevel: event.target.value as typeof form.activityLevel }))} className="app-select px-4 py-3">
                 <option value="LOW">Low</option>
@@ -216,7 +232,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
                 <option value="VERY_HIGH">Very high</option>
               </select>
             </label>
-            <label className="block space-y-2 text-sm font-medium text-slate-700 sm:col-span-2">
+            <label className="grid content-start gap-2 text-sm font-medium text-slate-700 sm:col-span-2">
               <span>Food preferences, optional</span>
               <textarea
                 value={form.nutritionPreferences}
@@ -231,7 +247,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
       {step === 4 ? (
         <section className="space-y-5">
-          <h1 className="mm-title">You’re ready to log your first meal</h1>
+          <h1 tabIndex={-1} className="mm-title">You’re ready to log your first meal</h1>
           <label className="flex items-start gap-3 text-[0.9375rem] leading-6 text-slate-700">
             <input
               type="checkbox"
@@ -247,7 +263,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
         </section>
       ) : null}
 
-      {error ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         {step > 0 ? (
@@ -263,15 +279,15 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
         ) : <span aria-hidden="true" className="hidden sm:block" />}
 
         {step < steps.length - 1 ? (
-          <button type="button" onClick={goNext} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto">
+          <button type="submit" className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:w-auto">
             Continue
           </button>
         ) : (
-          <button type="button" onClick={finish} disabled={saving || !agreed} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto">
+          <button type="submit" disabled={saving || !agreed} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto">
             {saving ? 'Saving…' : 'Start logging'}
           </button>
         )}
       </div>
-    </div>
+    </form>
   );
 }

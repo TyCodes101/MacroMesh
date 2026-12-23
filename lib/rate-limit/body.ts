@@ -28,9 +28,9 @@ export async function boundedJson(request: Request, maxBytes: number): Promise<u
       }
       text += decoder.decode(value, { stream: true });
     }
-    // Postgres text can't hold U+0000, so one pasted NUL used to turn a save into a 500.
+    // Postgres text can't hold U+0000 or half of an emoji, so one pasted NUL or cut-off emoji used to turn a save into a 500.
     return JSON.parse(text + decoder.decode(), (_key, value: unknown) =>
-      typeof value === 'string' && value.includes('\u0000') ? value.replaceAll('\u0000', '') : value) as unknown;
+      typeof value === 'string' ? value.replace(/\u0000|\p{Surrogate}/gu, '') : value) as unknown;
   } catch (error) {
     if (error instanceof BoundedBodyError) throw error;
     throw new BoundedBodyError(400, 'That request was incomplete. Please try again.');

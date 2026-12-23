@@ -368,6 +368,11 @@ export function isMacroRequestMessage(message: string, hasMealState = false) {
     return true;
   }
 
+  // "Whats my protein" with a meal open is about that meal. "The protein in a banana" is not.
+  if (hasMealState && /^(?:whats|what s|what is|what are|how much|how many)(?: (?:my|the))? (?:macros?|calories?|cals?|protein|carbs?|fat)(?: so far| total| (?:in|is) (?:this|it|that))?$/.test(compact)) {
+    return true;
+  }
+
   if (/\b(?:where'?s|wheres|provide|probide|show|what are)\b.*\bmacros?\b/.test(normalized)) {
     return true;
   }

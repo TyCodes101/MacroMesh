@@ -4,11 +4,12 @@ import { buildStoredItemNotes, currentTrace, savedEvidence } from '@/lib/mealTra
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
-import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess, SavedFoodNotFoundError } from '@/lib/persistence';
+import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess, NoCurrentUserError, SavedFoodNotFoundError } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
 import { summarizeStoredItems } from '@/lib/trust';
 import type { SaveMealPayload } from '@/lib/meals';
+import { loggedOrder } from '@/lib/meal-rows';
 
 type MealTypeValue = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 type StoredMealType = Uppercase<MealTypeValue>;
@@ -68,6 +69,8 @@ type ReusableMealSummaryRecord = {
 };
 
 export type LoggerDraft = {
+  /** The calendar day of the saved meal being edited. */
+  day?: string;
   title: string;
   rawText: string;
   mealType: MealTypeValue;
@@ -289,7 +292,7 @@ export async function getLoggerDraft(options: { mealId?: string | null; reusable
         id: options.reusableMealId,
         userId: user.id,
       },
-      include: { items: true },
+      include: { items: loggedOrder },
     });
 
     if (reusableMeal) {
@@ -303,13 +306,14 @@ export async function getLoggerDraft(options: { mealId?: string | null; reusable
         id: options.editMealId,
         userId: user.id,
       },
-      include: { items: true },
+      include: { items: loggedOrder },
     });
 
     if (meal) {
       return {
         ...buildLoggerDraftFromMealRecord(meal),
         editingMealId: meal.id,
+        day: meal.date.toISOString().slice(0, 10),
       };
     }
   }
@@ -320,7 +324,7 @@ export async function getLoggerDraft(options: { mealId?: string | null; reusable
         id: options.mealId,
         userId: user.id,
       },
-      include: { items: true },
+      include: { items: loggedOrder },
     });
 
     if (meal) {
@@ -334,7 +338,7 @@ export async function getLoggerDraft(options: { mealId?: string | null; reusable
 export async function createFavoriteMealTemplate(payload: TemplateInput & { reusable_meal_id?: string | null }) {
   const user = await getCurrentUserWithProfile();
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   const template = buildReusableMealTemplateInput(payload);
@@ -384,7 +388,7 @@ export async function createFavoriteMealTemplate(payload: TemplateInput & { reus
             create: persistableItems,
           },
         },
-        include: { items: true },
+        include: { items: loggedOrder },
       });
 
       logWriteSuccess('favorite.save', {
@@ -408,7 +412,7 @@ export async function createFavoriteMealTemplate(payload: TemplateInput & { reus
           create: persistableItems,
         },
       },
-      include: { items: true },
+      include: { items: loggedOrder },
     });
 
     logWriteSuccess('favorite.save', {
@@ -431,7 +435,7 @@ export async function createFavoriteMealTemplate(payload: TemplateInput & { reus
 export async function removeFavoriteMealTemplate(reusableMealId: string) {
   const user = await getCurrentUserWithProfile();
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   logWriteStart('favorite.delete', {
@@ -492,7 +496,7 @@ export async function getFavoriteMeals(): Promise<FavoriteMealSummary[]> {
       // Custom foods share this table. Filtered after the limit, eight of them hid every real favorite.
       OR: [{ rawText: null }, { rawText: { not: { startsWith: 'Custom food:' } } }],
     },
-    include: { items: true },
+    include: { items: loggedOrder },
     orderBy: [{ lastUsedAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
     take: 8,
   });
@@ -515,7 +519,7 @@ export async function getRecentMeals(): Promise<FavoriteMealSummary[]> {
 
   const meals = await prisma.meal.findMany({
     where: { userId: user.id },
-    include: { items: true },
+    include: { items: loggedOrder },
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     take: 12,
   });
@@ -535,7 +539,7 @@ export async function repeatReusableMeal(reusableMealId: string) {
 
   const user = await getCurrentUserWithProfile();
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   const reusableMeal = await prisma.reusableMeal.findFirst({
@@ -543,7 +547,7 @@ export async function repeatReusableMeal(reusableMealId: string) {
       id: reusableMealId,
       userId: user.id,
     },
-    include: { items: true },
+    include: { items: loggedOrder },
   });
 
   if (!reusableMeal) {

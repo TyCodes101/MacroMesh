@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { createCustomFood, getCustomFoods } from '@/lib/custom-foods';
 import { customFoodToSearchResult } from '@/lib/food-search';
-import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
+import { isDatabaseWriteError, logWriteFailure, sessionEndedResponse } from '@/lib/persistence';
 
 const customFoodSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -44,6 +44,8 @@ export async function POST(request: Request) {
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
+    const ended = sessionEndedResponse(error);
+    if (ended) return ended;
     logWriteFailure('custom-food.route.post', error);
 
     if (error instanceof z.ZodError) {
