@@ -1,5 +1,5 @@
 # 443 conversations written 2026-12-23 before any of them was sent to the AI, and before the fixes in the same change.
-# Same format as real-users-fresh.txt. Once a fix is tuned on these, they are a regression set and no longer a fresh score.
+# Run once with the real AI on 2026-12-23: 296 of 443 right on the first try. Fixes were tuned on it afterwards, so it is now a regression set.
 ## long days
 ok breakfast was 2 eggs, 2 slices of turkey bacon and a small glass of oj | egg 135-210 ; bacon 50-110 ; orange|oj|juice 60-120
 lunch today half a turkey sandwich and a cup of tomato soup | sandwich|turkey 130-300 ; soup 70-220

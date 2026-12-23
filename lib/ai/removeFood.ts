@@ -23,7 +23,7 @@ const counts: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five
 const alias: Record<string, string[]> = {
   noodle: ['pasta'], spaghetti: ['pasta'], penne: ['pasta'], pasta: ['spaghetti', 'penne', 'noodle', 'macaroni'], guac: ['guacamole'], guacamole: ['guac'],
   fry: ['fries'], fries: ['fry'], soda: ['coke', 'cola', 'pepsi', 'sprite'], coke: ['cola', 'coca'], oj: ['orange'], pb: ['peanut'], burger: ['cheeseburger', 'hamburger', 'mcdouble', 'whopper'],
-  veggie: ['vegetable'], vegetable: ['veggie'], mayo: ['mayonnaise'], oat: ['oatmeal'], oats: ['oatmeal'], oatmeal: ['oat', 'oats'],
+  veggie: ['vegetable'], vegetable: ['veggie'], mayo: ['mayonnaise'], oat: ['oatmeal'], oats: ['oatmeal'], toast: ['toasted'], oatmeal: ['oat', 'oats'],
 };
 
 /** The words that name a food, singular, without filler such as "the" and "of". */
@@ -36,7 +36,7 @@ const has = (row: Set<string>, word: string) => row.has(word) || (alias[word] ??
 export function removalTarget(message: string): { target: string; from: string | null } | null {
   const text = message.toLowerCase().trim().replace(/[.!]+$/, '')
     .replace(/^(?:(?:nvm|nevermind|never mind|actually|ok|okay|oh|wait|please|can you|could you)[,\s]+)+/, '');
-  const taken = text.match(/^take\s+(?:off|out|away)\s+(.+)$/) ?? text.match(/^(?:remove|delete|drop|get rid of)\s+(.+)$/)
+  const taken = text.match(/^take\s+(?:off|out|away)\s+(.+)$/) ?? text.match(/^(?:remove|delete|drop|get rid of|skip|scratch|leave out)\s+(.+)$/)
     // "I never ate the rice", "didn't have the eggs", "skipped the coke".
     ?? text.match(/^(?:i\s+)?(?:(?:didn[’']?t|did not|never)\s+(?:actually\s+|really\s+|even\s+)?(?:have|had|eat|ate|drink|drank|get|got|order|ordered)|skipped)\s+(?:any\s+(?:of\s+)?)?(.+)$/);
   const lifted = taken ? null : text.match(/^take\s+(.+?)\s+(?:off|out)(?:\s+(?:of\s+)?(.+))?$/);

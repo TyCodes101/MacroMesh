@@ -38,7 +38,7 @@ const stopWords = new Set([
   'oz', 'ounce', 'ounces', 'fl', 'cup', 'cups', 'c', 'tbsp', 'tablespoon', 'tablespoons', 'tsp', 'teaspoon', 'teaspoons',
   'g', 'gram', 'grams', 'lb', 'lbs', 'pound', 'ml', 'liter', 'piece', 'pieces', 'pc', 'count', 'ct', 'slice', 'slices',
   'small', 'medium', 'large', 'big', 'bowl', 'plate', 'glass', 'can', 'bottle', 'bag', 'pack', 'serving', 'servings',
-  'cooked', 'plain', 'fresh', 'raw', 'lean', 'whole', 'about', 'around', 'like', 'just', 'also', 'then', 'today', 'lunch',
+  'cooked', 'plain', 'fresh', 'raw', 'lean', 'whole', 'about', 'around', 'like', 'maybe', 'probably', 'roughly', 'just', 'also', 'then', 'today', 'lunch',
   'dinner', 'breakfast', 'snack',
   // Nutrition notes about a food, not foods: "a banana, 105 calories", "shake, 30g protein".
   'calories', 'calorie', 'cal', 'cals', 'kcal', 'kcals', 'protein', 'carbs', 'carb', 'fat', 'fats', 'fiber', 'sodium', 'macros',
@@ -114,7 +114,9 @@ const justAMeal = /^\s*(?:(?:i\s+)?(?:had|ate|have)\s+)?(?:(?:a|an|my|some)\s+)?
 const clearsTheCard = /^\s*(?:start(?:ing)? over|reset|new meal|scratch (?:that|everything|all that)|clear (?:this|it|that))\s*$/i;
 /** "50 pushups and a banana": the workout isn't food. */
 const exercise = /^\s*(?:(?:i\s+)?(?:did|ran|walked|biked|swam)\b.*|\d+\s*(?:x\s*\d+\s*)?(?:push|sit|pull|chin)[- ]?ups?|\d+\s*(?:burpees?|squats?|lunges?|jumping jacks|reps|laps|steps|miles?(?: run)?))\s*$/i;
-const tellsAStory = (part: string) => storyVerb.test(part) || justAMeal.test(part) || clearsTheCard.test(part) || exercise.test(part);
+/** "Finally ate something" names no food. */
+const ateSomething = /^\s*(?:(?:i|we)\s+)?(?:(?:finally|just|also|really)\s+)*(?:had|ate|eaten|got)\s+(?:something|smth|sum|food|lunch|dinner|breakfast)\s*$/i;
+const tellsAStory = (part: string) => ateSomething.test(part) || storyVerb.test(part) || justAMeal.test(part) || clearsTheCard.test(part) || exercise.test(part);
 
 /** "Before cooking" and "nothing else in it" describe the food beside them. */
 const asideAboutFood = /^\s*(?:(?:weighed |measured )?(?:before|after) (?:cooking|baking|frying|boiling|draining)|(?:and )?(?:nothing|not(?:hing)? (?:much|anything)) else(?: (?:in|on|with) (?:it|them|that))?)[.!]*\s*$/i;
