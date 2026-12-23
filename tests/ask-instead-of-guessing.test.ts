@@ -124,7 +124,7 @@ describe('chain orders', () => {
   it('reads "and" inside a menu name once', () => {
     expect(readSpokenOrder('panera mac and cheese')!.map(item => item.food_name)).toEqual(['Panera Mac and Cheese']);
     expect(splitFoods('mac and cheese and a pear', /\s+and\s+/)).toEqual(['mac and cheese', 'a pear']);
-    expect(sizeNotOnFile('a cup of panera mac and cheese')).toMatchObject({ size: 'cup' });
+    expect(sizeNotOnFile('a large panera mac and cheese')).toMatchObject({ size: 'large' });
     expect(sizeNotOnFile('a cup of panera broccoli cheddar soup')).toBeNull();
   });
 

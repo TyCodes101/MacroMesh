@@ -1,6 +1,7 @@
 import { scalePortion } from '@/lib/nutrition/scaling';
 import { permitsSnackMatch } from './snackIdentity';
 import { brandLexicon, normalizeBrandText } from './trust/brandLexicon';
+import { isFoodNoun } from './trust/foodVocabulary';
 import catalogData from '@/data/nutrition-catalog.json';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
@@ -93,7 +94,8 @@ function indexFood(food: CatalogFoodRecord) {
     const text = normalizeSearchText(alias);
     return { text, tokens: new Set(text.split(' ')) };
   });
-  return { food, canonical, words, flavors, aliases };
+  const brandWords = new Set(normalizeSearchText(food.brand ?? '').split(' ').filter(Boolean));
+  return { food, canonical, words, flavors, aliases, brandWords };
 }
 
 function catalogQuery(normalized: string) {
@@ -103,8 +105,12 @@ function catalogQuery(normalized: string) {
   return { normalized, tokens, words, flavors, proteinSignal: extractProteinSignal(normalized) };
 }
 
+const fillerWords = new Set(['a', 'an', 'the', 'of', 'from', 'at', 'with', 'and', 'or', 'my', 'some', 'i', 'had', 'ate', 'got',
+  'small', 'medium', 'large', 'regular', 'kids', 'order', 'side', 'count', 'ct', 'piece', 'pc', 'serving', '1', '2', '3',
+  'snack', 'pack', 'packs', 'bag', 'box', 'packet', 'bottle', 'can']);
+
 function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: ReturnType<typeof catalogQuery>, brand?: string | null): CatalogFoodMatch | null {
-  const { food, canonical, words, flavors, aliases } = entry;
+  const { food, canonical, words, flavors, aliases, brandWords } = entry;
   const { normalized, tokens, proteinSignal } = query;
   if (flavors.some(word => !query.words.has(word)) && query.flavors.some(word => !words.has(word))) return null;
   // A zero-calorie version answers only when the person asked for one: "coke" is not Coke Zero.
@@ -124,6 +130,21 @@ function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: Retur
     } else {
       best = Math.max(best, countOverlap(tokens, alias.tokens) * 9);
     }
+  }
+  // A brand name, a size or a filler word is not the food: "large lemonade from chick fil a"
+  // shares "large chick fil a" with the large fries but nothing that says fries.
+  // One shared word of a two-word food is not the food either: "cream cheese" is not mac and
+  // cheese, "egg roll" is not an egg, "fried rice" is not white rice.
+  if (best < 82) {
+    const content = [...new Set(tokens.filter(token => !fillerWords.has(token) && !brandWords.has(token)))];
+    const has = (token: string) => [token, token.replace(/e?s$/, '')].some(form => words.has(form) || aliases.some(alias => alias.tokens.has(form)));
+    const shared = content.filter(has).length;
+    // Only the brand was said ("goldfish" for Goldfish): nothing to check.
+    if (content.length && shared === 0) return null;
+    // A chain's menu row must carry every food the person named: "cream cheese" from Panera is
+    // not its mac and cheese. A typo ("waffle fres") is not a food word, so it doesn't count against it.
+    if (getNutritionSourceById(food.sourceId)?.sourceType === 'OFFICIAL_RESTAURANT'
+        && content.some(token => !has(token) && isFoodNoun(token))) return null;
   }
   let score = best + (brand ? 18 : 0) + countOverlap(tokens, words) * 6;
   if (proteinSignal !== null) {
@@ -200,6 +221,11 @@ export function conflictsWithMenuSize(query: string, food: CatalogFoodRecord) {
   const asked = menuSizes(query);
   const offered = menuSizes(name);
   if (asked.some((sizes, group) => sizes.length > 0 && offered[group].length > 0 && !sizes.some(size => offered[group].includes(size)))) return true;
+  // So is a menu count: "8 count nuggets" is not the 12 or 30 count.
+  const menuCount = (text: string) => text.match(/\b(\d+)\s*(?:count|ct|pc|pcs|piece|pieces)\b/)?.[1];
+  const askedCount = menuCount(query);
+  const offeredCount = menuCount(name);
+  if (askedCount && offeredCount && askedCount !== offeredCount) return true;
   const iced = (text: string) => /\b(?:iced|cold)\b/.test(text);
   const hot = (text: string) => /\bhot\b/.test(text);
   return (iced(query) && hot(name)) || (hot(query) && iced(name));
