@@ -6260,8 +6260,11 @@ async function buildSizeOnlyCorrectionReply(
   const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
   // Only a record that carries the new size; otherwise the usual correction path handles it.
   // The same calories at a different size is the old record renamed, not a record for the new size.
+  // A guess for a coffee size ("Venti caramel macchiato", AI estimate) is not a record either: the
+  // logged drink scaled by its ounces is the better estimate.
   const carriesSize = replacement && replacement.calories > 0 && namesSize(replacement)
-    && Math.round(replacement.calories) !== Math.round(targetItem.calories);
+    && Math.round(replacement.calories) !== Math.round(targetItem.calories)
+    && !(replacement.used_ai_fallback && replacement.source_type === 'AI_ESTIMATE' && sizeWord in drinkSizeOunces);
   // No record for the new size. The logged size is no longer what the person had, so it can't stay
   // Verified or Matched: drink sizes scale by their ounces (Estimated), anything else is flagged.
   const resized = carriesSize ? replacement : resizeWithoutRecord(targetItem, correctedSize, input.message);

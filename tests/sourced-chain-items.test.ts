@@ -28,4 +28,27 @@ describe('sourced chain menu items', () => {
   it('does not swap a hot drink for the iced size asked', () => {
     expect(findCatalogFoodMatch('large iced coffee with cream and sugar', "Dunkin'")?.food.id).toBe('dunkin_iced_coffee_cream_sugar_large');
   });
+
+  it('picks the Chick-fil-A row the person named, not the classic sandwich or another count', () => {
+    expect(rows('a spicy deluxe from chick fil a')).toEqual([['chickfila_spicy_deluxe_sandwich', 1, 540]]);
+    expect(rows('grilled chicken sandwich from chick-fil-a')).toEqual([['chickfila_grilled_chicken_sandwich', 1, 390]]);
+    expect(rows('chick fil a sandwich')).toEqual([['chickfila_sandwich', 1, 420]]);
+    expect(rows('12 ct grilled nuggets from chick fil a')).toEqual([['chickfila_grilled_nuggets_12', 1, 200]]);
+    expect(rows('chick fil a 30 count nuggets')).toEqual([['chickfila_nuggets_30', 1, 950]]);
+    expect(rows('large lemonade from chick fil a')).toEqual([['chickfila_lemonade_large', 1, 380]]);
+    expect(rows('bowl of chicken noodle soup from chick fil a')).toEqual([['chickfila_chicken_noodle_soup_bowl', 1, 320]]);
+  });
+
+  it('logs Panda Express and Panera menu items with their counts', () => {
+    expect(rows('3 egg rolls from panda express')).toEqual([['pandaexpress_chicken_egg_roll', 3, 600]]);
+    expect(rows('panda express broccoli beef and fried rice')).toEqual([['pandaexpress_broccoli_beef', 1, 190], ['pandaexpress_fried_rice', 1, 610]]);
+    expect(rows('a cup of tomato soup from panera')).toEqual([['panera_tomato_soup_cup', 1, 240]]);
+  });
+
+  it('does not let a brand or size word stand in for the food', () => {
+    // "cream cheese" shares only "cheese" with Panera's mac and cheese.
+    expect(rows('asiago bagel from panera with cream cheese').some(([id]) => id === 'panera_mac_cheese')).toBe(false);
+    expect(findCatalogFoodMatch('large iced tea from chick fil a', 'Chick-fil-A')?.food.id).not.toBe('chickfila_waffle_fries_large');
+  });
 });
+

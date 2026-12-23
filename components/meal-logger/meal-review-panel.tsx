@@ -57,6 +57,16 @@ function servingStep(quantity: number, unit: string) {
   return quantity < 1 ? 0.25 : 0.5;
 }
 
+/** The amount in the stepper. A new amount slides in from the side it came from. */
+function AmountText({ quantity, text }: { quantity: number; text: string }) {
+  const [last, setLast] = useState({ quantity, move: '' });
+  if (last.quantity !== quantity) {
+    setLast({ quantity, move: quantity > last.quantity ? 'amount-more' : 'amount-less' });
+  }
+
+  return <span key={quantity} className={clsx('amount-text', last.move)}>{text}</span>;
+}
+
 export function MealReviewPanel({
   ref,
   items,
@@ -134,7 +144,7 @@ export function MealReviewPanel({
                 <button type="button" aria-label={`Less ${item.food_name}`} disabled={item.quantity <= step} onClick={() => changeQuantity(-step)}>
                   <Minus className="h-5 w-5" aria-hidden="true" />
                 </button>
-                <span aria-live="polite">{formatFoodAmount(item.quantity, item.unit)}</span>
+                <span aria-live="polite"><AmountText quantity={item.quantity} text={formatFoodAmount(item.quantity, item.unit)} /></span>
                 <button type="button" aria-label={`More ${item.food_name}`} onClick={() => changeQuantity(step)}>
                   <Plus className="h-5 w-5" aria-hidden="true" />
                 </button>
