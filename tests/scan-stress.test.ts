@@ -4,6 +4,7 @@ import { parseNonNegativeNumber } from '@/components/meal-logger/logger-helpers'
 import { buildBarcodeMissResponse } from '@/lib/ai/openai';
 import { buildBarcodeLookupResult } from '@/lib/barcode-lookup';
 import { buildCustomFoodSummaryFromReusableMealRecord } from '@/lib/custom-foods';
+import { formatMealTitleForDisplay } from '@/lib/meal-display';
 import { parseMenuModelOutput } from '@/lib/menu-scan/parse';
 import { barcodeSpellings, canonicalBarcode, hasValidCheckDigit, sameBarcode } from '@/lib/nutrition/barcode';
 import { openFoodFactsProvider } from '@/lib/nutrition/providers/openFoodFacts';
@@ -113,6 +114,13 @@ describe('package serving sizes', () => {
   it('shows a USDA row with no serving size as 100 g to check', async () => {
     expect(await scanUsda({})).toMatchObject({ quantity: 100, unit: 'g', confidence_label: 'Needs Review' });
   });
+});
+
+it('names a scanned meal after its food, not its barcode', () => {
+  const foods = [{ food_name: 'Small Can Cola', quantity: 1, unit: 'can' }];
+  expect(formatMealTitleForDisplay('Packaged food barcode 042100005264', foods)).toBe('Small Can Cola');
+  expect(formatMealTitleForDisplay('Cola nutrition label, 93 calories, 0g protein', foods)).toBe('Small Can Cola');
+  expect(formatMealTitleForDisplay('two sodas', foods)).toBe('Two Sodas');
 });
 
 describe('numbers typed from a label', () => {
