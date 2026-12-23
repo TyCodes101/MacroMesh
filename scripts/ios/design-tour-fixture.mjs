@@ -5,6 +5,22 @@ const profile = {
   goal: 'MAINTAIN', activityLevel: 'MODERATE', dailyCalorieGoal: 2200, proteinGoal: 160,
 };
 
+const adaptiveTargets = {
+  settings: { enabled: false, goal: 'LOSE_WEIGHT', goalWeightLbs: 145, weeklyRateLbs: 0.5, dailyCalorieGoal: 2200, proteinGoal: 160 },
+  preview: {
+    mode: 'formula', confidence: 'low', trendWeightLbs: 150.4, weeklyTrendChangeLbs: null, estimatedMaintenance: 2450,
+    options: {
+      maintain: { calories: 2450, ratePerWeekLbs: 0 },
+      lose: { calories: 2200, ratePerWeekLbs: 0.5 },
+      gain: { calories: 2700, ratePerWeekLbs: 0.5 },
+    },
+    goalCalories: 2200, recommendedCalories: 2200, change: 0, goalReached: false,
+    data: { weighIns: 3, loggedDays: 1, windowDays: 28, spanDays: 2 },
+    needs: ['4 more weigh-ins', '9 more fully logged days'], summary: 'Estimated from your profile.',
+  },
+  lastCheckIn: null, checkInDue: false, nextCheckInDay: '2030-01-07', history: [],
+};
+
 function entry(name, calories, protein, carbs, fat, isTrusted = true) {
   return {
     food_name: name, quantity: 1, unit: 'serving', calories, protein, carbs, fat,
@@ -106,6 +122,8 @@ export async function handleDesignTour(request, response, scenario, path, query 
           thirtyDayAverageCalories: 1840, macroConsistencySummary: 'A steady week.' },
         weightTrend: trend,
       });
+    case '/api/adaptive-targets':
+      return send(200, adaptiveTargets);
     case '/api/reusable-meals':
       return send(200, { favoriteMeals: [], recentMeals: [] });
     case '/api/food-intelligence/revalidate': {

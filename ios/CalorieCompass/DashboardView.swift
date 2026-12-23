@@ -98,7 +98,7 @@ struct DashboardView: View {
                                         .foregroundStyle(MacroMeshTokens.textPrimary)
                                     Button(retryingTargets ? "Saving targets…" : "Retry saving targets", action: retryTargets)
                                         .foregroundStyle(MacroMeshTokens.accent)
-                                        .frame(minHeight: 44)
+                                        .buttonStyle(TextButtonStyle())
                                         .disabled(retryingTargets)
                                 }
                                 .font(.mm(.subheadline))
@@ -354,7 +354,7 @@ struct DashboardView: View {
                     }
                     .font(.mm(.callout, .medium))
                     .foregroundStyle(MacroMeshTokens.accent)
-                    .frame(minHeight: 44)
+                    .buttonStyle(TextButtonStyle())
                 }
             }
         }
@@ -469,7 +469,7 @@ struct InlineRecoveryCard: View {
 
     private var retryButton: some View {
         Button(action: retry) {
-            Text("Retry")
+            Text("Try again")
                 .font(.mm(.subheadline, .semibold))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())

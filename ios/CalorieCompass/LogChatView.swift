@@ -455,7 +455,7 @@ struct LogChatView: View {
                                 HStack {
                                     Spacer(minLength: 4)
                                     Button(isSavingRecipe ? "Adding to Favorites…" : "Add to Favorites", action: saveRecipe)
-                                    .frame(minHeight: 44)
+                                    .buttonStyle(TextButtonStyle())
                                     .disabled(isSavingRecipe || isSavingMeal || isLoading || hasUnsentText || reviewItems.isEmpty)
                                 }
                                 .font(.mm(.subheadline))
@@ -486,7 +486,7 @@ struct LogChatView: View {
                                let mealID = meal.id, !mealID.hasPrefix("local-"), !meal.items.isEmpty {
                                 Button("Report a wrong food") { foodReportMeal = meal }
                                     .font(.mm(.caption))
-                                    .frame(minHeight: 44)
+                                    .buttonStyle(TextButtonStyle())
                             }
                             if let error, !showReviewCard || saveError == nil {
                                 InlineRecoveryCard(message: error, retry: retryFailedMessage)
@@ -625,25 +625,11 @@ struct LogChatView: View {
                         reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Add it to this meal?")
                     }
                 case .aiConsent:
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Allow AI logging?")
-                            .font(.mm(.title2, .bold))
-                        Text(AIMealLoggingConsent.disclosure)
-                        Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
-                        Button("Allow AI logging") {
-                            aiConsent = .granted
-                            Telemetry.shared.record(.consent, ["granted": .flag(true)])
-                            activeSheet = nil
-                        }
-                        .buttonStyle(PrimaryCTAButtonStyle())
-                        Button("Not now") {
-                            aiConsent = .denied
-                            Telemetry.shared.record(.consent, ["granted": .flag(false)])
-                            activeSheet = nil
-                        }
-                        .buttonStyle(SecondaryCTAButtonStyle())
+                    AIConsentSheet { allowed in
+                        aiConsent = allowed ? .granted : .denied
+                        Telemetry.shared.record(.consent, ["granted": .flag(allowed)])
+                        activeSheet = nil
                     }
-                    .padding(24)
                 case .nutritionLabel(let barcode):
                     NutritionLabelSheet(barcode: barcode) { item in
                         guard activeSheet?.id == sheet.id else { return }
@@ -744,7 +730,7 @@ struct LogChatView: View {
                 Spacer()
                 Button("Dismiss") { showSetupExamples = false }
                     .font(.mm(.subheadline))
-                    .frame(minHeight: 44)
+                    .buttonStyle(TextButtonStyle())
             }
             ForEach(["2 eggs and toast", "Chipotle chicken bowl", "Greek yogurt with berries"], id: \.self) { example in
                 Divider()
@@ -783,6 +769,12 @@ struct LogChatView: View {
         .disabled(isLoading || isSavingMeal)
     }
 
+    /// Short enough to be read whole at the largest text sizes.
+    private var composerPrompt: LocalizedStringKey {
+        if dynamicTypeSize.isAccessibilitySize { return showReviewCard ? "Edit meal" : "Add food" }
+        return showReviewCard ? "Tell me what to change" : "Describe what you ate"
+    }
+
     private var composer: some View {
         HStack(spacing: 4) {
             compactTools
@@ -791,7 +783,7 @@ struct LogChatView: View {
                     .buttonStyle(PrimaryCTAButtonStyle())
             } else {
                 TextField(
-                    logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : (showReviewCard ? "Tell me what to change" : "Describe what you ate"),
+                    logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : composerPrompt,
                     text: $inputText
                 )
                     .textFieldStyle(.plain)

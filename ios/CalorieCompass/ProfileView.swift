@@ -24,7 +24,6 @@ struct ProfileView: View {
     @State private var saveError: String? = nil
     @State private var dirtyProfile: ProfileData? = nil
     @State private var saving = false
-    @State private var showSuccess = false
     @State private var showGoalWizard = false
     @State private var showWeightSheet = false
     @State private var analytics: AnalyticsResponse?
@@ -35,7 +34,6 @@ struct ProfileView: View {
     @State private var showPrivacyAbout = false
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @State private var showAIConsent = false
-    @FocusState private var focusedProfileField: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
 
     var body: some View {
@@ -48,25 +46,6 @@ struct ProfileView: View {
                     ProfileFallbackView(message: error, retry: loadProfile)
                 } else if profile == nil {
                     ProfileFallbackView(message: "We couldn’t load Profile.", retry: loadProfile)
-                } else if editing {
-                    ScrollView {
-                        ProfileEditorCard(
-                            profile: $dirtyProfile,
-                            saveError: saveError,
-                            saving: saving,
-                            onCancel: {
-                                focusedProfileField = false
-                                editing = false
-                                dirtyProfile = profile
-                            },
-                            onSave: {
-                                focusedProfileField = false
-                                saveProfile()
-                            }
-                        )
-                        .padding(MacroMeshTokens.Space.md)
-                    }
-                    .macroMeshTabBarSpacer()
                 } else {
                     ProfileDashboardView(
                         model: ProfileDashboardModel.build(
@@ -83,6 +62,7 @@ struct ProfileView: View {
                         onPrivacyAbout: { showPrivacyAbout = true },
                         onEditProfile: {
                             dirtyProfile = profile
+                            saveError = nil
                             editing = true
                         },
                         accountRows: {
@@ -90,16 +70,6 @@ struct ProfileView: View {
                                 authSession: sessionStore.state.authSession,
                                 onSessionChanged: sessionStore.refresh
                             )
-                            if let profileActionMessage {
-                                Text(profileActionMessage)
-                                    .font(.mm(.footnote))
-                                    .foregroundStyle(MacroMeshTokens.textSecondary)
-                            }
-                            if showSuccess {
-                                Text("Profile updated.")
-                                    .font(.mm(.footnote))
-                                    .foregroundStyle(MacroMeshTokens.textSecondary)
-                            }
                         },
                         privacyRows: {
                             Toggle("AI logging", isOn: Binding(
@@ -116,9 +86,35 @@ struct ProfileView: View {
                         }
                     )
                     .macroMeshTabBarSpacer()
+                    // The rows that start these are all over the page, so the answer shows wherever it is scrolled to.
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if let profileActionMessage {
+                            NoticeBox { Text(profileActionMessage).font(.mm(.subheadline)) }
+                                .padding(.horizontal, MacroMeshTokens.margin)
+                                .padding(.vertical, 8)
+                                .background(MacroMeshTokens.background)
+                        }
+                    }
                 }
             }
+            .task(id: profileActionMessage) {
+                guard let message = profileActionMessage else { return }
+                UIAccessibility.post(notification: .announcement, argument: message)
+                // "Saving…" stays until its result replaces it. A result leaves once there was time to read it.
+                guard !message.hasSuffix("…") else { return }
+                try? await Task.sleep(for: .seconds(message.count < 40 ? 4 : 10))
+                if !Task.isCancelled { profileActionMessage = nil }
+            }
             .navigationTitle("Profile")
+            .sheet(isPresented: $editing) {
+                ProfileEditorSheet(
+                    profile: $dirtyProfile,
+                    saveError: saveError,
+                    saving: saving,
+                    onCancel: { editing = false },
+                    onSave: saveProfile
+                )
+            }
             .alert("Allow AI logging?", isPresented: $showAIConsent) {
                 Button("Allow AI logging") {
                     aiConsent = .granted
@@ -215,9 +211,9 @@ struct ProfileView: View {
                 saving = false
                 switch result {
                 case .success(let saved):
-                    profile = saved; editing = false; showSuccess = true
+                    profile = saved; editing = false
+                    profileActionMessage = "Profile updated."
                     NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil, userInfo: ["profileSaved": true])
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showSuccess = false }
                 case .failure(let err):
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Profile", message: err.localizedDescription))

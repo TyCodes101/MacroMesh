@@ -105,7 +105,7 @@ final class FoodIntelligenceUITests: XCTestCase {
         let saveError = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your meal is still in review.")).firstMatch
         XCTAssertTrue(saveError.waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Review meal"].exists)
-        let retry = app.buttons["Retry"].firstMatch
+        let retry = app.buttons["Try again"].firstMatch
         XCTAssertTrue(retry.waitForExistence(timeout: 3))
         retry.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 5))
@@ -162,7 +162,7 @@ final class OnboardingUITests: XCTestCase {
         let quickAdd = app.buttons["Quick Add"]
         XCTAssertTrue(quickAdd.isHittable)
         quickAdd.tap()
-        let calories = app.textFields["Calories required"]
+        let calories = app.textFields["Calories"]
         XCTAssertTrue(calories.waitForExistence(timeout: 5))
         calories.tap()
         calories.typeText("250")

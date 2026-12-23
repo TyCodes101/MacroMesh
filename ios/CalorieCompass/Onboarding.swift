@@ -168,7 +168,7 @@ struct GoalAboutFields: View {
                 input("Current weight (\(draft.weightUnit))", text: $draft.weight, field: .weight, type: .decimalPad)
                 Picker("Activity", selection: $draft.activity) {
                     Text("Low, mostly seated").tag("LOW")
-                    Text("Moderate, walks and some exercise").tag("MODERATE")
+                    Text("Moderate, some exercise").tag("MODERATE")
                     Text("High, hard exercise most days").tag("HIGH")
                     Text("Very high, athletic training").tag("VERY_HIGH")
                 }
@@ -223,9 +223,14 @@ struct GoalTargetFields: View {
                 .onChange(of: draft.isTeen, initial: true) { _, isTeen in if isTeen { draft.goal = "MAINTAIN" } }
                 if draft.effectiveGoal != "MAINTAIN" {
                     if !draft.isTeen {
-                        TextField("Goal weight (\(draft.weightUnit), optional)", text: $draft.goalWeight)
-                            .keyboardType(.decimalPad)
-                            .focused(keyboardField, equals: .goalWeight)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Goal weight (\(draft.weightUnit))")
+                                .font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).accessibilityHidden(true)
+                            TextField("Goal weight (\(draft.weightUnit), optional)", text: $draft.goalWeight,
+                                      prompt: Text("Optional").foregroundColor(MacroMeshTokens.textSecondary))
+                                .keyboardType(.decimalPad)
+                                .focused(keyboardField, equals: .goalWeight)
+                        }
                     }
                     Picker("Weekly pace", selection: $draft.pace) {
                         ForEach([0.5, 1.0, 1.5], id: \.self) { pounds in
@@ -238,7 +243,7 @@ struct GoalTargetFields: View {
                 if draft.isTeen { Text("For ages 13–17, MacroMesh offers maintenance targets. A health professional can help you choose targets for your needs.") }
             }
             if let targets = draft.result?.targets {
-                Section("Daily targets") {
+                FormSection("Daily targets") {
                     LabeledContent("Calories", value: "\(targets.dailyCalorieGoal)")
                         .accessibilityIdentifier("setup-calorie-target")
                     LabeledContent("Protein", value: "\(targets.proteinGoal) g")
@@ -377,12 +382,12 @@ struct FirstRunSetup: View {
                     if saveError == nil { finish() }
                     else if let result = draft.result { onComplete(result, false) }
                 }
-                .frame(minHeight: 44)
+                .buttonStyle(TextButtonStyle())
                 .disabled(saving)
             }
             if !draft.isUnderage {
                 Button("Set up later") { onSkip(step) }
-                    .frame(minHeight: 44)
+                    .buttonStyle(TextButtonStyle())
                     .disabled(saving)
             }
         }

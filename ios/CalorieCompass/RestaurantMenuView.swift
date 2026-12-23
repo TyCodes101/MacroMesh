@@ -106,7 +106,6 @@ struct RestaurantMenuSheet: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: MacroMeshTheme.spacing) {
-                    header
                     if !aiConsent.canSend {
                         consentCard
                     } else if isScanning {
@@ -147,14 +146,6 @@ struct RestaurantMenuSheet: View {
         .onDisappear { scanTask?.cancel() }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Take a photo of a menu to see which dishes fit your remaining calories and protein.")
-                .font(.mm(.subheadline))
-                .foregroundStyle(MacroMeshTokens.textSecondary)
-        }
-    }
-
     private var consentCard: some View {
         AppCard {
             VStack(alignment: .leading, spacing: 12) {
@@ -183,6 +174,9 @@ struct RestaurantMenuSheet: View {
     private var captureCard: some View {
         AppCard {
             VStack(alignment: .leading, spacing: 12) {
+                Text("Take a photo of a menu to see which dishes fit your remaining calories and protein.")
+                    .font(.mm(.subheadline))
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
                 TextField("Restaurant name (optional)", text: $restaurantHint)
                     .textFieldStyle(MacroMeshTextFieldStyle())
                     .textInputAutocapitalization(.words)
@@ -309,6 +303,7 @@ struct RestaurantMenuSheet: View {
 
 struct MenuDishRow: View {
     let dish: RankedMenuDish
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var fitColor: Color {
         switch dish.fit {
@@ -322,13 +317,15 @@ struct MenuDishRow: View {
     var body: some View {
         AppCard(padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    FoodIcon(name: dish.name)
+                let stacked = dynamicTypeSize >= .xxLarge
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    if !stacked { FoodIcon(name: dish.name) }
                     Text(dish.name)
                         .font(.mm(.headline))
                         .foregroundColor(MacroMeshTheme.text)
                         .multilineTextAlignment(.leading)
-                    Spacer(minLength: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(dish.calorieText)
                         .font(.mm(.headline).monospacedDigit())
                         .foregroundColor(MacroMeshTheme.text)

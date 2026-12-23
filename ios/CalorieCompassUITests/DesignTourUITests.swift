@@ -8,6 +8,38 @@ extension XCUIApplication {
         let window = windows.firstMatch
         return window.exists ? window.frame : frame
     }
+
+    /// A point on the app's window. Measured from the app itself, a drag on an iPad starts too high and too far left.
+    @MainActor
+    func screenPoint(_ offset: CGVector) -> XCUICoordinate {
+        let window = windows.firstMatch
+        let surface: XCUIElement = window.exists ? window : self
+        return surface.coordinate(withNormalizedOffset: offset)
+    }
+
+    /// In the design tour, has the system check the screen for cut-off text, weak contrast, small buttons and
+    /// missing names, and writes each finding to the log as one "SCREEN CHECK" line.
+    @MainActor
+    func checkScreen(_ name: String) {
+        guard ProcessInfo.processInfo.environment["MACROMESH_SCREEN_CHECK"] == "1" else { return }
+        let kinds: [(XCUIAccessibilityAuditType, String)] = [
+            (.textClipped, "clipped"), (.contrast, "contrast"), (.hitRegion, "small"),
+            (.sufficientElementDescription, "unnamed")
+        ]
+        var types: XCUIAccessibilityAuditType = []
+        for (type, _) in kinds { types.insert(type) }
+        do {
+            try performAccessibilityAudit(for: types) { issue in
+                let kind = kinds.first { $0.0 == issue.auditType }?.1 ?? "other"
+                let element = issue.element.map { "\"\($0.label)\" \($0.frame)" } ?? issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
+                print("SCREEN CHECK | \(name) | \(kind) | \(element) | \(issue.compactDescription)")
+                return true
+            }
+            print("SCREEN CHECK | \(name) | done")
+        } catch {
+            print("SCREEN CHECK | \(name) | failed | \(error)")
+        }
+    }
 }
 
 final class DesignTourUITests: XCTestCase {
@@ -141,6 +173,63 @@ final class DesignTourUITests: XCTestCase {
     }
 
     @MainActor
+    func testProfileSheets() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "filled")
+        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        for (row, title, dismissal, name) in [
+            ("Update goals", "Update goals", "Cancel", "21-profile-goals"),
+            ("Goal weight", "Goal weight", "Cancel", "22-profile-pace"),
+            ("Log weight", "Log weight", "Cancel", "23-profile-weight"),
+            ("Edit profile", "Edit profile", "Cancel", "24-profile-edit"),
+            ("Reminders", "Reminders", "Done", "25-profile-reminders"),
+            ("Privacy & About", "Privacy & About", "Done", "26-profile-privacy")
+        ] {
+            let button = app.buttons[row].firstMatch
+            for _ in 0..<14 where !button.isHittable {
+                // One swipe on a tall screen can carry a row past the top.
+                if button.exists, button.frame.midY < app.screenFrame.midY {
+                    app.swipeDown(velocity: .slow)
+                } else {
+                    app.swipeUp(velocity: .slow)
+                }
+            }
+            if !button.isHittable { print(app.debugDescription) }
+            XCTAssertTrue(button.isHittable, "\(row) can't be reached")
+            if row == "Goal weight" { capture(app, "27-profile-calorie-target") }
+            button.tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(row) didn't open")
+            capture(app, name)
+            bar.buttons[dismissal].tap()
+            XCTAssertTrue(bar.waitForNonExistence(timeout: 10))
+        }
+    }
+
+    @MainActor
+    func testAIConsentCanBeAnswered() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "empty", arguments: ["-macroMesh.aiMealLoggingConsent", "undecided"])
+        app.tabBars.buttons["Log"].tap()
+        let field = app.textFields["Meal description"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("2 eggs")
+        app.buttons["Send meal description"].tap()
+        let allow = app.buttons["Allow AI logging"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 10))
+        capture(app, "28-ai-consent")
+        for _ in 0..<6 where !allow.isHittable { app.swipeUp() }
+        XCTAssertTrue(allow.isHittable)
+        let later = app.buttons["Not now"]
+        for _ in 0..<6 where !later.isHittable { app.swipeUp() }
+        XCTAssertTrue(later.isHittable)
+    }
+
+    @MainActor
     func testGuestCanOpenAccountExportShareSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -150,21 +239,27 @@ final class DesignTourUITests: XCTestCase {
         let export = app.buttons["Export account data"]
         let profile = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        for _ in 0..<12 where !export.isHittable {
-            if export.exists, export.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.15 {
-                profile.swipeDown()
-            } else {
-                profile.swipeUp(velocity: .fast)
+        func reachExport() {
+            for _ in 0..<12 where !export.isHittable {
+                if export.exists, export.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.15 {
+                    profile.swipeDown()
+                } else {
+                    profile.swipeUp(velocity: .fast)
+                }
             }
         }
+        reachExport()
         XCTAssertTrue(export.isHittable)
-        XCTAssertTrue(app.staticTexts["Guest mode"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Sign in with Apple to use your meals on another device."].firstMatch.exists)
         let deletion = app.buttons["Delete my data"]
         if deletion.isHittable {
             deletion.tap()
             XCTAssertTrue(app.buttons["Delete all guest data"].waitForExistence(timeout: 5))
             capture(app, "20-delete-confirmation")
             app.buttons["Cancel"].tap()
+            XCTAssertTrue(app.buttons["Delete all guest data"].waitForNonExistence(timeout: 5))
+            // Checking the dialog changes the text size for a moment, which can scroll the list behind it.
+            reachExport()
         }
         export.tap()
 
@@ -191,14 +286,14 @@ final class DesignTourUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ app: XCUIApplication, scenario: String) {
+    private func launch(_ app: XCUIApplication, scenario: String, arguments: [String] = []) {
         if app.state != .notRunning { app.terminate() }
         switch scenario {
         case "setup": app.launchArguments = ["--macromesh-onboarding-testing"]
         case "export": app.launchArguments = ["--macromesh-skip-onboarding"]
         default: app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding"]
         }
-        app.launchArguments += ["-AppleLocale", "en_US"]
+        app.launchArguments += ["-AppleLocale", "en_US"] + arguments
         if let size = ProcessInfo.processInfo.environment["MACROMESH_TOUR_CONTENT_SIZE"] {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
         }
@@ -231,8 +326,8 @@ final class DesignTourUITests: XCTestCase {
         let needsComposerClearance = screen.width < 420
         let safeTop = screen.minY + screen.height * 0.16
         let safeBottom = screen.minY + screen.height * 0.58
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.24))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.56))
+        let upper = app.screenPoint(CGVector(dx: 0.52, dy: 0.24))
+        let lower = app.screenPoint(CGVector(dx: 0.52, dy: 0.56))
         for _ in 0..<12 {
             if !needsComposerClearance, element.isHittable { return }
             let position = element.exists ? element.frame.midY : safeBottom + 1
@@ -253,8 +348,8 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
         let screen = app.screenFrame
         let viewport = screen.insetBy(dx: 0, dy: screen.height * 0.16)
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.43))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.70))
         for _ in 0..<12 {
             let frame = element.frame
             if viewport.contains(frame), element.isHittable { return }
@@ -271,6 +366,7 @@ final class DesignTourUITests: XCTestCase {
         capture.name = name
         capture.lifetime = .keepAlways
         add(capture)
+        app.checkScreen(name)
     }
 }
 
@@ -451,11 +547,11 @@ final class CoreFlowUITests: XCTestCase {
 
     @MainActor
     private func quickAdd(_ app: XCUIApplication, calories: String, name: String) {
-        let field = app.textFields["Calories required"]
+        let field = app.textFields["Calories"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(calories)
-        let nameField = app.textFields["Name optional"]
+        let nameField = app.textFields["Name"]
         for _ in 0..<3 where !nameField.isHittable { app.swipeUp() }
         nameField.tap()
         nameField.typeText(name)
@@ -473,8 +569,8 @@ final class CoreFlowUITests: XCTestCase {
     /// Scrolls until the element's middle is clear of the bars at the top and bottom.
     @MainActor
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.6))
         let screen = app.screenFrame
         let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
         for _ in 0..<10 {
@@ -502,5 +598,6 @@ final class CoreFlowUITests: XCTestCase {
         capture.name = name
         capture.lifetime = .keepAlways
         add(capture)
+        app.checkScreen(name)
     }
 }

@@ -252,24 +252,24 @@ struct SessionBannerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.title)
                     .font(.mm(.caption, .semibold))
-                    .lineLimit(1)
                 Text(model.message)
                     .font(.mm(.caption2))
                     .foregroundColor(MacroMeshTheme.muted)
-                    .lineLimit(2)
             }
 
             Spacer(minLength: 8)
             if let onRetry {
-                Button("Retry", action: onRetry)
-                    .font(.mm(.caption2))
-                    .buttonStyle(.plain)
+                Button("Try again", action: onRetry)
+                    .font(.mm(.footnote, .semibold))
+                    .buttonStyle(TextButtonStyle())
             }
             if let onDismiss {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.mm(.caption2))
                         .foregroundColor(MacroMeshTheme.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss session status")

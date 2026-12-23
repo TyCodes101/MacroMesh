@@ -18,6 +18,7 @@ struct FoodSearchSheet: View {
     var initialQuery: String = ""
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var query = ""
     @State private var results: [FoodSearchResult] = []
     @State private var isLoading = false
@@ -36,7 +37,7 @@ struct FoodSearchSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    TextField(logTitle: "Search foods", text: $query)
+                    TextField(logTitle: dynamicTypeSize.isAccessibilitySize ? "Search" : "Search foods", text: $query)
                         .textFieldStyle(LogToolTextFieldStyle())
                         .submitLabel(.search)
                         .onSubmit(submitSearch)
@@ -72,7 +73,7 @@ struct FoodSearchSheet: View {
                         Text(errorMessage)
                             .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.warning)
-                        Button("Retry") {
+                        Button("Try again") {
                             retrySearch()
                         }
                         .buttonStyle(LogToolButtonStyle.secondary)
@@ -218,7 +219,7 @@ struct FoodSearchSheet: View {
                     message = nil
                     lastFailedQuery = trimmed
                     errorMessage = RetryCopy.nonDestructiveFailure(action: "search foods", error: error)
-                    UIAccessibility.post(notification: .announcement, argument: "Food search failed. Retry is available.")
+                    UIAccessibility.post(notification: .announcement, argument: "Food search failed. You can try again.")
                 }
             }
         }

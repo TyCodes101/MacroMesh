@@ -166,15 +166,37 @@ struct PremiumHistoryView: View {
     private var emptyScreen: some View {
         Group {
             if let error {
-                EmptyStateCard(title: "Meals unavailable", message: error, buttonTitle: "Retry", action: loadMeals)
+                EmptyStateCard(title: "Meals unavailable", message: error, buttonTitle: "Try again", action: loadMeals)
             } else if loading || refreshing {
-                ProgressView("Loading meals")
+                loadingWeek
             } else {
                 EmptyStateCard(title: "No saved meals yet", message: "Your history starts with your first meal.",
                                buttonTitle: "Log a meal", action: openLog)
             }
         }
         .padding(.horizontal, MacroMeshTokens.margin)
+    }
+
+    /// The week as it will look, so nothing moves when the meals arrive.
+    private var loadingWeek: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            weekHeader.disabled(true)
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                Text("1,800").font(.mm(size: 46, .bold, relativeTo: .largeTitle).monospacedDigit())
+                Text("calories a day")
+            }
+            .lineLimit(1)
+            .padding(.bottom, 16)
+            HistoryWeekBars(days: week.days, goal: nil, selectedDay: $selectedDay)
+            macroLegend.padding(.top, 12)
+            ForEach(0..<3, id: \.self) { _ in FoodRow(name: "Loading a meal", detail: "Breakfast", calories: 400) }
+                .padding(.top, 12)
+        }
+        .redacted(reason: .placeholder)
+        .padding(.vertical, 8)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading meals")
     }
 
     // MARK: Week
@@ -260,22 +282,27 @@ struct PremiumHistoryView: View {
                 HStack {
                     Text(olderError).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary)
                     Spacer(minLength: 8)
-                    Button("Try again", action: loadOlderMeals).frame(minHeight: 44)
+                    Button("Try again", action: loadOlderMeals).buttonStyle(TextButtonStyle())
                 }
             }
         }
     }
 
     private var macroLegend: some View {
-        HStack(spacing: 14) {
-            ForEach(HistoryWeek.macros, id: \.title) { macro in
-                HStack(spacing: 6) {
-                    Rectangle().fill(macro.color).frame(width: 10, height: 10)
-                    Text(macro.title).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary)
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { macroKeys }
+            VStack(alignment: .leading, spacing: 4) { macroKeys }
         }
         .accessibilityHidden(true)
+    }
+
+    private var macroKeys: some View {
+        ForEach(HistoryWeek.macros, id: \.title) { macro in
+            HStack(spacing: 6) {
+                Rectangle().fill(macro.color).frame(width: 10, height: 10)
+                Text(macro.title).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).fixedSize()
+            }
+        }
     }
 
     @ViewBuilder
@@ -374,7 +401,7 @@ struct PremiumHistoryView: View {
                 }
                 .font(.mm(.body, .medium))
                 .foregroundStyle(MacroMeshTokens.accent)
-                .frame(minHeight: 44)
+                .buttonStyle(TextButtonStyle())
                 .accessibilityLabel("Close search")
             }
             Menu {

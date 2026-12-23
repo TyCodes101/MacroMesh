@@ -27,30 +27,38 @@ private struct AgeEligibilityView: View {
         if eligible || isUITest {
             ContentView()
         } else {
-            VStack(alignment: .leading, spacing: 16) {
-                MacroMeshBrandMark(size: 56).accessibilityHidden(true)
-                Text("Are you 13 or older?").font(.mm(.largeTitle, .bold))
-                Text("MacroMesh is available to people ages 13 and up. Your answer stays on this device.")
-                if declined {
-                    Text("You must be at least 13 to use MacroMesh. You can close the app now.")
-                    Button("Back") { declined = false }.frame(minHeight: 44)
-                } else {
-                    Button("Yes, I’m 13 or older") {
-                        eligible = true
-                        AppErrorReporter.shared.start()
-                        CrashReporting.configure(consent: UserDefaults.standard.bool(forKey: AppErrorReporter.preferenceKey))
-                    }
-                        .buttonStyle(PrimaryCTAButtonStyle())
-                    Button("No, I’m under 13") { declined = true }.frame(maxWidth: .infinity, minHeight: 44)
-                }
+            // Scrolls only when large text makes it taller than the phone, so the answers can always be reached.
+            ViewThatFits(in: .vertical) {
+                question
+                ScrollView { question }
             }
-            .foregroundStyle(MacroMeshTokens.textPrimary)
-            .tint(MacroMeshTokens.accent)
-            .frame(maxWidth: 420, alignment: .leading)
-            .padding(MacroMeshTokens.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(MacroMeshTokens.background)
         }
+    }
+
+    private var question: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            MacroMeshBrandMark(size: 56).accessibilityHidden(true)
+            Text("Are you 13 or older?").font(.mm(.largeTitle, .bold))
+            Text("MacroMesh is available to people ages 13 and up. Your answer stays on this device.")
+            if declined {
+                Text("You must be at least 13 to use MacroMesh. You can close the app now.")
+                Button("Back") { declined = false }.buttonStyle(TextButtonStyle())
+            } else {
+                Button("Yes, I’m 13 or older") {
+                    eligible = true
+                    AppErrorReporter.shared.start()
+                    CrashReporting.configure(consent: UserDefaults.standard.bool(forKey: AppErrorReporter.preferenceKey))
+                }
+                    .buttonStyle(PrimaryCTAButtonStyle())
+                Button("No, I’m under 13") { declined = true }.buttonStyle(TextButtonStyle(fullWidth: true))
+            }
+        }
+        .foregroundStyle(MacroMeshTokens.textPrimary)
+        .tint(MacroMeshTokens.accent)
+        .frame(maxWidth: 420, alignment: .leading)
+        .padding(MacroMeshTokens.margin)
     }
 
     private var isUITest: Bool {

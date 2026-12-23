@@ -83,7 +83,7 @@ struct UnsavedMealCard: View {
                 Button("Open \(meal.mealType)", action: onOpen)
                     .font(.mm(.subheadline, .semibold))
                     .tint(MacroMeshTokens.accent)
-                    .frame(minHeight: 44)
+                    .buttonStyle(TextButtonStyle())
                     .accessibilityLabel("Go back to your unsaved \(meal.mealType)")
             }
         }
@@ -111,7 +111,7 @@ struct LearnedMealSuggestionCard: View {
                     Button("Add food", action: onAdd)
                         .font(.mm(.subheadline, .semibold))
                         .foregroundStyle(MacroMeshTokens.accent)
-                        .frame(minHeight: 44)
+                        .buttonStyle(TextButtonStyle())
                     .accessibilityHint("Adds this previously confirmed food to the pending meal. Nothing is saved yet.")
                 }
 
@@ -222,6 +222,36 @@ struct AssistantTypingCard: View {
             .foregroundStyle(MacroMeshTokens.textSecondary)
         .padding(.vertical, 8)
         .transition(.opacity.combined(with: .move(edge: .bottom)))
+    }
+}
+
+/// Asked before the first AI request. Scrolls, so both answers can be reached at the largest text sizes.
+struct AIConsentSheet: View {
+    let onAnswer: (_ allowed: Bool) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Allow AI logging?")
+                    .font(.mm(.title2, .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(AIMealLoggingConsent.disclosure)
+                Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
+                    .foregroundStyle(MacroMeshTokens.accent)
+                    .buttonStyle(TextButtonStyle())
+                Button("Allow AI logging") { onAnswer(true) }
+                    .buttonStyle(PrimaryCTAButtonStyle())
+                Button("Not now") { onAnswer(false) }
+                    .buttonStyle(SecondaryCTAButtonStyle())
+            }
+            .font(.mm(.body))
+            .foregroundStyle(MacroMeshTokens.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(MacroMeshTokens.margin)
+            .padding(.top, 12)
+        }
+        .background(MacroMeshTokens.background.ignoresSafeArea())
     }
 }
 

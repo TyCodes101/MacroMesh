@@ -189,7 +189,7 @@ struct NutritionLabelSheet: View {
                     .font(.mm(.caption, .semibold))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .padding(.vertical, MacroMeshTokens.Space.xs)
-                numberRow(.calories, text: $form.calories, unit: "kcal", emphasized: true)
+                numberRow(.calories, text: $form.calories, unit: "cal", emphasized: true)
                 Divider()
                 numberRow(.fat, text: $form.fat, unit: "g")
                 Divider()

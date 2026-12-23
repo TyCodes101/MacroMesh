@@ -611,12 +611,12 @@ private struct MealReviewItemRow: View {
             Button("Pick a different food", action: onFindExact)
                 .font(.mm(.subheadline, .semibold))
                 .foregroundStyle(MacroMeshTokens.accent)
-                .frame(minHeight: 44)
+                .buttonStyle(TextButtonStyle())
                 .accessibilityHint("Searches for \(item.name) so you can replace it")
         }
         Button("Remove \(item.name)", role: .destructive) { onRemove(item.id) }
             .font(.mm(.subheadline))
-            .frame(minHeight: 44)
+            .buttonStyle(TextButtonStyle())
     }
 
     private func note(_ text: String) -> some View {
@@ -639,6 +639,8 @@ struct ServingAdjuster: View {
     // so rounding never adds up.
     @State private var typingBaseline: MealItem?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Wide enough for "1000" or "0.33" at every size, so an amount is never cut off.
+    @ScaledMetric(relativeTo: .subheadline) private var amountWidth: CGFloat = 46
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
@@ -653,13 +655,13 @@ struct ServingAdjuster: View {
                     label: "Amount of \(item.name)",
                     value: Binding(get: { item.quantity }, set: { applyTyped($0) }),
                     allowsZero: false,
-                    onFocusChange: { typingBaseline = $0 ? item : nil }
+                    onFocusChange: { typingBaseline = $0 ? item : nil },
+                    minHeight: 44
                 )
                 .font(.mm(.subheadline, .semibold).monospacedDigit())
                 .foregroundStyle(MacroMeshTokens.textPrimary)
                 .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-                .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : 46)
-                .frame(minHeight: 44)
+                .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : amountWidth)
                 unitControl
             }
             stepButton("plus", label: "Increase \(item.name) serving") { step(item.servingStep) }

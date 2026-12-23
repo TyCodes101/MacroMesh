@@ -328,6 +328,7 @@ struct RemindersEntrySheet: View {
                 .plainFormBackground()
                 .font(.mm(.body))
                 .navigationTitle("Reminders")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
@@ -385,7 +386,7 @@ struct PrivacyAboutSheet: View {
                                     Link("Support", destination: AppConfig.supportURL)
                                 }
                                 .foregroundStyle(MacroMeshTokens.accent)
-                                .frame(minHeight: 44)
+                                .buttonStyle(TextButtonStyle())
                                 Text("Version \(appVersion) (\(buildNumber))")
                                     .font(.mm(.footnote))
                                     .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -404,7 +405,7 @@ struct PrivacyAboutSheet: View {
             .navigationTitle("Privacy & About")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }

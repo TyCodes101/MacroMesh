@@ -5,6 +5,7 @@ import SwiftUI
 /// redesign can restyle it in one place.
 struct AdaptiveTargetsCard: View {
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var health = HealthSyncStore.shared
     @State private var state: AdaptiveStateResponse?
     @State private var loading = false
@@ -106,7 +107,8 @@ struct AdaptiveTargetsCard: View {
 
     private func optionsRow(_ state: AdaptiveStateResponse) -> some View {
         let active = AdaptiveTargetsCopy.activeOption(goal: state.settings.goal, goalReached: state.preview.goalReached)
-        return HStack(spacing: 8) {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             optionTile("Lose", option: state.preview.options.lose, isActive: active == "LOSE_WEIGHT")
             optionTile("Maintain", option: state.preview.options.maintain, isActive: active == "MAINTAIN")
             optionTile("Gain", option: state.preview.options.gain, isActive: active == "GAIN_MUSCLE")
@@ -168,7 +170,7 @@ struct AdaptiveTargetsCard: View {
                     .accessibilityHint("Imports weight from Apple Health and smart scales.")
                 }
             }
-            Button("Goal weight and pace") { showGoalSheet = true }
+            Button("Goal weight") { showGoalSheet = true }
                 .buttonStyle(SecondaryCTAButtonStyle())
         }
     }
@@ -272,10 +274,16 @@ struct AdaptiveGoalSheet: View {
     init(settings: AdaptiveSettings, onSave: @escaping (Double?, Double?) -> Void) {
         self.settings = settings
         self.onSave = onSave
-        _goalWeight = State(initialValue: settings.goalWeightLbs.map { String(format: "%.0f", $0) } ?? "")
+        _goalWeight = State(initialValue: settings.goalWeightLbs.map { DecimalInput.text($0, places: 1) } ?? "")
         let defaultPace = settings.goal == "GAIN_MUSCLE" ? 0.5 : 1.0
         _pace = State(initialValue: settings.weeklyRateLbs ?? defaultPace)
     }
+
+    private var typedWeight: Double? {
+        DecimalInput.parse(goalWeight).flatMap { (50...1000).contains($0) ? $0 : nil }
+    }
+    /// Blank clears the goal. Anything unreadable must not, so it can't be saved.
+    private var goalWeightIsUsable: Bool { goalWeight.nilIfBlank == nil || typedWeight != nil }
 
     private var paces: [Double] { settings.goal == "GAIN_MUSCLE" ? [0.25, 0.5] : [0.5, 1.0, 1.5, 2.0] }
 
@@ -283,32 +291,34 @@ struct AdaptiveGoalSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Goal weight (lb)", text: $goalWeight)
-                        .keyboardType(.decimalPad)
+                    LabeledField(title: "Goal weight (lbs)", prompt: "Optional", text: $goalWeight, keyboard: .decimalPad)
                 } footer: {
-                    Text("Reach it and your target switches to maintain.")
+                    Text(goalWeightIsUsable ? "Reach it and your target switches to maintain." : "Enter a weight from 50 to 1,000 lbs, or leave it blank.")
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
                 if settings.goal != "MAINTAIN" {
                     Section {
                         Picker("Weekly pace", selection: $pace) {
-                            ForEach(paces, id: \.self) { Text(String(format: "%.2g lb/week", $0)).tag($0) }
+                            ForEach(paces, id: \.self) { Text(String(format: "%.2g lbs a week", $0)).tag($0) }
                         }
                     } footer: {
                         Text("MacroMesh never plans to lose more than 1% of your body weight a week or go below a safe minimum.")
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
             }
             .plainFormBackground()
             .font(.mm(.body))
-            .navigationTitle("Goal and pace")
+            .navigationTitle("Goal weight")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let weight = Double(goalWeight.trimmingCharacters(in: .whitespaces)).flatMap { (50...1000).contains($0) ? $0 : nil }
-                        onSave(weight, settings.goal == "MAINTAIN" ? nil : pace)
+                        onSave(typedWeight, settings.goal == "MAINTAIN" ? nil : pace)
                         dismiss()
                     }
+                    .disabled(!goalWeightIsUsable)
                 }
             }
         }

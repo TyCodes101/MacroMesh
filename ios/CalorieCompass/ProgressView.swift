@@ -12,6 +12,8 @@ struct ProgressScreenView: View {
     @State private var weightEntries: WeightEntriesResponse?
     @State private var profile: ProfileData?
     @State private var streakDays = 0
+    @State private var showWeightSheet = false
+    @State private var unsavedWeight: Double?
 
     private let stabilityReporter = ConsoleStabilityReporter()
 
@@ -22,18 +24,29 @@ struct ProgressScreenView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if loading, weightEntries == nil {
-                            ProgressView("Loading progress")
-                                .frame(maxWidth: .infinity, minHeight: 200)
+                            VStack(alignment: .leading, spacing: 14) {
+                                WeightSummary(weight: 150, changeLast7Days: 1, onLogWeight: {})
+                                RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium)
+                                    .fill(MacroMeshTokens.field)
+                                    .frame(height: 220)
+                            }
+                            .redacted(reason: .placeholder)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Loading progress")
                         } else {
                             if let error {
-                                InlineRecoveryCard(message: error, retry: load)
+                                InlineRecoveryCard(message: error) {
+                                    // "Try again" repeats what failed, so a weight that wasn't saved isn't quietly dropped.
+                                    if let unsavedWeight { logWeight(unsavedWeight) } else { load() }
+                                }
                             }
 
                             if let weight = currentWeight ?? latestWeight {
-                                WeightSummary(weight: weight, changeLast7Days: trustedWeightDeltaLast7Days)
+                                WeightSummary(weight: weight, changeLast7Days: trustedWeightDeltaLast7Days,
+                                              onLogWeight: { showWeightSheet = true })
                             } else {
-                                EmptyStateCard(title: "No weigh-ins yet", message: "Log your weight in Profile to see it here.",
-                                               buttonTitle: nil, action: nil)
+                                EmptyStateCard(title: "No weigh-ins yet", message: "Your weight and its trend show here.",
+                                               buttonTitle: "Log weight", action: { showWeightSheet = true })
                             }
                             if let chartTrendModel, !(weightEntries?.entries.isEmpty ?? true) {
                                 WeightChart(
@@ -68,6 +81,9 @@ struct ProgressScreenView: View {
                 }
             }
             .onAppear(perform: load)
+            .sheet(isPresented: $showWeightSheet) {
+                WeightEntrySheet(weightEntries: weightEntries, latestWeight: currentWeight ?? latestWeight, onSave: logWeight)
+            }
         }
     }
 
@@ -97,10 +113,26 @@ struct ProgressScreenView: View {
         return model.trustedDeltaLast7Days
     }
 
+    private func logWeight(_ weight: Double) {
+        BackendService.createWeightEntry(weightLbs: weight) { result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    unsavedWeight = nil
+                    load()
+                case .failure(let err):
+                    sessionStore.apply(err)
+                    unsavedWeight = weight
+                    error = RetryCopy.nonDestructiveFailure(action: "save that weight", error: err)
+                }
+            }
+        }
+    }
+
     private func load() {
         guard !loading else { return }
         loading = true
-        error = nil
+        if unsavedWeight == nil { error = nil }
 
         let group = DispatchGroup()
 
@@ -149,12 +181,23 @@ struct ProgressScreenView: View {
 private struct WeightSummary: View {
     let weight: Double
     let changeLast7Days: Double?
+    let onLogWeight: () -> Void
 
     private var weightText: String { String(format: "%.1f lbs", weight) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionHeader("Weight")
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    SectionHeader("Weight").fixedSize()
+                    Spacer(minLength: 8)
+                    logButton.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionHeader("Weight")
+                    logButton
+                }
+            }
             Text(weightText)
                 .font(.mm(size: 46, .bold, relativeTo: .largeTitle).monospacedDigit())
                 .tracking(-1.5)
@@ -170,6 +213,13 @@ private struct WeightSummary: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var logButton: some View {
+        Button("Log weight", action: onLogWeight)
+            .font(.mm(.subheadline, .semibold))
+            .foregroundStyle(MacroMeshTokens.accent)
+            .buttonStyle(TextButtonStyle())
     }
 
     private var changeText: String? {
@@ -518,6 +568,7 @@ private struct WeighInList: View {
     static let collapsedCount = 5
     let rows: [Row]
     @State private var showsAll = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func rows(from response: WeightEntriesResponse?) -> [Row] {
         let entries = WeightChartSanitizer.dedupeLatestPerDay(WeightChartSanitizer.sanitize(entries: response?.entries ?? []))
@@ -534,10 +585,14 @@ private struct WeighInList: View {
                 VStack(alignment: .leading, spacing: 4) {
                     SectionHeader("Weigh-ins")
                     ForEach(showsAll ? rows : Array(rows.prefix(Self.collapsedCount))) { row in
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        let stacked = dynamicTypeSize.isAccessibilitySize
+                        let layout = stacked
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                        layout {
                             Text(row.date, format: .dateTime.month(.abbreviated).day())
                                 .foregroundStyle(MacroMeshTokens.textPrimary)
-                            Spacer(minLength: 8)
+                            if !stacked { Spacer(minLength: 8) }
                             if let change = row.change, abs(change) >= 0.05 {
                                 Text(String(format: "%+.1f", change))
                                     .foregroundStyle(MacroMeshTokens.textSecondary)
@@ -554,7 +609,7 @@ private struct WeighInList: View {
                         Button("Show more") { showsAll = true }
                             .font(.mm(.callout, .medium))
                             .foregroundStyle(MacroMeshTokens.accent)
-                            .frame(minHeight: 44)
+                            .buttonStyle(TextButtonStyle())
                     }
                 }
             }
