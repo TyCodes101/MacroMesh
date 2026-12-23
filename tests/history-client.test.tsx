@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HistoryClient } from '@/components/history-client';
@@ -38,12 +38,21 @@ describe('history client', () => {
     expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sunday, December 20, 440 calories' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sun, December 20, 440 calories' }));
     expect(screen.getByText('Chicken bowl')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     expect(screen.getByText('Oatmeal')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+  });
+
+  it('says why a delete failed inside the dialog, where it can be seen', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'Try deleting that again.' }, { status: 500 })));
+    render(<HistoryClient today="2026-12-20" initialFavorites={[]} initialHistory={[{ date: '2026-12-20', meals: [meal('Chicken bowl', 440)] }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete meal' }));
+    expect(await within(screen.getByRole('dialog')).findByText('Try deleting that again.')).toBeInTheDocument();
+    expect(screen.getByText('Chicken bowl')).toBeInTheDocument();
   });
 
   it('labels a saved meal with its source counts and prints its time in the given zone', () => {

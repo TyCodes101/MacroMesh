@@ -14,12 +14,8 @@ import { Notice } from '@/components/notice';
 import type { MealHistoryGroup } from '@/lib/history';
 import type { FavoriteMealSummary } from '@/lib/reusable-meals';
 import { AppModal } from '@/components/app-modal';
+import { appFetch, connectionCopy } from '@/lib/client-request';
 import { useOnlineStatus } from '@/lib/use-online-status';
-
-type NoticeState = {
-  tone: 'success' | 'error';
-  text: string;
-};
 
 type ConfirmState =
   | {
@@ -52,11 +48,14 @@ function removeMealFromHistory(history: MealHistoryGroup[], mealId: string) {
 function ConfirmDialog({
   state,
   loading,
+  error,
   onCancel,
   onConfirm,
 }: {
   state: ConfirmState;
   loading: boolean;
+  /** Shown in the dialog, because the page behind it can't be seen. */
+  error: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -88,7 +87,9 @@ function ConfirmDialog({
           </button>
         </>
       }
-    />
+    >
+      {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
+    </AppModal>
   );
 }
 
@@ -115,7 +116,8 @@ export function HistoryClient({
   const router = useRouter();
   const [history, setHistory] = useState(initialHistory);
   const [favorites, setFavorites] = useState(initialFavorites);
-  const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [done, setDone] = useState<{ id: string; text: string } | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [showAllFavorites, setShowAllFavorites] = useState(false);
@@ -136,10 +138,12 @@ export function HistoryClient({
   const selectedMeals = history.find((group) => group.date === selectedDay)?.meals ?? [];
   const selectedCalories = Math.round(selectedMeals.reduce((sum, meal) => sum + meal.totalCalories, 0));
 
+  const dayAddress = (day: string) => (day === newestDay ? '/history' : `/history?day=${day}`);
+
   /** The day stays in the address, so a refresh or a shared link opens the same one. */
   function showDay(day: string) {
     setSelectedDay(day);
-    window.history.replaceState(null, '', day === newestDay ? '/history' : `/history?day=${day}`);
+    window.history.replaceState(null, '', dayAddress(day));
   }
 
   function showWeek(nextLastDay: string) {
@@ -148,21 +152,27 @@ export function HistoryClient({
     showDay(nextLastDay === newestDay ? nextLastDay : (logged.at(-1)?.date ?? nextLastDay));
   }
 
+  function openConfirm(next: NonNullable<ConfirmState>) {
+    setConfirmError(null);
+    setConfirmState(next);
+  }
+
   async function handleConfirm() {
     if (!confirmState || actionLoading) {
       return;
     }
 
     if (!isOnline) {
-      setNotice({ tone: 'error', text: 'You’re offline. Reconnect to delete.' });
+      setConfirmError('You’re offline. Reconnect to delete.');
       return;
     }
 
     setActionLoading(true);
+    setConfirmError(null);
 
     try {
       if (confirmState.kind === 'meal') {
-        const response = await fetch(`/api/meals/${confirmState.id}`, { method: 'DELETE' });
+        const response = await appFetch(`/api/meals/${confirmState.id}`, { method: 'DELETE' });
         const data = await response.json().catch(() => null);
 
         if (!response.ok) {
@@ -170,9 +180,9 @@ export function HistoryClient({
         }
 
         setHistory((current) => removeMealFromHistory(current, confirmState.id));
-        setNotice({ tone: 'success', text: 'Meal deleted.' });
+        setDone({ id: confirmState.id, text: 'Meal deleted' });
       } else {
-        const response = await fetch(`/api/reusable-meals/${confirmState.id}`, { method: 'DELETE' });
+        const response = await appFetch(`/api/reusable-meals/${confirmState.id}`, { method: 'DELETE' });
         const data = await response.json().catch(() => null);
 
         if (!response.ok) {
@@ -180,16 +190,13 @@ export function HistoryClient({
         }
 
         setFavorites((current) => current.filter((favorite) => favorite.id !== confirmState.id));
-        setNotice({ tone: 'success', text: 'Favorite removed.' });
+        setDone({ id: confirmState.id, text: 'Favorite removed' });
       }
 
       setConfirmState(null);
       router.refresh();
     } catch (error) {
-      setNotice({
-        tone: 'error',
-        text: error instanceof Error ? error.message : 'Something went wrong. Please try again.',
-      });
+      setConfirmError(connectionCopy(error, error instanceof Error ? error.message : 'Something went wrong. Please try again.'));
     } finally {
       setActionLoading(false);
     }
@@ -201,9 +208,9 @@ export function HistoryClient({
         {!isOnline ? (
           <Notice tone="warning">You are offline right now. Reconnect to edit or delete.</Notice>
         ) : null}
-        {notice ? <Notice tone={notice.tone === 'success' ? 'info' : 'error'}>{notice.text}</Notice> : null}
 
-        {updatedMealId ? <ArrivalToast>Changes saved</ArrivalToast> : null}
+        {updatedMealId ? <ArrivalToast address={dayAddress(firstDay)}>Changes saved</ArrivalToast> : null}
+        {done ? <ArrivalToast key={done.id}>{done.text}</ArrivalToast> : null}
 
         <h1 className={hasHistory ? 'sr-only' : 'mm-title'}>History</h1>
 
@@ -246,7 +253,7 @@ export function HistoryClient({
                           <button
                             type="button"
                             disabled={!isOnline}
-                            onClick={() => setConfirmState({ kind: 'meal', id: meal.id, title: meal.title })}
+                            onClick={() => openConfirm({ kind: 'meal', id: meal.id, title: meal.title })}
                             className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-3 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -279,18 +286,18 @@ export function HistoryClient({
             <ul className="mt-2">
               {favorites.slice(0, showAllFavorites ? undefined : favoritesShown).map((favorite) => (
                 <li key={favorite.id} className="flex min-w-0 items-center gap-1">
-                  <Link href={`/logger?favorite=${favorite.id}`} aria-label={`Log ${favorite.title}`} className="flex min-w-0 flex-1 items-center gap-3.5 py-2">
+                  <Link href={`/logger?favorite=${favorite.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 py-2">
                     <FoodIcon name={favorite.title} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-slate-950">{favorite.title}</span>
                       <span className="mm-numeric block text-sm mm-secondary">{favorite.totalCalories} calories</span>
                     </span>
-                    <span className="px-3 text-sm font-medium" style={{ color: 'var(--accent)' }} aria-hidden="true">Log</span>
+                    <span className="px-3 text-sm font-medium" style={{ color: 'var(--mm-accent)' }}>Log</span>
                   </Link>
                   <button
                     type="button"
                     disabled={!isOnline}
-                    onClick={() => setConfirmState({ kind: 'favorite', id: favorite.id, title: favorite.title })}
+                    onClick={() => openConfirm({ kind: 'favorite', id: favorite.id, title: favorite.title })}
                     className="-mr-3 grid h-11 w-11 shrink-0 place-items-center rounded-full mm-secondary hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                     aria-label={`Remove ${favorite.title}`}
                   >
@@ -306,7 +313,7 @@ export function HistoryClient({
         ) : null}
       </div>
 
-      <ConfirmDialog state={confirmState} loading={actionLoading} onCancel={() => setConfirmState(null)} onConfirm={handleConfirm} />
+      <ConfirmDialog state={confirmState} loading={actionLoading} error={confirmError} onCancel={() => setConfirmState(null)} onConfirm={handleConfirm} />
     </>
   );
 }

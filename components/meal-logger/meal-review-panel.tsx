@@ -6,6 +6,7 @@ import { BookmarkPlus, Check, ChevronDown, Minus, MoreHorizontal, Plus, Star, X 
 
 import { AnimatedNumber } from '@/components/animated-number';
 import { FoodIcon } from '@/components/food-icon';
+import { NumberInput } from '@/components/number-input';
 import { TrustBadge } from '@/components/trust-badge';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { formatFoodAmount } from '@/lib/food-amount';
@@ -188,12 +189,9 @@ export function MealReviewPanel({
                     {macroFields.map(([key, label]) => (
                       <label key={key} className="grid gap-1.5 text-[0.8125rem] mm-secondary">
                         <span>{label}</span>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          step="0.1"
+                        <NumberInput
                           value={item[key]}
-                          onChange={(event) => onUpdateItem(index, key, event.target.value)}
+                          onChange={(value) => onUpdateItem(index, key, value)}
                           className="app-input px-3"
                         />
                       </label>

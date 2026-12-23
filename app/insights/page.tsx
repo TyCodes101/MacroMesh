@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -6,6 +7,8 @@ import { getDashboardData } from '@/lib/dashboard';
 import { countLabel } from '@/lib/food-amount';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Insights, MacroMesh' };
 
 export default async function InsightsPage() {
   const dashboard = await getDashboardData();
