@@ -12,6 +12,12 @@ The look both apps share: a plain page, hairlines between sections instead of ca
 - Figtree everywhere, with tabular figures for numbers. It ships with the iPhone app in `Fonts/` under the SIL Open Font License.
 - Every food and meal is one row: picture, name, a quiet line, calories on the right. An estimate shows as "~440" in gray, so nobody has to open it to see that it is one.
 - Write plain sentences. No middle dots between facts, no capitals for labels.
+- Delete text a person can act without: sublabels, slogans, headings above headings. Say each fact once per screen and use one word for each thing.
+- A button names exactly what it does ("Save changes", "Look up barcode"). One filled button per screen.
+- Leave out numbers nobody acts on, and hide a section or fact that has nothing in it. Long lists stop at five with "Show more".
+- A trust word appears on a saved meal only when something in it is estimated or needs review. Review and food search always name the source.
+- Bars and chart marks are square, lines are straight, and a single point still shows. No icons, gradients or badges as decoration.
+- A screen that loads keeps its final layout, and picking a day or tab never changes font weight. On the web, the chosen day lives in the address.
 - Text follows the person's size setting, rows stack at large sizes, and controls are at least 44 points.
 
 ## Where it lives

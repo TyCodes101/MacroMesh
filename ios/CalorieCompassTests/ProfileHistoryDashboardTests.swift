@@ -7,9 +7,8 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         let model = ProfileDashboardModel.build(profile: profile, isGuest: true, analytics: nil, dashboard: nil, weightEntries: nil)
 
         XCTAssertEqual(model.displayName, "Guest")
-        XCTAssertEqual(model.statusPillText, "Guest")
-        XCTAssertTrue(model.todayCaloriesText.contains("/"))
-        XCTAssertEqual(model.currentWeightText, "Add weight")
+        XCTAssertEqual(model.goals, [], "A goal that isn't set is left out")
+        XCTAssertNil(model.currentWeightText)
     }
 
     func testHistoryMealCardModelUsesConfidenceAndCoverageWhenPresent() {
@@ -35,7 +34,7 @@ final class ProfileHistoryDashboardTests: XCTestCase {
 
         XCTAssertEqual(model.title, "Chicken bowl")
         XCTAssertEqual(model.caloriesText, "520")
-        XCTAssertEqual(model.macroLineText, "P 42g  •  C 48g  •  F 18g")
+        XCTAssertEqual(model.macroLineText, "42 g protein, 48 g carbs, 18 g fat")
         XCTAssertEqual(model.trustBadgeText, "Verified")
         XCTAssertFalse(model.isZeroCalorie)
         XCTAssertTrue(model.accessibilityLabelText.contains("Chicken bowl"))
@@ -91,14 +90,15 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         XCTAssertEqual(badge(trusted: 1, estimated: 1), "Mixed")
     }
 
-    func testHistoryRowSaysWhenAnyFoodIsEstimated() {
+    func testMealRowOnlySaysWhatNeedsChecking() {
         func model(trusted: Int, estimated: Int, calories: Double = 500) -> HistoryMealCardModel {
             HistoryMealCardModel.build(meal: MealResponse(
                 id: "m", mealType: "lunch", rawText: "Lunch", date: nil, createdAt: nil, confidenceScore: 0.99,
                 totalCalories: calories, totalProtein: calories / 25, totalCarbs: calories / 10, totalFat: calories / 50, itemCount: 2, trustedCount: trusted,
                 estimatedCount: estimated, coverageSummary: nil, items: nil))
         }
-        XCTAssertEqual(model(trusted: 2, estimated: 0).detailText(mealType: "Lunch"), "Lunch, verified")
+        XCTAssertEqual(model(trusted: 2, estimated: 0).detailText(mealType: "Lunch"), "Lunch")
+        XCTAssertEqual(model(trusted: 0, estimated: 2).detailText(mealType: "Lunch"), "Lunch, estimated")
         XCTAssertFalse(model(trusted: 2, estimated: 0).isEstimate)
         XCTAssertEqual(model(trusted: 1, estimated: 1).detailText(mealType: "Lunch"), "Lunch, partly estimated")
         XCTAssertTrue(model(trusted: 1, estimated: 1).isEstimate)

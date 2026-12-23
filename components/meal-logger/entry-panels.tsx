@@ -3,25 +3,6 @@
 import { ChatBubble } from '@/components/meal-logger/chat-bubbles';
 import type { NutritionLabelDraft } from '@/components/meal-logger/logger-helpers';
 
-export type LoggerSnapshotItem = {
-  label: string;
-  value: string;
-  detail: string;
-};
-
-export function LoggerSessionStrip({ items }: { items: LoggerSnapshotItem[] }) {
-  return (
-    <div className="logger-session-strip" aria-label="Today snapshot">
-      {items.map((item) => (
-        <div key={item.label} className="logger-session-pill">
-          <p className="logger-session-label">{item.label}</p>
-          <p className="logger-session-value">{item.value}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function BarcodeEntryPanel({
   value,
   onChange,
@@ -40,12 +21,7 @@ export function BarcodeEntryPanel({
   return (
     <ChatBubble role="assistant" wide>
       <div className="chat-inline-tool-panel space-y-3">
-        <div>
-          <p className="text-sm font-semibold text-slate-950">Barcode lookup</p>
-          <p className="mt-1 text-sm leading-6 mm-secondary">Type the digits under the barcode and I’ll check the packaged-food match first.</p>
-        </div>
-
-        <label className="grid gap-1.5 text-[0.8125rem] mm-secondary">
+        <label className="grid gap-1.5 text-[0.9375rem] font-medium">
           <span>Barcode digits</span>
           <input
             aria-label="Barcode digits"
@@ -65,7 +41,7 @@ export function BarcodeEntryPanel({
 
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onLookup} disabled={!canLookup} className="app-button-primary inline-flex items-center gap-2 px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70">
-            {loading ? 'Looking up…' : 'Use barcode'}
+            {loading ? 'Looking up…' : 'Look up barcode'}
           </button>
           <button type="button" onClick={onCancel} className="app-button-secondary inline-flex items-center gap-2 px-4 text-sm font-medium">
             Cancel
@@ -94,10 +70,7 @@ export function NutritionLabelPanel({
   return (
     <ChatBubble role="assistant" wide>
       <div className="chat-inline-tool-panel space-y-3">
-        <div>
-          <p className="text-sm font-semibold text-slate-950">Nutrition label</p>
-          <p className="mt-1 text-sm leading-6 mm-secondary">Good for shakes, bars, and packaged meals. Calories are required, the rest are optional.</p>
-        </div>
+        <h2 className="mm-headline">Nutrition label</h2>
 
         <div className="chat-inline-tool-grid">
           <label className="grid gap-1.5 text-[0.8125rem] mm-secondary md:col-span-2">
@@ -154,7 +127,7 @@ export function NutritionLabelPanel({
 
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onUse} disabled={loading || !isOnline} className="app-button-primary inline-flex items-center gap-2 px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70">
-            {loading ? 'Building item…' : 'Use label'}
+            {loading ? 'Adding…' : 'Add food'}
           </button>
           <button type="button" onClick={onCancel} className="app-button-secondary inline-flex items-center gap-2 px-4 text-sm font-medium">
             Cancel

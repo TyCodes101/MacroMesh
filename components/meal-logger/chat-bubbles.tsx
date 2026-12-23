@@ -33,7 +33,7 @@ export function ChatBubble({
   );
 }
 
-export function TypingBubble({ title = 'Give me a second', subtitle = 'I’m checking the closest match.' }: { title?: string; subtitle?: string }) {
+export function TypingBubble({ title = 'Looking up your food…' }: { title?: string }) {
   // Shown only while a reply is on its way, so a slow one says it is still coming.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -43,17 +43,7 @@ export function TypingBubble({ title = 'Give me a second', subtitle = 'I’m che
 
   return (
     <ChatBubble role="assistant">
-      <div className="flex items-center gap-3" role="status">
-        <div className="chat-typing-dots" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div>
-          <p className="font-medium">{slow ? 'Still working on it' : title}</p>
-          <p className="text-[0.8125rem] mm-secondary">{slow ? 'This one is taking a little longer than usual.' : subtitle}</p>
-        </div>
-      </div>
+      <p role="status" className="mm-secondary">{slow ? 'Still working on it…' : title}</p>
     </ChatBubble>
   );
 }

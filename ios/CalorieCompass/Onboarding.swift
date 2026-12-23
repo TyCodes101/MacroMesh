@@ -167,14 +167,14 @@ struct GoalAboutFields: View {
                 if !draft.metric { input("Height (inches)", text: $draft.inches, field: .inches, type: .decimalPad) }
                 input("Current weight (\(draft.weightUnit))", text: $draft.weight, field: .weight, type: .decimalPad)
                 Picker("Activity", selection: $draft.activity) {
-                    Text("Low: Mostly seated").tag("LOW")
-                    Text("Moderate: Walks and some exercise").tag("MODERATE")
-                    Text("High: Hard exercise most days").tag("HIGH")
-                    Text("Very high: Athletic workload").tag("VERY_HIGH")
+                    Text("Low, mostly seated").tag("LOW")
+                    Text("Moderate, walks and some exercise").tag("MODERATE")
+                    Text("High, hard exercise most days").tag("HIGH")
+                    Text("Very high, athletic training").tag("VERY_HIGH")
                 }
             }
         } footer: {
-            Text("Age, height, weight and activity help estimate your daily energy needs. Edit them anytime in Profile. Your answer for sex stays on this device.")
+            Text("Used to estimate your daily calories. Your answer for sex stays on this device.")
                 .foregroundStyle(MacroMeshTokens.textSecondary)
         }
     }
@@ -239,7 +239,7 @@ struct GoalTargetFields: View {
             }
             if let targets = draft.result?.targets {
                 Section("Daily targets") {
-                    LabeledContent("Calories", value: "\(targets.dailyCalorieGoal) cal")
+                    LabeledContent("Calories", value: "\(targets.dailyCalorieGoal)")
                         .accessibilityIdentifier("setup-calorie-target")
                     LabeledContent("Protein", value: "\(targets.proteinGoal) g")
                     LabeledContent("Carbs", value: "\(targets.carbsGoal) g")
@@ -318,12 +318,11 @@ struct FirstRunSetup: View {
                             Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
                             Link("Terms of Service", destination: AppConfig.termsURL)
                         } footer: {
-                            Text("Using MacroMesh means you agree to the terms. Usage stats stay off unless you turn them on in Profile → Privacy & About.")
+                            Text("Using MacroMesh means you agree to the terms.")
                         }
                     case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
                     case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
                     case .reminders:
-                        Section { Text("Want a nudge at mealtimes?") }
                         ReminderControls(slots: ReminderSlot.meals)
                         if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
                     }

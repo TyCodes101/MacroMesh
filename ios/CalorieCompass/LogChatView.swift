@@ -38,15 +38,15 @@ enum BarcodeCameraPermissionState: Equatable {
     var permissionCopy: String {
         switch self {
         case .notDetermined:
-            return "MacroMesh uses the camera only to read barcodes. No photo is saved from barcode scanning."
+            return "The camera is used only to read barcodes. No photo is saved."
         case .authorized:
-            return "MacroMesh uses the camera only to read barcodes. Point at a UPC or EAN code to look it up for review before saving."
+            return "The camera is used only to read barcodes. No photo is saved."
         case .denied:
-            return "Camera access is off. Enter the barcode manually, create a custom food, or describe the item."
+            return "Camera access is off."
         case .restricted:
-            return "Camera access is restricted on this device. Manual barcode entry is still available."
+            return "Camera access is restricted on this device."
         case .unavailable:
-            return "Camera scanning is not available on this device. Manual barcode entry is still available."
+            return "This device has no camera."
         }
     }
 }
@@ -269,10 +269,8 @@ enum LearnedMealSuggestionBuilder {
         return LearnedMealSuggestion(
             id: key,
             item: best.item,
-            title: "Often logged with \(best.item.food_name)",
-            detail: best.occurrences > 1
-                ? "You have paired these before. Add it to this review?"
-                : "You logged these together before. Add it to this review?"
+            title: "Add \(best.item.food_name)?",
+            detail: best.occurrences > 1 ? "You often log these together." : "You logged these together before."
         )
     }
 
@@ -624,10 +622,10 @@ struct LogChatView: View {
                     }
                 case .aiConsent:
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Allow AI meal logging?")
+                        Text("Allow AI logging?")
                             .font(.mm(.title2, .bold))
                         Text(AIMealLoggingConsent.disclosure)
-                        Link("Privacy policy", destination: AppConfig.privacyPolicyURL)
+                        Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
                         Button("Allow AI logging") {
                             aiConsent = .granted
                             Telemetry.shared.record(.consent, ["granted": .flag(true)])
@@ -728,10 +726,6 @@ struct LogChatView: View {
                 .foregroundStyle(MacroMeshTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if sessionStore.state.isPreparingSession {
-                Text("You can type while I get things ready.")
-                    .foregroundStyle(MacroMeshTokens.textSecondary)
-            }
             if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
                 setupExamples
             }

@@ -1124,7 +1124,7 @@ final class MealAssistantParityTests: XCTestCase {
         let response = try JSONDecoder().decode(MenuScanResponse.self, from: Data(json.utf8))
         let dish = try XCTUnwrap(response.dishes.first)
         XCTAssertEqual(dish.calorieText, "420–620 cal")
-        XCTAssertEqual(dish.macroText, "~48g P · ~40g C · ~16g F")
+        XCTAssertEqual(dish.macroText, "~48 g protein, ~40 g carbs, ~16 g fat")
         XCTAssertFalse(dish.isOfficial)
         XCTAssertEqual(dish.reviewItem.source_type, "AI_ESTIMATE")
         XCTAssertEqual(MealUsageSource.restaurantMenu.rawValue, "restaurant_menu")

@@ -66,7 +66,6 @@ import {
 
 import {
   mealTypeOptions,
-  promptExamples,
   defaultNutritionLabelDraft,
   sumTotals,
   sanitizeChatText,
@@ -74,9 +73,7 @@ import {
   buildMemoryCue,
   chooseClientPhrase,
   buildTypingCopy,
-  buildTypingSequence,
   buildQuickSuggestions,
-  buildLoggerSnapshot,
   shouldShowStarterPanel,
   detectLocalAssistantAction,
   waitForAssistantBeat,
@@ -104,7 +101,7 @@ import {
   type ParseRequestOptions,
 } from '@/components/meal-logger/logger-helpers';
 import { ChatBubble, TypingBubble } from '@/components/meal-logger/chat-bubbles';
-import { BarcodeEntryPanel, LoggerSessionStrip, NutritionLabelPanel } from '@/components/meal-logger/entry-panels';
+import { BarcodeEntryPanel, NutritionLabelPanel } from '@/components/meal-logger/entry-panels';
 import { MealReviewPanel } from '@/components/meal-logger/meal-review-panel';
 import { QuickListsPanel } from '@/components/meal-logger/quick-lists-panel';
 
@@ -252,10 +249,6 @@ export function MealLoggerClient({
     }),
     [quickLists, quickListSearch],
   );
-  const loggerSnapshot = useMemo(
-    () => buildLoggerSnapshot({ remainingCalories, remainingProtein, todayMealCount }),
-    [remainingCalories, remainingProtein, todayMealCount],
-  );
   const showStarterPanel = shouldShowStarterPanel({
     itemsLength: items.length,
     entryMode,
@@ -263,16 +256,6 @@ export function MealLoggerClient({
     loading,
     chatHistoryLength: chatHistory.length,
   });
-  const compactComposerHint = clarifyingQuestion
-    ? 'Short answer is enough.'
-    : entryMode === 'barcode'
-      ? 'Barcode open.'
-      : entryMode === 'label'
-        ? 'Label entry open.'
-        : assistantState.activeMode === 'recommendation_mode'
-          ? 'Ask for ideas naturally.'
-          : null;
-
   useEffect(() => () => leaveTimers.current.forEach(window.clearTimeout), []);
 
   // The review total sticks just above the text box, whose height changes with its text and messages.
@@ -368,29 +351,6 @@ export function MealLoggerClient({
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: hasItems ? 'start' : 'end' });
   }, [chatHistory, loading, entryMode, hasItems]);
-
-  useEffect(() => {
-    if (!loading) {
-      return;
-    }
-
-    const sequence = buildTypingSequence(lastAssistantMessage ?? activePrompt ?? '');
-
-    if (sequence.length <= 1 || process.env.NODE_ENV === 'test') {
-      return;
-    }
-
-    let index = 0;
-    const timer = window.setInterval(() => {
-      index += 1;
-      setTypingCopy(sequence[index]);
-      if (index === sequence.length - 1) window.clearInterval(timer);
-    }, 850);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [loading, lastAssistantMessage, activePrompt]);
 
   function appendChatMessage(role: ChatMessage['role'], text: string, options?: Pick<ChatMessage, 'tone'>) {
     const trimmed = sanitizeChatText(text).trim();
@@ -1537,8 +1497,6 @@ export function MealLoggerClient({
       </header>
 
       <section className="logger-assistant-thread-shell app-screen">
-        <LoggerSessionStrip items={loggerSnapshot} />
-
         <div className="chat-thread">
           {chatHistory.map((message, index) => (
             <div key={message.id} ref={index === chatHistory.length - 1 ? lastMessageRef : undefined} className="chat-message">
@@ -1550,7 +1508,7 @@ export function MealLoggerClient({
 
           {showStarterPanel ? (
             <p className="max-w-[34rem] text-[0.9375rem] leading-6 mm-secondary">
-              Say it the way you’d tell a friend, like “half a Chipotle chicken bowl and a Fairlife shake.” You check every food before it saves.
+              Try “half a Chipotle chicken bowl and a Fairlife shake.”
             </p>
           ) : null}
 
@@ -1596,7 +1554,7 @@ export function MealLoggerClient({
             />
           ) : null}
 
-          {loading ? <TypingBubble title={typingCopy.title} subtitle={typingCopy.subtitle} /> : null}
+          {loading ? <TypingBubble title={typingCopy} /> : null}
 
           {items.length ? (
             <MealReviewPanel
@@ -1636,7 +1594,7 @@ export function MealLoggerClient({
         <div className="app-screen">
           {!isOnline ? (
             <p role="status" className="mb-2 rounded-[10px] px-3 py-2 text-sm text-slate-900" style={{ background: 'var(--estimated-surface)' }}>
-              You’re offline. Your meal and text stay here. Estimating and saving need a connection.
+              You’re offline. Reconnect to estimate or save. Your meal stays here.
             </p>
           ) : null}
           {error ? (
@@ -1670,19 +1628,6 @@ export function MealLoggerClient({
               >
                 Saved foods
               </button>
-              {!composerText.trim() && !items.length ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setComposerText(promptExamples[0]);
-                    setUtilityMenuOpen(false);
-                    composerRef.current?.focus();
-                  }}
-                  className="chat-utility-action"
-                >
-                  Try example
-                </button>
-              ) : null}
             </div>
           ) : null}
 
@@ -1726,11 +1671,7 @@ export function MealLoggerClient({
               ))}
             </select>
             <p className="chat-composer-hint">
-              {compactComposerHint ?? (
-                <>
-                  What you type is sent to OpenAI to estimate nutrition. <Link href={DATA_USE_PATH}>Privacy</Link>
-                </>
-              )}
+              What you type is sent to OpenAI to estimate nutrition. <Link href={DATA_USE_PATH}>Privacy</Link>
             </p>
           </div>
 
@@ -1784,7 +1725,7 @@ export function MealLoggerClient({
       <AppModal
         open={pendingEntryMode !== null}
         title="Start a new meal?"
-        description="You haven’t saved the meal you’re reviewing. Starting a barcode or label entry clears it."
+        description="The meal you’re reviewing isn’t saved and will be cleared."
         onClose={() => setPendingEntryMode(null)}
         footer={
           <>
@@ -1805,7 +1746,7 @@ export function MealLoggerClient({
         }
       />
 
-      <AppModal open={savedFoodsOpen} title="Saved foods" description="Add one to your meal, then check it before you save." onClose={() => setSavedFoodsOpen(false)}>
+      <AppModal open={savedFoodsOpen && !templateRenameDialog && !confirmQuickListAction} title="Saved foods" onClose={() => setSavedFoodsOpen(false)}>
         {quickListNotice ? (
           <p role="status" className="mb-3 text-sm font-medium" style={{ color: 'var(--mm-accent)' }}>
             {quickListNotice}
@@ -1865,7 +1806,6 @@ export function MealLoggerClient({
       <AppModal
         open={templateDraftOpen}
         title="Save template"
-        description="Name this reviewed meal so it can reload into review before saving again."
         onClose={() => {
           setTemplateDraftOpen(false);
           setTemplateDraftError(null);
@@ -1883,7 +1823,7 @@ export function MealLoggerClient({
               Cancel
             </button>
             <button type="button" onClick={saveCurrentAsTemplate} className="app-button-primary px-4 text-sm font-semibold">
-              Save
+              Save template
             </button>
           </>
         }
@@ -1907,7 +1847,6 @@ export function MealLoggerClient({
       <AppModal
         open={Boolean(templateRenameDialog)}
         title="Rename template"
-        description="Update the saved meal name without changing its foods or nutrition."
         onClose={() => setTemplateRenameDialog(null)}
         footer={
           <>
@@ -1915,7 +1854,7 @@ export function MealLoggerClient({
               Cancel
             </button>
             <button type="button" onClick={saveTemplateRename} className="app-button-primary px-4 text-sm font-semibold">
-              Save
+              Save name
             </button>
           </>
         }
@@ -1934,8 +1873,8 @@ export function MealLoggerClient({
 
       <AppModal
         open={confirmQuickListAction === 'clearRecents'}
-        title="Clear recents"
-        description="Remove locally remembered recent foods from this device. Favorites, templates, and saved meals stay untouched."
+        title="Clear recent foods?"
+        description="Your favorites, templates and saved meals stay."
         onClose={() => setConfirmQuickListAction(null)}
         footer={
           <>
@@ -1944,15 +1883,11 @@ export function MealLoggerClient({
             </button>
             <button type="button" onClick={clearRecents} className="inline-flex items-center gap-2 min-h-11 rounded-2xl bg-rose-600 px-4 text-sm font-semibold text-white">
               <Trash2 className="h-4 w-4" />
-              Clear recents
+              Clear recent foods
             </button>
           </>
         }
-      >
-        <div className="text-sm leading-6 mm-secondary">
-          This only clears the local quicklist. It does not delete meal history.
-        </div>
-      </AppModal>
+      />
     </div>
   );
 }

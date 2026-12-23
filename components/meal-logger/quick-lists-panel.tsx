@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Download, Settings, Trash2, Upload } from 'lucide-react';
 
 import type { QuickListKind } from '@/components/meal-logger/logger-helpers';
@@ -34,10 +34,12 @@ type ListSectionProps = {
   searchValue: string;
   onSearchChange: (value: string) => void;
   /** Shown when the list has no rows and nothing is typed in the search box. */
-  emptyText: string;
-  isEmpty: boolean;
-  children: ReactNode;
+  emptyText?: string;
+  /** Past `rowsShown`, the rest wait behind Show more. */
+  rows: ReactNode[];
 };
+
+const rowsShown = 5;
 
 function ListSection({
   title,
@@ -49,9 +51,10 @@ function ListSection({
   searchValue,
   onSearchChange,
   emptyText,
-  isEmpty,
-  children,
+  rows,
 }: ListSectionProps) {
+  const [showAll, setShowAll] = useState(false);
+  const isEmpty = !rows.length;
   const searching = searchValue.trim().length > 0;
 
   return (
@@ -79,7 +82,10 @@ function ListSection({
           className="app-input px-3"
         />
       ) : null}
-      {isEmpty ? <p className="mt-1 text-sm leading-6 mm-secondary">{searching ? `Nothing here matches “${searchValue.trim()}”.` : emptyText}</p> : <ul className="mm-list mt-1">{children}</ul>}
+      {isEmpty ? <p className="mt-1 text-sm leading-6 mm-secondary">{searching ? `Nothing here matches “${searchValue.trim()}”.` : emptyText}</p> : <ul className="mm-list mt-1">{showAll ? rows : rows.slice(0, rowsShown)}</ul>}
+      {!showAll && rows.length > rowsShown ? (
+        <button type="button" onClick={() => setShowAll(true)} className="mm-link text-sm">Show more</button>
+      ) : null}
     </section>
   );
 }
@@ -97,11 +103,11 @@ function ListRow({ name, detail, children }: { name: string; detail: string; chi
 }
 
 const quietButton = 'min-h-11 rounded-[10px] px-3 text-sm font-medium text-slate-700';
-const addButton = 'app-button-primary px-4 text-sm font-semibold';
+const addButton = 'app-button-secondary px-4 text-sm font-medium';
 const settingsButton = 'app-button-secondary inline-flex items-center gap-2 px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60';
 
 function foodDetail(food: QuickFood) {
-  return `${Math.round(food.calories)} cal, ${Math.round(food.protein)}g protein`;
+  return `${Math.round(food.calories)} calories, ${Math.round(food.protein)} g protein`;
 }
 
 function ExportImport({ kind, onExport, onImport }: { kind: ExportableQuickListKind } & Pick<QuickListsPanelProps, 'onExport' | 'onImport'>) {
@@ -160,10 +166,8 @@ export function QuickListsPanel({
         searchLabel="Search favorites"
         searchValue={search.favorites}
         onSearchChange={(value) => onSearchChange('favorites', value)}
-        emptyText="No favorite foods yet. While you check a meal, open a food and add it here."
-        isEmpty={!filtered.favorites.length}
-      >
-        {filtered.favorites.slice(0, 6).map((food) => (
+        emptyText="None yet. Open a food while you review a meal to add it."
+        rows={filtered.favorites.map((food) => (
           <ListRow key={food.id} name={food.name} detail={foodDetail(food)}>
             <button type="button" onClick={() => onRemoveFavorite(food.id)} className={quietButton}>
               Remove
@@ -173,33 +177,32 @@ export function QuickListsPanel({
             </button>
           </ListRow>
         ))}
-      </ListSection>
+      />
 
-      <ListSection
-        title="Recent foods"
-        settingsLabel="Recent foods settings"
-        settingsOpen={settingsOpen === 'recents'}
-        onToggleSettings={() => onToggleSettings('recents')}
-        settings={
-          <button type="button" onClick={onClearRecents} disabled={!hasRecents} className={settingsButton}>
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            Clear recents
-          </button>
-        }
-        searchLabel="Search recent foods"
-        searchValue={search.recents}
-        onSearchChange={(value) => onSearchChange('recents', value)}
-        emptyText="No recent foods yet. Foods from meals you save show up here."
-        isEmpty={!filtered.recents.length}
-      >
-        {filtered.recents.slice(0, 6).map((food) => (
-          <ListRow key={food.id} name={food.name} detail={foodDetail(food)}>
-            <button type="button" onClick={() => onAddFoods([food], `Add recent: ${food.name}`)} className={addButton}>
-              Add
+      {hasRecents ? (
+        <ListSection
+          title="Recent foods"
+          settingsLabel="Recent foods settings"
+          settingsOpen={settingsOpen === 'recents'}
+          onToggleSettings={() => onToggleSettings('recents')}
+          settings={
+            <button type="button" onClick={onClearRecents} className={settingsButton}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Clear recent foods
             </button>
-          </ListRow>
-        ))}
-      </ListSection>
+          }
+          searchLabel="Search recent foods"
+          searchValue={search.recents}
+          onSearchChange={(value) => onSearchChange('recents', value)}
+          rows={filtered.recents.map((food) => (
+            <ListRow key={food.id} name={food.name} detail={foodDetail(food)}>
+              <button type="button" onClick={() => onAddFoods([food], `Add recent: ${food.name}`)} className={addButton}>
+                Add
+              </button>
+            </ListRow>
+          ))}
+        />
+      ) : null}
 
       <ListSection
         title="Meal templates"
@@ -210,10 +213,8 @@ export function QuickListsPanel({
         searchLabel="Search templates"
         searchValue={search.templates}
         onSearchChange={(value) => onSearchChange('templates', value)}
-        emptyText="No meal templates yet. While you check a meal, choose More, then Save as template."
-        isEmpty={!filtered.templates.length}
-      >
-        {filtered.templates.slice(0, 4).map((template) => (
+        emptyText="None yet. Choose More while you review a meal to save one."
+        rows={filtered.templates.map((template) => (
           <ListRow key={template.id} name={template.name} detail={countLabel(template.foods.length, 'food')}>
             <button type="button" onClick={() => onRenameTemplate(template)} className={quietButton}>
               Rename
@@ -226,7 +227,7 @@ export function QuickListsPanel({
             </button>
           </ListRow>
         ))}
-      </ListSection>
+      />
     </div>
   );
 }

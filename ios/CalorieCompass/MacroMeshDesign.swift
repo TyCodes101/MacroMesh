@@ -172,25 +172,6 @@ struct MacroMeshBrandMark: View {
     }
 }
 
-struct MetricPill: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value)
-                .font(.mm(.title3, .bold).monospacedDigit())
-                .foregroundStyle(MacroMeshTokens.textPrimary)
-            Text(title)
-                .font(.mm(.footnote))
-                .foregroundStyle(MacroMeshTokens.textSecondary)
-        }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 struct MacroMeshScreen<Content: View>: View {
     let content: Content
 

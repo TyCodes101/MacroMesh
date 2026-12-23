@@ -33,11 +33,8 @@ export default async function ProfilePage() {
 
       <nav className="app-section mm-list" aria-label="Profile settings">
         {profileSections.map((section) => (
-          <Link key={section.slug} href={`/profile/${section.slug}`} className="flex min-h-16 items-center justify-between gap-3 py-3">
-            <span className="min-w-0">
-              <span className="block font-medium">{section.label}</span>
-              <span className="block text-sm mm-secondary">{section.description}</span>
-            </span>
+          <Link key={section.slug} href={`/profile/${section.slug}`} className="flex min-h-14 items-center justify-between gap-3">
+            <span className="font-medium">{section.label}</span>
             <ChevronRight className="h-5 w-5 shrink-0 mm-tertiary" aria-hidden="true" />
           </Link>
         ))}

@@ -81,9 +81,6 @@ struct ProfileEditorCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Edit profile")
                     .font(.mm(.title3, .semibold))
-                Text("Update the defaults MacroMesh uses for goals and nutrition context.")
-                    .font(.mm(.caption))
-                    .foregroundColor(MacroMeshTheme.muted)
             }
 
             ProfileTextField(title: "Name", placeholder: "Guest", text: textBinding(\.name))
@@ -105,7 +102,7 @@ struct ProfileEditorCard: View {
             if let saveError {
                 Text(saveError)
                     .font(.mm(.caption))
-                    .foregroundColor(.red)
+                    .foregroundStyle(MacroMeshTokens.destructive)
             }
 
             HStack(spacing: 12) {

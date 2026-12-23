@@ -4,7 +4,6 @@ import SwiftUI
 /// Self-contained and built only from shared design tokens (MacroMeshTheme, AppCard, SectionHeader) so the
 /// redesign can restyle it in one place.
 struct AdaptiveTargetsCard: View {
-    let onLogWeight: () -> Void
 
     @ObservedObject private var health = HealthSyncStore.shared
     @State private var state: AdaptiveStateResponse?
@@ -18,15 +17,10 @@ struct AdaptiveTargetsCard: View {
     var body: some View {
         AppCard(padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader("Your calories", subtitle: subtitle)
+                SectionHeader("Calorie target")
 
                 if let state {
                     optionsRow(state)
-                    if let trend = trendLine(state.preview) {
-                        Text(trend)
-                            .font(.mm(.footnote, .semibold))
-                            .foregroundColor(MacroMeshTheme.text)
-                    }
                     Text(explanation(state))
                         .font(.mm(.footnote))
                         .foregroundColor(MacroMeshTheme.muted)
@@ -35,7 +29,7 @@ struct AdaptiveTargetsCard: View {
                     if let check = state.lastCheckIn, state.settings.enabled {
                         let before = AdaptiveTargetsCopy.calories(check.previousCalorieGoal)
                         let after = AdaptiveTargetsCopy.calories(check.newCalorieGoal)
-                        Text(before == after ? "Last check-in kept \(after) cal/day." : "Last check-in moved your goal from \(before) to \(after) cal/day.")
+                        Text(before == after ? "Last update kept \(after) calories a day." : "Last update moved your goal from \(before) to \(after) calories a day.")
                             .font(.mm(.footnote, .medium))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -43,19 +37,20 @@ struct AdaptiveTargetsCard: View {
                         if enabled { confirmWeekly = true } else { setEnabled(false) }
                     })) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Update my target weekly")
+                            Text("Update calories and protein weekly")
                                 .font(.mm(.subheadline, .semibold))
                                 .foregroundColor(MacroMeshTheme.text)
-                            Text("Adjust calories and protein automatically each week.")
-                                .font(.mm(.caption))
-                                .foregroundColor(MacroMeshTheme.muted)
+                            if state.settings.enabled {
+                                Text("Next update \(Self.dayLabel(state.nextCheckInDay))")
+                                    .font(.mm(.caption))
+                                    .foregroundColor(MacroMeshTheme.muted)
+                            }
                         }
                     }
                     .tint(MacroMeshTheme.primary)
                     .disabled(busy)
                     .accessibilityHint("Lets MacroMesh adjust your daily calorie target once a week based on your weight trend.")
 
-                    Divider().overlay(MacroMeshTheme.border)
                     actionsRow(state)
                 } else if loading {
                     HStack(spacing: 8) {
@@ -76,14 +71,14 @@ struct AdaptiveTargetsCard: View {
                 }
             }
         }
-        .alert("Enable weekly adjustments?", isPresented: $confirmWeekly) {
-            Button("Enable weekly updates") { setEnabled(true) }
+        .alert("Turn on weekly updates?", isPresented: $confirmWeekly) {
+            Button("Turn on weekly updates") { setEnabled(true) }
             Button("Keep current goal", role: .cancel) {}
         } message: {
             if let state {
                 let current = AdaptiveTargetsCopy.calories(state.settings.dailyCalorieGoal)
                 let proposed = AdaptiveTargetsCopy.calories(state.preview.recommendedCalories)
-                Text("Current goal: \(current) cal/day. Estimated next goal: \(proposed) cal/day. When due, a check-in will update calories and protein using the latest available data.")
+                Text("Your goal is \(current) calories a day. The next update would make it about \(proposed).")
             }
         }
         .task { await load() }
@@ -108,14 +103,6 @@ struct AdaptiveTargetsCard: View {
     }
 
     // MARK: - Pieces
-
-    private var subtitle: String {
-        guard let state else { return "Maintain, lose or gain, updated as your weight changes." }
-        if state.settings.enabled {
-            return "Next check-in \(Self.dayLabel(state.nextCheckInDay))"
-        }
-        return "Updated as your weight changes."
-    }
 
     private func optionsRow(_ state: AdaptiveStateResponse) -> some View {
         let active = AdaptiveTargetsCopy.activeOption(goal: state.settings.goal, goalReached: state.preview.goalReached)
@@ -181,12 +168,8 @@ struct AdaptiveTargetsCard: View {
                     .accessibilityHint("Imports weight from Apple Health and smart scales.")
                 }
             }
-            HStack(spacing: 10) {
-                Button("Log weight", action: onLogWeight)
-                    .buttonStyle(SecondaryCTAButtonStyle())
-                Button("Goal and pace") { showGoalSheet = true }
-                    .buttonStyle(SecondaryCTAButtonStyle())
-            }
+            Button("Goal weight and pace") { showGoalSheet = true }
+                .buttonStyle(SecondaryCTAButtonStyle())
         }
     }
 
@@ -195,15 +178,6 @@ struct AdaptiveTargetsCard: View {
         if health.lastError != nil { return "Apple Health sync failed" }
         guard let last = health.lastSync else { return "Apple Health connected" }
         return "Apple Health synced \(last.formatted(.relative(presentation: .named)))"
-    }
-
-    private func trendLine(_ preview: AdaptivePreview) -> String? {
-        guard let trend = preview.trendWeightLbs else { return nil }
-        var line = String(format: "Trend weight %.1f lb", trend)
-        if let weekly = preview.weeklyTrendChangeLbs {
-            line += abs(weekly) < 0.1 ? ", steady" : String(format: ", %@ %.1f lb/week", weekly < 0 ? "down" : "up", abs(weekly))
-        }
-        return line
     }
 
     private func explanation(_ state: AdaptiveStateResponse) -> String {
@@ -242,7 +216,7 @@ struct AdaptiveTargetsCard: View {
             await save(AdaptiveSettingsPatch(enabled: enabled))
             guard enabled, state?.settings.enabled == true, state?.checkInDue == true else { return }
             guard !health.isSyncing, !health.isConnected || health.lastError == nil else {
-                message = "Sync Apple Health before your next check-in."
+                message = "Sync Apple Health before your next update."
                 return
             }
             // First check-in runs right away so the switch visibly does something.

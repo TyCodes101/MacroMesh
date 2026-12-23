@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -17,7 +18,7 @@ type MealRowProps = {
   fat: number;
   trustedCount: number;
   estimatedCount: number;
-  /** Just saved, so the row slides in and glows once. */
+  /** Just saved, so the row slides in and is tinted for a moment. */
   isNew?: boolean;
   /** Shown under the actions once the row is open. */
   children?: ReactNode;
@@ -25,16 +26,16 @@ type MealRowProps = {
   action?: ReactNode;
 };
 
-/** A meal with one guessed food says so, even when the rest is matched. */
+/** Only a meal that needs a second look is marked. One guessed food is enough. Matched meals say so once opened. */
 function trustWord(trustedCount: number, estimatedCount: number) {
   if (!trustedCount && !estimatedCount) return 'needs review';
-  if (!estimatedCount) return 'matched';
+  if (!estimatedCount) return null;
   return trustedCount ? 'partly estimated' : 'estimated';
 }
 
 /** A saved meal in Today and History. It opens in place to its macros, sources and actions. */
 export function MealRow({ id, title, mealType, time, timeZone, calories, protein, carbs, fat, trustedCount, estimatedCount, isNew = false, children, action }: MealRowProps) {
-  const certain = estimatedCount === 0 && trustedCount > 0;
+  const trust = trustWord(trustedCount, estimatedCount);
 
   return (
     <details className={isNew ? 'meal-row meal-row-new' : 'meal-row'}>
@@ -43,15 +44,17 @@ export function MealRow({ id, title, mealType, time, timeZone, calories, protein
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug text-slate-950">{title}</span>
           <span className="block text-sm mm-secondary">
-            <span className="inline-block first-letter:uppercase">{mealType}</span>, {trustWord(trustedCount, estimatedCount)}
+            <span className="inline-block first-letter:uppercase">{mealType}</span>
+            {trust ? <>, <span className="font-medium" style={{ color: 'var(--estimated)' }}>{trust}</span></> : null}
           </span>
         </span>
-        <span className={`mm-numeric shrink-0 text-[1.0625rem] ${certain ? 'font-medium text-slate-950' : 'mm-secondary'}`}>
-          <span className="sr-only">{certain ? '' : 'About '}</span>
-          <span aria-hidden="true">{certain ? '' : '~'}</span>
+        <span className={`mm-numeric shrink-0 text-[1.0625rem] ${trust ? 'mm-secondary' : 'font-medium text-slate-950'}`}>
+          <span className="sr-only">{trust ? 'About ' : ''}</span>
+          <span aria-hidden="true">{trust ? '~' : ''}</span>
           {Math.round(calories).toLocaleString('en-US')}
           <span className="sr-only"> calories</span>
         </span>
+        <ChevronDown className="meal-row-cue h-4 w-4 shrink-0 mm-tertiary" aria-hidden="true" />
       </summary>
       <div className="meal-row-details">
         <p className="mm-numeric text-sm text-slate-950">

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BarcodeEntryPanel, LoggerSessionStrip, NutritionLabelPanel } from '@/components/meal-logger/entry-panels';
+import { BarcodeEntryPanel, NutritionLabelPanel } from '@/components/meal-logger/entry-panels';
 import { defaultNutritionLabelDraft } from '@/components/meal-logger/logger-helpers';
 import { MealReviewPanel, type MealReviewPanelProps } from '@/components/meal-logger/meal-review-panel';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -66,24 +66,6 @@ function renderReview(overrides?: Partial<MealReviewPanelProps>) {
   return props;
 }
 
-describe('logger session strip', () => {
-  it('shows each snapshot label and value', () => {
-    render(
-      <LoggerSessionStrip
-        items={[
-          { label: 'Calories left', value: '1200', detail: 'of 2200' },
-          { label: 'Meals today', value: '2', detail: 'logged' },
-        ]}
-      />,
-    );
-
-    expect(screen.getByLabelText('Today snapshot')).toBeInTheDocument();
-    expect(screen.getByText('Calories left')).toBeInTheDocument();
-    expect(screen.getByText('1200')).toBeInTheDocument();
-    expect(screen.getByText('Meals today')).toBeInTheDocument();
-  });
-});
-
 describe('barcode entry panel', () => {
   it('keeps only digits and looks up on Enter or the button', () => {
     const onChange = vi.fn();
@@ -95,7 +77,7 @@ describe('barcode entry panel', () => {
     expect(onChange).toHaveBeenCalledWith('012345');
 
     fireEvent.keyDown(screen.getByLabelText('Barcode digits'), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Use barcode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Look up barcode' }));
     expect(onLookup).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -105,7 +87,7 @@ describe('barcode entry panel', () => {
   it('disables lookup until the barcode can be used', () => {
     render(<BarcodeEntryPanel value="01" onChange={vi.fn()} onLookup={vi.fn()} onCancel={vi.fn()} canLookup={false} loading={false} />);
 
-    expect(screen.getByRole('button', { name: 'Use barcode' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Look up barcode' })).toBeDisabled();
   });
 });
 
@@ -132,12 +114,12 @@ describe('nutrition label panel', () => {
     expect(onFieldChange).toHaveBeenCalledWith('sodium', '230');
   });
 
-  it('blocks Use label while offline', () => {
+  it('blocks Add food while offline', () => {
     render(
       <NutritionLabelPanel draft={defaultNutritionLabelDraft()} onFieldChange={vi.fn()} onUse={vi.fn()} onCancel={vi.fn()} loading={false} isOnline={false} />,
     );
 
-    expect(screen.getByRole('button', { name: 'Use label' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add food' })).toBeDisabled();
   });
 });
 
@@ -213,7 +195,7 @@ describe('meal review panel', () => {
     fireEvent.change(screen.getByDisplayValue('980'), { target: { value: '490' } });
     expect(props.onUpdateItem).toHaveBeenCalledWith(0, 'calories', '490');
 
-    fireEvent.click(screen.getByRole('button', { name: /remove item/i }));
+    fireEvent.click(screen.getByRole('button', { name: /remove food/i }));
     expect(props.onRemoveItem).toHaveBeenCalledWith(0);
   });
 
@@ -221,8 +203,8 @@ describe('meal review panel', () => {
     const props = renderReview({ expandedIndex: 0 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save meal' }));
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
+    fireEvent.click(screen.getByRole('button', { name: /add food/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save as favorite' }));

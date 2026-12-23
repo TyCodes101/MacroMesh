@@ -275,7 +275,7 @@ final class ProfileViewTests: XCTestCase {
     func testAccountManagementVisibilityRequiresBackendAccountSession() {
         let guestContent = AccountManagementContent.visibility(for: .guest)
         XCTAssertFalse(guestContent.canUseAccountActions)
-        XCTAssertTrue(guestContent.message.contains("Sign in with Apple"))
+        XCTAssertTrue(guestContent.message?.contains("Sign in with Apple") == true)
 
         let accountSession = AuthSession(
             mode: .account,
@@ -288,9 +288,7 @@ final class ProfileViewTests: XCTestCase {
         let accountContent = AccountManagementContent.visibility(for: accountSession)
 
         XCTAssertTrue(accountContent.canUseAccountActions)
-        XCTAssertTrue(accountContent.message.lowercased().contains("signed in"))
-        XCTAssertTrue(accountContent.message.lowercased().contains("migrate guest data"))
-        XCTAssertTrue(accountContent.message.lowercased().contains("delete account data"))
+        XCTAssertNil(accountContent.message)
     }
 
     func testDeleteConfirmationCopyIsExplicitAndScoped() {

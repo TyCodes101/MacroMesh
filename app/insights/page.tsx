@@ -1,96 +1,53 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Plus } from 'lucide-react';
 
-import { TrendChartPanel } from '@/components/trend-chart-panel';
-import { getInsightsData } from '@/lib/insights';
+import { TrendChart } from '@/components/trend-chart';
+import { getDashboardData } from '@/lib/dashboard';
+import { countLabel } from '@/lib/food-amount';
 
 export const dynamic = 'force-dynamic';
 
-function FactList({ title, facts }: { title: string; facts: ReadonlyArray<readonly [string, string]> }) {
-  return (
-    <section className="app-section min-w-0 self-start">
-      <h2 className="mm-headline">{title}</h2>
-      <dl className="mm-list mt-2">
-        {facts.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 py-3">
-            <dt className="shrink-0">{label}</dt>
-            <dd className="mm-numeric min-w-0 break-words text-right font-medium text-slate-950">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-/** The label already says what is counted: "4 of 7 days". */
-const short = (value: string) => value.replace(/^(\d+ of \d+ days).*$/, '$1');
-
 export default async function InsightsPage() {
-  const insights = await getInsightsData();
+  const dashboard = await getDashboardData();
 
-  if (!insights) {
+  if (!dashboard) {
     redirect('/onboarding');
   }
 
-  const { dailyOverview, weeklyTrends } = insights;
-  const hasMeals = weeklyTrends.daysLogged > 0;
-
-  const today = [
-    ['Calories', `${dailyOverview.caloriesEaten}`],
-    ['Protein', `${dailyOverview.proteinProgress.current} of ${dailyOverview.proteinProgress.goal}g`],
-    ['Meals', `${dailyOverview.mealsLogged}`],
-    ['Food sources', dailyOverview.trustCoverage.summary],
-    ['Macro balance', dailyOverview.macroBalance],
-  ] as const;
-
-  const week = [
-    ['Days logged', short(weeklyTrends.loggingDays)],
-    ['Near calorie target', short(weeklyTrends.calorieConsistency)],
-    ['Near protein target', short(weeklyTrends.proteinConsistency)],
-    ['Consistency score', weeklyTrends.consistencyScore],
-    ['Average calories', weeklyTrends.averageCalories.replace(' avg calories', '')],
-    ['Average protein', weeklyTrends.averageProtein.replace(' avg protein', '')],
-    ['Calorie trend', weeklyTrends.calorieTrend],
-    ['Protein trend', weeklyTrends.proteinTrend],
-    ['Pace', weeklyTrends.averageMealsPerDay],
-    ['Most logged', weeklyTrends.topMealType.replace(' is your most-logged meal', '')],
-    ['Food sources', weeklyTrends.sources],
+  const { streaks, weeklyInsights, weeklyTrend } = dashboard;
+  const facts = [
+    ['Average protein', `${weeklyInsights.averageProtein} g`],
+    ['Days near your protein goal', `${streaks.proteinGoalHitDaysThisWeek} of 7`],
+    ['Days logged', `${weeklyInsights.daysLogged} of 7`],
+    ['Current streak', countLabel(streaks.currentStreakDays, 'day')],
   ] as const;
 
   return (
-    <div className="app-page app-screen flex min-w-0 flex-col gap-5 py-6 md:gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="mm-title">Insights</h1>
-          <p className="mt-1 max-w-xl text-sm mm-secondary">Patterns from the meals you’ve saved.</p>
-        </div>
-        {hasMeals ? (
-          <Link href="/history" className="mm-link text-sm">
-            Review history
-          </Link>
-        ) : null}
-      </header>
+    <div className="app-page app-screen flex min-w-0 flex-col gap-6 py-4 md:py-8">
+      <h1 className="mm-title">Last 7 days</h1>
 
-      {hasMeals ? (
+      {weeklyInsights.daysLogged ? (
         <>
-          <section className="app-section min-w-0" aria-labelledby="insights-chart-heading">
-            <h2 id="insights-chart-heading" className="mm-headline mb-4">Calories by day</h2>
-            <TrendChartPanel data={weeklyTrends.chart} />
+          <section aria-label="Calories by day">
+            <p className="flex flex-wrap items-baseline gap-x-2.5">
+              <span className="mm-numeric text-[2.875rem] font-bold leading-none">{weeklyInsights.averageCalories.toLocaleString('en-US')}</span>
+              <span className="text-[1.0625rem] mm-secondary">calories a day</span>
+            </p>
+            <TrendChart data={weeklyTrend} />
           </section>
-          <div className="grid min-w-0 gap-5 md:gap-6">
-            <FactList title="This week" facts={week} />
-            <FactList title="Today" facts={today} />
-          </div>
+          <dl className="app-section mm-list">
+            {facts.map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-4 py-3.5">
+                <dt>{label}</dt>
+                <dd className="mm-numeric shrink-0 font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </>
       ) : (
-        <section className="app-section min-w-0">
-          <p className="text-[0.9375rem] font-semibold text-slate-950">No meals in the last 7 days</p>
-          <p className="mt-1 max-w-xl text-sm leading-6 mm-secondary">
-            Averages and your calorie chart start with the first meal. A consistency score needs 3 logged days.
-          </p>
-          <Link href="/logger" className="app-button-primary mt-4 inline-flex items-center gap-2 px-5 text-[0.9375rem] font-semibold">
-            <Plus className="h-4 w-4" aria-hidden="true" />
+        <section>
+          <p className="leading-6 mm-secondary">No meals in the last 7 days.</p>
+          <Link href="/logger" className="app-button-primary mt-4 inline-flex items-center px-5 font-semibold">
             Log a meal
           </Link>
         </section>

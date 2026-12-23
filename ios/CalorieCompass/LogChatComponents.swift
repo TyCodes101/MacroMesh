@@ -80,7 +80,7 @@ struct UnsavedMealCard: View {
                     .font(.mm(.caption))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Go back to it", action: onOpen)
+                Button("Open \(meal.mealType)", action: onOpen)
                     .font(.mm(.subheadline, .semibold))
                     .tint(MacroMeshTokens.accent)
                     .frame(minHeight: 44)
@@ -108,7 +108,7 @@ struct LearnedMealSuggestionCard: View {
                         .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Add to review", action: onAdd)
+                    Button("Add food", action: onAdd)
                         .font(.mm(.subheadline, .semibold))
                         .foregroundStyle(MacroMeshTokens.accent)
                         .frame(minHeight: 44)
@@ -217,13 +217,9 @@ struct ChatBubble: View {
 
 struct AssistantTypingCard: View {
     var body: some View {
-        HStack(spacing: 10) {
-            ProgressView()
-                .tint(MacroMeshTheme.primary)
-            Text("Looking that up…")
-                .font(.mm(.subheadline))
-                .foregroundStyle(MacroMeshTokens.textSecondary)
-        }
+        Text("Looking that up…")
+            .font(.mm(.subheadline))
+            .foregroundStyle(MacroMeshTokens.textSecondary)
         .padding(.vertical, 8)
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
@@ -281,7 +277,7 @@ struct FoodReportSheet: View {
                             if value.count > 200 { note = String(value.prefix(200)) }
                         }
                     if sendFailed {
-                        Text("Couldn't send the report. Check your connection and try again, or email it instead.")
+                        Text("Couldn't send the report. Try again, or email it.")
                             .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                         Link("Email the report", destination: AppConfig.estimateReportURL(mealID: mealID))
