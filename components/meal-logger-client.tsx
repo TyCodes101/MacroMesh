@@ -69,6 +69,7 @@ import {
   defaultNutritionLabelDraft,
   sumTotals,
   sanitizeChatText,
+  shortenReviewRecap,
   buildMealReference,
   buildMemoryCue,
   chooseClientPhrase,
@@ -1501,7 +1502,7 @@ export function MealLoggerClient({
           {chatHistory.map((message, index) => (
             <div key={message.id} ref={index === chatHistory.length - 1 ? lastMessageRef : undefined} className="chat-message">
               <ChatBubble role={message.role} tone={message.tone}>
-                <p className="whitespace-pre-line">{message.text}</p>
+                <p className="whitespace-pre-line">{message.role === 'assistant' ? shortenReviewRecap(message.text) : message.text}</p>
               </ChatBubble>
             </div>
           ))}
