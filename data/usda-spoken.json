@@ -1,5 +1,5 @@
 {
-  "about": "Reviewed spoken-name decisions for data/usda-table.json. deny: names the table must not answer because USDA's default row is not what people mean by them (\"cereal\" is cold cereal, USDA's default is hot; FNDDS \"rice cake\" is the 3 g mini snack, not a 9 g rice cake; \"toast\" is a 25 g slice of sandwich bread, not USDA's 59 g slice of French bread). ask: names with more than one common meaning, each with the reviewed answer labels the person picks from once (the app remembers it). Every id is a USDA FDC id. Rebuild the table with scripts/build-usda-table.py; tests/usda-table.test.ts pins the key answers. names: reviewed spoken names for one exact USDA row, for foods whose USDA description people never say word for word (\"light tuna in water\" is USDA's \"Fish, tuna, light, canned in water, drained solids\"; \"tomato\" is the raw red tomato, not FNDDS's cooked default). Dish names (pho, chicken fried rice, chicken parm, potstickers) point at the FNDDS mixed-dish row for that dish so a portion the person or the model names is priced from USDA, not guessed. Cooked broccoli raab points at SR's plain cooked row: FNDDS's cooked row adds cooking fat the person did not mention. Everyday staples people log by their plain name (cooked spaghetti, 1% cottage cheese, chili with beans, scrambled eggs, skim milk, orange juice, black coffee) point at the FNDDS row for that plain form, so the amount is priced from USDA instead of a model guess; added 2026-12-21 from a sweep of common foods the table left unanswered.",
+  "about": "Reviewed spoken-name decisions for data/usda-table.json. deny: names the table must not answer because USDA's default row is not what people mean by them (\"cereal\" is cold cereal, USDA's default is hot; FNDDS \"rice cake\" is the 3 g mini snack, not a 9 g rice cake; \"toast\" is a 25 g slice of sandwich bread, not USDA's 59 g slice of French bread). ask: names with more than one common meaning, each with the reviewed answer labels the person picks from once (the app remembers it). Every id is a USDA FDC id. Rebuild the table with scripts/build-usda-table.py; tests/usda-table.test.ts pins the key answers. names: reviewed spoken names for one exact USDA row, for foods whose USDA description people never say word for word (\"light tuna in water\" is USDA's \"Fish, tuna, light, canned in water, drained solids\"; \"tomato\" is the raw red tomato, not FNDDS's cooked default). Dish names (pho, chicken fried rice, chicken parm, potstickers) point at the FNDDS mixed-dish row for that dish so a portion the person or the model names is priced from USDA, not guessed. Cooked broccoli raab points at SR's plain cooked row: FNDDS's cooked row adds cooking fat the person did not mention. Everyday staples people log by their plain name (cooked spaghetti, 1% cottage cheese, chili with beans, scrambled eggs, skim milk, orange juice, black coffee) point at the FNDDS row for that plain form, so the amount is priced from USDA instead of a model guess; added 2026-12-21 from a sweep of common foods the table left unanswered. plainTwins: FNDDS fish and shellfish rows cooked with added fat, each with the SR Legacy row for the same food cooked without any (salmon is farmed Atlantic, the usual one in US stores). measures: SR Legacy's weighed grams where FNDDS rounds a cup or spoon of the same food by a tenth or more, and for cooking oils.",
   "deny": [
     "cereal",
     "cereal wheat",
@@ -171,6 +171,128 @@
     "crunchy peanut butter": 174265,
     "chunky peanut butter": 174265,
     "wing": 2706056,
-    "wings": 2706056
+    "wings": 2706056,
+    "cooked ground beef 70% lean / 30% fat": 169473,
+    "cooked ground beef 70/30": 169473,
+    "cooked ground beef 70% lean": 169473,
+    "cooked ground beef 75% lean / 25% fat": 174040,
+    "cooked ground beef 75/25": 174040,
+    "cooked ground beef 75% lean": 174040,
+    "cooked ground beef 80% lean / 20% fat": 171799,
+    "cooked ground beef 80/20": 171799,
+    "cooked ground beef 80% lean": 171799,
+    "cooked ground beef 85% lean / 15% fat": 174034,
+    "cooked ground beef 85/15": 174034,
+    "cooked ground beef 85% lean": 174034,
+    "cooked ground beef 90% lean / 10% fat": 171794,
+    "cooked ground beef 90/10": 171794,
+    "cooked ground beef 90% lean": 171794,
+    "cooked ground beef 93% lean / 7% fat": 174755,
+    "cooked ground beef 93/7": 174755,
+    "cooked ground beef 93% lean": 174755,
+    "cooked ground beef 95% lean / 5% fat": 174028,
+    "cooked ground beef 95/5": 174028,
+    "cooked ground beef 95% lean": 174028,
+    "cooked ground beef 97% lean / 3% fat": 174756,
+    "cooked ground beef 97/3": 174756,
+    "cooked ground beef 97% lean": 174756
+  },
+  "plainTwins": {
+    "2706240": 171956,
+    "2706241": 171956,
+    "2706242": 171956,
+    "2706248": 174197,
+    "2706249": 174197,
+    "2706250": 174197,
+    "2706254": 174198,
+    "2706255": 174198,
+    "2706256": 174198,
+    "2706285": 175168,
+    "2706286": 175168,
+    "2706287": 175168,
+    "2706318": 175177,
+    "2706319": 175177,
+    "2706320": 175177,
+    "2706312": 175161,
+    "2706313": 175161,
+    "2706314": 175161,
+    "2706270": 173679,
+    "2706271": 173679,
+    "2706272": 173679,
+    "2706277": 173683,
+    "2706278": 173683,
+    "2706279": 173683,
+    "2706302": 173718,
+    "2706303": 173718,
+    "2706304": 173718,
+    "2706234": 175166,
+    "2706235": 175166,
+    "2706236": 175166,
+    "2706360": 175180,
+    "2706361": 175180,
+    "2706362": 175180,
+    "2706356": 167742
+  },
+  "measures": {
+    "2709281": {
+      "1 cup": 123
+    },
+    "2709599": {
+      "1 cup": 21
+    },
+    "2709614": {
+      "1 cup": 30
+    },
+    "2709778": {
+      "1 cup": 101
+    },
+    "2709246": {
+      "1 cup": 145
+    },
+    "2709492": {
+      "1 cup": 210
+    },
+    "2709499": {
+      "1 cup": 210
+    },
+    "2709496": {
+      "1 cup": 210
+    },
+    "2710186": {
+      "1 tablespoon": 13.5,
+      "1 cup": 216
+    },
+    "2710187": {
+      "1 tablespoon": 13.5,
+      "1 cup": 216
+    },
+    "2710182": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    },
+    "2710185": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    },
+    "2710190": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    },
+    "2710191": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    },
+    "2710189": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    },
+    "2710193": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    },
+    "2710192": {
+      "1 tablespoon": 13.6,
+      "1 cup": 218
+    }
   }
 }

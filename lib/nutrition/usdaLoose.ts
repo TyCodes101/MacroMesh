@@ -1,5 +1,5 @@
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
-import { findUsdaRowChoice, foodWords, portionsOf, readAmount, usdaPortion, usdaRows, type Portion, type UsdaAmount, type UsdaRow, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
+import { findUsdaRowChoice, foodWords, portionsOf, readAmount, usdaPortion, usdaRows, withoutUnsaidFat, type Portion, type UsdaAmount, type UsdaRow, type UsdaTableMatch } from '@/lib/nutrition/usdaTable';
 
 /**
  * A second, looser reading of a food name against the USDA table, for when no exact name fits and no
@@ -75,7 +75,7 @@ const namesFood = (word: string) => !(HOW_MADE.has(word) || NEUTRAL.has(word));
 /** False for "grilled" or "cooked, plain", which describe a food without naming one. */
 export const namesAFood = (text: string) => nameWords(text).some(namesFood);
 
-type Found = { row: UsdaRow; /** The person didn't say raw or cooked, and it matters. */ assumedRaw?: boolean };
+type Found = { row: UsdaRow; /** The person didn't say raw or cooked, and it matters. */ assumedRaw?: boolean; withFat?: UsdaRow };
 
 /** 100 g of dry pasta has over twice the calories of cooked, so a state that was said has to be the row's. */
 function stateFits(row: UsdaRow, said: Set<string>) {
@@ -103,7 +103,7 @@ function findRow(said: Set<string>): Found | null {
     const [first] = words;
     // Reviewed and exact names ("mac and cheese") hold once the preparation words are set aside.
     const exact = findUsdaRowChoice([...words].join(' '));
-    if (exact && !exact.rivals.length && stateFits(exact.row, said) && !(words === plainCooked && isRaw(exact.row))) return { row: exact.row };
+    if (exact && !exact.rivals.length && stateFits(exact.row, said) && !(words === plainCooked && isRaw(exact.row))) return { row: exact.row, withFat: exact.withFat };
     const pool = rowsWith(first!).filter(entry => entry.row.t === dataset && stateFits(entry.row, said) && [...words].every(word => entry.words.has(word)))
       .flatMap(entry => { const far = distance(entry, said); return far === null || far > 3 ? [] : [{ row: entry.row, far }]; })
       .filter(fit => !isBranded(fit.row) && !(words === plainCooked && isRaw(fit.row)));
@@ -113,7 +113,11 @@ function findRow(said: Set<string>): Found | null {
     const nearest = Math.min(...pool.map(fit => fit.far));
     // When USDA only lists versions the person didn't pick ("Potato salad, made with ..."), those versions must agree too.
     const closest = pool.filter(fit => fit.far <= (nearest >= 1 ? nearest + 1 : nearest)).map(fit => fit.row).sort((a, b) => a.p[0] - b.p[0]);
-    if (closest.at(-1)!.p[0] <= SPREAD * closest[0]!.p[0] + 5) return { row: closest[Math.floor((closest.length - 1) / 2)]! };
+    if (closest.at(-1)!.p[0] <= SPREAD * closest[0]!.p[0] + 5) {
+      const row = closest[Math.floor((closest.length - 1) / 2)]!;
+      // "Cooked salmon" says no more about oil than "salmon" does, so both get the same answer.
+      return said.has('oil') || said.has('butter') ? { row } : withoutUnsaidFat([...said].join(' '), { row, rivals: [], unsaid: [] });
+    }
     const raw = closest.filter(isRaw);
     return raw.length === 1 && closest.every(row => row === raw[0] || /, cooked/.test(row.n)) ? { row: raw[0]!, assumedRaw: true } : null;
   }
@@ -161,10 +165,10 @@ export function matchUsdaLoosely(text: string): UsdaTableMatch | null {
   const said = nameWords(CUTS.test(name) ? `${name} steak` : name);
   for (const part of [null, ...said]) {
     const words = new Set(said.filter(word => word !== part));
-    const { row, assumedRaw } = (words.size ? findRow(words) : null) ?? {};
+    const { row, assumedRaw, withFat }: Partial<Found> = (words.size ? findRow(words) : null) ?? {};
     if (!row || (part && !portionsOf(row).some(portion => [...portion.words].some(word => canonical(word) === part)))) continue;
     const portion = loosePortion(row, { ...amount, size }, name, part, counted);
-    if (portion) return { row, ...portion, ...(assumedRaw ? { unsaid: ['raw'], stateMatters: true } : {}) };
+    if (portion) return { row, ...portion, ...(withFat ? { withFat } : {}), ...(assumedRaw ? { unsaid: ['raw'], stateMatters: true } : {}) };
   }
   return null;
 }

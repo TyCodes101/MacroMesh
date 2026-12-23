@@ -116,19 +116,28 @@ export function unusedAmountMiss(item: EvidenceItem, message: string | null | un
 }
 
 export const assumedAmountReason = "You didn't say how much, so this is a usual amount. Change it if you had more or less.";
-const anyAmount = /\d|[¼½¾⅓⅔⅛]|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|couple|few|dozen|whole|double|triple|small|medium|large|regular|usual|same)\b/i;
+const anyAmount = /\d|[¼½¾⅓⅔⅛]|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|couple|few|dozen|whole|double|triple|small|medium|large|regular|usual|same)\b|\b(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?|pints?|cans?|bottles?|packets?|scoops?|slices?|sticks?|oz|ounces?|grams?|lbs?|pounds?)\b/i;
 
-/** "Soup and bread" names no amount at all, so one slice of bread is a guess however sure the food is. */
-export function amountAssumed(item: Partial<ParsedFoodItem>, message: string | null | undefined) {
-  // "How many calories are in the apple?" is about a row whose amount was given earlier.
-  // `userTextSpan` can't tell: readers fill it with the amount they assumed ("1 cup Rice" for "rice").
-  const earlier = item.original_user_text;
-  if (/\?|^\s*(?:how|what|why|is|are|does|did)\b/i.test(message ?? '') || (earlier && earlier !== message && anyAmount.test(earlier))) return false;
-  // A reply about another food ("vanilla") says nothing about this one's amount.
-  const said = ` ${(message ?? '').toLowerCase().replace(/[^a-z]+/g, ' ')} `;
-  const named = (item.food_name ?? '').toLowerCase().split(/[^a-z]+/).some(word => word.length > 2 && said.includes(` ${word}`));
-  return named && item.source_type === 'GENERIC_REFERENCE' && !anyAmount.test(message!);
+/**
+ * "Soup and bread" names no amount at all, so one slice of bread is a guess however sure the food is.
+ * The same goes for the jelly in "1 cup of oats, plus jelly": each food is read in its own part of
+ * the message. `said` is every message of this meal; the row's own `original_user_text` can't stand
+ * in for it, because readers fill that with the amount they assumed ("1 cup Rice" for "rice").
+ */
+export function amountAssumed(item: Partial<ParsedFoodItem>, message: string | null | undefined, said: string | null | undefined = message) {
+  if (item.source_type !== 'GENERIC_REFERENCE' || !said) return false;
+  // "How many calories are in the apple?" asks about a row, it doesn't describe one.
+  if (/\?|^\s*(?:how|what|why|is|are|does|did)\b/i.test(message ?? '')) return false;
+  const words = (item.food_name ?? '').toLowerCase().split(/[^a-z]+/).filter(word => word.length > 2);
+  const parts = said.toLowerCase().split(/[,;+&\n]|\.\s|\b(?:and|with|w|plus|then|over)\b/);
+  // An amount with no food beside it ("rice, 1 cup") could belong to any of them.
+  const named = parts.filter(part => words.some(word => ` ${part.replace(/[^a-z]+/g, ' ')} `.includes(` ${word}`)));
+  if (!named.length || named.some(part => anyAmount.test(part))) return false;
+  return !parts.some(part => !named.includes(part) && anyAmount.test(part) && !foodBeside(part));
 }
+
+const amountWords = new Set([...Object.keys(words), ...Object.keys(weightUnits), ...Object.keys(volumeUnits), 'a', 'an', 'one', 'of', 'half', 'about', 'like', 'maybe', 'make', 'it', 'that', 'the', 'each', 'both', 'slice', 'slices', 'piece', 'pieces', 'serving', 'servings', 'small', 'medium', 'large', 'regular', 'same', 'double', 'whole', 'was', 'were', 'actually', 'just', 'had', 'i']);
+const foodBeside = (part: string) => (part.match(/[a-z]+/g) ?? []).some(word => !amountWords.has(word));
 
 export const referenceAmountReason = "The source only lists this per 100 g. Set how much you had before saving.";
 

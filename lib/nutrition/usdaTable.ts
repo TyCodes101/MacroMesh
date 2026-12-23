@@ -163,6 +163,8 @@ const answerLabels = new Map([
   ...Object.entries((spoken as { names?: Record<string, number> }).names ?? {}).map(([name, id]) => [bagKey(foodWords(name)), id] as const),
 ]);
 
+const plainTwins = spoken.plainTwins as Record<string, number>;
+
 export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words the person left out ("raw", "cooked"). */ unsaid: string[]; /** USDA's default row, when it adds cooking fat and this answer doesn't. */ withFat?: UsdaRow };
 
 /**
@@ -171,8 +173,20 @@ export type UsdaRowChoice = { row: UsdaRow; rivals: UsdaRow[]; /** USDA words th
  * Null when fat makes little difference, or when USDA's plain rows don't agree with each other.
  */
 function plainRow(row: UsdaRow): UsdaRow | null {
+  if (row.t !== 'F') return null;
+  // USDA's baked, broiled and default fish and shellfish are cooked with added fat. SR Legacy has the
+  // same fish cooked dry; the portion weights stay with the FNDDS row, which lists fillets and cups.
+  const dry = plainTwins[String(row.f)];
+  const twin = dry && rows.find(other => other.f === dry);
+  if (twin) return { ...twin, m: row.m };
+  // "Broccoli, NS as to form, cooked" is the same default, with the plain row filed under "fresh".
+  const form = row.n.match(/^(.*?),\s*ns as to form,\s*cooked$/i)?.[1]?.toLowerCase();
+  if (form) {
+    const fresh = rows.find(other => other.t === 'F' && other.n.toLowerCase() === `${form}, fresh, cooked, no added fat`);
+    return fresh && row.p[0] > 1.15 * fresh.p[0] ? fresh : null;
+  }
   const head = row.n.match(/^(.*?),\s*(?:nfs|ns as to fat)$/i)?.[1]?.toLowerCase();
-  if (!head || row.t !== 'F') return null;
+  if (!head) return null;
   const plain = rows.filter(other => other.t === 'F' && other.n.toLowerCase().startsWith(`${head},`)
     && /,\s*no added fat$/i.test(other.n) && !/,\s*with\b/i.test(other.n));
   if (!plain.length) return null;
@@ -182,9 +196,12 @@ function plainRow(row: UsdaRow): UsdaRow | null {
 }
 
 // A reviewed name ("scrambled eggs") already points at the row people mean by it.
-function withoutUnsaidFat(name: string, choice: UsdaRowChoice | null): UsdaRowChoice | null {
+export function withoutUnsaidFat(name: string, choice: UsdaRowChoice | null): UsdaRowChoice | null {
   const plain = choice && !isReviewedUsdaName(name) && plainRow(choice.row);
-  return plain ? { ...choice, row: plain, withFat: choice.row } : choice;
+  if (!plain) return choice;
+  // For cod or catfish USDA's default is breaded and fried. "With oil or butter" means the baked row.
+  const baked = rows.find(row => row.n === choice.row.n.replace(/, NFS$/, ', baked or broiled'));
+  return { ...choice, row: plain, withFat: baked ?? choice.row };
 }
 
 /**
@@ -248,9 +265,17 @@ function parseAmount(text: string) {
   return amount > 0 ? { amount, rest: text.slice(match[0].length) } : null;
 }
 
+/**
+ * FNDDS rounds some household measures (every berry is 150 g a cup). Where SR Legacy weighed the same
+ * food and differs by a tenth or more, or for oils, its weight is used.
+ */
+const measures = spoken.measures as Record<string, Record<string, number>>;
+
 export function portionsOf(row: UsdaRow): Portion[] {
   const portions: Portion[] = [];
-  for (const [text, grams] of row.m) {
+  const measured = measures[String(row.f)];
+  for (const [text, listed] of row.m) {
+    const grams = measured?.[text] ?? listed;
     const parsed = parseAmount(text.toLowerCase());
     if (!parsed) continue;
     const rest = parsed.rest.replace(/\([^)]*\)/g, ' ');
@@ -354,6 +379,8 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
     return grams ? done(grams, 'serving', 'Quantity not specified', true) : null;
   }
   // "2 hot dogs", "an orange": one of the food itself, as USDA counts it.
+  // Mashed potatoes are eaten by the scoop, not as "1 potato".
+  if (/\bmashed\b/i.test(row.n)) return null;
   const head = foodWords(row.n.split(',')[0] ?? '');
   const each = portions.filter(portion => {
     const words = [...portion.words].filter(word => !NEUTRAL.has(word) || word === 'medium' || word === 'regular');
