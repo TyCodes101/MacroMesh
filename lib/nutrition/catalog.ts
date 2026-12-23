@@ -86,15 +86,31 @@ const flavorWords = new Set([
 const dietWords = /\b(?:diet|zero|sugar free)\b/;
 
 // Index the static label text once. Never cache user queries or personalized results.
+// The menu name inside a chain alias: "mcdonalds hotcakes" and "hotcakes from mcdonalds" are both
+// "hotcakes". Null when the alias doesn't name the chain at its start or end.
+function withoutBrand(text: string, brandCompact: string) {
+  const tokens = text.split(' ');
+  for (let n = 1; n <= 3 && n < tokens.length; n += 1) {
+    if (tokens.slice(0, n).join('') === brandCompact) return tokens.slice(n).join(' ');
+    const tail = tokens.slice(-n);
+    const joiner = tokens[tokens.length - n - 1];
+    if (tail.join('') === brandCompact && (joiner === 'from' || joiner === 'at') && tokens.length - n - 1 > 0) {
+      return tokens.slice(0, tokens.length - n - 1).join(' ');
+    }
+  }
+  return null;
+}
+
 function indexFood(food: CatalogFoodRecord) {
   const canonical = normalizeSearchText(food.canonicalName);
   const words = new Set(canonical.split(' '));
   const flavors = [...words].filter(word => flavorWords.has(word));
+  const brandWords = new Set(normalizeSearchText(food.brand ?? '').split(' ').filter(Boolean));
+  const brandCompact = [...brandWords].join('');
   const aliases = food.aliases.map(alias => {
     const text = normalizeSearchText(alias);
-    return { text, tokens: new Set(text.split(' ')) };
+    return { text, tokens: new Set(text.split(' ')), menuText: brandCompact ? withoutBrand(text, brandCompact) : null };
   });
-  const brandWords = new Set(normalizeSearchText(food.brand ?? '').split(' ').filter(Boolean));
   return { food, canonical, words, flavors, aliases, brandWords };
 }
 
@@ -124,6 +140,9 @@ function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: Retur
     if (alias.text === normalized) {
       exactAlias = true;
       best = Math.max(best, 130);
+    } else if (brand && alias.menuText === normalized) {
+      // The chain was named elsewhere in the meal and the rest is this row's exact menu name.
+      best = Math.max(best, 120);
     } else if ((' ' + normalized + ' ').includes(' ' + alias.text + ' ') ||
         (' ' + alias.text + ' ').includes(' ' + normalized + ' ')) {
       best = Math.max(best, 82);

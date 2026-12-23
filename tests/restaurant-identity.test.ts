@@ -8,7 +8,9 @@ const genericAliases = new Set(['chicken sandwich', 'chicken nuggets', 'soft dri
 
 it('never flags the right chain item: catalog aliases inside the 1,000-chat corpus and the CHAIN reference names', () => {
   const official = new Set(catalog.sources.filter((s) => s.sourceType === 'OFFICIAL_RESTAURANT').map((s) => s.id));
-  const foods = catalog.foods.filter((f) => official.has(f.sourceId));
+  // Aliases are normalized once: the official menus carry a few thousand of them.
+  const foods = catalog.foods.filter((f) => official.has(f.sourceId))
+    .map((f) => ({ ...f, said: f.aliases.map((a: string) => normalizeBrandText(a).trim()).filter((n: string) => n.length > 4 && !genericAliases.has(n)) }));
   const misses = new Set<string>(); let checks = 0;
   for (const convo of chatConversations as Array<{ turns: Array<{ message?: string; text?: string; user?: string }> }>) {
     for (const turn of convo.turns) {
@@ -16,7 +18,7 @@ it('never flags the right chain item: catalog aliases inside the 1,000-chat corp
       const norm = normalizeBrandText(msg);
       for (const food of foods) {
         // Brand-less generic aliases ("a chicken sandwich") are exactly what must not be trusted as one chain's item.
-        const hit = food.aliases.some((a: string) => { const n = normalizeBrandText(a).trim(); return n.length > 4 && !genericAliases.has(n) && norm.includes(` ${n} `); });
+        const hit = food.said.some((n: string) => norm.includes(` ${n} `));
         if (!hit) continue;
         // A generic alias inside another chain's order ("popeyes chicken sandwich") isn't this record.
         const named = detectBrands(msg).filter((brand) => brand.kind === 'restaurant');

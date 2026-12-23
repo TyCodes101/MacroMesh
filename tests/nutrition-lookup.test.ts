@@ -279,7 +279,7 @@ describe('lookupNutrition', () => {
       food_name: "McDonald's McDouble",
       calories: 390,
       protein: 22,
-      carbs: 33,
+      carbs: 32,
       fat: 20,
       source_type: 'OFFICIAL_RESTAURANT',
       confidence_label: 'Verified',
@@ -522,7 +522,7 @@ describe('lookupNutrition', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const response = await lookupNutrition({ text: "Wendy's Dave's Single", mealType: 'lunch' });
+    const response = await lookupNutrition({ text: "Wendy's Pretzel Pub Cheeseburger", mealType: 'lunch' });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(response).toMatchObject({

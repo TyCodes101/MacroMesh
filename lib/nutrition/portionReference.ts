@@ -666,7 +666,10 @@ export function exactMenuPortion(message: string): ParsedFoodItem | null {
   }
   if (!historicalMenu) return null;
   const row = menuReference(food);
-  if (!row || official || findCatalogFoodByAlias(text)) return null;
+  // "9 pieces of KFC popcorn chicken": the chain's row is one order with no piece count, so USDA's weighed piece answers it.
+  const piecesOfUncountedRow = Boolean(count && row?.grams.piece && /\bpieces?\b/i.test(message)
+    && official && !/^(?:piece|pieces|pc)$/.test(official.servingUnit));
+  if (!row || ((official || findCatalogFoodByAlias(text)) && !piecesOfUncountedRow)) return null;
   if (row.grams.piece && !count) return null;
   const item = portionReference(quantity + ' ' + food);
   if (!item || item.sourceId !== String(row.fdcId)) return null;

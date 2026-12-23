@@ -367,7 +367,8 @@ describe('meal assistant decomposition-first flow', () => {
     );
 
     expect(dietCoke.meal.items.map((item) => item.food_name).join(' ')).not.toMatch(/NOS|energy drink/i);
-    expect(dietCoke.meal.items[0]).toMatchObject({ food_name: expect.stringMatching(/Diet Coke/i), source_type: 'AI_ESTIMATE' });
+    // The Diet Coke can row on file wins over the bad provider's energy drink.
+    expect(dietCoke.meal.items[0]).toMatchObject({ food_name: expect.stringMatching(/Diet Coke/i), catalog_food_id: 'diet_coke_can', calories: 0 });
     expect(gummies.meal.items.map((item) => item.food_name).join(' ')).not.toMatch(/cookie/i);
     expect(gummies.meal.items[0]).toMatchObject({ food_name: expect.stringMatching(/gummy worms/i), source_type: 'AI_ESTIMATE' });
   });

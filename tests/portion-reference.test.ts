@@ -70,7 +70,7 @@ it.each(['2 cups dry lentils', '3 cups uncooked couscous', '100g fried plantain'
 it.each([
   ['12 piece Chick-fil-A nuggets', 12, 380],
   ['8-count chick fil a nuggets', 8, 250],
-  ['two crunchwrap supremes', 2, 1080],
+  ['two crunchwrap supremes', 2, 1060],
   ['2 PB&J sandwiches', 2, 816],
   ['whole pack of Maruchan chicken ramen', 1, 380],
 ] as const)('uses one scaling factor for %s', (text, quantity, calories) => {

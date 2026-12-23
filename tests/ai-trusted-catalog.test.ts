@@ -138,7 +138,9 @@ describe('trusted nutrition catalog matching', () => {
 
   it('normalizes compact restaurant names and fuzzy-matches common menu phrases', () => {
     const potatoTacos = getTrustedCatalogEstimate('I had 3 soft potato tacos from tacobell', 'lunch');
-    const mcdonalds = getTrustedCatalogEstimate('mcdonalds chicken sandwich', 'lunch');
+    const mcdonalds = getTrustedCatalogEstimate('mcdonalds mcchicken sandwich', 'lunch');
+    // McDonald's sells several chicken sandwiches, so the plain words name none of them.
+    expect(getTrustedCatalogEstimate('mcdonalds chicken sandwich', 'lunch')?.items.some((item) => item.is_trusted) ?? false).toBe(false);
     const subway = getTrustedCatalogEstimate('subway footlong turkey', 'lunch');
     const canes = getTrustedCatalogEstimate('caniac combo from canes', 'dinner');
     const dominos = getTrustedCatalogEstimate('dominos pepperoni pizza', 'dinner');

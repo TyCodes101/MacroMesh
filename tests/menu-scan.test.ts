@@ -105,14 +105,14 @@ describe('menu nutrition', () => {
     expect(findOfficialDish('Big Mac', "McDonald's")?.canonicalName).toBe("McDonald's Big Mac");
     // "chicken sandwich" is an alias, but the deluxe spicy version is a different item.
     expect(findOfficialDish('Spicy Deluxe Crispy Chicken Sandwich', 'Chick-fil-A')).toBeNull();
-    // Size matters: plain "fries" data must not stand in for large fries.
-    expect(findOfficialDish('Large Fries', "McDonald's")).toBeNull();
+    // Size matters: the large has its own row, never the medium's numbers.
+    expect(findOfficialDish('Large Fries', "McDonald's")).toMatchObject({ id: 'mcdonalds_fries_large', calories: 480 });
   });
 
   it('labels official dishes Verified and everything else as a rounded estimate with a range', () => {
     const menu = parseMenuModelOutput(menuJson([
       dish('Big Mac', 560, 24, 44, 31, 'medium'),
-      dish('Quarter Pounder Deluxe', 623, 31, 41, 37, 'low'),
+      dish('Smokehouse Truffle Stack', 623, 31, 41, 37, 'low'),
       { name: 'Unreadable special', confidence: 'low' },
     ], "McDonald's"));
     const { chain, dishes } = resolveMenuNutrition(menu);

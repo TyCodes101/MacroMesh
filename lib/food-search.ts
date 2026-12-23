@@ -685,6 +685,10 @@ export function rankFoodSearchResultsByUserHistory({
     }));
 }
 
+function unnamedChainFood(food: SearchCatalogFood, query: string) {
+  return getNutritionSourceById(food.sourceId)?.sourceType === 'OFFICIAL_RESTAURANT' && Boolean(food.brand) && !queryNamesChain(query, food.brand!);
+}
+
 function implicitServingQualityScore(requested: NormalizedFoodQuery, result: FoodSearchResult) {
   if (requested.quantity !== 1 || requested.quantityUnit) return 0;
 
@@ -869,7 +873,10 @@ export function buildFoodSearchResults({
       .filter(({ food }) => !plainWordsForLabel(food, readAmount(trimmed).name))
       .map(({ food, candidates }) => ({ food, score: catalogSearchScore(identityQueries, candidates) }))
       .filter((candidate): candidate is { food: SearchCatalogFood; score: number } => candidate.score !== null)
-      .sort((left, right) => right.score - left.score || left.food.canonicalName.localeCompare(right.food.canonicalName))
+      // At the same score the plain food comes before an unnamed chain's row, so six chain rows can't crowd it out.
+      .sort((left, right) => right.score - left.score
+        || Number(unnamedChainFood(left.food, trimmed)) - Number(unnamedChainFood(right.food, trimmed))
+        || left.food.canonicalName.localeCompare(right.food.canonicalName))
       .slice(0, 6)
       .map((candidate) => catalogFoodToSearchResult(candidate.food, normalizedQuery)),
   );
@@ -1701,7 +1708,12 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const spelledRight = (result: FoodSearchResult) => fixedWords.every((word) => tokens(`${result.brand ?? ''} ${result.name}`).includes(word));
     gated = [...gated.filter(spelledRight), ...gated.filter((result) => !spelledRight(result))];
   }
-  return [...gated.filter((result) => !result.needsReview || identityExempt(result)), ...gated.filter((result) => result.needsReview && !identityExempt(result))];
+  // A plain food that only needs an amount ("chicken breast" against a per-ounce record) keeps its place
+  // ahead of an unnamed chain's menu rows: it is the food named, the chain's breast is not.
+  const amountOnly = (result: FoodSearchResult) => Boolean(result.reason?.startsWith('This record is per '))
+    && !(result.sourceType === 'OFFICIAL_RESTAURANT' && result.brand && !queryNamesChain(queries[0]!, result.brand));
+  const listedFirst = (result: FoodSearchResult) => !result.needsReview || identityExempt(result) || amountOnly(result);
+  return [...gated.filter(listedFirst), ...gated.filter((result) => !listedFirst(result))];
 }
 
 function flagForReview(result: FoodSearchResult, reason: string): FoodSearchResult {

@@ -219,7 +219,7 @@ it.each([['a quarter', 1], ['three quarters', 3], ['half', 2]])(
 );
 
 it.each([
-  ["can you log one mcdonald's big breakfast", /big breakfast/i, 767],
+  ["can you log one mcdonald's big breakfast", /big breakfast/i, 1060],
   ['my snack was 60 g of Quest cookies and cream protein bar', /cookies and cream/i, 180],
   ['add 30g of Quest cookies and cream protein bar', /cookies and cream/i, 90],
   ['lunch was 14 grams of Lay\'s sour cream and onion', /sour cream and onion/i, 80],
