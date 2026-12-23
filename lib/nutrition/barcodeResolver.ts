@@ -5,6 +5,7 @@ import {
   providerBarcodeResultToSearchResult,
   type BarcodeProviderLookupResult,
 } from '@/lib/barcode-lookup';
+import { canonicalBarcode } from '@/lib/nutrition/barcode';
 import { lookupNutrition } from '@/lib/nutrition/nutritionLookup';
 import { defaultBarcodeProviders, defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { lookupUpcDatabaseMetadata, type UpcProductMetadata } from '@/lib/nutrition/providers/upcDatabase';
@@ -54,7 +55,7 @@ export function buildUpcMetadataSearchText(metadata: UpcProductMetadata) {
 }
 
 export async function resolveBarcodeNutrition(
-  barcode: string,
+  scannedBarcode: string,
   mealType: MealTypeValue = 'snack',
   options?: {
     directLookup?: (barcode: string, mealType: MealTypeValue) => Promise<BarcodeProviderLookupResult>;
@@ -62,6 +63,7 @@ export async function resolveBarcodeNutrition(
     secondaryLookup?: (text: string, mealType: MealTypeValue) => Promise<ParsedMealResponse | null>;
   },
 ): Promise<BarcodeProviderLookupResult> {
+  const barcode = canonicalBarcode(scannedBarcode) ?? scannedBarcode;
   const directLookup = options?.directLookup ?? (async (value: string, requestedMealType: MealTypeValue) => (
     lookupBarcodeWithProviders(value, defaultBarcodeProviders, requestedMealType)
   ));

@@ -81,7 +81,9 @@ export async function POST(request: Request) {
       matchedChain: chain,
       remaining,
       dishes: ranked.map(dish => {
-        const reviewItem = applyHotfixToItem(finalizeFoodItem(dish.reviewItem, dish.name), hotfixes);
+        // A menu prints "Large Fries", not "McDonald's Large Fries". Say whose menu it is, or the check calls it another food.
+        const named = chain && dish.source === 'official' ? `${chain} ${dish.name}` : dish.name;
+        const reviewItem = applyHotfixToItem(finalizeFoodItem(dish.reviewItem, named), hotfixes);
         return reviewItem.confidence_label === 'Needs Review'
           ? { ...dish, source: 'estimate', sourceLabel: 'Needs Review', confidenceLabel: 'Estimated', reviewItem }
           : { ...dish, reviewItem };

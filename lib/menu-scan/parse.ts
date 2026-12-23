@@ -23,29 +23,59 @@ function finite(value: number) {
   return Number.isFinite(value) && value >= 0;
 }
 
-function plausibleEstimate(estimate: NonNullable<ModelDish['estimate']>) {
+function plausibleEstimate(estimate: NonNullable<ModelDish['estimate']>, dishText: string) {
   const { kcal, proteinG, carbsG, fatG } = estimate;
   if (![kcal, proteinG, carbsG, fatG].every(finite)) return false;
   if (kcal < 5 || kcal > MENU_SCAN_LIMITS.maxDishKcal) return false;
   // Macro energy should be in the same ballpark as the stated calories (alcohol and rounding aside).
   const macroKcal = proteinG * 4 + carbsG * 4 + fatG * 9;
-  return macroKcal <= kcal * 1.6 + 40 && macroKcal >= kcal * 0.45 - 40;
+  return macroKcal <= kcal * 1.6 + 40 && (macroKcal >= kcal * 0.45 - 40 || (kcal <= 900 && alcoholicDrink.test(dishText)));
 }
 
+/** Wine, beer and cocktails get most of their calories from alcohol, which no macro shows. */
+const alcoholicDrink = /\b(?:wines?|beers?|ales?|lagers?|ipas?|stouts?|pilsners?|ciders?|seltzers?|cocktails?|margaritas?|martinis?|mojitos?|sangrias?|mimosas?|daiquiris?|spritz|negroni|manhattan|old fashioned|mules?|merlot|cabernet|pinot|chardonnay|sauvignon|riesling|malbec|syrah|zinfandel|ros[eé]|prosecco|champagne|sake|soju|whiske?y|bourbon|scotch|vodka|tequila|mezcal|rum|gin|brandy|cognac|liqueurs?|spirits)\b/i;
+
 const nonDishPattern = /^(?:appetizers?|entrees?|mains?|sides?|desserts?|drinks?|beverages?|menu|specials?|add[- ]ons?|kids|sauces?)$/i;
+
+/** The complete dishes in an answer that stopped part way through (a long menu) or came wrapped in other text. */
+function completeDishes(raw: string) {
+  const start = raw.search(/"dishes"\s*:\s*\[/);
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let end = -1;
+  for (let index = raw.indexOf('[', start) + 1; index < raw.length; index += 1) {
+    const char = raw[index];
+    if (inString) {
+      if (char === '\\') index += 1;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) end = index;
+    }
+  }
+  return end < 0 ? null : `${raw.slice(raw.indexOf('{'), end + 1)}]}`;
+}
+
+function readJson(raw: string): unknown {
+  for (const text of [raw, completeDishes(raw)]) {
+    try {
+      if (text) return JSON.parse(text);
+    } catch {
+      // Try what was complete before giving up.
+    }
+  }
+  throw new MenuParseError('BAD_OUTPUT', 'Could not read that menu. Try another photo.');
+}
 
 /**
  * Turns raw model JSON into a bounded, de-duplicated dish list. Anything malformed is dropped
  * rather than repaired, so a bad read can't turn into a confident-looking number.
  */
 export function parseMenuModelOutput(raw: string | null | undefined): ParsedMenu {
-  let json: unknown;
-  try {
-    json = JSON.parse(raw ?? '');
-  } catch {
-    throw new MenuParseError('BAD_OUTPUT', 'Could not read that menu. Try another photo.');
-  }
-
+  const json = readJson(raw ?? '');
   const parsed = modelMenuSchema.safeParse(json);
   if (!parsed.success) throw new MenuParseError('BAD_OUTPUT', 'Could not read that menu. Try another photo.');
   if (!parsed.data.isMenu) {
@@ -60,9 +90,9 @@ export function parseMenuModelOutput(raw: string | null | undefined): ParsedMenu
     if (!dish.success) continue;
     const name = cleanText(dish.data.name, MENU_SCAN_LIMITS.maxDishNameChars);
     if (!name || name.length < 2 || nonDishPattern.test(name)) continue;
-    const key = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const key = name.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
     if (!key || seen.has(key)) continue;
-    const estimate = dish.data.estimate && plausibleEstimate(dish.data.estimate) ? dish.data.estimate : null;
+    const estimate = dish.data.estimate && plausibleEstimate(dish.data.estimate, `${name} ${dish.data.section ?? ''} ${dish.data.description ?? ''}`) ? dish.data.estimate : null;
     seen.add(key);
     dishes.push({
       ...dish.data,

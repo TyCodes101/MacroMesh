@@ -21,7 +21,9 @@ enum NutritionLabelOCR {
                 request.recognitionLevel = .accurate
                 // Language correction "fixes" numbers into words; labels are mostly numbers.
                 request.usesLanguageCorrection = false
-                request.recognitionLanguages = ["en-US", "fr-CA"]
+                // Imported food keeps its own label. Asking for a language this iOS can't read fails the whole request.
+                let supported = (try? request.supportedRecognitionLanguages()) ?? ["en-US"]
+                request.recognitionLanguages = ["en-US", "fr-FR", "es-ES", "de-DE", "it-IT", "pt-BR"].filter(supported.contains)
                 let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
                 do {
                     try handler.perform([request])

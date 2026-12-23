@@ -460,7 +460,12 @@ export function buildAssistantEstimateCopy({
 }
 
 export function parseNonNegativeNumber(value: string) {
-  const normalized = value.trim();
+  // Copied from a package: "3,5 g", "<1g", "1/2" and "1,240 mg" are all numbers.
+  const text = value.trim().replace(/\s*(?:g|mg|kcal|cal|calories)$/i, '');
+  const fraction = text.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*([1-9]\d*)$/);
+  if (fraction) return Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]);
+  if (/^(?:<|less than)\s*1$/i.test(text)) return 0.5;
+  const normalized = /^[1-9]\d{0,2}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, '') : text.replace(',', '.');
 
   if (!normalized) {
     return null;
@@ -504,7 +509,7 @@ export function buildNutritionLabelPayload(label: NutritionLabelDraft) {
 
   return {
     name: label.name.trim() || null,
-    servingQuantity: parseNonNegativeNumber(label.servingQuantity) ?? 1,
+    servingQuantity: parseNonNegativeNumber(label.servingQuantity) || 1,
     servingUnit: label.servingUnit.trim() || 'serving',
     calories,
     protein: parseNonNegativeNumber(label.protein),

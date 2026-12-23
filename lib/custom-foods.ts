@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { createFavoriteMealTemplate } from '@/lib/reusable-meals';
 import { normalizeServingUnit } from '@/lib/food-scaling';
 import { loggedOrder } from '@/lib/meal-rows';
+import { barcodeSpellings, sameBarcode } from '@/lib/nutrition/barcode';
 
 const customFoodPrefix = 'Custom food:';
 const customFoodBarcodePrefix = 'Custom food barcode:';
@@ -185,6 +186,27 @@ export async function getCustomFoods() {
   });
 
   return records.filter(isCustomFoodReusableMeal).map(buildCustomFoodSummaryFromReusableMealRecord);
+}
+
+/** The person's own food for a scanned barcode, however long ago they saved it (the list above stops at 30). */
+export async function getCustomFoodsByBarcode(barcode: string) {
+  const spellings = barcodeSpellings(barcode);
+  if (!spellings.length || !hasDatabaseConnectionString()) return [];
+  const user = await getCurrentUserWithProfile();
+  if (!user) return [];
+
+  const records = await prisma.reusableMeal.findMany({
+    where: {
+      userId: user.id,
+      rawText: { startsWith: customFoodPrefix },
+      items: { some: { OR: spellings.map((code) => ({ notes: { contains: `${customFoodBarcodePrefix} ${code}` } })) } },
+    },
+    include: { items: loggedOrder },
+    orderBy: { updatedAt: 'desc' },
+    take: 10,
+  });
+
+  return records.map(buildCustomFoodSummaryFromReusableMealRecord).filter((food) => sameBarcode(food.barcode, barcode));
 }
 
 export async function createCustomFood(input: CustomFoodInput) {

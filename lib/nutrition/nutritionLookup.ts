@@ -27,7 +27,7 @@ function makeLabelResponse(input: NutritionLookupInput) {
     items: [
       {
         food_name: input.nutritionLabel.name?.trim() || 'Nutrition label entry',
-        quantity: input.nutritionLabel.servingQuantity ?? 1,
+        quantity: input.nutritionLabel.servingQuantity || 1,
         unit: input.nutritionLabel.servingUnit?.trim() || 'serving',
         calories: Number(input.nutritionLabel.calories || 0),
         protein: Number(input.nutritionLabel.protein || 0),

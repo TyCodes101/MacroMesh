@@ -2,7 +2,9 @@ import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { ParsedMealResponse } from '@/lib/ai/types';
 import { recordServingScaling } from '@/lib/ai/foodPipelineTrace';
 import { computeServingScaleFactor, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
-import { normalizeBarcode } from '@/lib/nutrition/barcode';
+import { barcodeSpellings, canonicalBarcode, sameBarcode } from '@/lib/nutrition/barcode';
+import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
+import { referenceAmountReason } from '@/lib/nutrition/trust/amountEvidence';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
@@ -180,7 +182,8 @@ function listNaturalServings(food: UsdaFood) {
   ];
   const servings: NaturalServing[] = [];
   for (const candidate of candidates) {
-    const match = candidate.text.match(naturalServingPattern);
+    // "1/2 cup" is half a cup. Without this the pattern starts at the 2 and reads two cups.
+    const match = normalizeQuantityNotation(candidate.text).match(naturalServingPattern);
     if (!match) continue;
     const weightGrams = Number(candidate.weightGrams);
     servings.push({
@@ -573,6 +576,19 @@ async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalize
     .map((candidate) => candidate.food);
 }
 
+/** Nobody typed an amount for a scan, so a per-100 row is a starting point to correct, not an answer. */
+function markServingUnknown(response: ParsedMealResponse): ParsedMealResponse {
+  return {
+    ...response,
+    items: response.items.map((item) => ({
+      ...item,
+      confidence_label: 'Needs Review' as const,
+      review_status: 'required' as const,
+      notes: [item.notes, referenceAmountReason].filter(Boolean).join(' '),
+    })),
+  };
+}
+
 export const usdaProvider: NutritionLookupProvider = {
   id: 'usda-fdc',
   capabilities: { search: true, barcode: true, details: false, suggest: false },
@@ -614,19 +630,25 @@ export const usdaProvider: NutritionLookupProvider = {
     return buildUsdaResponse(enrichedMatch, normalizedQuery, mealType, trace);
   },
   async lookupBarcode({ barcode, mealType, trace }) {
-    const normalized = normalizeBarcode(barcode);
+    const normalized = canonicalBarcode(barcode);
     if (!normalized || !getUsdaApiKey()) return null;
-    const foods = await searchUsdaFoods(normalized, ['Branded']);
-    const bestMatch = foods.find((food) => {
-      const candidate = normalizeBarcode(food.gtinUpc ?? null);
-      return candidate && candidate.padStart(14, '0') === normalized.padStart(14, '0');
-    });
-    if (!bestMatch) return null;
+    const findMatch = async (query: string) => (await searchUsdaFoods(query, ['Branded']))
+      .find((food) => sameBarcode(food.gtinUpc, normalized));
+    // Rows are filed under the number exactly as the manufacturer sent it, with or without leading zeros.
+    const found = await findMatch(normalized)
+      ?? await findMatch(barcodeSpellings(normalized).filter((code) => code !== normalized).join(' '));
+    if (!found) return null;
+    // A row with no usable serving size only has its per-100 numbers, which are not one serving.
+    const servingUnknown = getServingWeightGrams(found) === null;
+    const bestMatch = servingUnknown
+      ? { ...found, servingSize: 100, servingSizeUnit: 'g', householdServingFullText: undefined }
+      : found;
     const query = normalizeFoodQuery(bestMatch.description ?? normalized);
     query.rawText = normalized;
     query.quantity = pickServingQuantity(bestMatch);
     query.quantityUnit = pickServingText(bestMatch);
     query.unitHint = pickServingText(bestMatch);
-    return buildUsdaResponse(bestMatch, query, mealType, trace);
+    const response = buildUsdaResponse(bestMatch, query, mealType, trace);
+    return response && servingUnknown ? markServingUnknown(response) : response;
   },
 };

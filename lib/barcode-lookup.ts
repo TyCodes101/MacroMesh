@@ -4,7 +4,7 @@ import type { CatalogFoodRecord } from '@/lib/nutrition/catalog';
 import type { ParsedMealResponse } from '@/lib/ai/types';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
-import { normalizeBarcode } from '@/lib/nutrition/barcode';
+import { normalizeBarcode, sameBarcode } from '@/lib/nutrition/barcode';
 
 export { normalizeBarcode } from '@/lib/nutrition/barcode';
 
@@ -13,8 +13,8 @@ type BarcodeCatalogFood = CatalogFoodRecord & {
   barcodes?: string[];
 };
 
-function catalogBarcode(food: BarcodeCatalogFood) {
-  return normalizeBarcode(food.barcode ?? food.barcodes?.[0] ?? null);
+function hasBarcode(food: BarcodeCatalogFood, barcode: string) {
+  return [food.barcode, ...(food.barcodes ?? [])].some((code) => sameBarcode(code, barcode));
 }
 
 export function markSearchResultAsBarcodeMatch(result: FoodSearchResult, barcode: string): FoodSearchResult {
@@ -42,12 +42,12 @@ export function buildBarcodeLookupResult({
   const normalized = normalizeBarcode(barcode);
   if (!normalized) return { found: false, result: null };
 
-  const catalogMatch = catalogFoods.find((food) => food.active !== false && catalogBarcode(food) === normalized);
+  const catalogMatch = catalogFoods.find((food) => food.active !== false && hasBarcode(food, normalized));
   if (catalogMatch) {
     return { found: true, result: markSearchResultAsBarcodeMatch(catalogFoodToSearchResult(catalogMatch), normalized) };
   }
 
-  const customMatch = customFoods.find((food) => normalizeBarcode(food.barcode) === normalized);
+  const customMatch = customFoods.find((food) => sameBarcode(food.barcode, normalized));
   if (customMatch) {
     return { found: true, result: markSearchResultAsBarcodeMatch(customFoodToSearchResult(customMatch), normalized) };
   }
@@ -116,7 +116,9 @@ export async function lookupBarcodeWithProviders(
       return null;
     }
   }));
-  const result = results.find((candidate): candidate is FoodSearchResult => Boolean(candidate));
+  const found = results.filter((candidate): candidate is FoodSearchResult => Boolean(candidate));
+  // A record with a complete serving beats one that still needs checking, whichever database it is in.
+  const result = found.find((candidate) => !candidate.needsReview) ?? found[0];
 
   return result ? { found: true, result } : { found: false, result: null };
 }
