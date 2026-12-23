@@ -569,6 +569,7 @@ struct LogChatView: View {
                 isOnScreen = true
                 refreshDefaultMealTypeIfIdle()
                 loadReusableMeals()
+                if aiConsent != .denied { BackendService.wakeChat() }
                 takeRequest()
             }
             .onDisappear { isOnScreen = false }
