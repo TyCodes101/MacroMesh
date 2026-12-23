@@ -61,7 +61,7 @@ it('does not wait on outside databases for a food the bundled USDA table has', a
   });
   const chat = await run('2 tbsp olive oil', true);
   expect(called).toEqual([]);
-  expect(chat.results[0]).toMatchObject({ id: 'provider:usda-fdc:usda 2710186', calories: 252 });
+  expect(chat.results[0]).toMatchObject({ id: 'provider:usda-fdc:usda 2710186', calories: 243 });
   // Search still lists what the other databases have, and an unknown food still asks them.
   expect((await run('2 tbsp olive oil', false)).results[0]?.id).toBe('provider:usda-fdc:usda 2710186');
   expect(called).toEqual(expect.arrayContaining(['open-food-facts', 'fatsecret']));

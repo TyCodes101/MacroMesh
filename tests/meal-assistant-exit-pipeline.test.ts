@@ -102,7 +102,7 @@ describe('meal-assistant route exit pipeline', () => {
       createQaItem({ food_name: 'Toast', quantity: 1, unit: 'slice', calories: 88, protein: 3, carbs: 16, fat: 1, original_user_text: 'toast' }),
     ]));
     expect(body.assistant_reply).toBe('Ready to review.');
-    expect(labels(body)).toEqual([['Egg', 143, 'Matched', null], ['Toast', 88, 'Matched', null]]);
+    expect(labels(body)).toEqual([['Egg', 143, 'Matched', null], ['Toast', 88, 'Estimated', null]]);
     expect(body).toMatchSnapshot();
   });
 
@@ -116,7 +116,8 @@ describe('meal-assistant route exit pipeline', () => {
     expect(body.meal.items[0]).toMatchObject({ calories: 715000, confidence_label: 'Needs Review', review_status: 'required', is_trusted: false });
     expect(body.next_state.currentMealItems[0]).toMatchObject({ confidence_label: 'Needs Review', review_status: 'required' });
     expect(body.next_state.pendingMeal?.items[0]).toMatchObject({ confidence_label: 'Needs Review', review_status: 'required' });
-    expect(body.meal.items[1].confidence_label).toBe('Matched');
+    // "Toast" names no amount, so its one slice is an assumption.
+    expect(body.meal.items[1].confidence_label).toBe('Estimated');
     expect(body).toMatchSnapshot();
   });
 

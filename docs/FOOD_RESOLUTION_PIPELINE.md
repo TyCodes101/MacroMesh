@@ -50,15 +50,15 @@ The default command only reports presence/configuration and never makes network 
 
 1. User-provided nutrition label or barcode.
 2. Local verified catalog, including exact official restaurant and branded records.
-3. USDA FoodData Central, bundled first: `data/usda-table.json` (FNDDS 2021-2023 + SR Legacy with USDA household portions, built by `scripts/build-usda-table.py`) answers offline through `lib/nutrition/usdaTable.ts`. A name with rival USDA rows that disagree by more than 15% at the stated amount, a spoken size with no USDA portion, or an unstated plural is not answered and falls through. The live USDA API is called only when the table has no answer. `data/usda-spoken.json` lists names the table must not answer or must ask about.
+3. USDA FoodData Central, bundled first: `data/usda-table.json` (FNDDS 2021-2023 + SR Legacy with USDA household portions, built by `scripts/build-usda-table.py`) answers offline through `lib/nutrition/usdaTable.ts`. A name with rival USDA rows that disagree by more than 15% at the stated amount, a spoken size with no USDA portion, or an unstated plural is not answered and falls through. The live USDA API is called only when the table has no answer. `data/usda-spoken.json` lists names the table must not answer or must ask about. Its `plainTwins` replace FNDDS fish and shellfish rows, which are cooked with added fat, with SR Legacy's dry-cooked rows (always `Estimated`, with the with-oil number in the note), and its `measures` hold SR Legacy's weighed cup where FNDDS rounds it.
 4. Open Food Facts community data for eligible packaged products.
 5. FatSecret Platform when configured.
 6. Calorie API when configured and its candidate passes identity, serving, and nutrition plausibility gates.
 7. Configured commercial provider.
-8. A package label (`data/package-labels.json`) or a hand-checked USDA dish portion (`data/usda-dishes.json`) for the amount the person said, through `lib/nutrition/spokenServing.ts`. It answers only when the row's name covers every word used, and is always `Estimated`.
+8. A package label (`data/package-labels.json`) or a hand-checked USDA dish portion (`data/usda-dishes.json`), or a named government table outside the US when USDA has no row for the dish, for the amount the person said, through `lib/nutrition/spokenServing.ts`. It answers only when the row's name covers every word used, and is always `Estimated`.
 9. A cautious AI estimate only when nothing above matches.
 
-`Verified` is reserved for an exact authoritative record, `Matched` is used for strong database matches such as USDA, `Estimated` is used for AI or derived approximations, and `Needs Review` is used for ambiguity or identity/serving conflicts. An AI estimate can never become `Verified`.
+`Verified` is reserved for an exact authoritative record, `Matched` is used for strong database matches such as USDA, `Estimated` is used for AI or derived approximations, and `Needs Review` is used for ambiguity or identity/serving conflicts. An AI estimate can never become `Verified`. A food whose own part of the message names no amount can't be `Matched` or `Verified` (`amountAssumed`).
 
 ## Failure Behavior and Mock Policy
 

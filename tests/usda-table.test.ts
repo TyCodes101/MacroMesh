@@ -104,8 +104,8 @@ describe('USDA rows by the name people use', () => {
   it.each([
     ['chicken tenders', /^Chicken tenders or strips, NFS$/],
     ['chicken strips', /^Chicken tenders or strips, NFS$/],
-    ['baked salmon', /^Fish, salmon, baked or broiled$/],
-    ['grilled salmon', /^Fish, salmon, grilled$/],
+    ['baked salmon', /^Fish, salmon, Atlantic, farmed, cooked, dry heat$/],
+    ['grilled salmon', /^Fish, salmon, Atlantic, farmed, cooked, dry heat$/],
     ['sirloin steak', /^Beef, steak, sirloin/],
     ['2% milk', /^Milk, reduced fat \(2%\)$/],
     ['1% milk', /^Milk, low fat \(1%\)$/],

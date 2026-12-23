@@ -269,7 +269,7 @@ function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null |
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && referenceAmountUsed(item, said)) {
     return demote(referenceAmountReason);
   }
-  const assumed = amountAssumed(item, text) ? assumedAmountReason : sliceCutAssumed(item, text) ? sliceCutReason : null;
+  const assumed = amountAssumed(item, text, said) ? assumedAmountReason : sliceCutAssumed(item, text) ? sliceCutReason : null;
   if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && assumed) {
     return { ...item, confidence_label: 'Estimated' as const, ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, assumed].filter(Boolean).join(' ') };
   }
