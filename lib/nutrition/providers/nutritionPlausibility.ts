@@ -18,7 +18,7 @@ export type NutritionFacts = {
 
 export function validateNutritionFacts(
   facts: NutritionFacts,
-  options?: { basis?: 'serving' | 'per_100g'; servingWeightGrams?: number | null },
+  options?: { basis?: 'serving' | 'per_100g'; servingWeightGrams?: number | null; hasAlcohol?: boolean },
 ) {
   const values = [facts.calories, facts.protein, facts.carbs, facts.fat, facts.fiber ?? 0, facts.sugar ?? 0, facts.sodium ?? 0];
   const reasons: NutritionPlausibilityReason[] = [];
@@ -61,7 +61,9 @@ export function validateNutritionFacts(
   const macroCalories = facts.protein * 4 + facts.carbs * 4 + facts.fat * 9;
   const difference = Math.abs(facts.calories - macroCalories);
   const tolerance = Math.max(80, facts.calories * 0.35, macroCalories * 0.25);
-  if ((facts.calories === 0 && macroCalories > 20) || (facts.calories > 0 && difference > tolerance)) {
+  // Alcohol has calories of its own, so a beer or wine sits above its protein, carbs and fat.
+  const alcoholExplainsIt = options?.hasAlcohol && facts.calories > macroCalories;
+  if ((facts.calories === 0 && macroCalories > 20) || (facts.calories > 0 && difference > tolerance && !alcoholExplainsIt)) {
     reasons.push('calorie_macro_mismatch');
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { matchUsdaTable } from '@/lib/nutrition/usdaTable';
 import { usdaTableItemFor } from '@/lib/nutrition/providers/usdaTable';
 import { matchUsdaLoosely } from '@/lib/nutrition/usdaLoose';
+import { offline, search } from './utils/zeroWrongOffline.mjs';
 import { spokenServing } from '@/lib/nutrition/spokenServing';
 
 const perHundred = (text: string) => {
@@ -28,6 +29,16 @@ describe('foods cooked without oil unless the person says so', () => {
 
   it('keeps fried fish fried', () => {
     expect(perHundred('100 g fried catfish')!).toBeGreaterThan(200);
+  });
+});
+
+describe('a weight typed without a space', () => {
+  it.each(['100g trout', '150g pompano', '6oz haddock'])('%s is not an unknown brand', async (text) => {
+    offline();
+    const [item] = (await search(text)).items;
+    expect(item.confidence_label).toBe('Estimated');
+    expect(item.review_status).toBeNull();
+    expect(item.notes).not.toMatch(/brand or product you named/);
   });
 });
 

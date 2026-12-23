@@ -27,7 +27,7 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('@/lib/learned-foods', () => ({ getLearnedFoods: async () => [], rememberFoodChoice: async () => false }));
 vi.mock('@/lib/nutrition/trust/hotfixStore', () => ({ loadFoodHotfixes: async () => [] }));
 vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: async () => null, aiLogIdentity: () => 'anon' }));
-vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: async () => [] }));
+vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: async () => [], getCustomFoodsByBarcode: async () => [] }));
 vi.mock('@/lib/reusable-meals', () => ({
   getFavoriteMeals: async () => [],
   getRecentMeals: async () => [],

@@ -64,18 +64,19 @@ export async function resolveNutritionEstimate({
   foodIntelligenceDependencies,
   alreadyRead = false,
 }: NutritionResolverInput) {
+  // A typed label is the answer, whatever the product is called ("Popcorn with butter").
+  if (nutritionLabel) {
+    return trace
+      ? lookupNutrition({ text, mealType, nutritionLabel, barcode }, { trace })
+      : lookupNutrition({ text, mealType, nutritionLabel, barcode });
+  }
+
   // If the user includes add-ons/modifiers ("with butter", "with ranch", etc.), avoid returning a
   // single-item deterministic estimate that can silently drop the modifier. Let the LLM parse
   // the components and then hydrate each one.
   const normalizedText = normalizeLookupText(text);
   if (/\bwith\b/.test(normalizedText) && /\b(butter|oil|cream|ranch|jelly|peanut butter|dressing|sauce|salsa|mayo)\b/.test(normalizedText)) {
     return null;
-  }
-
-  if (nutritionLabel) {
-    return trace
-      ? lookupNutrition({ text, mealType, nutritionLabel, barcode }, { trace })
-      : lookupNutrition({ text, mealType, nutritionLabel, barcode });
   }
 
   const detectedBarcode = barcode || extractBarcode(text);

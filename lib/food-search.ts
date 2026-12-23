@@ -1532,7 +1532,8 @@ function rawMeatUnasked(query: string, result: FoodSearchResult) {
 }
 
 function missingNamedWords(query: string, candidateText: string, realWords?: ReadonlySet<string>) {
-  const named = namedWordsInQuery(query, realWords);
+  // "100g salmon" names an amount, not a brand called "100g".
+  const named = namedWordsInQuery(query, realWords).filter((word) => !/^\d+(?:g|gm|gr|grams?|kg|oz|lbs?|ml|l|cups?|tbsp|tsp)$/.test(word));
   if (!named.length) return [];
   const candidateTokens = normalizeBrandText(candidateText).trim().split(' ');
   const candidateCompact = candidateTokens.join('');

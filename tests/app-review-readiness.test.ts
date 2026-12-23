@@ -10,10 +10,12 @@ import { sumNutrition, toProgressValue } from '@/lib/nutrition';
 import { getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
 
 const mocks = vi.hoisted(() => ({
-  runMealAssistant: vi.fn(), parseMealText: vi.fn(), guardRoute: vi.fn(), search: vi.fn(),
+  runMealAssistant: vi.fn(), parseMealText: vi.fn(), guardRoute: vi.fn(), search: vi.fn(), lookupBarcode: vi.fn(),
 }));
 vi.mock('@/lib/ai/runMealAssistant', () => ({ runMealAssistant: mocks.runMealAssistant }));
-vi.mock('@/lib/ai/openai', () => ({ parseMealText: mocks.parseMealText }));
+vi.mock('@/lib/ai/openai', async (original) => ({
+  ...await original<typeof import('@/lib/ai/openai')>(), parseMealText: mocks.parseMealText,
+}));
 vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: mocks.guardRoute, aiLogIdentity: () => null }));
 vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: async () => null }));
 vi.mock('@/lib/reusable-meals', () => ({
@@ -21,8 +23,10 @@ vi.mock('@/lib/reusable-meals', () => ({
   getFavoriteMeals: async () => [],
   getRecentMeals: async () => [],
 }));
-vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: async () => [] }));
-vi.mock('@/lib/food-intelligence/engine', () => ({ searchFoodIntelligence: mocks.search }));
+vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: async () => [], getCustomFoodsByBarcode: async () => [] }));
+vi.mock('@/lib/food-intelligence/engine', () => ({
+  searchFoodIntelligence: mocks.search, lookupBarcodeFoodIntelligence: mocks.lookupBarcode,
+}));
 
 describe('App Review readiness', () => {
   beforeEach(() => {
@@ -55,16 +59,16 @@ describe('App Review readiness', () => {
 
   it('resolves a barcode without AI when consent was declined', async () => {
     mocks.guardRoute.mockResolvedValue(null);
-    mocks.parseMealText.mockResolvedValue({ code: 'NOT_FOUND' });
+    mocks.lookupBarcode.mockResolvedValue({ result: null, warnings: [] });
     const response = await parseMeal(new Request('https://example.com', {
       method: 'POST',
       headers: { 'x-macromesh-ai-consent': 'denied', 'content-type': 'application/json' },
       body: JSON.stringify({ text: 'Barcode 012345678905', barcode: '012345678905' }),
     }));
     expect(response.status).toBe(200);
-    expect(mocks.parseMealText).toHaveBeenCalledWith(expect.any(String), undefined, expect.objectContaining({
-      barcode: '012345678905', allowAI: false,
-    }));
+    expect(mocks.lookupBarcode).toHaveBeenCalledWith('012345678905', expect.anything());
+    expect(mocks.parseMealText).not.toHaveBeenCalled();
+    expect((await response.json()).items).toEqual([]);
   });
 
   it.each([undefined, 'unknown'])('keeps an assistant request with consent %s offline', async consent => {

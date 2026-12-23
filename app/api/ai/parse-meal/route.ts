@@ -4,11 +4,13 @@ import { makeCatalogMealResponse } from '@/lib/nutrition/catalog';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { parseMealText } from '@/lib/ai/openai';
+import { buildBarcodeMissResponse, parseMealText } from '@/lib/ai/openai';
 import { parsedFoodItemSchema } from '@/lib/ai/types';
 import { finalizeMealResponse } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToMeal } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
+import { getCustomFoodsByBarcode } from '@/lib/custom-foods';
+import { foodIntelligenceResultToMealResponse, lookupBarcodeFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { bodyErrorResponse, boundedJson, capFoodMatchText } from '@/lib/rate-limit/body';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
@@ -59,6 +61,14 @@ export async function POST(request: Request) {
     }
     const limited = await guardRoute(request, 'ai', 5);
     if (limited && !barcode && !nutritionLabel) return limited;
+    if (barcode && !nutritionLabel) {
+      // The same lookup the iPhone's scanner uses, including foods the person saved for this barcode.
+      const { result } = await lookupBarcodeFoodIntelligence(barcode, { customFoods: await getCustomFoodsByBarcode(barcode), mealType });
+      if (!result) return NextResponse.json(buildBarcodeMissResponse(barcode, mealType));
+      // The digits identify the product. They are not a food name to compare it with.
+      return NextResponse.json(applyHotfixesToMeal(
+        finalizeMealResponse(foodIntelligenceResultToMealResponse(result, mealType ?? 'snack')), await loadFoodHotfixes(), barcode));
+    }
     const user = await getCurrentUserWithProfile();
     const fresh = !barcode && !nutritionLabel && !conversation?.currentItems?.length
       && (!conversation?.mode || conversation.mode === 'new');

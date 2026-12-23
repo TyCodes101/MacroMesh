@@ -4,6 +4,7 @@ import { computeServingScaleFactor, scaleNutritionItemOnce, normalizeServingUnit
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
 import type { FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import type { NormalizedFoodQuery } from '@/lib/nutrition/types';
+import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import type { NutritionFacts } from '@/lib/nutrition/providers/nutritionPlausibility';
 
 export type NormalizedProviderFood = {
@@ -116,12 +117,12 @@ export function providerTokenMatches(queryToken: string, candidateTokens: readon
 }
 
 export function parseServingText(value: string | null | undefined) {
-  const normalized = normalizeProviderText(value);
-  const match = normalized.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
-  if (!match) return { quantity: 1, unit: normalizeServingUnit(normalized) ?? 'serving' };
+  // Read the amount before punctuation goes: "1/2 cup" and "0.5 cup" are half a cup, not 1 or 0.
+  const match = normalizeQuantityNotation(value ?? '').trim().match(/^(\d*\.?\d+)\s+(.+)$/);
+  if (!match || !(Number(match[1]) > 0)) return { quantity: 1, unit: normalizeServingUnit(normalizeProviderText(value)) ?? 'serving' };
   return {
     quantity: Number(match[1]),
-    unit: normalizeServingUnit(match[2]) ?? 'serving',
+    unit: normalizeServingUnit(normalizeProviderText(match[2])) ?? 'serving',
   };
 }
 

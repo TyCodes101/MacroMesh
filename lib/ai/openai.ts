@@ -7,6 +7,7 @@ import { getMockParsedMeal } from '@/lib/ai/mock';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { finalizeParsedResponse, inferMealType } from '@/lib/ai/orchestrate';
 import { hydrateParsedMealWithProviders } from '@/lib/nutrition/nutritionLookup';
+import { canonicalBarcode, hasValidCheckDigit } from '@/lib/nutrition/barcode';
 import { resolveNutritionEstimate, type NutritionLabelInput } from '@/lib/nutrition/resolver';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/runtimeConfig';
@@ -49,6 +50,13 @@ function buildUnavailableResponse(text: string, mealType: string | undefined, qu
   });
 }
 
+/** Digits alone tell a model nothing, so a barcode no database has goes back to the person. */
+export function buildBarcodeMissResponse(barcode: string, mealType: string | undefined) {
+  return buildUnavailableResponse(barcode, mealType, canonicalBarcode(barcode) && hasValidCheckDigit(canonicalBarcode(barcode)!)
+    ? "I couldn't find that barcode. What is the food, and how much did you have?"
+    : 'That number has a typo in it. Check the digits under the barcode, or tell me what the food is.');
+}
+
 function buildExplicitMockOrUnavailable(text: string, mealType: string | undefined, question?: string | null) {
   return isMockMealParserAllowed()
     ? getMockParsedMeal(text, mealType)
@@ -85,10 +93,7 @@ export async function parseMealText(
     if (resolvedEstimate) {
       return finalizeParsedResponse(analysis, resolvedEstimate);
     }
-    // Digits alone tell a model nothing, so a barcode no database has goes back to the person.
-    if (options?.barcode && !options.nutritionLabel) {
-      return buildUnavailableResponse(effectiveText, mealType, "I couldn't find that barcode. What is the food, and how much did you have?");
-    }
+    if (options?.barcode && !options.nutritionLabel) return buildBarcodeMissResponse(options.barcode, mealType);
   }
 
   if (!clarification.needsClarification) {

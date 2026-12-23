@@ -61,13 +61,31 @@ struct BarcodeLookupFallbackModel: Equatable {
     let barcode: String
 
     var normalizedBarcode: String {
-        barcode.filter(\.isNumber)
+        BarcodeDigits.only(in: barcode)
     }
 
     var canLookup: Bool {
         (8...14).contains(normalizedBarcode.count)
     }
+}
 
+enum BarcodeDigits {
+    /// Plain 0 to 9, whichever keyboard typed them. The server only knows those.
+    static func only(in text: String) -> String {
+        text.compactMap(\.wholeNumberValue).filter { (0...9).contains($0) }.map(String.init).joined()
+    }
+
+    /// The last digit of a barcode is computed from the others, so one mistyped digit shows.
+    /// Eight digits starting with 0 or 1 can be a shortened code whose check needs the long form, so those pass.
+    static func looksMistyped(_ digits: String) -> Bool {
+        let numbers = digits.compactMap(\.wholeNumberValue)
+        guard let check = numbers.last, !(numbers.count == 8 && numbers[0] < 2) else { return false }
+        var sum = 0
+        for (index, number) in numbers.dropLast().reversed().enumerated() {
+            sum += index.isMultiple(of: 2) ? number * 3 : number
+        }
+        return (10 - sum % 10) % 10 != check
+    }
 }
 
 /// "Log again" promises the same foods and portions. A fresh database record may update the numbers, but only for

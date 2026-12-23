@@ -91,8 +91,8 @@ function aliasNamed(recordName: string, catalogId: string | null | undefined, sa
 
 function stripBrands(normalized: string, phrases = brandPhrases) {
   let text = normalized;
+  // Nearly every phrase is absent, and this runs several times per food checked, so look before splitting.
   for (const phrase of phrases) {
-    // Almost no phrase is in the text, and this runs for every menu item in a meal.
     if (text.includes(phrase)) text = text.split(` ${phrase} `).join(' ');
   }
   return text;
