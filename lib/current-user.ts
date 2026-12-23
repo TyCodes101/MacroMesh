@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import type { UserProfile } from '@prisma/client';
 
@@ -72,7 +73,11 @@ async function createGuestUserIfMissing(email: string) {
   });
 }
 
-async function getOrCreateGuestUserWithProfile() {
+/**
+ * One page asks for the user from several places at once. `cache` makes them share a single lookup per page
+ * render, so the page doesn't open a database connection for each. In API routes every call still reads.
+ */
+const getOrCreateGuestUser = cache(async () => {
   const sessionId = await readGuestSessionId();
   if (!sessionId) {
     return null;
@@ -80,13 +85,13 @@ async function getOrCreateGuestUserWithProfile() {
 
   const email = buildGuestUserEmail(sessionId);
   const existingUser = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
-  if (existingUser) return ensureProfileForUser(existingUser);
+  if (existingUser) return existingUser;
   if (!await canCreateCookieGuest(sessionId)) return null;
   await createGuestUserIfMissing(email);
-  const user = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
+  return prisma.user.findUnique({ where: { email }, include: { profile: true } });
+});
 
-  return ensureProfileForUser(user);
-}
+const getGuestUserWithProfile = cache(async () => ensureProfileForUser(await getOrCreateGuestUser()));
 
 async function ensureProfileForUser<T extends { id: string; profile?: UserProfile | null }>(user: T | null) {
   if (!user) return null;
@@ -111,20 +116,6 @@ async function ensureProfileForUser<T extends { id: string; profile?: UserProfil
   return { ...user, profile };
 }
 
-async function getOrCreateGuestUserId() {
-  const sessionId = await readGuestSessionId();
-  if (!sessionId) {
-    return null;
-  }
-
-  const email = buildGuestUserEmail(sessionId);
-  const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existingUser) return existingUser;
-  if (!await canCreateCookieGuest(sessionId)) return null;
-  await createGuestUserIfMissing(email);
-  return prisma.user.findUnique({ where: { email }, select: { id: true } });
-}
-
 async function canCreateCookieGuest(sessionId: string) {
   if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sessionId)) return false;
   return !(await limitRequest(await headers(), 'guest'));
@@ -140,7 +131,7 @@ export async function getCurrentUserWithProfile() {
     return ensureProfileForUser(nativeSessionUser);
   }
 
-  const guestUser = await getOrCreateGuestUserWithProfile();
+  const guestUser = await getGuestUserWithProfile();
   if (guestUser) {
     return guestUser;
   }
@@ -158,7 +149,7 @@ export async function getCurrentUserId() {
     return nativeSessionUser.id;
   }
 
-  const guestUser = await getOrCreateGuestUserId();
+  const guestUser = await getOrCreateGuestUser();
   if (guestUser) {
     return guestUser.id;
   }
