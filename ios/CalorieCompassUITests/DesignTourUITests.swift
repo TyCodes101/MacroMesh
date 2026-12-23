@@ -66,8 +66,7 @@ final class DesignTourUITests: XCTestCase {
         let save = app.buttons["Save meal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(save.isHittable)
-        // Compare in screen points: on an iPad the iPhone-only app is scaled, and app.frame stays in iPhone points.
-        let window = app.windows.firstMatch.frame
+        let window = screenFrame(app)
         XCTAssertTrue(window.contains(save.frame), "Save meal \(save.frame) is outside the window \(window)")
         let send = app.buttons["Send meal description"]
         XCTAssertTrue(window.contains(send.frame), "Send \(send.frame) is outside the window \(window)")
@@ -141,7 +140,7 @@ final class DesignTourUITests: XCTestCase {
         let profile = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
         for _ in 0..<12 where !export.isHittable {
-            if export.exists, export.frame.midY < app.frame.height * 0.15 {
+            if export.exists, export.frame.midY < screenFrame(app).minY + screenFrame(app).height * 0.15 {
                 profile.swipeDown()
             } else {
                 profile.swipeUp(velocity: .fast)
@@ -213,13 +212,22 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
     }
 
+    /// The app's window in screen points. On an iPad the iPhone-only app is scaled up, while
+    /// app.frame stays in iPhone points, so element frames must be compared with the window.
+    @MainActor
+    private func screenFrame(_ app: XCUIApplication) -> CGRect {
+        let window = app.windows.firstMatch
+        return window.exists ? window.frame : app.frame
+    }
+
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         // The larger simulator has space for the standard XCTest hit point.
         // On the compact simulator, the composer may cover an otherwise hittable control.
-        let needsComposerClearance = app.frame.width < 420
-        let safeTop = app.frame.height * 0.16
-        let safeBottom = app.frame.height * 0.58
+        let screen = screenFrame(app)
+        let needsComposerClearance = screen.width < 420
+        let safeTop = screen.minY + screen.height * 0.16
+        let safeBottom = screen.minY + screen.height * 0.58
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.24))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.56))
         for _ in 0..<12 {
@@ -240,7 +248,8 @@ final class DesignTourUITests: XCTestCase {
     private func revealProgressContent(_ identifier: String, in app: XCUIApplication) {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        let viewport = app.frame.insetBy(dx: 0, dy: app.frame.height * 0.16)
+        let screen = screenFrame(app)
+        let viewport = screen.insetBy(dx: 0, dy: screen.height * 0.16)
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
         for _ in 0..<12 {
@@ -463,7 +472,8 @@ final class CoreFlowUITests: XCTestCase {
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-        let safe = (app.frame.height * 0.15)...(app.frame.height * 0.7)
+        let screen = screenFrame(app)
+        let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
         for _ in 0..<10 {
             if element.exists, element.isHittable, safe.contains(element.frame.midY) { return }
             let (start, end) = element.exists && element.frame.midY < safe.lowerBound ? (upper, lower) : (lower, upper)
