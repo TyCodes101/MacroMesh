@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { calorieApiProvider } from '@/lib/nutrition/providers/calorieApi';
+import { calorieApiProvider, resetCalorieApiPause } from '@/lib/nutrition/providers/calorieApi';
 import { resetProviderCaches } from '@/lib/nutrition/providers/providerCache';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 
@@ -36,6 +36,8 @@ function validProteinBar(overrides: Record<string, unknown> = {}) {
 
 afterEach(() => {
   resetProviderCaches();
+  resetCalorieApiPause();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -49,6 +51,17 @@ describe('Calorie API provider', () => {
     expect(calorieApiProvider.getStatus?.()).toMatchObject({ configured: false, reason: 'calorie_api_missing_key' });
     expect(await lookup('banana')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('stops asking for ten minutes after the account is refused, then asks again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.stubEnv('CALORIE_API_KEY', 'calorie-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'quota' }, 402)));
+    expect(calorieApiProvider.getStatus?.()).toMatchObject({ configured: true });
+    await expect(lookup('banana')).rejects.toMatchObject({ category: 'quota_exhausted' });
+    expect(calorieApiProvider.getStatus?.()).toMatchObject({ configured: false, reason: 'calorie_api_refused' });
+    vi.setSystemTime(Date.now() + 10 * 60_000 + 1);
+    expect(calorieApiProvider.getStatus?.()).toMatchObject({ configured: true });
   });
 
   it('scales provider per-100g nutrition to one natural serving exactly once', async () => {

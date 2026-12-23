@@ -479,12 +479,13 @@ export async function removeFavoriteMealTemplate(reusableMealId: string) {
   }
 }
 
-export async function getFavoriteMeals(): Promise<FavoriteMealSummary[]> {
+/** Pass the signed-in user when the caller already has them, to save a second lookup. */
+export async function getFavoriteMeals(knownUser?: { id: string } | null): Promise<FavoriteMealSummary[]> {
   if (!hasDatabaseConnectionString()) {
     return [];
   }
 
-  const user = await getCurrentUserWithProfile();
+  const user = knownUser ?? await getCurrentUserWithProfile();
   if (!user) {
     return [];
   }
@@ -507,12 +508,12 @@ export async function getFavoriteMeals(): Promise<FavoriteMealSummary[]> {
     .map(buildReusableMealSummaryFromRecord);
 }
 
-export async function getRecentMeals(): Promise<FavoriteMealSummary[]> {
+export async function getRecentMeals(knownUser?: { id: string } | null): Promise<FavoriteMealSummary[]> {
   if (!hasDatabaseConnectionString()) {
     return [];
   }
 
-  const user = await getCurrentUserWithProfile();
+  const user = knownUser ?? await getCurrentUserWithProfile();
   if (!user) {
     return [];
   }

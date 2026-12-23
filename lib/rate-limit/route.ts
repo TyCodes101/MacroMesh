@@ -22,9 +22,11 @@ export async function accountForLimit(request: Request) {
   }
 }
 
-export async function guardRoute(request: Request, policy: Policy, budgetCost = 1) {
+/** `knownAccount` skips the account lookup when the route has already loaded the user. */
+export async function guardRoute(request: Request, policy: Policy, budgetCost = 1, knownAccount?: string) {
   if (policy === 'ai' && !getServerOpenAIApiKey()) return null;
-  const account = policy === 'guest' || policy === 'diagnostics' || policy === 'events' ? null : await accountForLimit(request);
+  const account = policy === 'guest' || policy === 'diagnostics' || policy === 'events' ? null
+    : knownAccount ?? await accountForLimit(request);
   return limitRequest(request.headers, policy, account, { budgetCost });
 }
 
