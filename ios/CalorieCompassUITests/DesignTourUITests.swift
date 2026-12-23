@@ -171,7 +171,6 @@ final class DesignTourUITests: XCTestCase {
         launch(app, scenario: "filled")
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
-        // Top to bottom, so each row is found by scrolling one way.
         for (row, title, dismissal, name) in [
             ("Update goals", "Update goals", "Cancel", "21-profile-goals"),
             ("Goal weight", "Goal weight", "Cancel", "22-profile-pace"),
@@ -181,7 +180,15 @@ final class DesignTourUITests: XCTestCase {
             ("Privacy & About", "Privacy & About", "Done", "26-profile-privacy")
         ] {
             let button = app.buttons[row].firstMatch
-            for _ in 0..<14 where !button.isHittable { app.swipeUp(velocity: .slow) }
+            for _ in 0..<14 where !button.isHittable {
+                // One swipe on a tall screen can carry a row past the top.
+                if button.exists, button.frame.midY < app.screenFrame.midY {
+                    app.swipeDown(velocity: .slow)
+                } else {
+                    app.swipeUp(velocity: .slow)
+                }
+            }
+            if !button.isHittable { print(app.debugDescription) }
             XCTAssertTrue(button.isHittable, "\(row) can't be reached")
             if row == "Goal weight" { capture(app, "27-profile-calorie-target") }
             button.tap()
