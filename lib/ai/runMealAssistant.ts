@@ -47,7 +47,7 @@ import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } f
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
 import { expandFoodEmoji, expandFoodShorthand, countDozens, invalidAmountQuestion, plainAmounts } from '@/lib/ai/messageAmounts';
 import { frameMealMessage } from '@/lib/ai/mealFraming';
-import { statedCaloriePack, statedCaloriesAnswer, titleCaseFoodLabel } from '@/lib/ai/userCalories';
+import { foodWithItsNumbers, statedCaloriePack, statedCaloriesAnswer, titleCaseFoodLabel } from '@/lib/ai/userCalories';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -10520,6 +10520,8 @@ export async function runMealAssistant(
     const whole = await runMealAssistant({ ...rawInput, message: framed.food }, { ...dependencies, trace });
     return takePart(rawInput, whole, framed) ?? whole;
   }
+  const numbered = await withStatedNumbers(rawInput, next => runMealAssistant(next, { ...dependencies, trace }));
+  if (numbered) return numbered;
   const usual = await usualAmountAnswer(rawInput, next => runMealAssistant(next, { ...dependencies, trace }));
   if (usual) {
     trace.decisionPath ??= 'shortcut:usual_amount';
@@ -10533,6 +10535,24 @@ export async function runMealAssistant(
   }
   if (trace.decisionPath !== 'model' && !dependencies.classify && droppedLiveMeal(rawInput, response)) return keepLiveMeal(rawInput, response);
   return trace.decisionPath === 'model' ? preferRecordsOverModelGuess(input, response) : askInsteadOfGuessing(input, preferMenuOverGuess(input, preferUsdaOverGuess(input, response)));
+}
+
+/** The person read the calories off the package, so their number replaces the one we would have looked up. */
+async function withStatedNumbers(input: MealAssistantRunInput, run: (next: MealAssistantRunInput) => Promise<MealAssistantResponse>) {
+  const { state } = input;
+  if ((state.currentMealItems.length && !state.saved) || state.pendingClarification || state.editingMealId) return null;
+  const stated = foodWithItsNumbers(input.message);
+  if (!stated) return null;
+  const looked = await run({ ...input, message: stated.food, typedMessage: undefined });
+  const asked = looked.should_ask_clarification && /^I don't have nutrition for /.test(looked.assistant_reply);
+  if (looked.should_save_meal || (!asked && (looked.should_ask_clarification || looked.meal.items.length !== 1))) return null;
+  if (!asked && looked.meal.items[0]!.calories === stated.calories && !Object.keys(stated.macros).length) return looked;
+  const set = await run({ ...input, message: `${stated.calories} calories`, typedMessage: undefined, state: looked.next_state });
+  const [item] = set.meal.items;
+  if (set.meal.items.length !== 1 || item!.calories !== stated.calories) return null;
+  return buildDirectFoodEstimateResponse({
+    input, state, items: [{ ...item!, ...stated.macros, original_user_text: input.message }], context: input.context ?? emptyContext, intent: 'new_food_item',
+  });
 }
 
 const asksAboutFood = /^\s*(?:(?:hey|ok|okay|so|um|yo|wait)[,\s]+)*(?:how (?:many|much) (?:cal|cals|calories|kcals?|protein|carbs?|fat)\b|(?:what(?:'?s| is| are)? )?(?:the )?(?:cal|cals|calories|macros|protein) (?:in|for|of)\b|(?:can|should|could) i (?:eat|have)\b|(?:what if|if) i (?:eat|ate|have|had)\b)/i;
