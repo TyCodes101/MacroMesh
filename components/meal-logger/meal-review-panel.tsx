@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type Ref } from 'react';
+import { useState, type CSSProperties, type Ref } from 'react';
 import clsx from 'clsx';
-import { BookmarkPlus, ChevronDown, Minus, MoreHorizontal, Plus, Star, X } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronDown, Minus, MoreHorizontal, Plus, Star, X } from 'lucide-react';
 
+import { AnimatedNumber } from '@/components/animated-number';
 import { FoodIcon } from '@/components/food-icon';
 import { TrustBadge } from '@/components/trust-badge';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -114,13 +115,13 @@ export function MealReviewPanel({
           const changeQuantity = (change: number) => onUpdateItem(index, 'quantity', Math.round((item.quantity + change) * 100) / 100);
 
           return (
-            <li key={index} className="review-food">
+            <li key={index} className="review-food" style={{ '--i': Math.min(index, 8) } as CSSProperties}>
               <button type="button" onClick={() => onToggleExpanded(index)} aria-expanded={expanded} className="review-food-row">
                 <FoodIcon name={item.food_name} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[1.0625rem] font-medium leading-snug text-slate-950">{item.food_name}</span>
                   <span className="block text-sm mm-secondary">
-                    <TrustBadge trusted={trust.trusted} label={trust.confidenceLabel} tone={trust.badgeTone} />{sourceLine.endsWith('.') ? '. ' : ', '}<span>{sourceLine}</span>
+                    <TrustBadge trusted={trust.trusted} label={trust.confidenceLabel} tone={trust.badgeTone} />{hasSaved ? null : <>{sourceLine.endsWith('.') ? '. ' : ', '}<span>{sourceLine}</span></>}
                   </span>
                 </span>
                 <span className={clsx('mm-numeric shrink-0 text-[1.0625rem]', trust.trusted ? 'font-medium text-slate-950' : 'mm-secondary')}>
@@ -140,7 +141,7 @@ export function MealReviewPanel({
               </div>
 
               {expanded ? (
-                <div className="grid gap-4 pb-4 pt-3">
+                <div className="review-food-details grid gap-4 pb-4 pt-3">
                   <label className="grid gap-1.5 text-[0.8125rem] mm-secondary">
                     <span>Food</span>
                     <input value={item.food_name} onChange={(event) => onUpdateItem(index, 'food_name', event.target.value)} className="app-input px-3" />
@@ -257,7 +258,7 @@ export function MealReviewPanel({
           </p>
         ) : null}
         <div className="mm-numeric flex items-baseline justify-between gap-4">
-          <p className="text-xl font-bold">{Math.round(totals.calories).toLocaleString('en-US')} calories</p>
+          <p className="text-xl font-bold"><AnimatedNumber value={Math.round(totals.calories)} /> calories</p>
           {leftAfter === null ? null : (
             <p className="text-[0.9375rem] mm-secondary">
               {leftAfter < 0 ? `${Math.abs(leftAfter).toLocaleString('en-US')} over after` : `${leftAfter.toLocaleString('en-US')} left after`}
@@ -271,8 +272,12 @@ export function MealReviewPanel({
           type="button"
           onClick={onSave}
           disabled={!canSave}
-          className="app-button-primary mt-3 min-h-[3.25rem] w-full text-[1.0625rem] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+          className={clsx(
+            'app-button-primary mt-3 flex min-h-[3.25rem] w-full items-center justify-center gap-2 text-[1.0625rem] font-semibold disabled:cursor-not-allowed',
+            hasSaved ? 'review-saved' : 'disabled:opacity-60',
+          )}
         >
+          {hasSaved ? <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" /> : null}
           {hasSaved ? 'Saved' : saving ? 'Saving…' : editing ? 'Save changes' : 'Save meal'}
         </button>
       </div>

@@ -16,6 +16,8 @@
   --mm-protein: #d5475c;
   --mm-carbs: #d99a2b;
   --mm-fat: #6f9a52;
+  --day-band: #1f47b8;
+  --mm-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --mm-radius-medium: 16px;
   --mm-radius-small: 10px;
   --estimated: #8a5200;
@@ -204,8 +206,6 @@ a,
   transition: transform 0.18s ease, opacity 0.18s ease;
 }
 
-.mobile-nav-item,
-
 .mobile-nav-item {
   display: flex;
   min-height: 3.25rem;
@@ -218,6 +218,7 @@ a,
   font-weight: 500;
   line-height: 1;
   color: var(--muted-foreground);
+  transition: color 0.18s ease, transform 0.18s ease;
 }
 
 .mobile-nav-item-active {
@@ -225,7 +226,7 @@ a,
 }
 
 .mobile-nav-item:active {
-  opacity: 0.7;
+  transform: scale(0.94);
 }
 
 .top-nav {
@@ -257,6 +258,22 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   opacity: 0;
   pointer-events: none;
   transform: translateY(100%);
+}
+
+/* Pages fade in as they open, and placeholders wait a moment so a fast page never flashes gray. */
+.app-page,
+.logger-assistant-screen {
+  animation: page-in 180ms ease-out;
+}
+
+[aria-busy='true'] {
+  animation: page-in 180ms ease-out 140ms backwards;
+}
+
+.app-brand {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--mm-accent);
 }
 
 /* Meal logger. One column: the bar, the conversation and the text box share the same edges. */
@@ -426,6 +443,36 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   padding-block: 0.875rem;
 }
 
+/* Saved: the button fills with a check, then everything clears before Today opens. */
+.review-saved svg {
+  animation: check-in 260ms var(--mm-ease);
+}
+
+.logger-assistant-screen > * {
+  transition: opacity 180ms ease-in, transform 180ms ease-in;
+}
+
+.logger-leaving > * {
+  opacity: 0;
+  transform: translateY(-0.75rem);
+}
+
+.log-again-row {
+  display: flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  gap: 0.875rem;
+  border-radius: var(--mm-radius-small);
+  text-align: left;
+  color: var(--foreground);
+  transition: transform 0.18s ease;
+}
+
+.log-again-row:active {
+  transform: scale(0.98);
+}
+
 /* With the keyboard up there is no room for both, so the total scrolls with the meal. */
 .logger-assistant-screen:has(input:focus, textarea:focus) .review-summary {
   position: static;
@@ -434,6 +481,11 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 .review-food {
   border-top: 1px solid var(--separator);
   padding-block: 0.75rem 0.25rem;
+  animation: rise-in 280ms var(--mm-ease) calc(var(--i, 0) * 45ms) backwards;
+}
+
+.review-food-details {
+  animation: rise-in 220ms var(--mm-ease);
 }
 
 .review-food-row {
@@ -460,6 +512,12 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   place-items: center;
   border-radius: 999px;
   color: var(--mm-accent);
+  transition: background 0.18s ease, transform 0.12s ease;
+}
+
+.review-stepper button:active:not(:disabled) {
+  background: var(--mm-accent-quiet);
+  transform: scale(0.88);
 }
 
 .review-stepper button:hover:not(:disabled) {
@@ -525,6 +583,10 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 
 .chat-suggestion-chip,
 .chat-utility-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
   min-height: 2.75rem;
   flex-shrink: 0;
   border: 1px solid var(--border);
@@ -535,6 +597,16 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   font-weight: 500;
   white-space: nowrap;
   color: var(--foreground);
+}
+
+.chat-suggestion-chip:has(.food-icon) {
+  padding-left: 0.5rem;
+}
+
+.chat-suggestion-chip:active,
+.chat-utility-action:active,
+.chat-send-button:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .chat-suggestion-chip:hover,
@@ -638,6 +710,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 .chat-send-button {
   background: var(--mm-accent);
   color: var(--mm-on-accent);
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
 }
 
 .chat-send-button:disabled {
@@ -657,6 +730,74 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 
 .chat-utility-toggle-active svg {
   transform: rotate(45deg);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+
+/* Bars grow to the width they are given, from where they were. */
+@keyframes bar-grow {
+  from {
+    width: var(--from, 0%);
+  }
+}
+
+@keyframes bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* A food lands on the shelf: down, a small squash, still. */
+@keyframes shelf-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-5rem) rotate(-8deg);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+
+  78% {
+    transform: translateY(-0.4rem) scale(0.98, 1.03);
+  }
+}
+
+@keyframes meal-arrive {
+  from {
+    max-height: 0;
+    opacity: 0;
+  }
+
+  to {
+    max-height: 8rem;
+  }
+}
+
+@keyframes meal-glow {
+  0%,
+  60% {
+    background: color-mix(in srgb, var(--mm-accent) 14%, transparent);
+  }
 }
 
 @keyframes chat-bubble-in {
@@ -696,6 +837,26 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 
 }
 
+/* On a phone the band starts under the clock, so the bar above it is part of it. */
+@media (max-width: 767px) {
+  /* Room for seven, newest last. */
+  .shelf-foods > span:nth-last-child(n + 8) {
+    display: none;
+  }
+
+  .app-shell:has(.day-band) .app-header {
+    background: var(--day-band);
+  }
+
+  .app-shell:has(.day-band) .app-brand {
+    color: #fff;
+  }
+
+  .day-band {
+    margin-top: -1rem;
+  }
+}
+
 @media (min-width: 768px) {
   .app-screen-wide,
   .app-screen,
@@ -705,6 +866,10 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 
   .mobile-nav {
     display: none;
+  }
+
+  .app-header {
+    border-bottom: 1px solid var(--separator);
   }
 
   /* The header already has Log meal. */
@@ -731,6 +896,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   *,
   *::before,
   *::after {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -774,8 +940,101 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   background: var(--tile);
 }
 
+/* Today opens on a band of the app's blue: the calories left, over a shelf of what was eaten. */
+.day-band {
+  margin-inline: -1.25rem;
+  background: var(--day-band);
+  color: #fff;
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+.day-band-loading {
+  min-height: 15.5rem;
+}
+
+.day-caption {
+  color: #d9e2fa;
+}
+
+.shelf {
+  margin-top: 1.25rem;
+}
+
+.shelf-foods {
+  display: flex;
+  height: 3.75rem;
+  align-items: flex-end;
+  gap: 0.25rem;
+  padding-inline: 0.5rem;
+}
+
+.shelf-foods > span {
+  flex-shrink: 1;
+  min-width: 0;
+  transform-origin: bottom;
+}
+
+.shelf-foods-empty {
+  gap: 1rem;
+  opacity: 0.22;
+  filter: brightness(0) invert(1);
+}
+
+.shelf-food-new {
+  animation: shelf-drop 620ms cubic-bezier(0.4, 0, 0.6, 1) calc(280ms + var(--i) * 70ms) backwards;
+}
+
+/* The board fills up as the day's calories do. */
+.shelf-board {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.26);
+}
+
+.shelf-board > div {
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+  animation: bar-grow 700ms var(--mm-ease);
+}
+
+/* Says what was saved, above the tab bar, and leaves by itself. */
+.arrival-toast {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(9.25rem + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.arrival-toast > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  padding: 0.75rem 1.125rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  animation: rise-in 280ms var(--mm-ease);
+}
+
+@media (min-width: 768px) {
+  .day-band {
+    border-radius: 1.5rem;
+  }
+
+  .arrival-toast {
+    bottom: 2rem;
+  }
+}
+
 .day-total {
-  font-size: 3.625rem;
+  font-size: 4.5rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.043em;
@@ -803,6 +1062,30 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 
 .meal-row > summary::-webkit-details-marker {
   display: none;
+}
+
+/* Where the browser can animate it, a row opens and closes instead of jumping. */
+.meal-row {
+  interpolate-size: allow-keywords;
+}
+
+.meal-row::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 260ms var(--mm-ease), content-visibility 260ms allow-discrete;
+}
+
+.meal-row[open]::details-content {
+  height: auto;
+}
+
+.meal-row-new {
+  overflow: hidden;
+  animation: meal-arrive 420ms var(--mm-ease) 200ms backwards;
+}
+
+.meal-row-new > summary {
+  animation: meal-glow 2.2s ease-out 200ms;
 }
 
 .meal-row-details {
@@ -853,9 +1136,21 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 }
 
 .week-bar-fill {
+  display: flex;
   width: 100%;
+  flex-direction: column-reverse;
+  gap: 2px;
+  overflow: hidden;
   border-radius: 8px;
-  background: var(--mm-accent-quiet);
+  opacity: 0.42;
+  transform-origin: bottom;
+  transition: opacity 0.2s ease;
+  animation: bar-rise 420ms var(--mm-ease) calc(var(--i, 0) * 35ms) backwards;
+}
+
+/* A day without meals, or whose meals have no macros, still shows a bar. */
+.week-bar-fill:empty {
+  background: var(--mm-accent);
 }
 
 .week-bar[aria-pressed='true'] {
@@ -864,7 +1159,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 }
 
 .week-bar[aria-pressed='true'] .week-bar-fill {
-  background: var(--mm-accent);
+  opacity: 1;
 }
 
 .week-goal {
@@ -879,7 +1174,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 }
 
 .mm-track {
-  height: 0.5rem;
+  height: 0.625rem;
   overflow: hidden;
   border-radius: 999px;
   background: var(--border);
@@ -889,6 +1184,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   height: 100%;
   border-radius: 999px;
   transition: width 0.4s ease;
+  animation: bar-grow 700ms var(--mm-ease);
 }
 
 .mm-link {
@@ -904,12 +1200,6 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
   text-underline-offset: 3px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mm-fill {
-    transition: none;
-  }
-}
-
 /* Dark mode. Tailwind's slate and red scales are remapped so utility classes read correctly on dark. */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -922,6 +1212,7 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
     --text-tertiary: #a6acbb;
     --border: #2b303c;
     --separator: #2b303c;
+    --day-band: #1b2f73;
     --mm-accent: #9db7ff;
     --mm-on-accent: #10162a;
     --mm-accent-quiet: #333d59;

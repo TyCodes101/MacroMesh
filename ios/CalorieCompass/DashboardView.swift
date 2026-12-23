@@ -115,8 +115,10 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.lg) {
-                    todayHeader
                     todayStatusLine
+                    dayBand
+                        .redacted(reason: loading && dashboard == nil ? .placeholder : [])
+                        .accessibilityHidden(loading && dashboard == nil)
                     if let error, !(loading && dashboard == nil) {
                         InlineRecoveryCard(message: recoverableDashboardMessage(error), retry: loadDashboard)
                             .accessibilityIdentifier("today-recovery")
@@ -158,18 +160,21 @@ struct DashboardView: View {
             }
             .refreshable { loadDashboard() }
             .background(MacroMeshTokens.background)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if showMealSaveConfirmation {
-                    Text("Meal saved")
-                        .font(.mm(.subheadline, .semibold))
-                        .foregroundStyle(MacroMeshTokens.accent)
-                        .padding(.horizontal, MacroMeshTokens.Space.md)
-                        .padding(.vertical, MacroMeshTokens.Space.xs)
-                        .background(MacroMeshTokens.field, in: Capsule())
-                        .padding(.bottom, MacroMeshTokens.Space.xs)
-                        .frame(maxWidth: .infinity)
-                        .background(MacroMeshTokens.background)
+            .overlay(alignment: .bottom) {
+                ZStack {
+                    if showMealSaveConfirmation {
+                        Text("Meal saved")
+                            .font(.mm(.subheadline, .semibold))
+                            .foregroundStyle(MacroMeshTokens.background)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, MacroMeshTokens.Space.sm)
+                            .background(MacroMeshTokens.textPrimary, in: Capsule())
+                            .padding(.bottom, MacroMeshTokens.Space.xs)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
+                .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: showMealSaveConfirmation)
+                .allowsHitTesting(false)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { logField }
             .toolbar(.hidden, for: .navigationBar)
@@ -209,10 +214,10 @@ struct DashboardView: View {
         HStack(spacing: MacroMeshTokens.Space.xs) {
             Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
                 .font(.mm(.title3, .semibold))
-                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            if loading { ProgressView().accessibilityLabel("Loading Today") }
+            if loading { ProgressView().tint(.white).accessibilityLabel("Loading Today") }
         }
         .frame(minHeight: 32)
     }
@@ -232,14 +237,16 @@ struct DashboardView: View {
         localTargets.map { Double($0.dailyCalorieGoal) } ?? dashboard?.displayedGoalCalories ?? 2_000
     }
 
-    private var calorieSummary: some View {
+    /// Today opens on a band of the app's blue: the calories left, over a shelf of what was eaten.
+    private var dayBand: some View {
         let used = dashboard?.displayedCalories ?? 0
         let goal = calorieGoal
         let remaining = max(goal - used, 0)
         let over = max(used - goal, 0)
         let isOver = over.displayWhole > 0
         let amount = isOver ? over : remaining
-        return VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+        return VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+            todayHeader
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     calorieNumber(amount)
@@ -254,7 +261,23 @@ struct DashboardView: View {
             .accessibilityLabel("Calories")
             .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(amount.displayWhole) \(isOver ? "over" : "remaining")")
             .accessibilityIdentifier("today-calorie-target")
+            PantryShelf(
+                foods: (dashboard?.recentMeals ?? []).flatMap { $0.foods ?? [$0.rawText ?? ""] },
+                progress: goal > 0 ? used / goal : 0
+            )
+            .padding(.top, MacroMeshTokens.Space.sm)
+        }
+        .padding(.horizontal, MacroMeshTokens.Space.sm)
+        .padding(.top, MacroMeshTokens.Space.sm)
+        .padding(.bottom, MacroMeshTokens.Space.lg)
+        .background(MacroMeshTokens.dayBand, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // Its text lines up with the page, so the band reaches out past the margins.
+        .padding(.horizontal, -MacroMeshTokens.Space.sm)
+    }
 
+    private var calorieSummary: some View {
+        let remaining = max(calorieGoal - (dashboard?.displayedCalories ?? 0), 0)
+        return VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
             VStack(spacing: 10) {
                 MMMacroBar(title: "Protein", value: dashboard?.displayedProtein ?? 0, goal: localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120, unit: "g", tint: MacroMeshTokens.protein)
                 MMMacroBar(title: "Carbs", value: dashboard?.displayedCarbs ?? 0, goal: localTargets.map { Double($0.carbsGoal) } ?? dashboard?.displayedCarbsGoal ?? 220, unit: "g", tint: MacroMeshTokens.carbs)
@@ -276,9 +299,9 @@ struct DashboardView: View {
 
     private func calorieNumber(_ value: Double) -> some View {
         Text(value.displayWhole.formatted())
-            .font(.mm(size: 58, .bold, relativeTo: .largeTitle).monospacedDigit())
-            .tracking(-2.5)
-            .foregroundStyle(MacroMeshTokens.textPrimary)
+            .font(.mm(size: 68, .bold, relativeTo: .largeTitle).monospacedDigit())
+            .tracking(-3)
+            .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .contentTransition(reduceMotion ? .identity : .numericText(value: value))
@@ -288,7 +311,7 @@ struct DashboardView: View {
     private func calorieCaption(goal: Double, isOver: Bool) -> some View {
         Text(isOver ? "calories over \(goal.displayWhole.formatted())" : "of \(goal.displayWhole.formatted()) calories left")
             .font(.mm(.body))
-            .foregroundStyle(MacroMeshTokens.textSecondary)
+            .foregroundStyle(MacroMeshTokens.dayBandCaption)
     }
 
     /// Looks like the field on Log, because that is where it goes: words on the left, the camera on the right.
@@ -412,6 +435,7 @@ struct DashboardView: View {
                 }
             }
         }
+        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: dashboard?.recentMeals)
     }
 
     private enum OrderedMealTypes {

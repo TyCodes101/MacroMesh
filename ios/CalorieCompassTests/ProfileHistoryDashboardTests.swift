@@ -129,6 +129,8 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         let match = FoodIconMatcher.shared
         XCTAssertEqual(match.icon(for: "Oatmeal with berries"), "oatmeal")
         XCTAssertEqual(match.icon(for: "Lobster roll"), "plate", "An unknown food gets a plain plate, not a near miss")
+        XCTAssertEqual(match.shelf(for: ["Banana", "Lobster roll", "Oatmeal", "Bananas"]), ["oatmeal", "banana"])
+        XCTAssertEqual(match.shelf(for: ["Lobster roll"]), ["plate"])
         XCTAssertNotNil(UIFont(name: "Figtree-Bold", size: 12), "Figtree registers at launch")
     }
 }

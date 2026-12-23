@@ -96,10 +96,12 @@ function buildRecentMeal(overrides?: Partial<RecentMealQuickLog>): RecentMealQui
 }
 
 const refreshMock = vi.fn();
+const replaceMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     refresh: refreshMock,
+    replace: replaceMock,
   }),
 }));
 
@@ -114,6 +116,7 @@ vi.mock('next/link', () => ({
 describe('meal logger client', () => {
   beforeEach(() => {
     refreshMock.mockReset();
+    replaceMock.mockReset();
     vi.restoreAllMocks();
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -518,7 +521,7 @@ describe('meal logger client', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ ok: true }),
+        json: async () => ({ meal: { id: 'meal-9' } }),
       });
 
     vi.stubGlobal('fetch', fetchMock);
@@ -568,11 +571,8 @@ describe('meal logger client', () => {
       );
     });
 
-    await waitFor(() => {
-      expect(screen.getByText(/saved it\. want to log anything else\?|all set, that one is logged\.|got it saved\. want to keep going\?/i)).toBeInTheDocument();
-    });
-
-    expect(refreshMock).toHaveBeenCalled();
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/?saved=meal-9'));
+    expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument();
 
     await waitFor(() => {
       const stored = JSON.parse(window.localStorage.getItem(assistantMemoryStorageKey) || '{}');
@@ -669,8 +669,32 @@ describe('meal logger client', () => {
     expect(screen.getAllByText(/980/).length).toBeGreaterThan(0);
   });
 
+  it('keeps the reviewed meal on screen when a save fails', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse() })
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Could not save.' }) }));
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} />);
+    fireEvent.change(screen.getByLabelText('Meal description'), { target: { value: 'chipotle bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save meal' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save.');
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.getByRole('button', { name: 'Save meal' })).toBeEnabled();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('loads a meal from Log again without calling the assistant', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[buildRecentMeal(), buildRecentMeal({ id: 'recent-2' })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Chipotle chicken bowl.*980/ }));
+    expect(screen.getByRole('button', { name: 'Save meal' })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('scales a saved meal item on a direct quantity edit and still accepts manual macro edits', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ meal: { id: 'meal-1', date: '2026-12-14T00:00:00.000Z' } }) });
     vi.stubGlobal('fetch', fetchMock);
     const nutrition = { calories: 35, protein: 0.8, carbs: 7, fat: 0.2, fiber: 0.4, sugar: 0.1, sodium: 30 };
     const riceCakes = buildItem({
@@ -685,7 +709,7 @@ describe('meal logger client', () => {
     });
     const topping = buildItem({ food_name: 'Peanut butter', unit: 'tbsp', calories: 95, catalog_food_id: null });
 
-    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} initialDraft={{
+    render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} today="2026-12-22" initialDraft={{
       title: 'Rice cakes with peanut butter', rawText: '2 rice cakes with peanut butter', mealType: 'snack',
       items: [riceCakes, topping], confidenceScore: 0.9, sourceReusableMealId: null, editingMealId: 'meal-1',
     }} />);
@@ -703,7 +727,7 @@ describe('meal logger client', () => {
 
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Protein (g)' }), { target: { value: '0.9' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledExactlyOnceWith('/history?updated=meal-1'));
 
     const [path, request] = fetchMock.mock.calls[0];
     expect(path).toBe('/api/meals/meal-1');
@@ -823,7 +847,7 @@ describe('meal logger client', () => {
       expect(screen.getByText(/saved\. anything else\?|all set, that one is logged\.|got it saved\. want to keep going\?|that one is in\. anything else\?/i)).toBeInTheDocument();
     });
 
-    expect(refreshMock).toHaveBeenCalled();
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/?saved=1'));
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/meal-assistant', expect.anything());
   });
 

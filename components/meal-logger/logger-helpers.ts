@@ -335,21 +335,20 @@ export function buildQuickSuggestions(args: {
   remainingCalories?: number | null;
   today?: string | null;
 }) {
-  const suggestions = [] as { id: string; label: string; prompt: string }[];
+  const suggestions = [] as { id: string; label: string; prompt: string; food?: string }[];
   const seen = new Set<string>();
 
-  function pushSuggestion(label: string, prompt: string) {
+  function pushSuggestion(label: string, prompt: string, food?: string) {
     const key = `${label}:${prompt}`;
     if (seen.has(key)) {
       return;
     }
 
     seen.add(key);
-    suggestions.push({ id: key, label, prompt });
+    suggestions.push({ id: key, label, prompt, food });
   }
 
   const favorite = args.favoriteMeals[0];
-  const recent = args.recentMeals[0];
   const remembered = args.assistantMemory?.recurringMeals?.[0];
   // Meals are filed under the person's calendar day, so compare day with day and not with the clock.
   const today = args.today ?? calendarDayInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -357,15 +356,12 @@ export function buildQuickSuggestions(args: {
   const yesterdayMeal = args.recentMeals.find((meal) => (meal.date ?? meal.createdAt).slice(0, 10) === yesterday);
 
   if (favorite) {
-    pushSuggestion(shorten(cleanMealShortcut(favorite.rawText ?? favorite.title) || 'Same as usual', 26), buildShortcutPrompt(favorite.rawText ?? favorite.title));
+    pushSuggestion(shorten(cleanMealShortcut(favorite.rawText ?? favorite.title) || 'Same as usual', 26), buildShortcutPrompt(favorite.rawText ?? favorite.title), favorite.title);
   }
 
-  if (recent) {
-    pushSuggestion(shorten(cleanMealShortcut(recent.rawText ?? recent.title) || 'Repeat recent', 26), buildShortcutPrompt(recent.rawText ?? recent.title));
-  }
-
-  if (remembered) {
-    pushSuggestion(shorten(cleanMealShortcut(remembered.rawText ?? remembered.title) || 'Usual meal', 26), buildShortcutPrompt(remembered.rawText ?? remembered.title));
+  // Recent meals have their own list above the text box.
+  if (remembered && !args.recentMeals.length) {
+    pushSuggestion(shorten(cleanMealShortcut(remembered.rawText ?? remembered.title) || 'Usual meal', 26), buildShortcutPrompt(remembered.rawText ?? remembered.title), remembered.title);
   }
 
   if (yesterdayMeal) {
