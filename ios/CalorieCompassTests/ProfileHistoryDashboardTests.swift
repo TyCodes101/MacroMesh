@@ -106,7 +106,8 @@ final class ProfileHistoryDashboardTests: XCTestCase {
     }
 
     func testHistoryWeekAveragesOnlyDaysWithMeals() {
-        let now = Date()
+        // One in the morning, when a meal without a time (filed at noon) is still hours ahead.
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
         func meal(_ calories: Double, daysAgo: Int) -> MealResponse {
             let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)!
             let day = Calendar.current.dateComponents([.year, .month, .day], from: date)
