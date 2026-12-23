@@ -52,7 +52,7 @@ export async function handleDesignTour(request, response, scenario, path, query 
   const isFlow = scenario.startsWith('flow-');
   const guest = { id: 'design-tour-guest', name: 'Guest', mode: 'guest' };
   const hasBearer = /^Bearer \S+$/i.test(request.headers.authorization ?? '');
-  if (!mealsByScenario.has(scenario)) mealsByScenario.set(scenario, scenario === 'filled' || isFlow ? filledDay() : []);
+  if (!mealsByScenario.has(scenario)) mealsByScenario.set(scenario, scenario === 'filled' || scenario === 'store' || isFlow ? filledDay() : []);
   const meals = mealsByScenario.get(scenario);
   const calories = meals.reduce((total, mealEntry) => total + mealEntry.totalCalories, 0);
   const trend = { latestWeightLbs: 150, changeLbs: -1, direction: 'down' };

@@ -15,7 +15,8 @@ final class DesignTourUITests: XCTestCase {
     func testStoreScreens() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        launch(app, scenario: "filled")
+        // Its own copy of the filled day, so a meal saved earlier in the tour does not change the store shots.
+        launch(app, scenario: "store")
         waitForTarget(app, calories: "1450")
         capture(app, "store-01-today")
         app.tabBars.buttons["Log"].tap()

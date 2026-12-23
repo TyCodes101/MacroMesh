@@ -432,22 +432,26 @@ struct LogChatView: View {
                                 quickRepeatSection
                             }
                             if showReviewCard {
-                                if dynamicTypeSize.isAccessibilitySize, !reviewItems.isEmpty {
-                                    MealReviewTotals(items: reviewItems)
-                                }
-                                MealReviewCard(
-                                    items: $reviewItems,
-                                    onFindExact: { item in
-                                        replacingItemID = item.id
-                                        activeSheet = .replaceFood(name: item.name)
-                                    },
-                                    reply: reviewReplyIndex.map { replyPreviews[$0] ?? messages[$0].text }
-                                )
-                                    .disabled(isSavingMeal || isLoading)
-                                    .id(reviewCardAnchorID)
-                                    .onChange(of: reviewItems) { _, nextItems in
-                                        syncActiveMealItems(nextItems)
+                                // One anchor for the totals and the card, so opening the review at a large
+                                // text size scrolls the meal total into view instead of under the title.
+                                VStack(alignment: .leading, spacing: 14) {
+                                    if dynamicTypeSize.isAccessibilitySize, !reviewItems.isEmpty {
+                                        MealReviewTotals(items: reviewItems)
                                     }
+                                    MealReviewCard(
+                                        items: $reviewItems,
+                                        onFindExact: { item in
+                                            replacingItemID = item.id
+                                            activeSheet = .replaceFood(name: item.name)
+                                        },
+                                        reply: reviewReplyIndex.map { replyPreviews[$0] ?? messages[$0].text }
+                                    )
+                                        .disabled(isSavingMeal || isLoading)
+                                        .onChange(of: reviewItems) { _, nextItems in
+                                            syncActiveMealItems(nextItems)
+                                        }
+                                }
+                                .id(reviewCardAnchorID)
                                 HStack {
                                     Spacer(minLength: 4)
                                     Button(isSavingRecipe ? "Adding to Favorites…" : "Add to Favorites", action: saveRecipe)
