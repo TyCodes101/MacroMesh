@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
 import {
@@ -15,6 +16,11 @@ export const dynamic = 'force-dynamic';
 
 function isProfileSectionSlug(value: string): value is ProfileSectionSlug {
   return profileSections.some((section) => section.slug === value);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ section: string }> }): Promise<Metadata> {
+  const { section } = await params;
+  return { title: `${profileSections.find((item) => item.slug === section)?.label ?? 'Profile'}, MacroMesh` };
 }
 
 export default async function ProfileSectionPage({ params }: { params: Promise<{ section: string }> }) {

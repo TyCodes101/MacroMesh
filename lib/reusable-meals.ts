@@ -68,6 +68,8 @@ type ReusableMealSummaryRecord = {
 };
 
 export type LoggerDraft = {
+  /** The calendar day of the saved meal being edited. */
+  day?: string;
   title: string;
   rawText: string;
   mealType: MealTypeValue;
@@ -310,6 +312,7 @@ export async function getLoggerDraft(options: { mealId?: string | null; reusable
       return {
         ...buildLoggerDraftFromMealRecord(meal),
         editingMealId: meal.id,
+        day: meal.date.toISOString().slice(0, 10),
       };
     }
   }

@@ -193,7 +193,7 @@ describe('meal review panel', () => {
     expect(props.onUpdateItem).toHaveBeenCalledWith(0, 'food_name', 'Half bowl');
 
     fireEvent.change(screen.getByDisplayValue('980'), { target: { value: '490' } });
-    expect(props.onUpdateItem).toHaveBeenCalledWith(0, 'calories', '490');
+    expect(props.onUpdateItem).toHaveBeenCalledWith(0, 'calories', 490);
 
     fireEvent.click(screen.getByRole('button', { name: /remove food/i }));
     expect(props.onRemoveItem).toHaveBeenCalledWith(0);

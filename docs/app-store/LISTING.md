@@ -1,6 +1,6 @@
 # MacroMesh App Store listing (version 1.0)
 
-Use these fields for the iOS build that includes #150. Confirm the version and review the screenshots against the selected build before submission.
+Use these fields for the 1.0 build. Confirm the version and review the screenshots against the selected build before submission.
 
 ## Name and subtitle
 

@@ -93,7 +93,7 @@ export function HistoryWeek({
             type="button"
             className="week-bar"
             aria-pressed={day.date === selectedDay}
-            aria-label={`${dayLabel(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}, ${day.mealCount ? `${day.calories.toLocaleString('en-US')} calories` : 'no meals'}`}
+            aria-label={`${dayLabel(day.date, { weekday: 'short' })}, ${dayLabel(day.date, { month: 'long', day: 'numeric' })}, ${day.mealCount ? `${day.calories.toLocaleString('en-US')} calories` : 'no meals'}`}
             onClick={() => onSelectDay(day.date)}
           >
             <span className="week-bar-space">

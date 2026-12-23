@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { MealLoggerClient } from '@/components/meal-logger-client';
 import { getPreferredUserName } from '@/lib/auth-session';
 import { seedAssistantMemoryFromSavedMeals } from '@/lib/assistant-memory';
@@ -22,6 +24,10 @@ function pickFirst(value?: string | string[]) {
   }
 
   return value ?? null;
+}
+
+export async function generateMetadata({ searchParams }: LoggerPageProps): Promise<Metadata> {
+  return { title: pickFirst((await searchParams)?.editMealId) ? 'Edit meal, MacroMesh' : 'Log a meal, MacroMesh' };
 }
 
 export default async function LoggerPage({ searchParams }: LoggerPageProps) {

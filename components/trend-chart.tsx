@@ -26,11 +26,11 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
         {data.map((day, index) => (
           <li key={day.date} className="week-bar">
             <span className="week-bar-space week-bar-space-numbered">
-              {day.calories ? <span className="week-bar-number mm-numeric">{Math.round(day.calories).toLocaleString('en-US')}</span> : null}
+              {day.calories ? <span className="week-bar-number mm-numeric" aria-hidden="true">{Math.round(day.calories).toLocaleString('en-US')}</span> : null}
               <span className="week-bar-fill" style={{ height: day.calories ? Math.max(6, (barSpace * day.calories) / highest) : 3, '--i': index } as CSSProperties} />
             </span>
             <span aria-hidden="true">{dayName(day.date, 'short')}</span>
-            <span className="sr-only">{dayName(day.date, 'long')}{day.calories ? ' calories' : ', no meals'}</span>
+            <span className="sr-only">{dayName(day.date, 'long')}{day.calories ? `, ${Math.round(day.calories).toLocaleString('en-US')} calories` : ', no meals'}</span>
           </li>
         ))}
       </ol>
