@@ -267,6 +267,9 @@ function partsNaming(recordName: string, said: string, catalogId?: string | null
   const { lead } = itemWords(recordName);
   const head = lead.at(-1);
   if (!head) return [];
+  // "Hotcakes and Sausage" is one menu item: when the whole message names it, the "and" doesn't split it.
+  const whole = normalizeBrandText(compounds(oneChainName(said)));
+  if (/\s(?:and|&)\s/i.test(recordName) && aliasNamed(recordName, catalogId, whole)) return [whole];
   return splitFoods(oneChainName(said), separators).map((part) => normalizeBrandText(compounds(part))).filter((part) => {
     const words = stripBrands(part).trim().split(' ').filter(Boolean);
     if (namedInSaid(head, words.join(''), words) || aliasNamed(recordName, catalogId, part)) return true;

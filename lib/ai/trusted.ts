@@ -1,4 +1,3 @@
-import { crunchwrapReference } from '@/lib/nutrition/restaurantPortions';
 import { restaurantItemMiss } from '@/lib/nutrition/trust/restaurantIdentity';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
@@ -106,6 +105,11 @@ function detectRestaurantBrand(text: string): KnownRestaurantBrand {
   if (/\bkfc\b/.test(text)) return 'KFC';
   if (text.includes('five guys') || compact.includes('fiveguys')) return 'Five Guys';
   if (text.includes('jersey mikes') || text.includes("jersey mike's") || compact.includes('jerseymikes')) return 'Jersey Mike\'s';
+  // No chain named, but a menu name only one chain sells.
+  if (/\b(?:mc ?nuggets?|mc ?muffins?|mc ?flurr(?:y|ies)|mc ?griddles?|mc ?crispy|fill?et ?o ?fish|quarter pounders?|mcd'?s)\b/.test(text)) return "McDonald's";
+  if (/\b(?:crunch ?wraps?|chalupas?|doritos locos|quesaritos?|baja blast|bell ?grande|gordita crunch|beefy (?:5|five) layer)\b/.test(text)) return 'Taco Bell';
+  if (/\b(?:baconators?|dave'?s (?:single|double|triple))\b/.test(text)) return "Wendy's";
+  if (/\b(?:frappuccinos?|pink drink|dragon drink|shaken espresso|grande|venti)\b/.test(text)) return 'Starbucks';
   return null;
 }
 
@@ -211,8 +215,11 @@ function extractRestaurantItemQuantity(segment: string) {
   const sliderMatch = segment.match(/\bsliders?\s+x\s*(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\b/i) ?? segment.match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b\s+(?:(?:white\s+castle|original)\s+)*sliders?\b/i);
   if (sliderMatch) return countWordMap[sliderMatch[1].toLowerCase()] ?? (Number(sliderMatch[1]) || 1);
   const match = segment.match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b\s+(?:soft\s+|spicy\s+|crunchy\s+|chicken\s+|potato\s+|pepperoni\s+|turkey\s+|orange\s+|mac\s+and\s+cheese\s+|big\s+mac\s+|mcchicken\s+|caniac\s+){0,6}(?:tacos?|sandwich(?:es)?|burgers?|nuggets?|lattes?|subs?|footlongs?|bowls?|combos?|slices?|pizzas?|servings?|orders?)\b/i);
-  if (!match) return 1;
-  const raw = (match[1] ?? '1').toLowerCase();
+  // Otherwise a count that opens the item ("2 chalupas", "two egg mcmuffins") is how many, unless it
+  // is part of the menu name ("10 piece mcnuggets", "beefy 5 layer burrito", "20 oz").
+  const leading = match ?? segment.trim().match(/^(\d+|two|three|four|five|six|seven|eight|nine|ten)\s+(?!(?:-?\s*)?(?:piece|pieces|pc|pcs|count|ct|pk|pack|layer|oz|ounce|ounces|fl|inch|in|g|gram|grams|ml|percent)\b)[a-z]/i);
+  if (!leading) return 1;
+  const raw = (leading[1] ?? '1').toLowerCase();
   return countWordMap[raw] ?? (Number(raw) || 1);
 }
 
@@ -383,23 +390,18 @@ function matchStarbucksSegment(segment: string, factor: number): ParsedFoodItem[
     return food ? scaleItems([scaleCatalogFood(food, 1, 'sandwich')], factor) : [];
   }
 
+  // Every drink has a row per size. A drink said without a size is the Grande, the size the
+  // menu shows first. Flavored lattes (chai, matcha, pumpkin...) are their own menu items and are
+  // left to the menu name match, never logged as a plain latte.
+  const size = segment.match(/\b(tall|grande|venti)\b/)?.[1] ?? 'grande';
   if (segment.includes('pink drink')) {
-    return [makeEstimatedItem(
-      'Starbucks Grande Pink Drink',
-      1,
-      'grande',
-      { calories: 140, protein: 1, carbs: 28, fat: 2.5, fiber: 0, sugar: 25, sodium: 65 },
-      'Structured restaurant estimate for Starbucks Grande Pink Drink.'
-    )].map((item) => ({ ...item, is_trusted: true, source_type: 'OFFICIAL_RESTAURANT', source_name: 'Starbucks nutrition reference', confidence_label: 'Matched', provider_used: 'local-verified-catalog', used_ai_fallback: false, match_type: 'fuzzy_restaurant' }));
+    const food = findCatalogFoodById(`starbucks_pink_drink_${size}`);
+    return food ? scaleItems([scaleCatalogFood(food, 1, food.servingUnit)], factor) : [];
   }
 
-  if (segment.includes('latte')) {
-    const food = segment.includes('venti')
-      ? findCatalogFoodById('starbucks_latte_venti')
-      : segment.includes('grande')
-        ? findCatalogFoodById('starbucks_latte_grande')
-        : findCatalogFoodById('starbucks_latte_tall');
-
+  if (/\b(?:caff[eè] )?lattes?\b/.test(segment) && !/\b(?:chai|matcha|london|fog|pumpkin|gingerbread|sugar cookie|pistachio|lavender|cinnamon|caramel|vanilla|brul[eé]e|tiramisu|pecan|coconut|protein|oat|almond|soy|blonde|mocha|eggnog|chestnut|toffee|honey)\b/.test(segment)) {
+    const iced = /\biced\b/.test(segment);
+    const food = findCatalogFoodById(`starbucks_${iced ? 'iced_' : ''}latte_${size}`);
     return food ? scaleItems([scaleCatalogFood(food, 1, food.servingUnit)], factor) : [];
   }
 
@@ -445,52 +447,62 @@ function matchChickFilASegment(segment: string, factor: number): ParsedFoodItem[
   return [];
 }
 
+// "10 piece mcnuggets", "a 20 pc", "6 nuggets": the count picks the menu row.
+function mcNuggetCount(segment: string) {
+  const count = segment.match(/\b(\d+)\s*(?:-?\s*(?:count|ct|pc|pcs|piece|pieces))?\s+(?:[a-z]+\s+){0,2}(?:mc\s*)?nugg/)?.[1]
+    ?? segment.match(/\b(?:mc\s*)?nugg\w*\s+(\d+)\s*(?:count|ct|pc|pcs|piece|pieces)?\b/)?.[1];
+  return count ? Number(count) : null;
+}
+
 function matchMcDonaldsSegment(segment: string, factor: number): ParsedFoodItem[] {
-  if (segment.includes('big mac') || segment.includes('bigmac')) {
-    const food = findCatalogFoodById('mcdonalds_big_mac');
-    if (!food) return [];
-    const item = scaleCatalogFood(food, 1, 'burger');
-    return scaleItems([/\b(?:no|without|hold)\s+cheese\b/.test(segment) ? removeCheeseModifier(item) : item], factor);
-  }
-
-  if (segment.includes('mcchicken') || segment.includes('mc chicken')) {
-    const food = findCatalogFoodById('mcdonalds_mcchicken');
-    return food ? scaleItems([scaleCatalogFood(food, 1, 'sandwich')], factor) : [];
-  }
-
-  if (segment.includes('mcdouble') || segment.includes('mc double')) {
-    const food = findCatalogFoodById('mcdonalds_mcdouble');
-    if (!food) return [];
-    const item = scaleCatalogFood(food, 1, 'burger');
-    return scaleItems([/\b(?:no|without|hold)\s+cheese\b/.test(segment) ? removeCheeseModifier(item) : item], factor);
-  }
-
-  if (segment.includes('cheeseburger')) {
-    const food = findCatalogFoodById('mcdonalds_cheeseburger');
-    if (!food) return [];
-    const item = scaleCatalogFood(food, 1, 'burger');
-    return scaleItems([/\b(?:no|without|hold)\s+cheese\b/.test(segment) ? removeCheeseModifier(item) : item], factor);
-  }
-
-  if (segment.includes('fries') || /\bfry\b/.test(segment)) {
-    const food = findCatalogFoodById('mcdonalds_fries');
-    const unit = segment.includes('large') ? 'large order' : segment.includes('small') ? 'small order' : 'medium order';
+  const one = (id: string, unit: string) => {
+    const food = findCatalogFoodById(id);
     return food ? scaleItems([scaleCatalogFood(food, 1, unit)], factor) : [];
+  };
+  const noCheese = /\b(?:no|without|hold)\s+cheese\b/.test(segment);
+  const burger = (id: string) => {
+    const food = findCatalogFoodById(id);
+    if (!food) return [];
+    const item = scaleCatalogFood(food, 1, 'burger');
+    return scaleItems([noCheese ? removeCheeseModifier(item) : item], factor);
+  };
+
+  if (segment.includes('big mac') || segment.includes('bigmac')) return burger('mcdonalds_big_mac');
+
+  // A spicy or deluxe chicken sandwich, or a breakfast item, has its own menu row.
+  if ((segment.includes('mcchicken') || segment.includes('mc chicken')) && !/\b(?:spicy|deluxe)\b/.test(segment)) {
+    return one('mcdonalds_mcchicken', 'sandwich');
   }
 
-  if (segment.includes('coke') || segment.includes('sprite') || segment.includes('drink')) {
-    const food = findCatalogFoodById('mcdonalds_soft_drink');
-    return food ? scaleItems([scaleCatalogFood(food, 1, 'medium')], factor) : [];
+  if (segment.includes('mcdouble') || segment.includes('mc double')) return burger('mcdonalds_mcdouble');
+
+  // Only the plain cheeseburger: a double cheeseburger or a bacon one is another menu row.
+  if (segment.includes('cheeseburger') && !/\b(?:double|triple|bacon|quarter)\b/.test(segment)) return burger('mcdonalds_cheeseburger');
+
+  if (/\bnugg/.test(segment)) {
+    const count = mcNuggetCount(segment);
+    // Another count is left to the menu name match.
+    return count !== null && [4, 6, 10, 20].includes(count) ? one(`mcdonalds_nuggets_${count}`, 'order') : [];
+  }
+
+  if ((segment.includes('fries') || /\bfry\b/.test(segment)) && !/\b(?:hash|nacho|curly|cheese)\b/.test(segment)) {
+    if (segment.includes('large')) return one('mcdonalds_fries_large', 'large order');
+    if (segment.includes('small')) return one('mcdonalds_fries_small', 'small order');
+    return one('mcdonalds_fries', 'medium order');
+  }
+
+  // The soft drink row is a regular medium soda. A diet or zero sugar soda, a shake or a
+  // coffee drink is not that row.
+  if ((segment.includes('coke') || segment.includes('sprite') || /\b(?:soda|soft drink|drink)\b/.test(segment))
+    && !/\b(?:diet|zero|shake|coffee|frappe|smoothie|juice|milk|water|tea)\b/.test(segment)) {
+    // The row is a medium. A small or large soda has no row, so it is left to the estimate.
+    return /\b(?:small|large|kids?)\b/.test(segment) ? [] : one('mcdonalds_soft_drink', 'medium');
   }
 
   return [];
 }
 
 function matchRestaurantAlias(segment: string, brand: Exclude<KnownRestaurantBrand, null>, factor: number) {
-  if (brand === 'Taco Bell' && segment.includes('crunch') && segment.includes('wrap')) {
-    return [makeEstimatedItem(crunchwrapReference.food_name, 1, 'item', crunchwrapReference, 'Structured restaurant estimate for Taco Bell Crunchwrap Supreme.')].map((item) => ({ ...item, is_trusted: true, source_type: 'OFFICIAL_RESTAURANT', source_name: crunchwrapReference.source_name, confidence_label: 'Matched', provider_used: 'local-verified-catalog', used_ai_fallback: false, match_type: 'fuzzy_restaurant' }));
-  }
-
   const food = findCatalogFoodByBestMatch(segment, brand);
   if (!food) return [];
 
@@ -507,11 +519,6 @@ function matchRestaurantSegment(segment: string, brand: Exclude<KnownRestaurantB
   else if (brand === 'Starbucks') matchedItems = matchStarbucksSegment(segment, factor);
   else if (brand === 'Chick-fil-A') matchedItems = matchChickFilASegment(segment, factor);
   else if (brand === "McDonald's") matchedItems = matchMcDonaldsSegment(segment, factor);
-  else if (brand === 'Taco Bell' && segment.includes('crunchy tacos')) {
-    const food = findCatalogFoodById('tacobell_crunchy_taco');
-    matchedItems = food ? scaleItems([scaleCatalogFood(food, 1, 'taco')], factor).map((item) => ({ ...item, food_name: 'Taco Bell Crunchy Tacos' })) : [];
-  }
-
   if (matchedItems.length) {
     return matchedItems;
   }
@@ -519,6 +526,36 @@ function matchRestaurantSegment(segment: string, brand: Exclude<KnownRestaurantB
   // A Chipotle bowl, burrito or taco order is built from its parts. A best-name match on the whole
   // order picks one random component ("a chipotle bowl" -> Chipotle steak), so don't guess one.
   if (brand === 'Chipotle' && /\b(?:bowls?|burritos?|tacos?|salads?|quesadillas?)\b/.test(segment)) {
+    return [];
+  }
+
+  // Menu items with no sourced row of their own. A best-name match would pick a longer menu item
+  // that only contains the word ("wendys fries" -> Baconator Fries, "wendys chili" -> Chili Cheese
+  // Fries, "starbucks cold brew" -> Vanilla Sweet Cream Cold Brew), so leave them to the estimate.
+  if (brand === "Wendy's" && (
+    (/\b(?:fries|fry)\b/.test(segment) && !/\b(?:baconator|chili|cheese)\b/.test(segment))
+    || (/\bchili\b/.test(segment) && !/\b(?:fries|fry|potato)\b/.test(segment))
+    || /\bfrost(?:y|ies)\b/.test(segment)
+    || (/\bsalads?\b/.test(segment) && !/\btaco\b/.test(segment)))) {
+    return [];
+  }
+  // A size the soda row doesn't have ("a large coke") is not the medium row.
+  if (brand === "McDonald's" && /\b(?:coke|sprite|soda|soft drink|dr pepper|fanta)\b/.test(segment) && !/\b(?:diet|zero)\b/.test(segment)
+    && /\b(?:small|large|kids?)\b/.test(segment)) {
+    return [];
+  }
+  // "kfc 3 piece" or "2 piece extra crispy" is a mix of pieces, not one named piece.
+  if (brand === 'KFC' && /\b(?:\d+|two|three|four|five|six|eight|ten|twelve)\s*-?\s*(?:pieces?|pc|pcs)\b/.test(segment) && !/\b(?:breasts?|drumsticks?|legs?|thighs?|wings?|tenders?|nuggets?|strips?)\b/.test(segment)) {
+    return [];
+  }
+  // Only a category word ("a taco bell burrito", "mcdonalds breakfast", "kfc chicken") names no menu item.
+  const said = segment.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/)
+    .filter((word) => word && !/^(?:\d+|a|an|the|one|two|some|of|from|at|my|i|had|ate|got|and|with|small|medium|large|regular)$/.test(word));
+  if (said.length && said.every((word) => /^(?:burgers?|burritos?|breakfast|lunch|dinner|meals?|combos?|food|sandwich(?:es)?|chicken|drinks?|coffee|dessert|snacks?|sides?|wraps?|salads?|sausage|bacon|eggs?|cheese)$/.test(word))) {
+    return [];
+  }
+  if (brand === 'Starbucks' && /\b(?:cold brew|iced coffee|americano|brewed coffee|pike place|drip coffee|black coffee)\b/.test(segment)
+    && !/\b(?:sweet cream|vanilla|caramel|mocha|chocolate|pumpkin|pistachio|frappuccino)\b/.test(segment)) {
     return [];
   }
 
@@ -886,7 +923,15 @@ const pluralMenuWords = /\b(donut|doughnut|bagel|munchkin|muffin|croissant|sub|f
 // "2 boston kreme donuts from dunkin" or "medium iced coffee with cream and sugar from dunkin"
 // names one menu item. Try the whole phrase as an exact menu alias before splitting it on
 // "and"/"with", which would turn one item into fragments or duplicate rows.
-const leadingCountPattern = /^\s*(?:i\s+(?:had|ate|got)\s+)?(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+/;
+const leadIn = /^\s*(?:(?:i|we)\s+(?:just\s+)?(?:had|ate|got|ordered|picked\s+up|grabbed|bought)|log|add|track)\s+/;
+const leadingCountPattern = /^\s*(?:(?:(?:i|we)\s+(?:just\s+)?(?:had|ate|got|ordered|picked\s+up|grabbed|bought)|log|add|track)\s+)?(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+/;
+// "for lunch", "at home", "this afternoon" say when or where, not what.
+const whenTail = /\s+(?:for\s+(?:breakfast|brunch|lunch|dinner|a\s+snack|snack)|today|tonight|yesterday|this\s+(?:morning|afternoon|evening)|at\s+(?:home|work|school)|after\s+(?:work|school|the\s+gym))\s*$/;
+function withoutWhen(text: string) {
+  let rest = text;
+  while (whenTail.test(rest)) rest = rest.replace(whenTail, '');
+  return rest;
+}
 
 function leadingCount(text: string) {
   const countMatch = text.match(leadingCountPattern);
@@ -896,8 +941,8 @@ function leadingCount(text: string) {
 function matchWholeRestaurantItem(text: string, brand: Exclude<KnownRestaurantBrand, null>, mealType: MealTypeValue) {
   const countMatch = text.match(leadingCountPattern);
   const quantity = leadingCount(text);
-  const rest = countMatch ? text.slice(countMatch[0].length) : text.replace(/^\s*i\s+(?:had|ate|got)\s+/, '');
-  const cleaned = cleanSegment(rest);
+  const rest = withoutWhen(countMatch ? text.slice(countMatch[0].length) : text.replace(leadIn, ''));
+  const cleaned = withoutWhen(cleanSegment(rest));
   const candidates = [...new Set([rest, cleaned].flatMap(candidate => [candidate.trim(), candidate.replace(pluralMenuWords, '$1').trim()]))].filter(Boolean);
   for (const candidate of candidates) {
     const match = findCatalogFoodMatch(candidate, brand);
@@ -946,7 +991,9 @@ export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue)
         confidence_label: (item.confidence_label ?? defaultConfidenceLabel(item)) as ParsedFoodItem['confidence_label'],
         match_type: (item.match_type ?? defaultMatchType(item)) as ParsedFoodItem['match_type'],
       }) as ParsedFoodItem));
-      if (restaurantBrand && /\bchips?\b/.test(segment) && !matchedItems.some((item) => /\bchips?\b/i.test(item.food_name))) {
+      // "a burrito and chips": chips said beside the menu item. The chip in "chocolate chip cookie" is not a side.
+      if (restaurantBrand && /\bchips?\b/.test(segment.replace(/\b(?:chocolate|mint|peanut butter|toffee|cookie)\s+chips?\b/g, ''))
+        && !matchedItems.some((item) => /\bchips?\b/i.test(item.food_name))) {
         const chips = estimateFallbackSegment('chips');
         if (chips) items.push(chips);
       }

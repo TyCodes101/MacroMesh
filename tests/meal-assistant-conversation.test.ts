@@ -381,7 +381,7 @@ describe('meal assistant conversational coverage', () => {
     ['Quaker white cheddar rice cakes', /quaker white cheddar rice cakes/i],
     ['Fairlife chocolate protein shake', /fairlife chocolate protein shake/i],
     ['McDouble', /mcdouble/i],
-    ['Taco Bell crunchy tacos', /taco bell crunchy tacos/i],
+    ['Taco Bell crunchy tacos', /taco bell crunchy taco/i],
   ])('recognizes common brands without barcode or clarification: %s', async (prompt, expectedFood) => {
     const [response] = await runConversation([prompt]);
 
@@ -1844,17 +1844,15 @@ describe('meal assistant conversational coverage', () => {
     }
   });
 
-  it('keeps a McDonalds large fry estimated when only a medium label exists', async () => {
+  it('logs a McDonalds large fry from its own large row, not the medium', async () => {
     const [response] = await runConversation(["large fry from McDonald's"]);
 
     expect(response.intent).toBe('new_food_item');
     expect(response.should_ask_clarification).toBe(false);
-    expect(response.meal.items[0]?.food_name).toMatch(/large fry|fries/i);
+    expect(response.meal.items[0]?.food_name).toMatch(/large/i);
     expect(response.meal.items[0]).toMatchObject({
-      source_type: 'AI_ESTIMATE', confidence_label: 'Estimated', is_trusted: false, unit: 'large order',
+      source_type: 'OFFICIAL_RESTAURANT', confidence_label: 'Verified', is_trusted: true, unit: 'large order', calories: 480,
     });
-    expect(response.meal.items[0]?.calories).toBeGreaterThanOrEqual(430);
-    expect(response.meal.items[0]?.calories).toBeLessThanOrEqual(560);
     expect(response.assistant_reply).not.toMatch(/hash brown|usda/i);
   });
 

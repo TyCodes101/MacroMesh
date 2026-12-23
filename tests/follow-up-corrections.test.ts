@@ -147,18 +147,24 @@ describe('meal assistant follow-ups', () => {
   });
 
   it('scales a drink to the corrected size when no record has it', async () => {
+    const macchiato = item({ food_name: 'Starbucks Toasted Gingerbread Cream Grande', unit: 'grande', calories: 250, protein: 10, carbs: 35, fat: 7, source_type: 'OFFICIAL_RESTAURANT', match_type: 'exact_restaurant', confidence_label: 'Verified' });
+    const response = await reply('it was venti', [macchiato], {});
+    expect(response.meal.items[0]?.calories).toBeGreaterThan(250);
+    expect(response.meal.items[0]?.confidence_label).toBe('Estimated');
+  });
+
+  it('uses the chain\'s own row for the corrected size', async () => {
     const macchiato = item({ food_name: 'Starbucks Caramel Macchiato Grande', unit: 'grande', calories: 250, protein: 10, carbs: 35, fat: 7, source_type: 'OFFICIAL_RESTAURANT', match_type: 'exact_restaurant', confidence_label: 'Verified' });
     const response = await reply('it was venti', [macchiato], {});
-    expect(response.meal.items[0]?.calories).toBe(313);
-    expect(response.meal.items[0]?.confidence_label).toBe('Estimated');
+    expect([response.meal.items[0]?.calories, response.meal.items[0]?.confidence_label]).toEqual([310, 'Verified']);
   });
 
   it('never keeps the old size Verified', async () => {
     const fries = item({ food_name: "McDonald's medium fries", unit: 'medium order', calories: 320, source_type: 'OFFICIAL_RESTAURANT', match_type: 'exact_restaurant', confidence_label: 'Verified' });
     const response = await reply('make it a large', [fries], {});
-    // The catalog documents medium only. A large serving uses estimated nutrition.
-    expect([response.meal.items[0]?.food_name, response.meal.items[0]?.calories, response.meal.items[0]?.confidence_label])
-      .toEqual(["McDonald's large fries", 480, 'Estimated']);
+    // McDonald's publishes the large too, so the new size carries its own row.
+    expect([response.meal.items[0]?.calories, response.meal.items[0]?.confidence_label]).toEqual([480, 'Verified']);
+    expect(response.meal.items[0]?.food_name).toMatch(/large/i);
   });
 
   it('flags a chain item when its new size has no menu row', async () => {

@@ -1037,28 +1037,22 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\bstarbucks\b/.test(normalized) && /\blatte\b/.test(normalized)) {
-    const size = /\bventi\b/.test(normalized) ? 'venti' : /\bgrande\b/.test(normalized) ? 'grande' : 'tall';
-    const calories = size === 'venti' ? 250 : size === 'grande' ? 190 : 150;
-    const protein = size === 'venti' ? 17 : size === 'grande' ? 13 : 10;
-    const carbs = size === 'venti' ? 24 : size === 'grande' ? 18 : 14;
-    const fat = size === 'venti' ? 9 : size === 'grande' ? 7 : 6;
-    const sodium = size === 'venti' ? 200 : size === 'grande' ? 150 : 115;
+  // A plain Starbucks latte. Chai, matcha and other flavored lattes are their own menu items.
+  if (/\bstarbucks\b/.test(normalized) && /\blatte\b/.test(normalized)
+    && !/\b(?:chai|matcha|london|fog|pumpkin|gingerbread|sugar cookie|pistachio|lavender|cinnamon|caramel|vanilla|brulee|tiramisu|pecan|coconut|protein|oat|almond|soy|blonde|mocha|eggnog|chestnut|toffee|honey)\b/.test(normalized)) {
+    const size = /\bventi\b/.test(normalized) ? 'venti' : /\btall\b/.test(normalized) ? 'tall' : 'grande';
+    const iced = /\biced\b/.test(normalized);
+    const catalogId = `starbucks_${iced ? 'iced_' : ''}latte_${size}`;
     items.push(
       makeGenericEstimate(
         {
-          key: `starbucks latte ${size}`,
-          label: `Starbucks Caffe Latte ${size[0].toUpperCase()}${size.slice(1)}`,
+          key: `starbucks ${iced ? 'iced ' : ''}latte ${size}`,
+          label: `Starbucks ${iced ? 'Iced ' : ''}Caffe Latte ${size[0].toUpperCase()}${size.slice(1)}`,
           quantity: 1,
           unit: size,
-          calories,
-          protein,
-          carbs,
-          fat,
-          sugar: carbs,
-          sodium,
+          ...menuMacros(catalogId),
           sourceName: 'Starbucks official nutrition',
-          catalogId: 'starbucks_latte_' + size, sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId, sourceType: 'OFFICIAL_RESTAURANT',
           matchType: 'exact_restaurant',
         },
         message,
@@ -1173,26 +1167,19 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/\bmcdonald'?s?\b/.test(normalized) && /\b(?:fries|fry)\b/.test(normalized) && friesChain(lower) !== 'wendys') {
-    const isMedium = /\bmedium\b/.test(normalized);
-    const isLarge = /\blarge\b/.test(normalized);
-    const isSmall = /\bsmall\b/.test(normalized);
+    const size = /\blarge\b/.test(normalized) ? 'large' : /\bsmall\b/.test(normalized) ? 'small' : 'medium';
+    const catalogId = size === 'medium' ? 'mcdonalds_fries' : `mcdonalds_fries_${size}`;
     items.push(
       makeGenericEstimate(
         {
           key: 'mcdonalds fries',
-          label: isLarge ? 'McDonald\'s large fries' : isMedium ? 'McDonald\'s medium fries' : isSmall ? 'McDonald\'s small fries' : 'McDonald\'s fries',
+          label: `McDonald's ${size} fries`,
           quantity: 1,
-          unit: isLarge ? 'large order' : isMedium ? 'medium order' : isSmall ? 'small order' : 'order',
-          // McDonald's US World Famous Fries small/medium/large = 230/320/480, as in the catalog row.
-          calories: isLarge ? 480 : isMedium ? 320 : isSmall ? 230 : 320,
-          protein: isLarge ? 6 : isMedium ? 4 : isSmall ? 3 : 4,
-          carbs: isLarge ? 66 : isMedium ? 43 : isSmall ? 30 : 42,
-          fat: isLarge ? 23 : isMedium ? 15 : isSmall ? 11 : 15,
-          fiber: isLarge ? 6 : 4,
-          sugar: 0,
-          sodium: isLarge ? 560 : isMedium ? 420 : isSmall ? 290 : 390,
+          unit: `${size} order`,
+          // McDonald's US World Famous Fries, one catalog row per size.
+          ...menuMacros(catalogId),
           sourceName: "McDonald's official nutrition",
-          catalogId: 'mcdonalds_fries', sourceType: 'OFFICIAL_RESTAURANT',
+          catalogId, sourceType: 'OFFICIAL_RESTAURANT',
         },
         message,
       ),

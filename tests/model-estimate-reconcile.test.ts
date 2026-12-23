@@ -435,7 +435,9 @@ describe('adversarial chat sweep findings', () => {
   ])('"%s" never logs %s', async (message, parsed, recordName, kcal) => {
     const [logged] = await logWith(message, [parsed], { [parsed.name]: createQaItem({ food_name: recordName as string, quantity: 1, unit: 'serving', calories: kcal as number }) });
     expect(logged.food_name).not.toBe(recordName);
-    expect(logged.confidence_label).toBe('Estimated');
+    // "12 chick fil a nuggets" is the chain's own 12 count row; the others stay estimates.
+    if (message.startsWith('12 ')) expect([logged.catalog_food_id, logged.quantity, logged.calories, logged.confidence_label]).toEqual(['chickfila_nuggets_12', 12, 380, 'Verified']);
+    else expect(logged.confidence_label).toBe('Estimated');
   });
 
   it('"quest cookies and cream bar" never logs the Quest cookie', async () => {

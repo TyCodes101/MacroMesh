@@ -18,13 +18,15 @@ it('preserves local search ranking across exact, partial, typo and missing queri
     ['catalog:generic_grilled_chicken_breast', 'catalog:chipotle_chicken', 'catalog:chickfila_chicken_noodle_soup_bowl',
       'catalog:chickfila_chicken_noodle_soup_cup', 'catalog:chickfila_chicken_biscuit'],
     ['catalog:chipotle_chicken', 'catalog:panera_chipotle_chicken_avo_melt'],
-    ['catalog:generic_grilled_chicken_breast'],
+    // KFC isn't named, so its breasts list after the plain breast, which only needs an amount.
+    ['catalog:generic_grilled_chicken_breast', 'catalog:kfc_original_breast', 'catalog:kfc_extra_crispy_breast',
+      'catalog:kfc_grilled_breast', 'catalog:kfc_spicy_crispy_breast'],
     ['catalog:snack_kit_kat', 'catalog:snack_kit_kat_big_kat'],
     ['catalog:generic_cooked_white_rice', 'catalog:generic_rice_cake', 'catalog:quaker_rice_cakes',
-      'catalog:chipotle_white_rice', 'catalog:pandaexpress_fried_rice', 'catalog:pandaexpress_white_rice'],
+      'catalog:quaker_white_cheddar_rice_cakes', 'catalog:chipotle_white_rice'],
     // Chain egg dishes list after the plain egg, the same way chain chicken items list for "chicken".
-    ['catalog:generic_large_egg', 'catalog:chickfila_egg_white_grill', 'catalog:chickfila_chicken_egg_cheese_biscuit',
-      'catalog:dunkin_bacon_egg_cheese_croissant', 'catalog:dunkin_bacon_egg_cheese_wake_up_wrap', 'catalog:pandaexpress_chicken_egg_roll'],
+    ['catalog:generic_large_egg', 'catalog:chickfila_egg_white_grill', 'catalog:mcdonalds_egg_cheese_biscuit',
+      'catalog:mcdonalds_egg_mcmuffin', 'catalog:pandaexpress_chicken_egg_roll', 'catalog:starbucks_bacon_gruyere_egg_bites'],
     ['catalog:generic_greek_yogurt', 'catalog:chobani_strawberry_greek_yogurt', 'catalog:oikos_triple_zero_yogurt'],
     [],
   ]);

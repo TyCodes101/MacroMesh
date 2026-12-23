@@ -6270,7 +6270,12 @@ async function buildSizeOnlyCorrectionReply(
   // The same calories at a different size is the old record renamed, not a record for the new size.
   // A guess for a coffee size ("Venti caramel macchiato", AI estimate) is not a record either: the
   // logged drink scaled by its ounces is the better estimate.
-  const carriesSize = replacement && replacement.calories > 0 && namesSize(replacement)
+  // The record must be the same item at the new size: "Toasted Gingerbread Cream" is not "Vanilla Sweet Cream Cold Brew".
+  const itemWords = (name: string) => name.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/['’]/g, '')
+    .split(/[^a-z]+/).filter(word => word && !/^(?:short|tall|grande|venti|trenta|small|medium|large|kids?|regular|size|starbucks|mcdonalds|wendys|kfc|taco|bell|the|a|of|order|fl|oz)$/.test(word));
+  const stem = (word: string) => word.replace(/ies$/, 'y').replace(/(?:es|s)$/, '');
+  const sameItem = (record: ParsedFoodItem) => itemWords(targetItem.food_name).every(word => itemWords(record.food_name).some(each => stem(each) === stem(word)));
+  const carriesSize = replacement && replacement.calories > 0 && namesSize(replacement) && sameItem(replacement)
     && Math.round(replacement.calories) !== Math.round(targetItem.calories)
     && !(replacement.used_ai_fallback && replacement.source_type === 'AI_ESTIMATE' && sizeWord in drinkSizeOunces);
   // No record for the new size. The logged size is no longer what the person had, so it can't stay

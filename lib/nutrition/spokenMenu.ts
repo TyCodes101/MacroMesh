@@ -40,7 +40,10 @@ function menuOf(chain: BrandEntry) {
     .filter(food => food.brand && getNutritionSourceById(food.sourceId)?.sourceType === 'OFFICIAL_RESTAURANT' && queryNamesChain(food.brand, chain.canonical))
     .map(food => {
       const itself = readName(`${food.canonicalName} ${food.servingUnit}`, chain);
-      return { food, names: [food.canonicalName, ...food.aliases].map(name => readName(name, chain)), size: itself.size, count: itself.count };
+      // "4 mcnuggets" names the 4 piece order as surely as "4 piece mcnuggets" does.
+      const names = [food.canonicalName, ...food.aliases].map(name => readName(name, chain))
+        .map((name, i) => !name.count && itself.count && new RegExp(`(?:^|\\s)${itself.count}\\s`).test(i ? food.aliases[i - 1]! : food.canonicalName) ? { ...name, count: itself.count } : name);
+      return { food, names, size: itself.size, count: itself.count };
     });
   menus.set(chain.canonical, items);
   return items;
@@ -55,13 +58,19 @@ function readPublished(text: string, chain: BrandEntry): ParsedFoodItem | null {
   if (!sized.length) return null;
   // With no size said, the item a bare name stands for is the chain's usual one, and the row says it is an estimate.
   const usual = sized.filter(item => item.names.some(each => sameItem(each.words, said.words) && !each.size && !each.count));
-  const best = sized.length === 1 ? sized : usual.length === 1 ? usual : [];
+  // "6 mcnuggets" is the 6 piece order when the chain sells one.
+  const counted = !said.count && amount.stated ? sized.filter(item => item.count === amount.quantity) : [];
+  const best = sized.length === 1 ? sized : counted.length === 1 ? counted : usual.length === 1 ? usual : [];
   const item = best[0];
   if (!item || (said.size && !item.size && !readName(name, chain).size)) return null;
+  // "9 pieces of popcorn chicken" is not one order of a row that gives no piece count.
+  if (said.count && !item.count && !/^(?:piece|pieces|pc)$/i.test(item.food.servingUnit)) return null;
   // "10 mcnuggets" and "10 piece mcnuggets" are one 10 piece order. "6" of it is part of that order.
   const pieces = item.count ? said.count ?? (amount.stated && (amount.quantity > 1 || (/[a-rt-z]$/.test(name) && !/\borders?\b/.test(text))) ? amount.quantity : null) : null;
   const orders = pieces ? pieces / item.count! * (said.count && amount.stated && amount.quantity !== said.count ? amount.quantity : 1) : amount.quantity;
-  const row = { ...scaleCatalogFood(item.food, orders), original_user_text: text, userTextSpan: text };
+  // A row kept per piece ("12 count") scales by pieces, not by orders.
+  const perPiece = /^(?:count|ct|pieces?|pcs?|nuggets?)$/i.test(item.food.servingUnit);
+  const row = { ...scaleCatalogFood(item.food, perPiece ? orders * item.food.servingQuantity : orders), original_user_text: text, userTextSpan: text };
   const assumed = (item.size && !said.size && named.length > 1) || (said.size && !item.size) || (pieces && pieces % item.count!) || (item.count && !pieces && !amount.stated);
   return assumed ? { ...row, is_trusted: false, confidence_label: 'Estimated', notes: `${row.notes}. The size wasn't clear, so check it.` } : row;
 }

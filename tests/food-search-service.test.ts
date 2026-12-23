@@ -440,7 +440,7 @@ describe('LLM-assisted food search service', () => {
     );
 
     expect(response.results[0]).toMatchObject({
-      name: "McDonald's Fries",
+      name: "McDonald's Medium French Fries",
       restaurant: "McDonald's",
       servingQuantity: 1,
       servingUnit: 'medium',
