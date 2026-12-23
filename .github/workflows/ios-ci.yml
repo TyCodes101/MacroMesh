@@ -220,6 +220,8 @@ jobs:
           - { phone: large, appearance: light, size: default }
           - { phone: large, appearance: dark, size: default }
           - { phone: small, appearance: light, size: accessibility }
+          # iPhone-only app on an iPad, the way App Review may open it.
+          - { phone: ipad, appearance: light, size: default }
     env:
       TOUR_PHONE: ${{ matrix.phone }}
       TOUR_APPEARANCE: ${{ matrix.appearance }}
@@ -239,11 +241,13 @@ jobs:
           xcrun simctl list -j devices available > tour-devices.json
           udid="$(node -e '
             const devices = Object.values(require("./tour-devices.json").devices).flat();
-            const patterns = process.env.TOUR_PHONE === "small"
-              ? [/^iPhone SE/, /^iPhone \d+e$/, /^iPhone \d+ mini$/, /^iPhone \d+$/]
-              : [/^iPhone \d+ Pro Max$/];
+            const patterns = {
+              small: [/^iPhone SE/, /^iPhone \d+e$/, /^iPhone \d+ mini$/, /^iPhone \d+$/],
+              large: [/^iPhone \d+ Pro Max$/],
+              ipad: [/^iPad Air/, /^iPad \(/, /^iPad Pro/, /^iPad mini/],
+            }[process.env.TOUR_PHONE];
             const device = patterns.map(pattern => devices.findLast(item => item.isAvailable && pattern.test(item.name))).find(Boolean);
-            if (!device) { console.error("No available " + process.env.TOUR_PHONE + " iPhone"); process.exit(1); }
+            if (!device) { console.error("No available " + process.env.TOUR_PHONE + " simulator"); process.exit(1); }
             console.error("Selected " + device.name);
             console.log(device.udid);
           ')"
