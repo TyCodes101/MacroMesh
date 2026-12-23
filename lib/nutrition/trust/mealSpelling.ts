@@ -28,7 +28,7 @@ quarter dozen couple third cheerios kraft costco babybel sargento siggis kodiak 
 pieces today breakfast lunch dinner yesterday morning french sticks soup sandwiches wedge supreme combo`.split(/\s+/);
 /** Said all the time, and one letter from a food. */
 const sayings = new Set(['dont', 'wont', 'cant', 'didnt', 'doesnt', 'isnt', 'wasnt', 'havent', 'shouldnt', 'couldnt', 'wouldnt', 'youre', 'theyre',
-  'african', 'india', 'delhi', 'rico', 'cole', 'lyte', 'triscuit', 'triscuits', 'gonna', 'wanna', 'gotta', 'kinda', 'sorta', 'dunno', 'prob', 'probs', 'bruh', 'seattle', 'homie', 'alot', 'atleast', 'lets', 'thats', 'whats', 'macro', 'macros', 'sando', 'sammich',
+  'african', 'samoa', 'samoas', 'eggland', 'egglands', 'india', 'delhi', 'rico', 'cole', 'lyte', 'triscuit', 'triscuits', 'gonna', 'wanna', 'gotta', 'kinda', 'sorta', 'dunno', 'prob', 'probs', 'bruh', 'seattle', 'homie', 'alot', 'atleast', 'lets', 'thats', 'whats', 'macro', 'macros', 'sando', 'sammich',
   'bfast', 'lbs', 'tbsp', 'kcal', 'cals', 'huge', 'nvm', 'idek', 'lowkey', 'mommy', 'daddy', 'hubby']);
 
 const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];

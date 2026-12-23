@@ -48,8 +48,10 @@ export function plainFoodName(name: string): string {
       else joined.push(part);
       return joined;
     }, []);
+  // "Chipotle burrito with chicken, rice, cheese" is a list of what's inside, already in reading order.
+  if (/\swith\s/i.test(parts[0] ?? '')) return text;
   if (parts.length < 2 || parts.some((part) => /[()]/.test(part) && !/%/.test(part))) return text;
-  if (KIND_HEADS.has(parts[0]!.toLowerCase()) && parts.length > 1 && !trailing(parts[1]!)) parts = parts.slice(1);
+  if (KIND_HEADS.has(parts[0]!.toLowerCase()) && parts.length > 1 && !trailing(parts[1]!) && !STATE.test(parts[1]!.trim())) parts = parts.slice(1);
   const head = parts[0]!;
   // "reduced fat (2%)", "fat free (skim)": people say "2%" and "skim".
   const rest = parts.slice(1).filter((part) => !NOISE.test(part.trim()) && !(/^raw$/i.test(part.trim()) && RAW_SAYS_NOTHING.test(head.trim())))
