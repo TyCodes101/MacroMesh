@@ -21,7 +21,7 @@ const faqs = [
   {
     question: 'How do I delete my account?',
     answer:
-      'In the iOS app, open Profile and choose Delete account data if signed in or Delete my data if using a guest session. If you cannot access that session, email us for help.',
+      'In the iOS app, open Profile and choose Delete account if signed in or Delete my data if using a guest session, then confirm. If you cannot access that session, email us for help.',
   },
   {
     question: 'Do I need an account?',

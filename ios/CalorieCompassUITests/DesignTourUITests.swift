@@ -1,5 +1,15 @@
 import XCTest
 
+extension XCUIApplication {
+    /// The app's window in screen points. On an iPad the iPhone-only app is scaled up, while
+    /// frame stays in iPhone points, so element frames must be compared with the window.
+    @MainActor
+    var screenFrame: CGRect {
+        let window = windows.firstMatch
+        return window.exists ? window.frame : frame
+    }
+}
+
 final class DesignTourUITests: XCTestCase {
     @MainActor
     func testStoreScreens() {
@@ -66,8 +76,10 @@ final class DesignTourUITests: XCTestCase {
         let save = app.buttons["Save meal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.frame.contains(save.frame))
-        XCTAssertTrue(app.frame.contains(app.buttons["Send meal description"].frame))
+        let window = app.screenFrame
+        XCTAssertTrue(window.contains(save.frame), "Save meal \(save.frame) is outside the window \(window)")
+        let send = app.buttons["Send meal description"]
+        XCTAssertTrue(window.contains(send.frame), "Send \(send.frame) is outside the window \(window)")
         save.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
@@ -138,7 +150,7 @@ final class DesignTourUITests: XCTestCase {
         let profile = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
         for _ in 0..<12 where !export.isHittable {
-            if export.exists, export.frame.midY < app.frame.height * 0.15 {
+            if export.exists, export.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.15 {
                 profile.swipeDown()
             } else {
                 profile.swipeUp(velocity: .fast)
@@ -214,9 +226,10 @@ final class DesignTourUITests: XCTestCase {
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         // The larger simulator has space for the standard XCTest hit point.
         // On the compact simulator, the composer may cover an otherwise hittable control.
-        let needsComposerClearance = app.frame.width < 420
-        let safeTop = app.frame.height * 0.16
-        let safeBottom = app.frame.height * 0.58
+        let screen = app.screenFrame
+        let needsComposerClearance = screen.width < 420
+        let safeTop = screen.minY + screen.height * 0.16
+        let safeBottom = screen.minY + screen.height * 0.58
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.24))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.56))
         for _ in 0..<12 {
@@ -237,7 +250,8 @@ final class DesignTourUITests: XCTestCase {
     private func revealProgressContent(_ identifier: String, in app: XCUIApplication) {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        let viewport = app.frame.insetBy(dx: 0, dy: app.frame.height * 0.16)
+        let screen = app.screenFrame
+        let viewport = screen.insetBy(dx: 0, dy: screen.height * 0.16)
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
         for _ in 0..<12 {
@@ -460,7 +474,8 @@ final class CoreFlowUITests: XCTestCase {
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-        let safe = (app.frame.height * 0.15)...(app.frame.height * 0.7)
+        let screen = app.screenFrame
+        let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
         for _ in 0..<10 {
             if element.exists, element.isHittable, safe.contains(element.frame.midY) { return }
             let (start, end) = element.exists && element.frame.midY < safe.lowerBound ? (upper, lower) : (lower, upper)

@@ -21,7 +21,8 @@ it('rejects every other official menu record at the named chain', () => {
   }
   expect(pairs).toBeGreaterThanOrEqual(182);
   expect(failures).toEqual([]);
-});
+  // Checks every same-chain pair, so it grows with the catalog; CI runners were taking about 6 s.
+}, 30_000);
 
 it.each(['nuggets','wings','tots','hash brown rounds','cookies','crackers','chips','pierogi','dumplings','meatballs'])('uses pieces per serving for %s', name => {
   const ir = emptyIrItem('i', '10 ' + name);
