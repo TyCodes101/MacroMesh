@@ -5789,6 +5789,14 @@ function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodTe
     && Math.abs(Number(item.quantity) - Number(target.quantity)) < 0.01
     && !/^(?:g|grams?|oz|ounces?|lbs?|kg)$/i.test((item.unit ?? '').trim());
   const targetTrusted = target.confidence_label === 'Verified' || target.confidence_label === 'Matched';
+  // "Hot dog" -> "hot dog with bun" is the same food with more on it, so one of it weighs more than the plain one did.
+  const newWords = usdaFoodWords(item.food_name);
+  const oldWords = usdaFoodWords(target.food_name);
+  const oneOfIt = usdaFoodWords(target.unit ?? '');
+  const addedTo = oneOfIt.length > 0 && oneOfIt.every(word => oldWords.includes(word)) && oldWords.every(word => newWords.includes(word))
+    && newWords.length > oldWords.length && Number(item.quantity) === Number(target.quantity)
+    && Boolean(itemGramsNow && targetGrams && itemGramsNow > targetGrams);
+  if (addedTo) return [item];
   if (!statedAmount && !sameMeasure && targetGrams && itemGramsNow && Math.abs(itemGramsNow - targetGrams) / targetGrams > 0.15) {
     const factor = targetGrams / itemGramsNow;
     const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;

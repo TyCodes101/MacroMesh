@@ -38,12 +38,24 @@ async function log(message: string, item: Partial<MealAssistantItem> & { name: s
 describe('the reviewed tables', () => {
   it('takes every dish weight from the USDA row it names', () => {
     for (const dish of dishData.dishes) {
+      if (dish.fdc === undefined) continue;
       const row = usdaRowById(dish.fdc);
       expect(row?.n, String(dish.fdc)).toBe(dish.row);
       for (const portion of Object.values(dish.portions as unknown as Record<string, string | [number, string]>)) {
         const text = Array.isArray(portion) ? portion[1] : portion;
         expect(row!.m.map(([listed]) => listed), dish.row).toContain(text);
       }
+    }
+  });
+
+  it('names a government source for every dish USDA does not list', () => {
+    const foreign = dishData.dishes.filter(dish => dish.fdc === undefined);
+    expect(foreign.length).toBeGreaterThan(0);
+    for (const dish of foreign) {
+      expect(dish.source, dish.row).toMatch(/CoFID|Norwegian Food Composition Table/);
+      expect(dish.url, dish.row).toMatch(/^https:\/\//);
+      const [calories, protein, fat, carbs] = dish.per100g as number[];
+      expect(Math.abs(4 * protein! + 4 * carbs! + 9 * fat! - calories!) / calories!, dish.row).toBeLessThan(0.15);
     }
   });
 
