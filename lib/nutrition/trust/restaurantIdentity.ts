@@ -91,7 +91,10 @@ function aliasNamed(recordName: string, catalogId: string | null | undefined, sa
 
 function stripBrands(normalized: string, phrases = brandPhrases) {
   let text = normalized;
-  for (const phrase of phrases) text = text.split(` ${phrase} `).join(' ');
+  for (const phrase of phrases) {
+    // Almost no phrase is in the text, and this runs for every menu item in a meal.
+    if (text.includes(phrase)) text = text.split(` ${phrase} `).join(' ');
+  }
   return text;
 }
 
