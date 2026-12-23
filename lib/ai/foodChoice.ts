@@ -46,12 +46,16 @@ function messagePartFor(item: ParsedFoodItem, message: string) {
   return best.score > 0 && scored.filter((entry) => entry.score === best.score).length === 1 ? best.part : null;
 }
 
+const sentenceWords = /\b(?:i|im|i'm|ive|i've|we|my|me|it|so|just|ate|had|got|made|make|was|were|from|for|at|and|then|also|like|because|bc|again|instead|actually|today|n)\b/i;
+
 export function askedPhrase(item: ParsedFoodItem, message: string, itemCount: number) {
   // "10 pieces" and "a normal size" answer a question about this food; they don't name it.
   if (amountOnly(message) || saysSize(message) || saysUsualAmount(message)) return item.food_name;
   const clean = cleanMealFrame(message, true);
   const source = itemCount === 1 ? clean : messagePartFor(item, clean) ?? item.matched_query ?? item.food_name;
-  return source.replace(leadIn, '').replace(amountWords, '').replace(/[.!?]+$/, '').trim().slice(0, 80) || item.food_name;
+  const phrase = source.replace(leadIn, '').replace(amountWords, '').replace(/[.!?]+$/, '').trim();
+  // "Which im so hungry just ate a bag of lays was it?" quotes a sentence, not a food.
+  return !phrase || phrase.length > 60 || sentenceWords.test(phrase) ? item.food_name : phrase;
 }
 
 const servingWords = new Set(['glass', 'cup', 'cups', 'mug', 'bottle', 'can', 'black', 'plain', 'regular', 'hot', 'cold', 'small', 'medium', 'large', 'fresh', 'brewed']);

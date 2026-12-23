@@ -1463,11 +1463,13 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  if (/\b(?:fairlife|core power|protein shake|shake)\b/.test(normalized) && /\b(?:shake|core power|fairlife)\b/.test(normalized)) {
+  if (/\b(?:shakes?|core power)\b/.test(normalized) || (/\bfairlife\b/.test(normalized) && !/\bmilk\b/.test(normalized))) {
     const isElite = /\belite\b|\b42g\b|\b42\s*(?:gram|grams|g)\b/.test(normalized);
     const isFairlife = /\bfairlife\b|\bcore power\b/.test(normalized);
     const isChocolate = /\bchocolate\b/.test(normalized);
-    items.push(
+    const plan = isFairlife && !isElite && /\bshakes?\b/.test(normalized) && !/\bcore power\b|\b26\s*g/.test(normalized) && findCatalogFoodById('fairlife_protein_shake');
+    if (plan) items.push({ ...scaleCatalogFood(plan, readCountBefore('(?:fairlife|shakes?)', 1), plan.servingUnit), ...(isChocolate ? { food_name: 'Fairlife chocolate protein shake' } : {}), original_user_text: message });
+    else items.push(
       makeGenericEstimate(
         {
           key: isElite ? 'fairlife core power elite' : 'protein shake',

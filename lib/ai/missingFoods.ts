@@ -108,6 +108,14 @@ const occasion = /\b(?:morning|afternoon|evening|night|day|party|shift|trip|game
 const setsTheScene = (part: string, next: string | undefined) => Boolean(next && ateVerb.test(next)) && occasion.test(part) && !amountCue.test(part)
   && !detectBrands(part).length && !words(part).some(isCommonFoodWord);
 
+/** "So I got home", "want to log lunch" and "had a lil snack" are the story around the food. */
+const storyVerb = /^\s*(?:(?:so|then|and|but|ok|okay|well|yeah|like)\s+)*(?:(?:i|we)\s+)?(?:(?:also|just|really|finally)\s+)*(?:(?:got|get|went|go|came|come|woke|left)\s+(?:up|home|back|out|to|in)\b|(?:want(?:ed)?|need(?:ed)?|have|had|going|tryn?a|gotta|wanna)\s+(?:to\s+)?(?:log|track|record|eat|add)\b|(?:was|am|m|were|felt|feeling)\s+(?:so\s+|really\s+|super\s+)?(?:hungry|starving|tired|bored|lazy|craving))/i;
+const justAMeal = /^\s*(?:(?:i\s+)?(?:had|ate|have)\s+)?(?:(?:a|an|my|some)\s+)?(?:(?:lil|little|quick|small|light|big|late|early|tiny)\s+)*(?:snack|snacky|meal|bite|breakfast|lunch|dinner|treat|munchies)\s*$/i;
+const clearsTheCard = /^\s*(?:start(?:ing)? over|reset|new meal|scratch (?:that|everything|all that)|clear (?:this|it|that))\s*$/i;
+/** "50 pushups and a banana": the workout isn't food. */
+const exercise = /^\s*(?:(?:i\s+)?(?:did|ran|walked|biked|swam)\b.*|\d+\s*(?:x\s*\d+\s*)?(?:push|sit|pull|chin)[- ]?ups?|\d+\s*(?:burpees?|squats?|lunges?|jumping jacks|reps|laps|steps|miles?(?: run)?))\s*$/i;
+const tellsAStory = (part: string) => storyVerb.test(part) || justAMeal.test(part) || clearsTheCard.test(part) || exercise.test(part);
+
 /** "Before cooking" and "nothing else in it" describe the food beside them. */
 const asideAboutFood = /^\s*(?:(?:weighed |measured )?(?:before|after) (?:cooking|baking|frying|boiling|draining)|(?:and )?(?:nothing|not(?:hing)? (?:much|anything)) else(?: (?:in|on|with) (?:it|them|that))?)[.!]*\s*$/i;
 
@@ -147,7 +155,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const dishParts = built ? built[2]!.toLowerCase() : '';
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
-    if (saysNothingEaten(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
+    if (saysNothingEaten(part) || tellsAStory(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
     // A comma often separates a product from its scale reading. Keep
     // named sides ("40 g nuts after work") in the missing-food check.
     if (index && readWeight(mealDescription(part))) return false;
@@ -157,8 +165,8 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     if (!content.length) return false;
     if (content.every((word) => descriptorWords.has(word))) return false;
     // A smoothie or shake is only its blended parts: when those got logged, its name is not another food.
-    // A salad or omelette has its own base (greens, eggs), so it stays a missed food.
-    if (dishWord && /^(?:smoothie|shake)$/.test(dishWord) && content.every((word) => stem(word) === dishWord || descriptorWords.has(word))) return false;
+    // A salad or omelette has its own base, so it stays a missed food unless the greens were logged.
+    if (dishWord && (/^(?:smoothie|shake)$/.test(dishWord) || (dishWord === 'salad' && covered.some((word) => /^(?:lettuce|lettuc|spinach|kale|romain|romaine|arugula|green|cabbag|cabbage)$/.test(word)))) && content.every((word) => stem(word) === dishWord || descriptorWords.has(word))) return false;
     // A part listed after "bowl with" is inside the logged bowl.
     if (dishLogged && dishParts.includes(part.toLowerCase().trim()) && !/\b(?:side|drink|soda|coke|pepsi|sprite|juice|coffee|tea|latte|beer|chips|fries|cookies?|dessert)\b/i.test(part)) return false;
     // "nutter butters, 2 cookies" or "wings, 6 of them" restate the food before them, which had no amount;
@@ -168,6 +176,8 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
     if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word) || plainSplit.has(part) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
     // "Chicken breast and chicken wings" logged as one breast: the shared word doesn't cover the wings.
+    // The chips in fish and chips are the fried potatoes.
+    if (/\bfish\s+(?:and|n|&|\+)\s+chips\b/i.test(body) && /^chips$/i.test(part.trim()) && covered.some((word) => /^(?:potato|fry|fri|fries)$/.test(word))) return false;
     const own = content.filter((word) => (isCommonFoodWord(word) || /^(?:breast|thigh|wing|drumstick|tender)s?$/.test(word)) && !descriptorWords.has(word) && !covered.includes(stem(word)));
     if (plainSplit.has(part) && itemTexts.length < parts.length && own.length && parts.some((other, at) => at !== index
       && words(other).some((word) => content.includes(word)) && words(other).filter((word) => word.length >= 3 && !stopWords.has(word)).every((word) => covered.includes(stem(word))))) return true;

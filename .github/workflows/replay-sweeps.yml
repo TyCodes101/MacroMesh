@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, match, or all
+        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, match, real-users, or all
         required: true
         default: chat1000
       only:
@@ -104,8 +104,31 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Mode $mode, live OpenAI budget \$$live, pace $pace" >> "$GITHUB_STEP_SUMMARY"
 
+      # Runs the chat route in the test process instead of a server, so guest limits don't slow it to hours.
+      - name: Messages typed like real users
+        if: env.SUITE == 'real-users'
+        env:
+          DATABASE_URL: ''
+          DATABASE_URL_UNPOOLED: ''
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-replay-placeholder' }}
+          REAL_USERS_STORE: ${{ github.workspace }}/.replay-store/real-users
+          REAL_USERS_LIVE_USD: ${{ steps.plan.outputs.live }}
+          # only=fresh sends the 1,000 messages no fix was tuned on.
+          REAL_USERS_SET: ${{ github.event.inputs.only }}
+          REAL_USERS_OUT: ${{ github.workspace }}/real-users.jsonl
+        run: |
+          npm ci --no-audit --no-fund
+          status=0
+          npx vitest run tests/real-users.test.ts || status=$?
+          cat .replay-store/real-users/stats.json
+          # The recorded answers go in the log so a later run anywhere can replay them for $0.
+          echo STORE-BEGIN
+          gzip -9c .replay-store/real-users/store.jsonl | base64 -w 4000
+          echo STORE-END
+          exit $status
+
       - name: Install and build
-        if: steps.plan.outputs.skip != 'true'
+        if: steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users'
         run: |
           npm ci --no-audit --no-fund
           # The build only migrates on Vercel, so create the tables in this job's own throwaway Postgres.
@@ -113,7 +136,7 @@ jobs:
           npm run build
 
       - name: Start the app with replay on
-        if: steps.plan.outputs.skip != 'true'
+        if: steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users'
         env:
           MACROMESH_REPLAY: ${{ steps.plan.outputs.mode }}
           MACROMESH_REPLAY_MAX_LIVE_USD: ${{ steps.plan.outputs.live }}
@@ -168,7 +191,7 @@ jobs:
         run: node scripts/sweep-match.mjs
 
       - name: Replay report (fails if any OpenAI call was blocked)
-        if: always() && steps.plan.outputs.skip != 'true'
+        if: always() && steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users'
         run: node scripts/replay-report.mjs .replay-store/stats.json
 
       - name: Save replay store
@@ -185,6 +208,7 @@ jobs:
           path: |
             chat-1000-replay.jsonl
             match-live.json
+            real-users.jsonl
             .replay-store/stats.json
             app.log
           if-no-files-found: ignore

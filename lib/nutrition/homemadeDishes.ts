@@ -246,6 +246,8 @@ export function splitHomemadeDish(item: MealAssistantItem, message: string, othe
   const clause = dishClause(message, dish).toLowerCase();
   const text = `${ownText} | ${clause}`;
   if (boughtCue.test(text)) return null;
+  // "Strawberry banana smoothie medium" is a cup size and a flavor. Nobody listed what went in the blender.
+  if (dish.id === 'smoothie' && /\b(?:small|medium|large)\b/.test(clause) && !/\b(?:with|made|homemade|blended|from|banana,)\b|\bw\/|,/.test(clause)) return null;
   if (dish.needsWith && !/\bwith\b|\bw\/|\bw\s/.test(clause)) return null;
 
   const otherKeys = new Set(otherItems.filter((other) => other !== item).map((other) => ingredientKey(other.name)));

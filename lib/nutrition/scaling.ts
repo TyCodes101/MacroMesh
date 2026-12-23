@@ -79,6 +79,8 @@ const countableUnits = new Set([
   'large',
 ]);
 
+// "2 items" of a cheeseburger sold as 1 burger is 2 burgers.
+const wholeFoodUnits = new Set(['burger', 'sandwich', 'taco', 'burrito', 'bar', 'cookie', 'donut', 'muffin', 'bagel', 'wrap', 'biscuit', 'hot dog']);
 const itemCountUnits = new Set(['egg', 'piece', 'each', 'whole', 'item']);
 const itemSizeUnits = new Set(['egg', 'piece', 'each', 'whole', 'item', 'small', 'medium', 'large', 'extra large', 'jumbo']);
 
@@ -110,7 +112,8 @@ export function computeServingScaleFactor(request: ServingScaleRequest): Serving
   }
 
   // "2 eggs" against a "1 large" record is a count of the same item, not a unit conversion.
-  if (providerServingUnit && itemCountUnits.has(requestedUnit) && itemSizeUnits.has(providerServingUnit)) {
+  if (providerServingUnit && itemCountUnits.has(requestedUnit)
+    && (itemSizeUnits.has(providerServingUnit) || (requestedUnit !== 'piece' && wholeFoodUnits.has(providerServingUnit)))) {
     const scaleFactor = requestedQuantity / providerServingQuantity;
     return {
       scaleFactor,

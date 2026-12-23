@@ -40,7 +40,7 @@ describe('amounts people say in words', () => {
     ['nachos and a coke', [['Nachos', 1, 'serving', 331], ['Coke', 1, 'can', 140]]],
     ['burger and nachos', [['Burger', 1, 'burger', 430], ['Nachos', 1, 'serving', 331]]],
     ['protein shake with whey and milk', [['Milk', 1, 'cup', 127], ['Whey protein powder', 1, 'scoop', 120]]],
-    ['chicken nuggets 4 piece', [['Chicken Nuggets', 4, 'piece', 192]]],
+    ['chicken nuggets 4 piece', [['Chicken nuggets', 4, 'piece', 196]]],
     ['grapes', [['Grapes', 1, 'serving', 62]]],
   ])('%s', async (said, expected) => {
     expect(rows(await send(said))).toEqual(expected);

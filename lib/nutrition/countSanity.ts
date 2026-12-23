@@ -28,7 +28,8 @@ export function withPlausibleCount(item: MealAssistantItem): MealAssistantItem {
   const estimate = item.estimate;
   const count = item.quantity;
   if (!estimate || !(count >= 2) || count > 24 || item.action === 'remove') return item;
-  const name = `${item.brand ?? ''} ${item.name}`.toLowerCase();
+  // "Burger King chicken fries" are not burgers.
+  const name = `${item.brand ?? ''} ${item.name}`.toLowerCase().replace(/\bburger king\b/g, '');
   const unit = (item.unit ?? '').toLowerCase().trim();
   if (/\b(?:g|grams?|oz|ounces?|ml|cups?|tbsp|tsp|lbs?|kg)\b/.test(unit)) return item;
   if (/\b(?:light|lite|mini|diet|keto|thin)\b/.test(name)) return item;

@@ -164,7 +164,7 @@ describe('meal-assistant route exit pipeline', () => {
     expect(firstCall[1].trace).not.toBe(repairCall[1].trace);
     expect(firstCall[1].trace.requestId).toBe(repairCall[1].trace.requestId);
     expect(mocks.runMealAssistant.mock.calls[1]![0]).toMatchObject({ message: 'a banana', conversationHistory: [] });
-    expect(labels(body)).toEqual([['Egg', 143, 'Matched', null], ['Raw banana', 105, 'Matched', null]]);
+    expect(labels(body)).toEqual([['Egg', 143, 'Matched', null], ['Banana', 105, 'Matched', null]]);
     expect(body.meal.totals.calories).toBe(248);
     expect(body.assistant_reply).not.toMatch(/I missed/);
     expect(body.assistant_reply).toMatch(/248 calories/);

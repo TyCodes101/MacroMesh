@@ -335,7 +335,8 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
     if (portion) return done(portion.grams, singular(unit), portion.text);
     // "1 burger" of a cheeseburger, "2 dogs" of hot dogs: the unit is the food itself.
     const head = foodWords(row.n.split(',')[0] ?? '');
-    if (!head.some(part => part.endsWith(word))) return null;
+    // A piece of a food USDA only counts whole ("1 piece" of corn dog) is one of it.
+    if (word !== 'piece' && !head.some(part => part.endsWith(word))) return null;
     const each = usdaPortion(row, { ...amount, unit: null, stated: true });
     return each && { ...each, unit: singular(unit) };
   }
@@ -371,7 +372,10 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
   // "2 scrambled eggs" counts eggs: USDA's "1 egg" names the unit when the person said that word.
   const spoken = amount.name ? foodWords(amount.name) : head;
   const counted = [...portion.words].filter(word => !NEUTRAL.has(word));
-  const countUnit = counted.length === 1 && spoken.length > 1 && spoken.at(-1) === counted[0] ? counted[0]! : spoken.join(' ');
+  // A database name ("Egg, whole, raw") counts eggs too, never "2 egg whole raw".
+  const indexed = Boolean(amount.name?.includes(','));
+  const countUnit = counted.length === 1 && spoken.length > 1 && (indexed ? spoken.includes(counted[0]!) : spoken.at(-1) === counted[0])
+    ? counted[0]! : (indexed ? foodWords(amount.name!.split(',')[0]!) : spoken).join(' ');
   return done(portion.grams, countUnit, portion.text);
 }
 
