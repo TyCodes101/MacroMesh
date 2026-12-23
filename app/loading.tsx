@@ -1,8 +1,7 @@
 export default function DashboardLoading() {
   return (
-    <div className="app-page app-screen flex min-w-0 animate-pulse flex-col gap-6 py-4 md:py-8" aria-busy="true">
-      <div className="h-7 w-44 rounded-lg bg-slate-100" />
-      <div className="h-14 w-64 rounded-lg bg-slate-100" />
+    <div className="app-page app-screen page-skeleton flex min-w-0 flex-col gap-6 py-4 md:py-8" aria-busy="true">
+      <div className="day-band day-band-loading" />
       <div className="h-24 rounded-lg bg-slate-100" />
       <div className="app-section space-y-4">
         {Array.from({ length: 4 }).map((_, index) => (

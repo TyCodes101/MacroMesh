@@ -23,8 +23,25 @@ struct HistoryWeek: Equatable {
         let date: Date
         let calories: Double
         let mealCount: Int
+        var protein = 0.0
+        var carbs = 0.0
+        var fat = 0.0
         var id: Date { date }
     }
+
+    struct Macro {
+        let title: String
+        let grams: KeyPath<Day, Double>
+        let caloriesPerGram: Double
+        let color: Color
+    }
+
+    /// Top of the bar first. Red and green stay apart so the order reads without telling those two colors apart.
+    static let macros = [
+        Macro(title: "Fat", grams: \.fat, caloriesPerGram: 9, color: MacroMeshTokens.fat),
+        Macro(title: "Carbs", grams: \.carbs, caloriesPerGram: 4, color: MacroMeshTokens.carbs),
+        Macro(title: "Protein", grams: \.protein, caloriesPerGram: 4, color: MacroMeshTokens.protein)
+    ]
 
     let days: [Day]
 
@@ -52,7 +69,9 @@ struct HistoryWeek: Equatable {
         return HistoryWeek(days: (-6...0).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: end) else { return nil }
             let meals = groups[date] ?? []
-            return Day(date: date, calories: meals.reduce(0) { $0 + $1.safeTotalCalories }, mealCount: meals.count)
+            func total(_ value: KeyPath<MealResponse, Double?>) -> Double { meals.reduce(0) { $0 + ($1[keyPath: value] ?? 0) } }
+            return Day(date: date, calories: meals.reduce(0) { $0 + $1.safeTotalCalories }, mealCount: meals.count,
+                       protein: total(\.totalProtein), carbs: total(\.totalCarbs), fat: total(\.totalFat))
         })
     }
 }
@@ -229,11 +248,13 @@ struct PremiumHistoryView: View {
             .accessibilityElement(children: .combine)
             .padding(.bottom, 16)
             HistoryWeekBars(days: week.days, goal: budget.goal, selectedDay: $selectedDay)
+                .id(weeksAgo)
+            macroLegend.padding(.top, 12)
             if let goal = budget.goal, goal > 0 {
                 Text("Dashed line is your \(goal.displayWhole.formatted()) goal")
                     .font(.mm(.footnote))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
-                    .padding(.top, 10)
+                    .padding(.top, 6)
             }
             if let olderError {
                 HStack {
@@ -243,6 +264,18 @@ struct PremiumHistoryView: View {
                 }
             }
         }
+    }
+
+    private var macroLegend: some View {
+        HStack(spacing: 14) {
+            ForEach(HistoryWeek.macros, id: \.title) { macro in
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3).fill(macro.color).frame(width: 10, height: 10)
+                    Text(macro.title).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -605,6 +638,9 @@ private struct HistoryWeekBars: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Flat until the week is on screen, so its bars grow into place.
+    @State private var appeared = false
+
     private static let height: CGFloat = 150
 
     private var ceiling: Double { max(days.map(\.calories).max() ?? 0, goal ?? 0, 1) }
@@ -642,13 +678,28 @@ private struct HistoryWeekBars: View {
             }
         }
         .animation(MacroMeshTokens.Motion.snappy(reduceMotion: reduceMotion), value: selectedDay)
+        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: appeared)
+        .onAppear { appeared = true }
     }
 
     private func bar(_ day: HistoryWeek.Day, selected: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(selected ? MacroMeshTokens.accent : MacroMeshTokens.accentQuiet)
+        let height = day.calories > 0 ? max(Self.height * day.calories / ceiling, 10) : 3
+        let parts = HistoryWeek.macros.map { day[keyPath: $0.grams] * $0.caloriesPerGram }
+        let total = parts.reduce(0, +)
+        return VStack(spacing: 0) {
+            if total > 0, day.calories > 0 {
+                ForEach(Array(HistoryWeek.macros.enumerated()), id: \.offset) { index, macro in
+                    macro.color.frame(height: height * parts[index] / total)
+                }
+            } else {
+                MacroMeshTokens.accent
+            }
+        }
+            .opacity(selected ? 1 : 0.42)
             .frame(maxWidth: 32)
-            .frame(height: day.calories > 0 ? max(Self.height * day.calories / ceiling, 10) : 3)
+            .frame(height: height)
+            .clipShape(RoundedRectangle(cornerRadius: min(8, height / 2), style: .continuous))
+            .scaleEffect(y: appeared || reduceMotion ? 1 : 0, anchor: .bottom)
             .frame(height: Self.height, alignment: .bottom)
     }
 }

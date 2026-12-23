@@ -17,6 +17,10 @@ enum MacroMeshTokens {
     /// The accent at rest, such as the bars for days other than the selected one.
     static let accentQuiet = adaptive("#CFD6E8", dark: "#333D59")
 
+    /// The blue Today opens on, with white on top of it in both modes.
+    static let dayBand = adaptive("#1F47B8", dark: "#1B2F73")
+    static let dayBandCaption = Color(hex: "#D9E2FA")
+
     static let protein = adaptive("#D5475C", dark: "#EC6B7E")
     static let carbs = adaptive("#D99A2B", dark: "#E9B04A")
     static let fat = adaptive("#6F9A52", dark: "#8DBB6E")

@@ -146,7 +146,7 @@ describe('meal review panel', () => {
     renderReview();
 
     expect(screen.getByText('Does this look right?')).toBeInTheDocument();
-    expect(screen.getByText('1,130 calories')).toBeInTheDocument();
+    expect(screen.getAllByText('1,130')).not.toHaveLength(0);
     expect(screen.getByText(/^98 g protein, .* 37 g fat$/)).toBeInTheDocument();
     expect(screen.getByText('Chipotle chicken bowl')).toBeInTheDocument();
     expect(screen.getByText('Fairlife shake')).toBeInTheDocument();

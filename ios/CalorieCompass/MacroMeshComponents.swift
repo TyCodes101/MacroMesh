@@ -7,21 +7,26 @@ struct ProgressBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let progress: Double
     var color: Color = MacroMeshTokens.accent
+    var track: Color = MacroMeshTokens.line
+    /// Empty until the bar is on screen, so it grows into place.
+    @State private var appeared = false
 
+    private var shown: Double { appeared || reduceMotion ? filled : 0 }
     private var filled: Double { progress.isFinite ? min(max(progress, 0), 1) : 0 }
 
     var body: some View {
         GeometryReader { proxy in
             Capsule()
-                .fill(MacroMeshTokens.line)
+                .fill(track)
                 .overlay(alignment: .leading) {
                     if filled > 0 {
-                        Capsule().fill(color).frame(width: max(8, proxy.size.width * filled))
+                        Capsule().fill(color).frame(width: max(8, proxy.size.width * shown))
                     }
                 }
         }
         .frame(height: 8)
-        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: filled)
+        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: shown)
+        .onAppear { appeared = true }
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue("\((filled * 100).displayWhole) percent")

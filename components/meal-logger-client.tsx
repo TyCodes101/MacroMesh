@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
+import { FoodIcon } from '@/components/food-icon';
 import { withReviewedItems } from '@/lib/ai/mealPendingState';
 import type { MealAssistantContext, MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import {
@@ -159,8 +160,9 @@ export function MealLoggerClient({
   const [sourceReusableMealId, setSourceReusableMealId] = useState<string | null>(initialDraft?.sourceReusableMealId ?? null);
   const [editingMealId, setEditingMealId] = useState<string | null>(initialDraft?.editingMealId ?? null);
   const [utilityMenuOpen, setUtilityMenuOpen] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [hasSavedCurrentDraft, setHasSavedCurrentDraft] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimers = useRef<number[]>([]);
   const [lastParseOptions, setLastParseOptions] = useState<ParseRequestOptions | null>(null);
   const [lastAssistantMessage, setLastAssistantMessage] = useState<string | null>(null);
   const [assistantEstimateMode, setAssistantEstimateMode] = useState<'initial' | 'correction'>('initial');
@@ -241,6 +243,7 @@ export function MealLoggerClient({
       }),
     [assistantMemory, favoriteMeals, recentMeals, remainingProtein, remainingCalories, today],
   );
+  const logAgainMeals = recentMeals.filter((meal, index) => meal.items.length > 0 && recentMeals.findIndex((other) => other.title === meal.title) === index).slice(0, 4);
   const filteredQuickLists = useMemo(
     () => ({
       favorites: filterQuickFoods(quickLists.favorites, quickListSearch.favorites),
@@ -269,6 +272,8 @@ export function MealLoggerClient({
         : assistantState.activeMode === 'recommendation_mode'
           ? 'Ask for ideas naturally.'
           : null;
+
+  useEffect(() => () => leaveTimers.current.forEach(window.clearTimeout), []);
 
   // The review total sticks just above the text box, whose height changes with its text and messages.
   useEffect(() => {
@@ -408,7 +413,6 @@ export function MealLoggerClient({
   function clearFeedback() {
     setError(null);
     setErrorAction(null);
-    setSaveMessage(null);
   }
 
   function markDraftChanged() {
@@ -544,12 +548,9 @@ export function MealLoggerClient({
     );
 
     if (response.next_state.saved) {
-      setHasSavedCurrentDraft(true);
-      setSaveMessage('saved');
-      router.refresh();
+      leaveAfterSave('/?saved=1');
     } else {
       setHasSavedCurrentDraft(false);
-      setSaveMessage(null);
     }
 
     if (
@@ -612,9 +613,22 @@ export function MealLoggerClient({
     }
   }
 
-  function startAnotherMeal(message = 'Ready for the next one. What’d you eat?') {
-    resetDraft({ preserveThread: true });
-    appendChatMessage('assistant', message);
+  /** Nothing is left to do here once a meal is saved: show the check, clear the screen, and go to the day it counts toward. */
+  function leaveAfterSave(path: string) {
+    setHasSavedCurrentDraft(true);
+    leaveTimers.current = [
+      window.setTimeout(() => setLeaving(true), 280),
+      window.setTimeout(() => {
+        // Unseen while the screen is clear, so Today opens at its top.
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        router.replace(path);
+      }, 480),
+      // If the next page can't load, come back to an empty logger rather than a blank screen.
+      window.setTimeout(() => {
+        resetDraft();
+        setLeaving(false);
+      }, 8000),
+    ];
   }
 
   function addManualItem() {
@@ -654,7 +668,6 @@ export function MealLoggerClient({
     setLastParseOptions(null);
     setLastAssistantMessage(null);
     setAssistantEstimateMode('initial');
-    setSaveMessage(null);
     setAssistantState({
       currentMealItems: meal.items,
       pendingClarification: null,
@@ -721,7 +734,6 @@ export function MealLoggerClient({
     setLastParseOptions(null);
     setLastAssistantMessage(null);
     setAssistantEstimateMode('initial');
-    setSaveMessage(null);
     setAssistantState({
       currentMealItems: nextItems,
       pendingClarification: null,
@@ -933,7 +945,6 @@ export function MealLoggerClient({
     setLoading(true);
     setError(null);
     setErrorAction(null);
-    setSaveMessage(null);
     setLastParseOptions(null);
     setLastAssistantMessage(trimmedMessage);
     setUtilityMenuOpen(false);
@@ -1011,7 +1022,6 @@ export function MealLoggerClient({
     setLoading(true);
     setError(null);
     setErrorAction(null);
-    setSaveMessage(null);
     setLastParseOptions(options ?? null);
     setLastAssistantMessage(null);
     setUtilityMenuOpen(false);
@@ -1153,7 +1163,7 @@ export function MealLoggerClient({
   }
 
   function openEntryMode(mode: EntryMode) {
-    if (chatHistory.length > 1 || items.length || clarifyingQuestion || saveMessage) {
+    if (chatHistory.length > 1 || items.length || clarifyingQuestion) {
       resetDraft({ preserveThread: true });
     }
 
@@ -1216,7 +1226,6 @@ export function MealLoggerClient({
     setSaving(true);
     setError(null);
     setErrorAction(null);
-    setSaveMessage(null);
 
     try {
       const endpoint = editingMealId ? `/api/meals/${editingMealId}` : '/api/meals';
@@ -1245,14 +1254,8 @@ export function MealLoggerClient({
         return;
       }
 
-      await waitForAssistantBeat(180);
       saveAttempt.current = null;
-      const saveReply = editingMealId
-        ? chooseClientPhrase(`save:update:${activePrompt}:${items.length}`, ['Saved the update.', 'Alright, that update is saved.', 'Done, I saved the changes.'])
-        : chooseClientPhrase(`save:new:${activePrompt}:${items.length}`, ['Saved it. Want to log anything else?', 'All set, that one is logged.', 'Got it saved. Want to keep going?']);
       setSaving(false);
-      setHasSavedCurrentDraft(true);
-      setSaveMessage(saveReply);
       setAssistantState((current) => ({
         ...current,
         currentMealItems: items,
@@ -1268,8 +1271,10 @@ export function MealLoggerClient({
       }));
       recordRecentsFromSaved(items);
       rememberMealLocally({ source: 'saved' });
-      appendChatMessage('assistant', saveReply, { tone: 'success' });
-      router.refresh();
+      const savedDay = typeof data?.meal?.date === 'string' ? data.meal.date.slice(0, 10) : null;
+      if (!editingMealId) leaveAfterSave(`/?saved=${data?.meal?.id ?? 1}`);
+      else if (savedDay && today && savedDay !== today) leaveAfterSave(`/history?updated=${editingMealId}`);
+      else leaveAfterSave(`/?updated=${editingMealId}`);
     } catch (error) {
       setSaving(false);
       setError(connectionCopy(error, 'We couldn’t save your meal right now. Please try again.'));
@@ -1523,7 +1528,7 @@ export function MealLoggerClient({
   }
 
   return (
-    <div ref={screenRef} className="logger-assistant-screen flex min-w-0 flex-col">
+    <div ref={screenRef} className={clsx('logger-assistant-screen flex min-w-0 flex-col', leaving && 'logger-leaving')} inert={leaving}>
       <header className="logger-assistant-topbar app-screen">
         <Link href="/" aria-label="Back to Today" className="logger-topbar-button">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -1549,6 +1554,26 @@ export function MealLoggerClient({
             </p>
           ) : null}
 
+          {showStarterPanel && logAgainMeals.length ? (
+            <section className="mt-3" aria-labelledby="log-again-heading">
+              <h2 id="log-again-heading" className="mm-headline">Log again</h2>
+              <ul className="mt-1">
+                {logAgainMeals.map((meal) => (
+                  <li key={meal.id}>
+                    <button type="button" className="log-again-row" onClick={() => loadRecentMealIntoDraft(meal)}>
+                      <FoodIcon name={meal.title} size={44} />
+                      <span className="line-clamp-2 min-w-0 flex-1 font-medium leading-snug">{meal.title}</span>
+                      <span className="mm-numeric shrink-0 mm-secondary">
+                        {Math.round(meal.totalCalories).toLocaleString('en-US')}
+                        <span className="sr-only"> calories</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {!items.length && entryMode === 'barcode' ? (
             <BarcodeEntryPanel
               value={barcodeInput}
@@ -1572,21 +1597,6 @@ export function MealLoggerClient({
           ) : null}
 
           {loading ? <TypingBubble title={typingCopy.title} subtitle={typingCopy.subtitle} /> : null}
-
-          {saveMessage ? (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => startAnotherMeal()} className="app-button-primary inline-flex items-center gap-2 px-4 text-sm font-semibold">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Log another
-              </button>
-              <Link href="/" className="app-button-secondary inline-flex items-center px-4 text-sm font-medium">
-                See today
-              </Link>
-              <Link href="/history" className="app-button-secondary inline-flex items-center px-4 text-sm font-medium">
-                View history
-              </Link>
-            </div>
-          ) : null}
 
           {items.length ? (
             <MealReviewPanel
@@ -1688,6 +1698,7 @@ export function MealLoggerClient({
                   }}
                   className="chat-suggestion-chip"
                 >
+                  {suggestion.food ? <FoodIcon name={suggestion.food} size={28} /> : null}
                   {suggestion.label}
                 </button>
               ))}

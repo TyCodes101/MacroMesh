@@ -810,6 +810,8 @@ struct MealResponse: Codable, Equatable, Identifiable {
     let estimatedCount: Int?
     let coverageSummary: String?
     let items: [MealRequestItem]?
+    /// Food names only. Today sends these instead of full items.
+    var foods: [String]? = nil
 }
 
 struct MealsListResponse: Codable {
