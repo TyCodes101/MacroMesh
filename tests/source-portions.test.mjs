@@ -9,7 +9,8 @@ const produce = [
   ['137g raw apricot', 2709221, 137, 48, 1.4, 11.12, 0.39],
   ['2.75 oz raw mango', 2709242, 77.961, 60, 0.82, 14.98, 0.38],
   ['¾ cup raw blackberries', 2709273, 112.5, 43, 1.39, 9.61, 0.49],
-  ['1 1/2 cups raw raspberries', 2709281, 225, 57, 1.01, 12.9, 0.19],
+  // FNDDS rounds every berry to 150 g a cup. SR Legacy weighed raspberries at 123 g.
+  ['1 1/2 cups raw raspberries', 2709281, 184.5, 57, 1.01, 12.9, 0.19],
   ['raw pineapple 143g', 2709260, 143, 60, 0.46, 14.09, 0.21],
   ['165 g papaya (raw)', 2709246, 165, 43, 0.47, 10.82, 0.26],
   ['0.125 kg raw pear', 2709254, 125, 59, 0.37, 15.18, 0.15],

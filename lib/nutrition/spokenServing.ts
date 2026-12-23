@@ -42,7 +42,12 @@ type Label = {
   packs?: Record<string, number>; holds?: Record<string, number>; source: string;
 };
 type PortionRef = string | [number, string];
-type Dish = { fdc: number; names: string[]; also: string[]; portions: Record<string, PortionRef>; /** Answers only the amounts listed, never the parser's grams. */ portionsOnly?: boolean };
+type Dish = {
+  fdc?: number;
+  /** A government food table outside the US, for a dish USDA doesn't list. per100g is in USDA table order. */
+  id?: string; row?: string; source?: string; url?: string; per100g?: Nutrition; measures?: Array<[string, number]>;
+  names: string[]; also: string[]; portions: Record<string, PortionRef>; /** Answers only the amounts listed, never the parser's grams. */ portionsOnly?: boolean;
+};
 
 // "cookies" and "cookie" have to meet: foodWords reads the plural as "cooky".
 const words = (text: string) => foodWords(text.replace(/\bwithout\b|\bw\/o\b/gi, 'no').replace(/(\d)\s*%/g, '$1 ')).map(word => word.replace(/ie$/, 'y'));
@@ -196,13 +201,13 @@ function labelServing(said: Said, modelGrams?: number | null): SpokenServing | n
   };
 }
 
-function portionGrams(row: UsdaRow, ref: PortionRef) {
+function portionGrams(row: Pick<UsdaRow, 'm'>, ref: PortionRef) {
   const [times, text] = Array.isArray(ref) ? ref : [1, ref];
   const listed = row.m.find(([portion]) => portion === text);
   return listed ? { grams: listed[1] * times, text } : null;
 }
 
-function dishPortion(dish: Dish, row: UsdaRow, said: Said) {
+function dishPortion(dish: Dish, row: Pick<UsdaRow, 'm'>, said: Said) {
   const { unit } = said;
   const weight = MASS[unit];
   const fluid = dish.portions['fl oz'];
@@ -226,9 +231,19 @@ function dishPortion(dish: Dish, row: UsdaRow, said: Said) {
   return null;
 }
 
+type DishRow = Pick<UsdaRow, 'n' | 'p' | 'm'> & { sourceName: string; sourceId: string; cite: string };
+
+function dishRow(dish: Dish): DishRow | null {
+  if (dish.per100g) {
+    return { n: dish.row!, p: dish.per100g, m: dish.measures ?? [], sourceName: dish.source!, sourceId: dish.id!, cite: `${dish.source}: ${dish.row}. Source: ${dish.url}.` };
+  }
+  const row = dish.fdc ? usdaRowById(dish.fdc) : null;
+  return row && { ...row, sourceName: 'USDA FoodData Central', sourceId: String(row.f), cite: `USDA FoodData Central FDC ${row.f}: ${row.n}.` };
+}
+
 function dishServing(said: Said, modelGrams?: number | null): SpokenServing | null {
   const choices = covering(dishes(), said.food).flatMap(dish => {
-    const row = usdaRowById(dish.fdc);
+    const row = dishRow(dish);
     const portion = row && dishPortion(dish, row, said);
     return row ? [{ dish, row, portion: portion && !countIsNotThePiece(said, portion.grams, modelGrams) ? portion : null }] : [];
   });
@@ -238,13 +253,13 @@ function dishServing(said: Said, modelGrams?: number | null): SpokenServing | nu
   const grams = portion ? portion.grams * said.quantity : modelGrams;
   if (!grams || !(grams > 0)) return null;
   const [calories, protein, fat, carbs, fiber, sugar, sodium] = row.p;
-  const amount = portion ? `USDA portion: ${portion.text}, ${Math.round(grams)} g total.` : `About ${Math.round(grams)} g from your description.`;
+  const amount = portion ? `${row.sourceName.startsWith('USDA') ? 'USDA portion' : 'Portion'}: ${portion.text}, ${Math.round(grams)} g total.` : `About ${Math.round(grams)} g from your description.`;
   return {
     ...scaled([calories, protein, carbs, fat, fiber, sugar, sodium], grams / 100),
     grams: Math.round(grams),
-    sourceName: 'USDA FoodData Central',
-    sourceId: String(row.f),
-    note: `Nutrients from USDA FoodData Central FDC ${row.f}: ${row.n}. ${amount}`,
+    sourceName: row.sourceName,
+    sourceId: row.sourceId,
+    note: `Nutrients from ${row.cite} ${amount}`,
   };
 }
 

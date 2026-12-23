@@ -163,8 +163,14 @@ describe('amounts', () => {
     expect(amountAssumed(pear, 'pear')).toBe(true);
     expect(amountAssumed(pear, 'a pear')).toBe(false);
     expect(amountAssumed(pear, 'vanilla')).toBe(false);
-    expect(amountAssumed({ ...pear, original_user_text: '100 g pear' }, 'tell me about the pear')).toBe(false);
+    expect(amountAssumed(pear, 'tell me about the pear', '100 g pear\ntell me about the pear')).toBe(false);
     expect(amountAssumed(pear, 'how many calories are in the pear?')).toBe(false);
+    // Readers fill original_user_text with the amount they assumed, so it proves nothing.
+    expect(amountAssumed({ ...pear, original_user_text: '1 cup pear' }, 'pear')).toBe(true);
+    // Each food needs its own amount: one said for the oats says nothing about the pear.
+    expect(amountAssumed(pear, '1 cup of oats with pear')).toBe(true);
+    expect(amountAssumed(pear, '1 cup of oats with 2 slices of pear')).toBe(false);
+    expect(amountAssumed(pear, 'pear, 1 cup')).toBe(false);
   });
 
   it.each([['bread and jam', ['Jam'], ['bread']], ['3 rolls and butter', ['Butter'], ['3 rolls']], ['bread and butter pickles', ['Bread and butter pickles'], []]])(
