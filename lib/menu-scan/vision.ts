@@ -37,11 +37,12 @@ export async function readMenuPhoto(input: { imageBase64: string; mimeType: stri
   const apiKey = getServerOpenAIApiKey();
   if (!apiKey) throw new MenuVisionUnavailable('OpenAI is not configured.');
   const model = menuScanModel();
-  const client = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 0 });
+  const client = new OpenAI({ apiKey, timeout: 40_000, maxRetries: 0 });
   const completion = await measuredCompletion(MENU_SCAN_ROUTE, model, input.userHash, () => client.chat.completions.create({
     model,
     temperature: 0.1,
-    max_completion_tokens: 3_000,
+    // About 90 tokens a dish, so 40 dishes need more than the 3,000 this used to allow.
+    max_completion_tokens: 4_500,
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: MENU_SYSTEM_PROMPT },

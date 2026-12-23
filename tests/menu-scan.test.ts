@@ -310,6 +310,18 @@ describe('POST /api/menu-scan', () => {
     expect(readMenuPhoto).toHaveBeenCalledWith(expect.objectContaining({ mimeType: 'image/jpeg' }));
   });
 
+  it('keeps a chain item Verified when its menu leaves the restaurant out of the name', async () => {
+    readMenuPhoto.mockResolvedValue(menuJson([
+      dish('Large Fries', 600, 8, 70, 30), dish('Filet-O-Fish', 500, 20, 50, 22), dish('Filet-O-Fish Meal', 1000, 25, 120, 40),
+    ], "McDonald's"));
+    const { POST } = await import('@/app/api/menu-scan/route');
+    const body = await (await POST(post({ imageBase64: image }))).json();
+    const byName = Object.fromEntries(body.dishes.map((item: MenuDish) => [item.name, item]));
+    expect(byName['Large Fries']).toMatchObject({ calories: 480, confidenceLabel: 'Verified' });
+    expect(byName['Filet-O-Fish']).toMatchObject({ confidenceLabel: 'Verified' });
+    expect(byName['Filet-O-Fish Meal']).toMatchObject({ confidenceLabel: 'Estimated' });
+  });
+
   it('still ranks when the dashboard is unavailable', async () => {
     getDayBudget.mockRejectedValue(new Error('db down'));
     readMenuPhoto.mockResolvedValue(menuJson([dish('Steak Frites', 900, 55, 60, 45)]));

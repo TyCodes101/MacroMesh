@@ -109,13 +109,15 @@ enum NutritionLabelParser {
             .filter { !$0.isEmpty }
         var reading = NutritionLabelReading()
         var salt: Double?
+        var kilojoules: Double?
         let basis = columnBasis(lines)
         let column = basis.column
 
         for (index, line) in lines.enumerated() {
             let next = index + 1 < lines.count ? lines[index + 1] : nil
 
-            if reading.servingSizeText == nil, index != basis.headerIndex, let serving = servingText(line: line, next: next) {
+            if reading.servingSizeText == nil, index != basis.headerIndex, per100Header(in: line) == nil,
+               let serving = servingText(line: line, next: next) {
                 reading.servingSizeText = serving
                 if let weight = servingWeight(in: serving) {
                     reading.servingWeight = weight.value
@@ -129,36 +131,46 @@ enum NutritionLabelParser {
                 reading.calories = calories.value
                 if calories.uncertain { reading.uncertainFields.insert(.calories) }
             }
-            if reading.addedSugars == nil, let added = addedSugars(line: line, column: column) {
-                reading.addedSugars = added.value
-                if added.uncertain { reading.uncertainFields.insert(.addedSugars) }
-                continue
+            if kilojoules == nil, line.range(of: #"\b8[.,]?400"#, options: .regularExpression) == nil {
+                let values = allGroups(#"(\d+(?:[.,]\d+)?)\s*kj\b"#, in: line).compactMap { $0.flatMap(number(from:)) }
+                if values.count > column { kilojoules = values[column] }
             }
-            guard let field = gramField(for: line) else { continue }
-            switch field {
-            case .salt:
-                if salt == nil { salt = value(after: field.keywordRange(in: line), in: line, unit: .grams, column: column)?.value }
-                continue
-            default:
-                break
+            var row = line
+            if reading.addedSugars == nil, let added = includedAddedSugars(line: line) {
+                reading.addedSugars = added.read.value
+                if added.read.uncertain { reading.uncertainFields.insert(.addedSugars) }
+                row = added.rest
             }
-            guard let found = value(after: field.keywordRange(in: line), in: line, unit: field.unit, column: column) else { continue }
-            if found.uncertain, let target = field.formField { reading.uncertainFields.insert(target) }
-            switch field {
-            case .totalFat: if reading.totalFat == nil { reading.totalFat = found.value }
-            case .saturatedFat: if reading.saturatedFat == nil { reading.saturatedFat = found.value }
-            case .transFat: if reading.transFat == nil { reading.transFat = found.value }
-            case .cholesterol: if reading.cholesterolMg == nil { reading.cholesterolMg = found.value }
-            case .sodium: if reading.sodiumMg == nil { reading.sodiumMg = found.value }
-            case .totalCarbs: if reading.totalCarbs == nil { reading.totalCarbs = found.value }
-            case .fiber: if reading.fiber == nil { reading.fiber = found.value }
-            case .sugarAlcohols: if reading.sugarAlcohols == nil { reading.sugarAlcohols = found.value }
-            case .totalSugars: if reading.totalSugars == nil { reading.totalSugars = found.value }
-            case .protein: if reading.protein == nil { reading.protein = found.value }
-            case .salt: break
+            for (field, found) in values(inRow: row, next: next, column: column) {
+                var isNew = false
+                func store(_ path: WritableKeyPath<NutritionLabelReading, Double?>) {
+                    guard reading[keyPath: path] == nil else { return }
+                    reading[keyPath: path] = found.value
+                    isNew = true
+                }
+                switch field {
+                case .totalFat: store(\.totalFat)
+                case .saturatedFat: store(\.saturatedFat)
+                case .transFat: store(\.transFat)
+                case .cholesterol: store(\.cholesterolMg)
+                case .sodium: store(\.sodiumMg)
+                case .totalCarbs: store(\.totalCarbs)
+                case .fiber: store(\.fiber)
+                case .sugarAlcohols: store(\.sugarAlcohols)
+                case .totalSugars: store(\.totalSugars)
+                case .addedSugars: store(\.addedSugars)
+                case .protein: store(\.protein)
+                case .salt: if salt == nil { salt = found.value }
+                }
+                if isNew, found.uncertain, let target = field.formField { reading.uncertainFields.insert(target) }
             }
         }
 
+        if reading.calories == nil, let kilojoules {
+            // Some labels print energy in kilojoules only.
+            reading.calories = (kilojoules / 4.184).rounded()
+            reading.uncertainFields.insert(.calories)
+        }
         if reading.sodiumMg == nil, let salt {
             // EU labels print salt; sodium is 40% of salt by weight.
             reading.sodiumMg = (salt * 400).rounded()
@@ -169,11 +181,11 @@ enum NutritionLabelParser {
             reading.servingSizeText = "100 \(per100)"
             reading.servingWeight = 100
             reading.servingIsMilliliters = per100 == "ml"
-        } else if basis.column == 1, let header = basis.headerIndex {
-            if reading.servingSizeText == nil, let weight = basis.servingWeight {
+        } else if let weight = basis.servingWeight {
+            if reading.servingSizeText == nil {
                 reading.servingSizeText = "1 serving (\(NutritionLabelValidator.format(weight.value)) \(weight.isMilliliters ? "ml" : "g"))"
             }
-            if reading.servingWeight == nil, let weight = basis.servingWeight ?? servingWeight(in: lines[header]) {
+            if reading.servingWeight == nil {
                 reading.servingWeight = weight.value
                 reading.servingIsMilliliters = weight.isMilliliters
             }
@@ -193,29 +205,58 @@ enum NutritionLabelParser {
 
     static func columnBasis(_ lines: [String]) -> ColumnBasis {
         var basis = ColumnBasis()
-        let per100Pattern = #"(?:per|/)\s*100\s?(g|ml)\b"#
-        let servingPattern = #"\b(?:per serving|serving|per portion|portion|per pack|per bar|per container)\b"#
+        // Rows with two amounts prove there are two columns when the headers sit on separate rows.
+        let twoAmountRows = lines.filter { line in
+            !nutrients(in: line).isEmpty && allGroups(#"(\d)\s?(?:g|mg)\b"#, in: line).count > 1
+        }.count
+        func isServingHeader(_ index: Int) -> Bool {
+            guard twoAmountRows > 1, lines.indices.contains(index) else { return false }
+            let line = lines[index]
+            return line.range(of: "^\(perWords)\\b", options: .regularExpression) != nil
+                && per100Header(in: line) == nil && namesServing(line) && nutrients(in: line).isEmpty
+        }
         for (index, line) in lines.enumerated() {
-            guard let per100 = line.range(of: per100Pattern, options: .regularExpression) else { continue }
+            guard let per100 = per100Header(in: line) else { continue }
             let unit = line[per100].hasSuffix("ml") ? "ml" : "g"
-            let after = line[per100.upperBound...]
-            if let serving = after.range(of: servingPattern, options: .regularExpression) {
-                basis.column = 1
-                basis.headerIndex = index
-                basis.per100Unit = unit
-                basis.servingWeight = servingWeight(in: String(after))
-                return basis
+            let after = String(line[per100.upperBound...])
+            let before = String(line[..<per100.lowerBound])
+            if namesServing(after) {
+                return ColumnBasis(column: 1, headerIndex: index, per100Unit: unit, servingWeight: servingWeight(in: after))
             }
-            let before = line[..<per100.lowerBound]
-            if before.range(of: servingPattern, options: .regularExpression) != nil {
+            if namesServing(before) {
                 // "Per serving | per 100 g": serving column first.
-                basis.headerIndex = index
-                return basis
+                return ColumnBasis(column: 0, headerIndex: index, per100Unit: nil, servingWeight: servingWeight(in: before))
+            }
+            if isServingHeader(index + 1) {
+                return ColumnBasis(column: 1, headerIndex: index + 1, per100Unit: unit, servingWeight: servingWeight(in: lines[index + 1]))
+            }
+            if isServingHeader(index - 1) {
+                return ColumnBasis(column: 0, headerIndex: index - 1, per100Unit: nil, servingWeight: servingWeight(in: lines[index - 1]))
             }
             basis.headerIndex = index
             basis.per100Unit = unit
         }
         return basis
+    }
+
+    /// "Per" in English, Spanish, Portuguese, French, Italian, German and Dutch.
+    private static let perWords = "(?:per|pro|por|pour|par|je)"
+    private static let servingWords = #"\b(?:servings?|portion(?:en)?|porcion|porcao|porzione|portie|racion|per pack|per bar|per container)\b"#
+
+    /// Where a line says its numbers are per 100 g or 100 ml.
+    private static func per100Header(in line: String) -> Range<String.Index>? {
+        if let range = line.range(of: "(?:\\b\(perWords)|/)\\s*100\\s?(?:g|ml)\\b", options: .regularExpression) { return range }
+        guard let bare = line.range(of: #"\b100\s?(?:g|ml)\b"#, options: .regularExpression),
+              line.range(of: servingWords, options: .regularExpression) == nil else { return nil }
+        // "Valeurs nutritionnelles 100 g", or "100 g" alone at the top of a column.
+        let heading = "nutri|nahrwert|voedingswaarde|typical|average|valor|valeur|valori|durchschnitt"
+        return bare == line.startIndex..<line.endIndex || line.range(of: heading, options: .regularExpression) != nil ? bare : nil
+    }
+
+    private static func namesServing(_ text: String) -> Bool {
+        if text.range(of: servingWords, options: .regularExpression) != nil { return true }
+        guard let weight = servingWeight(in: text) else { return false }
+        return weight.value != 100
     }
 
     // MARK: Line cleanup
@@ -226,6 +267,7 @@ enum NutritionLabelParser {
         var line = raw
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased()
+            .replacingOccurrences(of: "ß", with: "ss")
             .replacingOccurrences(of: "\u{00A0}", with: " ")
             .replacingOccurrences(of: "|", with: " ")
         line = replace(#"(?<![a-z])o(?=\s?(?:g|mg|mcg)\b)"#, in: line, with: "0")
@@ -239,14 +281,22 @@ enum NutritionLabelParser {
     // MARK: Serving size
 
     private static func servingText(line: String, next: String?) -> String? {
-        let patterns = [#"serving size\s*:?\s*"#, #"serv\.? size\s*:?\s*"#, #"^per\s+(?=[\d½¼¾])"#, #"^amount per\s+(?=[\d½¼¾])"#, #"^portion\s*:?\s*"#]
-        for pattern in patterns {
+        // The second value says whether the amount may be on the next row.
+        let patterns: [(String, Bool)] = [
+            (#"serving size\s*:?\s*"#, true), (#"serv\.? size\s*:?\s*"#, true),
+            (#"tamano de (?:la )?(?:porcion|racion)\s*:?\s*"#, true),
+            ("^\(perWords)\\s+(?=[\\d½¼¾⅓⅔])", false), (#"^amount per\s+(?=[\d½¼¾⅓⅔])"#, false),
+            (#"^portion\s*:?\s*"#, true),
+            (#"^(?:porcion|racion|porcao|porzione|portie|portionsgrosse)\s*:?\s*(?=[\d½¼¾⅓⅔])"#, false),
+        ]
+        for (pattern, mayContinue) in patterns {
             guard let range = line.range(of: pattern, options: .regularExpression) else { continue }
             var rest = String(line[range.upperBound...])
-                .replacingOccurrences(of: #"\s*/\s*(?:pour|portion)\b.*$"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"\s*/\s*(?:pour|per|portion)\b.*$"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespaces)
             if rest.isEmpty || !rest.contains(where: \.isNumber) {
-                guard let next, next.contains(where: \.isNumber), !next.contains("calorie"), !next.contains("serving") else { continue }
+                guard mayContinue, let next, next.contains(where: \.isNumber), !next.contains("cal"), !next.contains("serving"),
+                      nutrients(in: next).isEmpty else { continue }
                 rest = next
             }
             let cleaned = rest
@@ -271,13 +321,24 @@ enum NutritionLabelParser {
     }
 
     private static func servingsPerContainer(line: String) -> Double? {
-        if let match = groups(#"(?:about\s+|approx\.?\s+)?(\d+(?:[.,]\d+)?)\s+servings?\s+per\s+(?:container|package|pack|bag|box)"#, in: line) {
-            return match[0].flatMap(number(from:))
+        let count = #"(\d+(?:[.,]\d+)?(?:\s+\d/\d|\s?[½¼¾⅓⅔])?)"#
+        if let match = groups(count + #"\s+servings?\s+per\s+(?:container|package|pack|bag|box)"#, in: line) {
+            return match[0].flatMap(mixedNumber)
         }
-        if let match = groups(#"servings?\s+per\s+(?:container|package)\s*:?\s*(?:about\s+)?(\d+(?:[.,]\d+)?)"#, in: line) {
-            return match[0].flatMap(number(from:))
+        let label = #"(?:servings?\s+per\s+(?:container|package|pack)|(?:porciones|raciones|porcoes) por (?:envase|embalagem)|portions par (?:contenant|emballage))"#
+        if let match = groups(label + #"\s*:?\s*(?:about\s+|aprox\.?\s+|environ\s+)?"# + count, in: line) {
+            return match[0].flatMap(mixedNumber)
         }
         return nil
+    }
+
+    /// "2", "2.5", "2 1/2" or "2½".
+    private static func mixedNumber(_ text: String) -> Double? {
+        guard let match = groups(#"^(\d+(?:[.,]\d+)?)(?:\s+(\d)/(\d)|\s?([½¼¾⅓⅔]))?$"#, in: text),
+              let whole = match[0].flatMap(number(from:)) else { return nil }
+        if let top = match[1].flatMap({ Double($0) }), let bottom = match[2].flatMap({ Double($0) }), bottom > 0 { return whole + top / bottom }
+        let symbols: [String: Double] = ["½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1.0 / 3, "⅔": 2.0 / 3]
+        return whole + (match[3].flatMap { symbols[$0] } ?? 0)
     }
 
     // MARK: Calories
@@ -287,12 +348,15 @@ enum NutritionLabelParser {
         let line = rawLine.replacingOccurrences(of: #"(?:calories|cal\.?) from fat\s*\d*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
         // Footnote lines mention calories but are not the calorie count.
-        let excluded = ["a day", "2,000", "2000 calorie", "2,500", "diet", "calories per gram"]
+        let excluded = ["a day", "2,000", "2000 calorie", "2,500", "diet", "calories per gram",
+                        "per day", "por dia", "al dia", "par jour", "pro tag", "per dag"]
         if excluded.contains(where: { line.contains($0) }) { return nil }
+        // "Reference intake of an average adult (8400 kJ / 2000 kcal)".
+        if line.range(of: #"\b2[.,]?000\s?k?cal"#, options: .regularExpression) != nil { return nil }
 
-        // EU / Canadian energy rows: "energy 1046 kj / 250 kcal".
-        if line.contains("kcal") {
-            let values = allGroups(#"(\d+(?:[.,]\d+)?)\s*kcal"#, in: line).compactMap { $0.flatMap(number(from:)) }
+        // EU / Canadian energy rows: "energy 1046 kj / 250 kcal". Australian rows: "(153cal)".
+        if line.contains("kcal") || line.range(of: #"\d\s?cal\b"#, options: .regularExpression) != nil {
+            let values = allGroups(#"(\d+(?:[.,]\d+)?)\s*k?cal\b"#, in: line).compactMap { $0.flatMap(number(from:)) }
             if values.count > column { return NumberRead(value: values[column], uncertain: false) }
             return nil
         }
@@ -322,25 +386,23 @@ enum NutritionLabelParser {
         return nil
     }
 
-    private static func addedSugars(line: String, column: Int = 0) -> NumberRead? {
-        guard line.contains("added sugar") else { return nil }
-        if let match = groups(#"(?:incl\.?|includes)\s*(<\s*|less than\s*)?(\d+(?:[.,]\d+)?)\s*(g)?\s*(?:of\s+)?added"#, in: line),
-           var amount = match[1].flatMap(number(from:)) {
-            if match[0] != nil { amount = min(amount, 1) / 2 }
-            return NumberRead(value: amount, uncertain: match[2] == nil)
-        }
-        if let range = line.range(of: "added sugars?", options: .regularExpression) {
-            return value(after: range, in: line, unit: .grams, column: column)
-        }
-        return nil
+    /// "Includes 2g Added Sugars" puts the number before the name. Returns it with the rest of the row.
+    private static func includedAddedSugars(line: String) -> (read: NumberRead, rest: String)? {
+        let pattern = #"(?:incl\.?|includes)\s*(<\s*|less than\s*)?(\d+(?:[.,]\d+)?)\s*(g)?\s*(?:of\s+)?added sugars?"#
+        guard let match = groups(pattern, in: line), var amount = match[1].flatMap(number(from:)),
+              let range = line.range(of: pattern, options: .regularExpression) else { return nil }
+        if match[0] != nil { amount = min(amount, 1) / 2 }
+        let rest = line.replacingCharacters(in: range, with: String(repeating: " ", count: line[range].count))
+        return (NumberRead(value: amount, uncertain: match[2] == nil), rest)
     }
 
     // MARK: Gram fields
 
     private enum Unit { case grams, milligrams }
 
-    private enum GramField {
-        case totalFat, saturatedFat, transFat, cholesterol, sodium, salt, totalCarbs, fiber, sugarAlcohols, totalSugars, protein
+    private enum GramField: CaseIterable {
+        // In the order they are looked for: "saturated fat" has to be taken before "fat".
+        case sugarAlcohols, addedSugars, saturatedFat, transFat, cholesterol, sodium, salt, fiber, protein, totalCarbs, totalSugars, totalFat
 
         var unit: Unit {
             switch self {
@@ -357,64 +419,89 @@ enum NutritionLabelParser {
             case .fiber: return .fiber
             case .sugarAlcohols: return .sugarAlcohols
             case .totalSugars: return .sugars
+            case .addedSugars: return .addedSugars
             case .protein: return .protein
             case .sodium: return .sodium
             case .transFat, .cholesterol, .salt: return nil
             }
         }
 
+        /// English, French, Spanish, Portuguese, German, Italian and Dutch names, lowercase and without accents.
         var pattern: String {
             switch self {
-            case .saturatedFat: return #"saturated(?: fat)?|sat\.? fat|saturates|satures|of which saturates"#
-            case .transFat: return #"\btrans(?: fat)?\b"#
-            case .totalFat: return #"total fat|\bfat\b|lipides|matieres grasses|\bfett\b"#
-            case .cholesterol: return #"cholest[eé]rol|cholest\."#
-            case .sodium: return #"\bsodium\b"#
-            case .salt: return #"\bsalt\b|\bsel\b"#
-            case .sugarAlcohols: return #"sugar alcohols?|polyols"#
-            case .totalCarbs: return #"total carbohydrates?|total carb\.?s?|\bcarbohydrates?\b|\bcarbs?\b|glucides"#
-            case .fiber: return #"dietary fib(?:er|re)|\bfib(?:er|re)s?\b"#
-            case .totalSugars: return #"total sugars?|\bsugars?\b|sucres|of which sugars"#
-            case .protein: return #"\bproteins?\b|proteines"#
+            case .sugarAlcohols: return #"sugar alcohols?|\bpolyol(?:s|en)?\b|\bpolioles\b|\bpolialcoholes\b|\bpolioli\b|mehrwertige alkohole"#
+            case .addedSugars: return #"added sugars?|azucares anadidos|acucares adicionados|sucres ajoutes"#
+            case .saturatedFat: return #"(?:\b(?:grassi|gras|grasas?|gorduras?) )?\bsatur(?:ated(?: fat)?|ates|es|e|ad[ao]s?|i)\b|\bsat\.? fat|\bgesattigte?n?(?: fettsauren)?\b|\bverzadigde?(?: vet(?:ten|zuren)?)?\b"#
+            case .transFat: return #"(?:\b(?:grassi|gras|grasas?|gorduras?) )?\btrans(?: fat)?\b"#
+            case .cholesterol: return #"\bcholest(?:erol|erin|\.)|\bcolesterolo?\b"#
+            case .sodium: return #"\b(?:sodium|sodio|natrium)\b"#
+            case .salt: return #"\b(?:salt|sel|sal|salz|sale|zout)\b"#
+            case .fiber: return #"dietary fib(?:er|re)|\bfib(?:er|re)s?\b|\bfibras?\b|\bballaststoffe\b|vezels?\b"#
+            case .protein: return #"\bproteins?\b|\bproteines?\b|\bproteinas?\b|\beiweiss\b|\beiwit(?:ten)?\b"#
+            case .totalCarbs: return #"total carbohydrates?|total carb\.?s?|\bcarbohydrates?\b|\bcarbs?\b|\bglucides\b|\bcarbohidratos\b|\bhidratos de carbono\b|\bkohlenhydrate\b|\bcarboidrat[io]s?\b|\bkoolhydraten\b"#
+            case .totalSugars: return #"total sugars?|\bsugars?\b|\bsucres\b|\bazucares\b|\bacucares\b|\bzucker\b|\bzuccheri\b|\bsuikers?\b"#
+            case .totalFat: return #"total fat|\bfat\b|\blipides\b|\blipidos\b|matieres grasses|\bfett\b|\bgrasas?\b|\bgrassi\b|\bgorduras?\b|\bvet(?:ten)?\b"#
             }
-        }
-
-        func keywordRange(in line: String) -> Range<String.Index>? {
-            line.range(of: pattern, options: .regularExpression)
         }
     }
 
-    /// Picks the field a row describes. Order matters: "Saturated Fat" before "Fat", "Sugar Alcohols"
-    /// before "Sugars", "Dietary Fiber" before "Total Carbohydrate" when both share a row.
-    private static func gramField(for line: String) -> GramField? {
-        if line.contains("calories from fat") || line.contains("fat free") { return nil }
-        let order: [GramField] = [.saturatedFat, .transFat, .sugarAlcohols, .cholesterol, .sodium, .salt, .fiber, .protein, .totalCarbs, .totalSugars, .totalFat]
-        // When several keywords share one OCR row (two-column labels), use the one that starts first.
-        let candidates = order.compactMap { field -> (GramField, String.Index)? in
-            guard let range = field.keywordRange(in: line) else { return nil }
-            return (field, range.lowerBound)
+    /// The nutrient names on a row, left to right. Several on one row means a side-by-side label
+    /// ("Total Fat 3g Total Carb. 15g") or the same nutrient in more than one language.
+    private static func nutrients(in line: String) -> [(field: GramField, range: NSRange)] {
+        let skip = #"unsaturat|insatur|ungesattigt|onverzadigd|fat free|^(?:ingredients?|ingredientes|zutaten|ingredienti|ingredienten)\b"#
+        guard line.range(of: skip, options: .regularExpression) == nil else { return [] }
+        let row = NSMutableString(string: line)
+        func take(_ pattern: String) -> [NSRange] {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+            let ranges = regex.matches(in: row as String, range: NSRange(location: 0, length: row.length)).map(\.range)
+            // Blank out what was matched, so "fat" is not found again inside "saturated fat".
+            for range in ranges { row.replaceCharacters(in: range, with: String(repeating: " ", count: range.length)) }
+            return ranges
         }
-        guard let first = candidates.min(by: { left, right in
-            if left.1 == right.1 { return order.firstIndex(of: left.0)! < order.firstIndex(of: right.0)! }
-            return left.1 < right.1
-        }) else { return nil }
-        return first.0
+        _ = take(#"(?:calories|cal\.?) from fat\s*\d*"#)
+        var found: [(field: GramField, range: NSRange)] = []
+        for field in GramField.allCases {
+            for range in take(field.pattern) { found.append((field: field, range: range)) }
+        }
+        found.sort { $0.range.location < $1.range.location }
+        // "20g Protein 1g Sugar" on the front of a pack puts each number before its name.
+        if let first = found.first,
+           (line as NSString).substring(to: first.range.location).range(of: #"^\d+(?:[.,]\d+)?\s*g\b"#, options: .regularExpression) != nil {
+            return []
+        }
+        return found
     }
 
     private struct NumberRead { let value: Double; let uncertain: Bool }
 
-    private static func value(after range: Range<String.Index>?, in line: String, unit: Unit, column: Int = 0) -> NumberRead? {
-        guard let range else { return nil }
-        var seen = 0
-        let after = String(line[range.upperBound...])
-        // Stop at the next nutrient keyword so a shared row does not borrow its neighbour's number.
-        let stopPattern = #"\b(?:total|saturated|trans|cholesterol|sodium|dietary|fiber|fibre|sugars?|protein|carbohydrate|includes|vitamin|calcium|iron|potassium)\b"#
-        let segment: String
-        if let stop = after.range(of: stopPattern, options: .regularExpression), after[..<stop.lowerBound].contains(where: \.isNumber) {
-            segment = String(after[..<stop.lowerBound])
-        } else {
-            segment = after
+    private static func values(inRow line: String, next: String?, column: Int) -> [(GramField, NumberRead)] {
+        let names = nutrients(in: line)
+        let row = line as NSString
+        var result: [(GramField, NumberRead)] = []
+        for (index, name) in names.enumerated() {
+            let start = NSMaxRange(name.range)
+            let others = names[(index + 1)...].filter { $0.field != name.field }
+            // Stop at the next nutrient that comes after a number, so a shared row does not borrow its neighbour's.
+            let stop = others.first { other in
+                row.substring(with: NSRange(location: start, length: other.range.location - start)).contains(where: \.isNumber)
+            }
+            if stop == nil, !others.isEmpty, index > 0 { continue }
+            let end = stop?.range.location ?? row.length
+            let segment = row.substring(with: NSRange(location: start, length: end - start))
+            if let read = value(in: segment, unit: name.field.unit, column: column) {
+                result.append((name.field, read))
+            } else if let next, names.allSatisfy({ $0.field == name.field }), !segment.contains(where: \.isNumber),
+                      next.range(of: #"^(?:<\s*)?\d+(?:[.,]\d+)?\s?m?g\b[\s\d.,gm%<]*$"#, options: .regularExpression) != nil,
+                      let read = value(in: next, unit: name.field.unit, column: column) {
+                // The name on one row and its amount alone on the next.
+                result.append((name.field, read))
+            }
         }
+        return result
+    }
+
+    private static func value(in segment: String, unit: Unit, column: Int) -> NumberRead? {
+        var seen = 0
         let pattern = #"(<\s*|less than\s*)?(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg|g)?(?!\s*%)(?![\d.,])"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let ns = segment as NSString
@@ -423,11 +510,14 @@ enum NutritionLabelParser {
                 let r = match.range(at: i)
                 return r.location == NSNotFound ? nil : ns.substring(with: r)
             }
-            guard let numberText = group(2), var number = number(from: numberText) else { continue }
+            // A closing bracket first means the name was part of a sentence, not a row of the table.
+            if seen == 0, ns.substring(to: match.range.location).contains(")") { return nil }
+            let unitText = group(3)
+            guard let numberText = group(2),
+                  var number = unitText == "g" ? grams(from: numberText) : number(from: numberText) else { continue }
             // A number directly followed by % is a daily value, never the amount.
             let end = match.range.location + match.range.length
             if end < ns.length, ns.substring(from: end).trimmingCharacters(in: .whitespaces).hasPrefix("%") { continue }
-            let unitText = group(3)
             if group(1) != nil {
                 // "<1g" / "less than 1 g": the true amount is between 0 and 1.
                 number = number / 2
@@ -458,6 +548,12 @@ enum NutritionLabelParser {
         }
         guard let value = Double(cleaned), value.isFinite, value >= 0 else { return nil }
         return value
+    }
+
+    /// No food has a thousand grams of anything per serving, so "0,125 g" is an eighth of a gram.
+    private static func grams(from text: String) -> Double? {
+        guard text.range(of: #"^\d+,\d{3}$"#, options: .regularExpression) != nil else { return number(from: text) }
+        return Double(text.replacingOccurrences(of: ",", with: "."))
     }
 
     private static func replace(_ pattern: String, in text: String, with template: String) -> String {
@@ -776,13 +872,13 @@ enum NutritionLabelLogBuilder {
 
     /// Custom food saved for next time: one serving, tied to the barcode when there is one.
     static func customFood(from values: NutritionLabelValues, barcode: String?) -> CustomFoodRequest {
-        let usesGrams = !values.servingIsMilliliters && (values.servingWeight ?? 0) > 0
+        let amount = values.servingWeight ?? 0
         return CustomFoodRequest(
             name: values.name.trimmingCharacters(in: .whitespacesAndNewlines),
             brand: nil,
             barcode: barcode?.isEmpty == false ? barcode : nil,
-            servingQuantity: usesGrams ? values.servingWeight! : 1,
-            servingUnit: usesGrams ? "g" : "serving",
+            servingQuantity: amount > 0 ? amount : 1,
+            servingUnit: amount > 0 ? (values.servingIsMilliliters ? "ml" : "g") : "serving",
             calories: values.calories,
             protein: values.protein,
             carbs: values.carbs,

@@ -80,9 +80,12 @@ export function formatFoodItemForDisplay(item: Pick<ParsedFoodItem, 'food_name' 
   return `${formattedQuantity} ${name}`;
 }
 
+/** What the barcode and label forms send. Nobody typed it, so the meal is named after its foods. */
+const packageEntryText = /^(?:packaged food barcode \d+|.* nutrition label(?:, \d+ calories)?(?:, [\d.]+g protein)?$)/i;
+
 export function formatMealTitleForDisplay(rawText: string | null | undefined, items?: Array<Pick<ParsedFoodItem, 'food_name' | 'quantity' | 'unit'>>) {
   const raw = normalizeWhitespace(rawText ?? '');
-  if (raw && !isFixtureMealText(raw)) {
+  if (raw && !isFixtureMealText(raw) && !(items?.length && packageEntryText.test(raw))) {
     return polishMealText(raw);
   }
 

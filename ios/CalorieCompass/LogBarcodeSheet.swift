@@ -104,7 +104,7 @@ struct BarcodeLookupSheet: View {
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                 if permissionState.allowsScanning && isScannerVisible {
                     BarcodeScannerPreview { scannedCode in
-                        barcode = scannedCode.filter(\.isNumber)
+                        barcode = BarcodeDigits.only(in: scannedCode)
                         isScannerVisible = false
                         lookup()
                     }
@@ -157,6 +157,10 @@ struct BarcodeLookupSheet: View {
                     if let found = response.result {
                         onFound(found)
                         dismiss()
+                    } else if BarcodeDigits.looksMistyped(digits) {
+                        // Saving a label under a mistyped number would hide it from the next scan.
+                        message = "That number has a typo in it. Check the digits under the barcode."
+                        UIAccessibility.post(notification: .announcement, argument: message)
                     } else {
                         notFoundBarcode = digits
                         message = nil

@@ -1102,6 +1102,17 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertTrue(model.canLookup)
     }
 
+    func testBarcodeDigitsHandleOtherKeyboardsAndMistypedNumbers() {
+        XCTAssertEqual(BarcodeDigits.only(in: "٠١٢٣ 45678905½"), "012345678905")
+        XCTAssertFalse(BarcodeDigits.looksMistyped("012345678905"))
+        XCTAssertFalse(BarcodeDigits.looksMistyped("0012345678905"))
+        XCTAssertFalse(BarcodeDigits.looksMistyped("3017620422003"))
+        XCTAssertFalse(BarcodeDigits.looksMistyped("96385074"))
+        XCTAssertFalse(BarcodeDigits.looksMistyped("04252614"))
+        XCTAssertTrue(BarcodeDigits.looksMistyped("012345678906"))
+        XCTAssertTrue(BarcodeDigits.looksMistyped("3017620422013"))
+    }
+
     func testLogToolCatalogShowsMFPAndCameraFoundationActionsTogether() {
         XCTAssertEqual(LogToolCatalog.foodToolTitles, ["Food Search", "Enter Barcode", "Quick Add", "Custom Food"])
         XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label", "Scan Menu"])

@@ -25,16 +25,18 @@ export type DishConfidence = z.infer<typeof confidenceSchema>;
 
 // Keys are kcal/proteinG/carbsG/fatG on purpose: other model guards in this repo
 // reject raw "calories"/"protein" keys, and keeping one vocabulary avoids surprises.
+const modelNumber = z.preprocess((value) => (typeof value === 'string' && value.trim() ? Number(value) : value), z.number());
+
 const modelDishSchema = z.object({
   name: z.string(),
   description: z.string().nullable().optional(),
   section: z.string().nullable().optional(),
   estimate: z
     .object({
-      kcal: z.number(),
-      proteinG: z.number(),
-      carbsG: z.number(),
-      fatG: z.number(),
+      kcal: modelNumber,
+      proteinG: modelNumber,
+      carbsG: modelNumber,
+      fatG: modelNumber,
       portion: z.string().nullable().optional(),
     })
     .nullable()

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { normalizeBarcode } from '@/lib/barcode-lookup';
-import { getCustomFoods } from '@/lib/custom-foods';
+import { getCustomFoodsByBarcode } from '@/lib/custom-foods';
 import { lookupBarcodeFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { apiFailure } from '@/lib/observability/log';
 import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 
   try {
     const lookup = await lookupBarcodeFoodIntelligence(barcode, {
-      customFoods: await getCustomFoods(),
+      customFoods: await getCustomFoodsByBarcode(barcode),
     });
     // A scanned product is the exact item, so a blocked record is flagged for review rather than hidden.
     const result = lookup.result

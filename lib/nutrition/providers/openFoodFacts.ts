@@ -59,7 +59,8 @@ const flexibleNumber = z.preprocess((value) => {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value === 'string') return Number(value);
   return value;
-}, z.number().finite().nonnegative().nullable());
+  // One unreadable field ("serving_quantity": "abc") must not lose the whole product.
+}, z.number().finite().nonnegative().nullable().catch(null));
 
 const productSchema = z.object({
   code: z.union([z.string(), z.number()]).transform(String).optional(),
@@ -140,16 +141,48 @@ function nutritionForBasis(product: OpenFoodFactsProduct, basis: 'serving' | '10
   };
 }
 
+// Drinks list their nutrition per 100 ml, so a millilitre counts the same as a gram here.
+const amountUnits: Array<{ pattern: string; grams: number; liquid?: boolean }> = [
+  { pattern: 'g|gr|grams?|grammes?', grams: 1 },
+  { pattern: 'ml|millilit(?:er|re)s?', grams: 1, liquid: true },
+  { pattern: 'cl', grams: 10, liquid: true },
+  { pattern: 'l|lit(?:er|re)s?', grams: 1_000, liquid: true },
+  { pattern: 'fl\\.?\\s*oz|fluid ounces?', grams: 29.5735, liquid: true },
+  { pattern: 'oz|ounces?', grams: 28.3495 },
+];
+// "30,5 g" is a European 30.5, and "1,000 ml" is a thousand.
+const amountNumber = '(?<![\\d.,/])(\\d{1,3}(?:,\\d{3})+|\\d+(?:[.,]\\d+)?)';
+
+function readAmount(text: string | null | undefined) {
+  for (const unit of amountUnits) {
+    const match = (text ?? '').match(new RegExp(`${amountNumber}\\s*(?:${unit.pattern})\\b`, 'i'));
+    if (!match) continue;
+    const value = Number(/^\d{1,3}(?:,\d{3})+$/.test(match[1]) ? match[1].replace(/,/g, '') : match[1].replace(',', '.'));
+    if (value > 0) return { grams: value * unit.grams, liquid: Boolean(unit.liquid) };
+  }
+  return null;
+}
+
 function servingWeightGrams(product: OpenFoodFactsProduct) {
   const explicit = product.serving_quantity;
   if (explicit !== null && explicit !== undefined && explicit > 0 && explicit <= 5_000) return explicit;
+  return readAmount(product.serving_size)?.grams ?? null;
+}
 
-  const serving = product.serving_size ?? '';
-  const metric = serving.match(/(\d+(?:\.\d+)?)\s*(?:g|gram|grams)\b/i);
-  if (metric) return Number(metric[1]);
-  const imperial = serving.match(/(\d+(?:\.\d+)?)\s*(?:oz|ounce|ounces)\b/i);
-  if (imperial) return Number(imperial[1]) * 28.3495;
-  return null;
+/** "6 x 30 g": six packs of 30 g sold under one barcode. */
+function multipack(product: OpenFoodFactsProduct) {
+  const match = (product.quantity ?? '').match(/(?<![\d.,])(\d{1,2})\s*[x×*]\s*(\d.*)$/i);
+  const each = match && readAmount(match[2]);
+  return match && each && Number(match[1]) > 1 ? { count: Number(match[1]), grams: each.grams } : null;
+}
+
+function isLiquid(product: OpenFoodFactsProduct) {
+  return readAmount(product.serving_size)?.liquid ?? readAmount(product.quantity)?.liquid ?? false;
+}
+
+function hasAlcohol(product: OpenFoodFactsProduct) {
+  return (nutrientValue(product, 'alcohol_100g') ?? 0) > 1.2
+    || product.categories_tags.some((tag) => /^en:(?:alcoholic-beverages|beers|wines|spirits|liqueurs|ciders)$/i.test(tag));
 }
 
 function naturalServing(product: OpenFoodFactsProduct, query: NormalizedFoodQuery | null) {
@@ -298,14 +331,18 @@ function productToCandidate(
 
   const perServing = nutritionForBasis(product, 'serving');
   const per100g = nutritionForBasis(product, '100g');
-  const weight = servingWeightGrams(product);
-  const serving = naturalServing(product, options.query);
+  const pack = multipack(product);
+  const statedWeight = servingWeightGrams(product);
+  // The box's barcode with the whole box entered as the serving, or no serving at all: count one pack.
+  const onePack = Boolean(pack && per100g && (!statedWeight ? !product.serving_size && !perServing : statedWeight >= pack.count * pack.grams * 0.95));
+  const weight = onePack && pack ? pack.grams : statedWeight;
+  const serving = onePack ? { quantity: 1, unit: 'serving' } : naturalServing(product, options.query);
   let nutrition: NutritionFacts | null = null;
   let servingQuantity = serving.quantity;
   let servingUnit = serving.unit;
   let basis: 'serving' | 'per_100g' = 'serving';
 
-  if (perServing && (product.serving_size || weight)) {
+  if (perServing && !onePack && (product.serving_size || weight)) {
     nutrition = perServing;
   } else if (per100g && weight) {
     nutrition = scalePer100g(per100g, weight);
@@ -313,15 +350,17 @@ function productToCandidate(
   } else if (per100g && !options.query) {
     nutrition = per100g;
     servingQuantity = 100;
-    servingUnit = 'g';
+    servingUnit = isLiquid(product) ? 'ml' : 'g';
     basis = 'per_100g';
   } else {
     return null;
   }
 
+  const per100Reference = servingQuantity === 100 && (servingUnit === 'g' || servingUnit === 'ml');
   const plausibility = validateNutritionFacts(nutrition, {
-    basis: servingQuantity === 100 && servingUnit === 'g' ? 'per_100g' : 'serving',
+    basis: per100Reference ? 'per_100g' : 'serving',
     servingWeightGrams: weight,
+    hasAlcohol: hasAlcohol(product),
   });
   if (!plausibility.valid) return null;
 
@@ -334,11 +373,19 @@ function productToCandidate(
   if (quality.quality === 'unusable') return null;
 
   const brand = pickBrand(product);
-  const servingDescription = product.serving_size
-    ?? (servingQuantity === 100 && servingUnit === 'g' ? '100 g reference' : `${servingQuantity} ${servingUnit}`);
-  const reviewNote = quality.quality === 'low'
+  const servingDescription = (onePack ? null : product.serving_size)
+    ?? (per100Reference ? `100 ${servingUnit} reference` : `${servingQuantity} ${servingUnit}`);
+  // Nobody types an amount for a scan, so an assumed amount has to be checked.
+  const assumedAmount = onePack && pack
+    ? `This barcode is a pack of ${pack.count}. Counted one (${Math.round(pack.grams)} ${isLiquid(product) ? 'ml' : 'g'}), so change it if you had more.`
+    : options.exactBarcode && !options.query && per100Reference
+      ? `The source only lists this per 100 ${servingUnit}. Set how much you had before saving.`
+      : null;
+  const servingNote = !assumedAmount && servingUnit === 'serving' && product.serving_size
+    ? ` One serving is ${product.serving_size}.` : '';
+  const reviewNote = assumedAmount ?? (quality.quality === 'low'
     ? 'Community database match needs review because product completeness or serving metadata is limited.'
-    : 'Community database match from Open Food Facts. Review the label and serving before saving.';
+    : 'Community database match from Open Food Facts. Review the label and serving before saving.');
 
   return {
     providerId: 'open-food-facts',
@@ -348,15 +395,15 @@ function productToCandidate(
     barcode: code,
     servingQuantity,
     servingUnit,
-    servingWeightGrams: weight ?? (servingQuantity === 100 && servingUnit === 'g' ? 100 : null),
+    servingWeightGrams: weight ?? (per100Reference ? 100 : null),
     servingDescription,
     nutrition,
     sourceName: 'Open Food Facts community database',
     confidence: quality.score,
     qualityLevel: quality.quality,
     isTrusted: true,
-    confidenceLabel: quality.quality === 'low' ? 'Needs Review' : 'Matched',
-    notes: `${reviewNote} Nutrition basis: ${basis}. Data: Open Food Facts (ODbL).`,
+    confidenceLabel: quality.quality === 'low' || assumedAmount ? 'Needs Review' : 'Matched',
+    notes: `${reviewNote}${servingNote} Nutrition basis: ${basis}. Data: Open Food Facts (ODbL).`,
     exactBrandMatch: Boolean(options.query?.brandHint && brand),
   };
 }
