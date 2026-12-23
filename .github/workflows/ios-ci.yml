@@ -210,7 +210,7 @@ jobs:
     name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
     if: github.event_name == 'workflow_dispatch' && inputs.design_tour
     runs-on: macos-latest
-    timeout-minutes: 22
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -264,6 +264,8 @@ jobs:
         shell: bash
         env:
           TOUR_UDID: ${{ steps.device.outputs.udid }}
+          # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
+          TEST_RUNNER_MACROMESH_SCREEN_CHECK: '1'
         run: |
           set -euo pipefail
           node scripts/food-intelligence-ui-mock-server.mjs > tour-mock.log 2>&1 &

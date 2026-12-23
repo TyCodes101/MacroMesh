@@ -225,6 +225,36 @@ struct AssistantTypingCard: View {
     }
 }
 
+/// Asked before the first AI request. Scrolls, so both answers can be reached at the largest text sizes.
+struct AIConsentSheet: View {
+    let onAnswer: (_ allowed: Bool) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Allow AI logging?")
+                    .font(.mm(.title2, .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(AIMealLoggingConsent.disclosure)
+                Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
+                    .foregroundStyle(MacroMeshTokens.accent)
+                    .frame(minHeight: 44)
+                Button("Allow AI logging") { onAnswer(true) }
+                    .buttonStyle(PrimaryCTAButtonStyle())
+                Button("Not now") { onAnswer(false) }
+                    .buttonStyle(SecondaryCTAButtonStyle())
+            }
+            .font(.mm(.body))
+            .foregroundStyle(MacroMeshTokens.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(MacroMeshTokens.margin)
+            .padding(.top, 12)
+        }
+        .background(MacroMeshTokens.background.ignoresSafeArea())
+    }
+}
+
 struct NutritionDisclaimerView: View {
     var body: some View {
         Text("Nutrition estimates are approximate and not medical advice. Review before saving.")

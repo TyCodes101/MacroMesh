@@ -223,9 +223,14 @@ struct GoalTargetFields: View {
                 .onChange(of: draft.isTeen, initial: true) { _, isTeen in if isTeen { draft.goal = "MAINTAIN" } }
                 if draft.effectiveGoal != "MAINTAIN" {
                     if !draft.isTeen {
-                        TextField("Goal weight (\(draft.weightUnit), optional)", text: $draft.goalWeight)
-                            .keyboardType(.decimalPad)
-                            .focused(keyboardField, equals: .goalWeight)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Goal weight (\(draft.weightUnit))")
+                                .font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).accessibilityHidden(true)
+                            TextField("Goal weight (\(draft.weightUnit), optional)", text: $draft.goalWeight,
+                                      prompt: Text("Optional").foregroundColor(MacroMeshTokens.textSecondary))
+                                .keyboardType(.decimalPad)
+                                .focused(keyboardField, equals: .goalWeight)
+                        }
                     }
                     Picker("Weekly pace", selection: $draft.pace) {
                         ForEach([0.5, 1.0, 1.5], id: \.self) { pounds in

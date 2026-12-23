@@ -639,6 +639,8 @@ struct ServingAdjuster: View {
     // so rounding never adds up.
     @State private var typingBaseline: MealItem?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Wide enough for "1000" or "0.33" at every size, so an amount is never cut off.
+    @ScaledMetric(relativeTo: .subheadline) private var amountWidth: CGFloat = 46
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
@@ -658,7 +660,7 @@ struct ServingAdjuster: View {
                 .font(.mm(.subheadline, .semibold).monospacedDigit())
                 .foregroundStyle(MacroMeshTokens.textPrimary)
                 .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-                .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : 46)
+                .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : amountWidth)
                 .frame(minHeight: 44)
                 unitControl
             }

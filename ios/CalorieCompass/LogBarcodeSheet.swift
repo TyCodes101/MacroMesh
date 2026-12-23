@@ -34,7 +34,8 @@ struct BarcodeLookupSheet: View {
                             onScanLabel(notFoundBarcode)
                         }
                     }
-                    scannerPermissionCard
+                    // "Enter Barcode" is for typing, so the camera waits below the field.
+                    if prefersCamera { scannerPermissionCard }
                     if let message {
                         Text(message)
                             .font(.mm(.caption))
@@ -49,6 +50,7 @@ struct BarcodeLookupSheet: View {
                     }
                     .buttonStyle(LogToolButtonStyle.primary)
                     .disabled(isLoading || !fallbackModel.canLookup)
+                    if !prefersCamera && permissionState != .unavailable { scannerPermissionCard }
                     VStack(spacing: 10) {
                         fieldLayout {
                             Button("Create custom food") {
@@ -115,12 +117,11 @@ struct BarcodeLookupSheet: View {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
                     .buttonStyle(LogToolButtonStyle.secondary)
-                } else {
+                } else if permissionState != .restricted && permissionState != .unavailable {
                     Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide camera" : "Open camera") : "Allow camera") {
                         handleCameraButton()
                     }
                     .buttonStyle(LogToolButtonStyle.secondary)
-                    .disabled(permissionState == .restricted || permissionState == .unavailable)
                 }
             }
         }

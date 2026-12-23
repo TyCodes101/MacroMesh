@@ -85,6 +85,38 @@ struct MMMacroBar: View {
     }
 }
 
+/// One value in a form: its name stays visible beside what is typed. Tapping anywhere on the row starts typing.
+struct LabeledField: View {
+    let title: String
+    var prompt = ""
+    @Binding var text: String
+    var keyboard: UIKeyboardType = .default
+    var startsFocused = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Text(title)
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .accessibilityHidden(true)
+            TextField(title, text: $text, prompt: Text(prompt).foregroundColor(MacroMeshTokens.textSecondary))
+                .keyboardType(keyboard)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
+                .focused($focused)
+                .accessibilityLabel(title)
+        }
+        .frame(minHeight: 32)
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+        .onAppear { if startsFocused { focused = true } }
+    }
+}
+
 /// A food or meal the way every list shows it: picture, name, one quiet line, calories on the right.
 /// An estimate reads "~440" in gray, so nobody has to open it to see that it is one.
 struct FoodRow: View {

@@ -7,6 +7,7 @@ struct WeightEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var weightText: String
     @State private var weightError: String?
+    @FocusState private var weightFocused: Bool
 
     init(weightEntries: WeightEntriesResponse?, latestWeight: Double?, onSave: @escaping (Double) -> Void) {
         self.weightEntries = weightEntries
@@ -22,6 +23,14 @@ struct WeightEntrySheet: View {
                     VStack(alignment: .leading, spacing: 14) {
                         TextField("Weight in lbs", text: $weightText)
                             .keyboardType(.decimalPad)
+                            .focused($weightFocused)
+                            .onChange(of: weightFocused) { _, focused in
+                                // Typing replaces last time's weight instead of adding digits to it.
+                                guard focused else { return }
+                                DispatchQueue.main.async {
+                                    UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                                }
+                            }
                             .textFieldStyle(MacroMeshTextFieldStyle())
                             .accessibilityLabel("Weight in pounds")
                         if let lastText {
@@ -42,6 +51,7 @@ struct WeightEntrySheet: View {
                     .padding(.bottom, 28)
                 }
             }
+            .onAppear { weightFocused = true }
             .navigationTitle("Log weight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

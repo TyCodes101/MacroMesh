@@ -625,25 +625,11 @@ struct LogChatView: View {
                         reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Add it to this meal?")
                     }
                 case .aiConsent:
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Allow AI logging?")
-                            .font(.mm(.title2, .bold))
-                        Text(AIMealLoggingConsent.disclosure)
-                        Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
-                        Button("Allow AI logging") {
-                            aiConsent = .granted
-                            Telemetry.shared.record(.consent, ["granted": .flag(true)])
-                            activeSheet = nil
-                        }
-                        .buttonStyle(PrimaryCTAButtonStyle())
-                        Button("Not now") {
-                            aiConsent = .denied
-                            Telemetry.shared.record(.consent, ["granted": .flag(false)])
-                            activeSheet = nil
-                        }
-                        .buttonStyle(SecondaryCTAButtonStyle())
+                    AIConsentSheet { allowed in
+                        aiConsent = allowed ? .granted : .denied
+                        Telemetry.shared.record(.consent, ["granted": .flag(allowed)])
+                        activeSheet = nil
                     }
-                    .padding(24)
                 case .nutritionLabel(let barcode):
                     NutritionLabelSheet(barcode: barcode) { item in
                         guard activeSheet?.id == sheet.id else { return }

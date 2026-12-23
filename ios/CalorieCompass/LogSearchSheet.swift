@@ -72,7 +72,7 @@ struct FoodSearchSheet: View {
                         Text(errorMessage)
                             .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.warning)
-                        Button("Retry") {
+                        Button("Try again") {
                             retrySearch()
                         }
                         .buttonStyle(LogToolButtonStyle.secondary)
@@ -218,7 +218,7 @@ struct FoodSearchSheet: View {
                     message = nil
                     lastFailedQuery = trimmed
                     errorMessage = RetryCopy.nonDestructiveFailure(action: "search foods", error: error)
-                    UIAccessibility.post(notification: .announcement, argument: "Food search failed. Retry is available.")
+                    UIAccessibility.post(notification: .announcement, argument: "Food search failed. You can try again.")
                 }
             }
         }

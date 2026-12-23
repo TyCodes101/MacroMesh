@@ -40,8 +40,7 @@ struct GoalSetupWizardSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $draft.name)
-                    .focused($keyboardField, equals: .name)
+                LabeledField(title: "Name", prompt: "Optional", text: $draft.name)
                 GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
                 GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
                 Toggle("Higher protein target", isOn: $draft.highProtein)
@@ -55,7 +54,8 @@ struct GoalSetupWizardSheet: View {
             }
             .plainFormBackground()
             .font(.mm(.body))
-            .navigationTitle("Goal setup")
+            .navigationTitle("Update goals")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -69,7 +69,7 @@ struct GoalSetupWizardSheet: View {
 }
 
 
-struct ProfileEditorCard: View {
+struct ProfileEditorSheet: View {
     @Binding var profile: ProfileData?
     let saveError: String?
     let saving: Bool
@@ -77,45 +77,49 @@ struct ProfileEditorCard: View {
     let onSave: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Edit profile")
-                    .font(.mm(.title3, .semibold))
-            }
-
-            ProfileTextField(title: "Name", placeholder: "Guest", text: textBinding(\.name))
-            ProfileNumberField(title: "Age", placeholder: "Add age", value: intBinding(\.age), keyboard: .numberPad)
-            ProfileNumberField(title: "Height", placeholder: "cm", value: intBinding(\.heightCm), keyboard: .numberPad)
-            ProfileDecimalField(title: "Weight", placeholder: "lbs", value: doubleBinding(\.weightLbs))
-            ProfileNumberField(title: "Daily calories", placeholder: "2000", value: intBinding(\.dailyCalorieGoal), keyboard: .numberPad)
-            if let calories = profile?.dailyCalorieGoal, calories < 1200 {
-                Text("MacroMesh uses a minimum goal of 1,200 calories.")
+        NavigationStack {
+            Form {
+                if let saveError {
+                    Text(saveError)
+                        .font(.mm(.subheadline))
+                        .foregroundStyle(MacroMeshTokens.destructive)
+                }
+                Section {
+                    LabeledField(title: "Name", prompt: "Optional", text: textBinding(\.name))
+                    LabeledField(title: "Age", prompt: "Optional", text: intBinding(\.age), keyboard: .numberPad)
+                    LabeledField(title: "Height (cm)", prompt: "Optional", text: intBinding(\.heightCm), keyboard: .numberPad)
+                    ProfileDecimalField(title: "Weight (lbs)", value: doubleBinding(\.weightLbs))
+                    LabeledField(title: "Food preferences", prompt: "Such as vegetarian", text: textBinding(\.nutritionPreferences))
+                }
+                Section {
+                    LabeledField(title: "Daily calories", prompt: "Not set", text: intBinding(\.dailyCalorieGoal), keyboard: .numberPad)
+                    LabeledField(title: "Daily protein (g)", prompt: "Not set", text: intBinding(\.proteinGoal), keyboard: .numberPad)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let calories = profile?.dailyCalorieGoal, calories < 1200 {
+                            Text("MacroMesh uses a minimum goal of 1,200 calories.")
+                        }
+                        Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
+                    }
                     .font(.mm(.footnote))
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                }
             }
-            Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
-                .font(.mm(.footnote))
-                .foregroundColor(MacroMeshTheme.muted)
-            ProfileNumberField(title: "Protein goal", placeholder: "120g", value: intBinding(\.proteinGoal), keyboard: .numberPad)
-            ProfileTextField(title: "Preferences", placeholder: "High protein, vegetarian, etc.", text: textBinding(\.nutritionPreferences))
-
-            if let saveError {
-                Text(saveError)
-                    .font(.mm(.caption))
-                    .foregroundStyle(MacroMeshTokens.destructive)
-            }
-
-            HStack(spacing: 12) {
-                Button("Cancel", action: onCancel)
-                    .buttonStyle(SecondaryCTAButtonStyle())
-                    .frame(maxWidth: .infinity)
-                Button(saving ? "Saving…" : "Save changes", action: onSave)
-                    .buttonStyle(PrimaryCTAButtonStyle())
-                    .frame(maxWidth: .infinity)
-                    .disabled(saving)
+            .disabled(saving)
+            .plainFormBackground()
+            .scrollDismissesKeyboard(.interactively)
+            .font(.mm(.body))
+            .navigationTitle("Edit profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel).disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving…" : "Save", action: onSave).disabled(saving)
+                }
             }
         }
-        .padding(MacroMeshTokens.margin)
+        .tint(MacroMeshTokens.accent)
+        .interactiveDismissDisabled(saving)
     }
 
     private func ensureProfile() -> ProfileData {
@@ -170,35 +174,8 @@ struct ProfileEditorCard: View {
     }
 }
 
-struct ProfileTextField: View {
-    let title: String
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.mm(.caption)).foregroundColor(MacroMeshTheme.muted)
-            TextField(placeholder, text: $text)
-                .textFieldStyle(.roundedBorder)
-        }
-    }
-}
-
-struct ProfileNumberField: View {
-    let title: String
-    let placeholder: String
-    @Binding var value: String
-    let keyboard: UIKeyboardType
-
-    var body: some View {
-        ProfileTextField(title: title, placeholder: placeholder, text: $value)
-            .keyboardType(keyboard)
-    }
-}
-
 struct ProfileDecimalField: View {
     let title: String
-    let placeholder: String
     @Binding var value: Double?
     /// What was typed, kept apart from the number so "180." can become "180.5".
     @State private var text = ""
@@ -206,8 +183,7 @@ struct ProfileDecimalField: View {
     private var savedText: String { value.map { DecimalInput.text($0, places: 1) } ?? "" }
 
     var body: some View {
-        ProfileTextField(title: title, placeholder: placeholder, text: $text)
-            .keyboardType(.decimalPad)
+        LabeledField(title: title, prompt: "Optional", text: $text, keyboard: .decimalPad)
             .onAppear { text = savedText }
             .onChange(of: text) { _, typed in
                 if typed != savedText { value = DecimalInput.parse(typed) }

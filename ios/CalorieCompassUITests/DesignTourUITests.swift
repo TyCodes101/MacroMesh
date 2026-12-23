@@ -8,6 +8,30 @@ extension XCUIApplication {
         let window = windows.firstMatch
         return window.exists ? window.frame : frame
     }
+
+    /// In the design tour, has the system check the screen for cut-off text, weak contrast, small buttons and
+    /// missing names, and writes each finding to the log as one "SCREEN CHECK" line.
+    @MainActor
+    func checkScreen(_ name: String) {
+        guard ProcessInfo.processInfo.environment["MACROMESH_SCREEN_CHECK"] == "1" else { return }
+        let kinds: [(XCUIAccessibilityAuditType, String)] = [
+            (.textClipped, "clipped"), (.contrast, "contrast"), (.hitRegion, "small"),
+            (.sufficientElementDescription, "unnamed"), (.dynamicType, "fixed-size")
+        ]
+        var types: XCUIAccessibilityAuditType = []
+        for (type, _) in kinds { types.insert(type) }
+        do {
+            try performAccessibilityAudit(for: types) { issue in
+                let kind = kinds.first { $0.0 == issue.auditType }?.1 ?? "other"
+                let element = issue.element.map { "\"\($0.label)\" \($0.frame)" } ?? "no element"
+                print("SCREEN CHECK | \(name) | \(kind) | \(element) | \(issue.compactDescription)")
+                return true
+            }
+            print("SCREEN CHECK | \(name) | done")
+        } catch {
+            print("SCREEN CHECK | \(name) | failed | \(error)")
+        }
+    }
 }
 
 final class DesignTourUITests: XCTestCase {
@@ -141,6 +165,56 @@ final class DesignTourUITests: XCTestCase {
     }
 
     @MainActor
+    func testProfileSheets() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "filled")
+        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        // Top to bottom, so each row is found by scrolling one way.
+        for (row, title, dismissal, name) in [
+            ("Update goals", "Update goals", "Cancel", "21-profile-goals"),
+            ("Goal weight and pace", "Goal weight and pace", "Cancel", "22-profile-pace"),
+            ("Log weight", "Log weight", "Cancel", "23-profile-weight"),
+            ("Edit profile", "Edit profile", "Cancel", "24-profile-edit"),
+            ("Reminders", "Reminders", "Done", "25-profile-reminders"),
+            ("Privacy & About", "Privacy & About", "Done", "26-profile-privacy")
+        ] {
+            let button = app.buttons[row].firstMatch
+            for _ in 0..<14 where !button.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(button.isHittable, "\(row) can't be reached")
+            if row == "Goal weight and pace" { capture(app, "27-profile-calorie-target") }
+            button.tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(row) didn't open")
+            capture(app, name)
+            bar.buttons[dismissal].tap()
+            XCTAssertTrue(bar.waitForNonExistence(timeout: 10))
+        }
+    }
+
+    @MainActor
+    func testAIConsentCanBeAnswered() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "empty", arguments: ["-macroMesh.aiMealLoggingConsent", "undecided"])
+        app.tabBars.buttons["Log"].tap()
+        let field = app.textFields["Meal description"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("2 eggs")
+        app.buttons["Send meal description"].tap()
+        let allow = app.buttons["Allow AI logging"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 10))
+        capture(app, "28-ai-consent")
+        for _ in 0..<6 where !allow.isHittable { app.swipeUp() }
+        XCTAssertTrue(allow.isHittable)
+        let later = app.buttons["Not now"]
+        for _ in 0..<6 where !later.isHittable { app.swipeUp() }
+        XCTAssertTrue(later.isHittable)
+    }
+
+    @MainActor
     func testGuestCanOpenAccountExportShareSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -158,7 +232,7 @@ final class DesignTourUITests: XCTestCase {
             }
         }
         XCTAssertTrue(export.isHittable)
-        XCTAssertTrue(app.staticTexts["Guest mode"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Sign in with Apple to use your meals on another device."].firstMatch.exists)
         let deletion = app.buttons["Delete my data"]
         if deletion.isHittable {
             deletion.tap()
@@ -191,14 +265,14 @@ final class DesignTourUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ app: XCUIApplication, scenario: String) {
+    private func launch(_ app: XCUIApplication, scenario: String, arguments: [String] = []) {
         if app.state != .notRunning { app.terminate() }
         switch scenario {
         case "setup": app.launchArguments = ["--macromesh-onboarding-testing"]
         case "export": app.launchArguments = ["--macromesh-skip-onboarding"]
         default: app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding"]
         }
-        app.launchArguments += ["-AppleLocale", "en_US"]
+        app.launchArguments += ["-AppleLocale", "en_US"] + arguments
         if let size = ProcessInfo.processInfo.environment["MACROMESH_TOUR_CONTENT_SIZE"] {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
         }
@@ -271,6 +345,7 @@ final class DesignTourUITests: XCTestCase {
         capture.name = name
         capture.lifetime = .keepAlways
         add(capture)
+        app.checkScreen(name)
     }
 }
 
@@ -451,11 +526,11 @@ final class CoreFlowUITests: XCTestCase {
 
     @MainActor
     private func quickAdd(_ app: XCUIApplication, calories: String, name: String) {
-        let field = app.textFields["Calories required"]
+        let field = app.textFields["Calories"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(calories)
-        let nameField = app.textFields["Name optional"]
+        let nameField = app.textFields["Name"]
         for _ in 0..<3 where !nameField.isHittable { app.swipeUp() }
         nameField.tap()
         nameField.typeText(name)
@@ -502,5 +577,6 @@ final class CoreFlowUITests: XCTestCase {
         capture.name = name
         capture.lifetime = .keepAlways
         add(capture)
+        app.checkScreen(name)
     }
 }

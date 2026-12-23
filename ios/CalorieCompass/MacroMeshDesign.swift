@@ -29,7 +29,7 @@ enum MacroMeshTokens {
     static let verified = accent
     static let estimated = adaptive("#8A5200", dark: "#F0B765")
     static let warning = estimated
-    static let destructive = Color(uiColor: .systemRed)
+    static let destructive = adaptive("#C3261D", dark: "#FF8A80")
 
     // Names older screens use for the same few colors.
     static let groupedBackground = background
@@ -255,7 +255,7 @@ struct SecondaryCTAButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.mm(.callout, .semibold))
-            .foregroundStyle(MacroMeshTokens.accent)
+            .foregroundStyle(configuration.role == .destructive ? MacroMeshTokens.destructive : MacroMeshTokens.accent)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)

@@ -4,7 +4,6 @@ struct QuickAddSheet: View {
     let barcode: String?
     let onCreate: (MealRequestItem) -> Void
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var caloriesFocused: Bool
     @State private var name = ""
     @State private var calories = ""
     @State private var protein = ""
@@ -15,19 +14,12 @@ struct QuickAddSheet: View {
     var body: some View {
         NavigationView {
             Form {
-                Section("Calories and macros") {
-                    TextField(logTitle: "Calories required", text: $calories)
-                        .keyboardType(.decimalPad)
-                        .focused($caloriesFocused)
-                    TextField(logTitle: "Protein optional", text: $protein)
-                        .keyboardType(.decimalPad)
-                    TextField(logTitle: "Carbs optional", text: $carbs)
-                        .keyboardType(.decimalPad)
-                    TextField(logTitle: "Fat optional", text: $fat)
-                        .keyboardType(.decimalPad)
-                }
-                Section("What was it?") {
-                    TextField(logTitle: "Name optional", text: $name)
+                Section {
+                    LabeledField(title: "Calories", prompt: "Required", text: $calories, keyboard: .decimalPad, startsFocused: true)
+                    LabeledField(title: "Protein (g)", prompt: "Optional", text: $protein, keyboard: .decimalPad)
+                    LabeledField(title: "Carbs (g)", prompt: "Optional", text: $carbs, keyboard: .decimalPad)
+                    LabeledField(title: "Fat (g)", prompt: "Optional", text: $fat, keyboard: .decimalPad)
+                    LabeledField(title: "Name", prompt: "Optional", text: $name)
                 }
                 if let barcode, !barcode.isEmpty {
                     Section("Barcode") {
@@ -43,8 +35,8 @@ struct QuickAddSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .logToolSheetChrome("Quick Add")
-            .onAppear { caloriesFocused = true }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -103,24 +95,18 @@ struct CustomFoodEditorSheet: View {
     var body: some View {
         NavigationView {
             Form {
-                Section("Food") {
-                    TextField(logTitle: "Name", text: $name)
-                    TextField(logTitle: "Brand optional", text: $brand)
-                    TextField(logTitle: "Barcode optional", text: $barcode)
-                        .keyboardType(.numberPad)
-                    TextField(logTitle: "Serving quantity", text: $servingQuantity)
-                        .keyboardType(.decimalPad)
-                    TextField(logTitle: "Serving unit", text: $servingUnit)
+                Section {
+                    LabeledField(title: "Name", prompt: "Required", text: $name)
+                    LabeledField(title: "Brand", prompt: "Optional", text: $brand)
+                    LabeledField(title: "Barcode", prompt: "Optional", text: $barcode, keyboard: .numberPad)
                 }
-                Section("Macros") {
-                    TextField(logTitle: "Calories", text: $calories)
-                        .keyboardType(.decimalPad)
-                    TextField(logTitle: "Protein", text: $protein)
-                        .keyboardType(.decimalPad)
-                    TextField(logTitle: "Carbs", text: $carbs)
-                        .keyboardType(.decimalPad)
-                    TextField(logTitle: "Fat", text: $fat)
-                        .keyboardType(.decimalPad)
+                Section("One serving") {
+                    LabeledField(title: "Amount", prompt: "Required", text: $servingQuantity, keyboard: .decimalPad)
+                    LabeledField(title: "Unit", prompt: "Required", text: $servingUnit)
+                    LabeledField(title: "Calories", prompt: "Required", text: $calories, keyboard: .decimalPad)
+                    LabeledField(title: "Protein (g)", prompt: "Required", text: $protein, keyboard: .decimalPad)
+                    LabeledField(title: "Carbs (g)", prompt: "Required", text: $carbs, keyboard: .decimalPad)
+                    LabeledField(title: "Fat (g)", prompt: "Required", text: $fat, keyboard: .decimalPad)
                 }
                 if let error {
                     Text(error)
@@ -129,6 +115,7 @@ struct CustomFoodEditorSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .logToolSheetChrome("Custom Food")
             .onAppear {
                 if barcode.isEmpty {

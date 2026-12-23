@@ -5,6 +5,7 @@ struct AccountSignInEntryPoint: View {
     let authSession: AuthSession
     let onSessionChanged: () -> Void
     private let authService = AppleAuthService()
+    @Environment(\.colorScheme) private var colorScheme
     @State private var interactionState: AuthInteractionState = .idle
     @State private var showDeleteAccountConfirmation = false
     @State private var exportRequestID: UUID?
@@ -16,8 +17,6 @@ struct AccountSignInEntryPoint: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(authSession.isGuest ? "Guest mode" : "Account")
-                .font(.mm(.headline))
             if let message = accountContent.message {
                 Text(message)
                     .font(.mm(.footnote))
@@ -35,7 +34,7 @@ struct AccountSignInEntryPoint: View {
                 .disabled(interactionState.isWorking)
                 .accessibilityHint("Moves eligible guest meals, goals, and history into this signed-in account.")
 
-                Button(role: .destructive) {
+                Button {
                     signOut()
                 } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
@@ -50,8 +49,10 @@ struct AccountSignInEntryPoint: View {
                 } onCompletion: { result in
                     handleAppleAuthorization(result)
                 }
-                .signInWithAppleButtonStyle(.black)
-                .frame(height: 46)
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                // The button keeps the style it was made with, so make it again when the appearance changes.
+                .id(colorScheme)
+                .frame(height: 48)
                 .disabled(interactionState.isWorking)
                 .accessibilityLabel("Continue with Apple")
                 .accessibilityHint("Starts Apple's secure sign-in sheet. Guest mode remains available if sign-in fails or is cancelled.")

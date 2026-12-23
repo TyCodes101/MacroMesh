@@ -469,7 +469,7 @@ struct InlineRecoveryCard: View {
 
     private var retryButton: some View {
         Button(action: retry) {
-            Text("Retry")
+            Text("Try again")
                 .font(.mm(.subheadline, .semibold))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
