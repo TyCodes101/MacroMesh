@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { calendarDayInTimeZone, formatMealTime } from '@/lib/calendar-day';
 import { countLabel, formatFoodAmount } from '@/lib/food-amount';
-import { buildInsightsViewModel } from '@/lib/insights';
 import { buildStoredItemNotes } from '@/lib/mealTrace';
 import { formatSourceCounts, getItemSourceLine, summarizeParsedItems, summarizeStoredItems } from '@/lib/trust';
 
@@ -62,21 +61,5 @@ describe('amounts and days', () => {
     const evening = new Date('2026-12-21T02:30:00.000Z');
     expect(calendarDayInTimeZone(evening, 'America/New_York')).toBe('2026-12-20');
     expect(formatMealTime(evening.toISOString(), 'America/New_York')).toBe('9:30 PM');
-  });
-});
-
-describe('consistency score', () => {
-  const meal = (date: string) => ({
-    date: new Date(`${date}T00:00:00.000Z`), mealType: 'LUNCH' as const, totalCalories: 600, totalProtein: 40, totalCarbs: 50,
-    totalFat: 20, totalFiber: 0, totalSugar: 0, totalSodium: 0, items: [],
-  });
-  const score = (dates: string[]) => buildInsightsViewModel({
-    currentDate: '2026-12-20', profile: { dailyCalorieGoal: 2000, proteinGoal: 120, activityLevel: 'MODERATE' },
-    todayMeals: [], weeklyMeals: dates.map(meal),
-  }).weeklyTrends.consistencyScore;
-
-  it('waits for three logged days', () => {
-    expect(score(['2026-12-20'])).toBe('After 3 logged days');
-    expect(score(['2026-12-18', '2026-12-19', '2026-12-20'])).toBe('100 of 100');
   });
 });

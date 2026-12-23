@@ -42,10 +42,6 @@ describe('onboarding form', () => {
       />,
     );
 
-    expect(screen.getByText('Log meals by describing them')).toBeInTheDocument();
-    expect(screen.getByText('Check before you save')).toBeInTheDocument();
-    expect(screen.getByText('See where numbers come from')).toBeInTheDocument();
-
     fireEvent.change(screen.getByLabelText('What should we call you?'), {
       target: { value: 'Tyler' },
     });
@@ -54,13 +50,11 @@ describe('onboarding form', () => {
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
 
-    fireEvent.change(screen.getByLabelText('Nutrition preferences, optional'), {
+    fireEvent.change(screen.getByLabelText('Food preferences, optional'), {
       target: { value: 'high protein, lighter dairy when possible' },
     });
 
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
-
-    expect(screen.getByText(/partial serving and branded shake separate/i)).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: /start logging/i })).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox', { name: /agree to the terms of service/i }));

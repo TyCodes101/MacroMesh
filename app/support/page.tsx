@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
-import { PRIVACY_POLICY_PATH, SUPPORT_EMAIL, TERMS_PATH } from '@/lib/legal';
+import { SUPPORT_EMAIL } from '@/lib/legal';
 
 export const metadata: Metadata = {
-  title: 'Support · MacroMesh',
+  title: 'Support, MacroMesh',
   description: 'Get help with MacroMesh meal logging, your account, data export, or deletion.',
 };
 
@@ -31,10 +30,10 @@ const faqs = [
 
 export default function SupportPage() {
   return (
-    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-7 py-6">
-      <section className="app-section min-w-0">
-        <h1 className="mt-2 text-3xl font-semibold text-slate-950">How can we help?</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+    <div className="app-page app-screen flex min-w-0 flex-col gap-7 py-6">
+      <section className="min-w-0">
+        <h1 className="mm-title">Support</h1>
+        <p className="mt-3 leading-6 mm-secondary">
           Email{' '}
           <a className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
@@ -44,17 +43,10 @@ export default function SupportPage() {
       </section>
       {faqs.map((faq) => (
         <section key={faq.question} className="app-section min-w-0">
-          <h2 className="text-lg font-semibold text-slate-950">{faq.question}</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-700">{faq.answer}</p>
+          <h2 className="mm-headline">{faq.question}</h2>
+          <p className="mt-2 leading-6 mm-secondary">{faq.answer}</p>
         </section>
       ))}
-      <p className="text-sm text-slate-600">
-        Read the{' '}
-        <Link className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={PRIVACY_POLICY_PATH}>
-          privacy policy
-        </Link>
-        {' '}and <Link className="font-medium underline" href={TERMS_PATH}>Terms of Service</Link>.
-      </p>
     </div>
   );
 }

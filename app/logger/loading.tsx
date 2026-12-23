@@ -5,7 +5,6 @@ export default function LoggerLoading() {
         <div className="h-5 w-28 animate-pulse rounded-full bg-slate-100" />
       </div>
       <div className="logger-assistant-thread-shell app-screen animate-pulse">
-        <div className="mb-5 h-6 rounded-2xl bg-slate-100" />
         <div className="h-12 w-56 rounded-2xl bg-slate-100" />
       </div>
       <div className="app-chat-composer-shell">

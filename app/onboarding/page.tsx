@@ -11,14 +11,7 @@ export default async function OnboardingPage() {
 
   return (
     <div className="app-page app-screen-narrow min-w-0 space-y-5 py-6">
-      <header>
-        <h1 className="mm-title">Let’s set your daily targets</h1>
-        <p className="mt-2 max-w-xl text-[0.9375rem] leading-6 mm-secondary">
-          A few basics make Today useful right away. Your first meal log is right after this.
-        </p>
-      </header>
-      <section>
-        <OnboardingForm
+      <OnboardingForm
           initial={{
             name: getPreferredUserName(user) ?? undefined,
             age: user?.profile?.age,
@@ -31,7 +24,6 @@ export default async function OnboardingPage() {
             nutritionPreferences: user?.profile?.aiPreferenceNotes,
           }}
         />
-      </section>
     </div>
   );
 }

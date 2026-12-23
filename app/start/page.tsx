@@ -90,7 +90,7 @@ export default function StartPage() {
       </section>
 
       <section className={styles.block}>
-        <h2>Four labels, so you know what to trust</h2>
+        <h2>What the four labels mean</h2>
         <dl className={styles.labels}>
           {labels.map(({ name, meaning }) => (
             <div key={name}><dt data-label={name}>{name}</dt><dd>{meaning}</dd></div>
@@ -99,7 +99,7 @@ export default function StartPage() {
       </section>
 
       <section className={styles.block}>
-        <h2>Barcode scanning is free here</h2>
+        <h2>Barcode scanning is free</h2>
         <div className={styles.prose}>
           <p>
             MyFitnessPal’s{' '}
@@ -113,10 +113,10 @@ export default function StartPage() {
       </section>
 
       <section className={styles.block}>
-        <h2>It costs nothing today</h2>
+        <h2>MacroMesh is free</h2>
         <div className={styles.prose}>
-          <p>Everything in MacroMesh is free right now. There are no ads, no card to enter and no trial that turns into a bill.</p>
-          <p>You review each meal before it saves. Calories are estimates, not medical advice.</p>
+          <p>No ads, no trial and no card to enter.</p>
+          <p>Calories are estimates, not medical advice.</p>
           <CallToAction />
         </div>
       </section>

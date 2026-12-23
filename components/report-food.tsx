@@ -32,7 +32,7 @@ export function ReportFood({ mealId, foods }: { mealId:string; foods:string[] })
       <label>Add a note (optional)
         <textarea name="note" maxLength={200} className="mt-1 block w-full rounded-xl border p-2 text-base" />
       </label>
-      <p className="mm-secondary">Sends this food, how we calculated it and your note. Edit the meal separately to correct it.</p>
+      <p className="mm-secondary">This sends the food, its numbers and your note. It doesn’t change your meal.</p>
       {status === 'error' && <p role="alert">Couldn’t send. Refresh your meal and try again.</p>}
       <button disabled={status === 'sending'} className="app-button-primary min-h-11">{status === 'sending' ? 'Sending…' : 'Send report'}</button>
     </form>

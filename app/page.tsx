@@ -7,11 +7,9 @@ import { ArrivalToast } from '@/components/arrival-toast';
 import { MacroProgress } from '@/components/macro-progress';
 import { MealRow } from '@/components/meal-row';
 import { PantryShelf } from '@/components/pantry-shelf';
-import { TrendChartPanel } from '@/components/trend-chart-panel';
 import { getDashboardData } from '@/lib/dashboard';
 import { countLabel } from '@/lib/food-amount';
 import { getRequestTimeZone } from '@/lib/request-day';
-import { minimumConsistencyDays } from '@/lib/weekly-insights';
 import { CopyYesterdayButton } from '@/components/copy-yesterday-button';
 import { OfflineStatus } from '@/components/offline-status';
 
@@ -23,8 +21,6 @@ type DashboardPageProps = {
     updated?: string | string[];
   }>;
 };
-
-const trendLabels = { none: 'No comparison yet', flat: 'Same as last week', up: 'Up from last week', down: 'Down from last week' } as const;
 
 function pickFirst(value?: string | string[]) {
   if (Array.isArray(value)) {
@@ -49,7 +45,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const isOver = dashboard.remainingCalories < 0;
   // In the person's zone, not the server's (UTC), so the date matches their clock.
   const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: timeZone ?? undefined });
-  const { weeklyInsights, streaks } = dashboard;
   // A meal saved in the chat arrives without its id. It is the newest one.
   const arrivedMeal = saved ? (dashboard.recentMeals.find((meal) => meal.id === saved) ?? dashboard.recentMeals[0]) : undefined;
   const changedMealId = arrivedMeal?.id ?? updated;
@@ -59,17 +54,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     { label: 'Carbs', key: 'carbs', color: 'var(--mm-carbs)', added: arrivedMeal?.totalCarbs },
     { label: 'Fat', key: 'fat', color: 'var(--mm-fat)', added: arrivedMeal?.totalFat },
   ] as const;
-  const week = [
-    { label: 'Streak', value: countLabel(streaks.currentStreakDays, 'day'), detail: `Longest in two weeks: ${streaks.longestStreakDays}` },
-    {
-      label: 'Days logged',
-      value: `${weeklyInsights.daysLogged} of 7`,
-      detail: weeklyInsights.daysLogged >= minimumConsistencyDays ? `Consistency ${weeklyInsights.consistencyScore} of 100` : `Consistency score after ${minimumConsistencyDays} days`,
-    },
-    { label: 'Average calories', value: weeklyInsights.averageCalories.toLocaleString('en-US'), detail: trendLabels[weeklyInsights.calorieTrend.direction] },
-    { label: 'Average protein', value: `${weeklyInsights.averageProtein} g`, detail: trendLabels[weeklyInsights.proteinTrend.direction] },
-  ];
-
   return (
     <>
       <DefaultStartScreenRedirect disabled={Boolean(saved || updated)} />
@@ -142,9 +126,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </ul>
           ) : (
             <div className="mt-2">
-              <p className="leading-6 mm-secondary">
-                {dashboard.hasRecentHistory ? 'Nothing logged yet today.' : 'Tell MacroMesh what you ate, check each food, and it adds up here.'}
-              </p>
+              <p className="leading-6 mm-secondary">Nothing logged yet today.</p>
               {dashboard.canCopyYesterday ? (
                 <div className="mt-3">
                   <CopyYesterdayButton />
@@ -158,36 +140,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </Link>
           ) : null}
         </section>
-
-        {dashboard.hasRecentHistory ? (
-          <>
-            <section className="app-section" aria-labelledby="today-week-heading">
-              <h2 id="today-week-heading" className="mm-headline">This week</h2>
-              <dl className="mm-list mt-2">
-                {week.map(({ label, value, detail }) => (
-                  <div key={label} className="flex items-center justify-between gap-4 py-3">
-                    <dt>
-                      {label}
-                      <span className="block text-sm mm-secondary">{detail}</span>
-                    </dt>
-                    <dd className="mm-numeric shrink-0 text-[1.0625rem] font-medium">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-2 text-sm mm-secondary">{streaks.milestone.message}</p>
-            </section>
-
-            <section className="app-section" aria-labelledby="today-trend-heading">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id="today-trend-heading" className="mm-headline">Calories by day</h2>
-                <Link href="/history" className="mm-link text-sm">
-                  See history
-                </Link>
-              </div>
-              <TrendChartPanel data={dashboard.weeklyTrend} />
-            </section>
-          </>
-        ) : null}
 
         {saved || updated ? <ArrivalToast>{saved ? 'Meal saved' : 'Changes saved'}</ArrivalToast> : null}
 

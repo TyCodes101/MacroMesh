@@ -14,7 +14,6 @@ import { Notice } from '@/components/notice';
 import type { MealHistoryGroup } from '@/lib/history';
 import type { FavoriteMealSummary } from '@/lib/reusable-meals';
 import { AppModal } from '@/components/app-modal';
-import { countLabel } from '@/lib/food-amount';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
 type NoticeState = {
@@ -34,6 +33,8 @@ type ConfirmState =
       title: string;
     }
   | null;
+
+const favoritesShown = 5;
 
 function flattenMealCount(history: MealHistoryGroup[]) {
   return history.reduce((count, group) => count + group.meals.length, 0);
@@ -71,8 +72,8 @@ function ConfirmDialog({
       title={isMeal ? 'Delete this meal?' : 'Remove this favorite?'}
       description={
         isMeal
-          ? `“${state.title}” will be removed from your history, and that day’s totals will update.`
-          : `“${state.title}” will be removed from your favorites. Meals you already logged stay in history.`
+          ? `“${state.title}” will be deleted for good.`
+          : `Meals you logged from “${state.title}” stay in History.`
       }
       onClose={() => {
         if (!loading) onCancel();
@@ -98,6 +99,7 @@ export function HistoryClient({
   today,
   calorieGoal = null,
   updatedMealId = null,
+  initialDay = null,
 }: {
   initialHistory: MealHistoryGroup[];
   initialFavorites: FavoriteMealSummary[];
@@ -107,6 +109,8 @@ export function HistoryClient({
   calorieGoal?: number | null;
   /** A meal that was just edited. History opens on its day. */
   updatedMealId?: string | null;
+  /** The day in the address. */
+  initialDay?: string | null;
 }) {
   const router = useRouter();
   const [history, setHistory] = useState(initialHistory);
@@ -114,15 +118,16 @@ export function HistoryClient({
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showAllFavorites, setShowAllFavorites] = useState(false);
   const isOnline = useOnlineStatus();
   const [newestDay] = useState(() => today ?? initialHistory[0]?.date ?? new Date().toISOString().slice(0, 10));
-  const [updatedDay] = useState(() => initialHistory.find((group) => group.meals.some((meal) => meal.id === updatedMealId))?.date ?? newestDay);
+  const [firstDay] = useState(() => initialHistory.find((group) => group.meals.some((meal) => meal.id === updatedMealId))?.date ?? (initialDay && initialDay < newestDay ? initialDay : newestDay));
   const [lastDay, setLastDay] = useState(() => {
     let day = newestDay;
-    while (shiftDay(day, -6) > updatedDay) day = shiftDay(day, -7);
+    while (shiftDay(day, -6) > firstDay) day = shiftDay(day, -7);
     return day;
   });
-  const [selectedDay, setSelectedDay] = useState(updatedDay);
+  const [selectedDay, setSelectedDay] = useState(firstDay);
 
   const totalMeals = useMemo(() => flattenMealCount(history), [history]);
   const hasHistory = totalMeals > 0;
@@ -131,10 +136,16 @@ export function HistoryClient({
   const selectedMeals = history.find((group) => group.date === selectedDay)?.meals ?? [];
   const selectedCalories = Math.round(selectedMeals.reduce((sum, meal) => sum + meal.totalCalories, 0));
 
+  /** The day stays in the address, so a refresh or a shared link opens the same one. */
+  function showDay(day: string) {
+    setSelectedDay(day);
+    window.history.replaceState(null, '', day === newestDay ? '/history' : `/history?day=${day}`);
+  }
+
   function showWeek(nextLastDay: string) {
     setLastDay(nextLastDay);
     const logged = buildHistoryWeek(history, nextLastDay).filter((day) => day.mealCount > 0);
-    setSelectedDay(nextLastDay === newestDay ? nextLastDay : (logged.at(-1)?.date ?? nextLastDay));
+    showDay(nextLastDay === newestDay ? nextLastDay : (logged.at(-1)?.date ?? nextLastDay));
   }
 
   async function handleConfirm() {
@@ -143,7 +154,7 @@ export function HistoryClient({
     }
 
     if (!isOnline) {
-      setNotice({ tone: 'error', text: 'You appear to be offline. Reconnect to delete or remove items.' });
+      setNotice({ tone: 'error', text: 'You’re offline. Reconnect to delete.' });
       return;
     }
 
@@ -159,7 +170,7 @@ export function HistoryClient({
         }
 
         setHistory((current) => removeMealFromHistory(current, confirmState.id));
-        setNotice({ tone: 'success', text: 'Meal deleted. Your saved history is up to date.' });
+        setNotice({ tone: 'success', text: 'Meal deleted.' });
       } else {
         const response = await fetch(`/api/reusable-meals/${confirmState.id}`, { method: 'DELETE' });
         const data = await response.json().catch(() => null);
@@ -188,9 +199,7 @@ export function HistoryClient({
     <>
       <div className="app-page app-screen flex min-w-0 flex-col gap-5 py-6">
         {!isOnline ? (
-          <Notice tone="warning">
-            <span className="font-semibold">You are offline right now.</span> History is still visible, but edit, delete, and favorite changes need a connection.
-          </Notice>
+          <Notice tone="warning">You are offline right now. Reconnect to edit or delete.</Notice>
         ) : null}
         {notice ? <Notice tone={notice.tone === 'success' ? 'info' : 'error'}>{notice.text}</Notice> : null}
 
@@ -204,7 +213,7 @@ export function HistoryClient({
               days={week}
               goal={calorieGoal}
               selectedDay={selectedDay}
-              onSelectDay={setSelectedDay}
+              onSelectDay={showDay}
               onEarlier={oldestDay && oldestDay < week[0].date ? () => showWeek(shiftDay(lastDay, -7)) : undefined}
               onLater={lastDay < newestDay ? () => showWeek(shiftDay(lastDay, 7)) : undefined}
             />
@@ -257,47 +266,42 @@ export function HistoryClient({
           </>
         ) : (
           <section>
-            <p className="leading-6 mm-secondary">Meals you save show up here, day by day.</p>
+            <p className="leading-6 mm-secondary">No meals yet.</p>
             <Link href="/logger" className="app-button-primary mt-4 inline-flex items-center px-5 font-semibold">
               Log a meal
             </Link>
           </section>
         )}
 
-        {favorites.length || hasHistory ? (
+        {favorites.length ? (
           <section className="app-section" aria-labelledby="history-favorites-heading">
             <h2 id="history-favorites-heading" className="mm-headline">Favorites</h2>
-            {favorites.length ? (
-              <ul className="mt-2">
-                {favorites.map((favorite) => (
-                  <li key={favorite.id} className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1 py-2">
+            <ul className="mt-2">
+              {favorites.slice(0, showAllFavorites ? undefined : favoritesShown).map((favorite) => (
+                <li key={favorite.id} className="flex min-w-0 items-center gap-1">
+                  <Link href={`/logger?favorite=${favorite.id}`} aria-label={`Log ${favorite.title}`} className="flex min-w-0 flex-1 items-center gap-3.5 py-2">
                     <FoodIcon name={favorite.title} />
-                    <div className="min-w-0 flex-1 basis-40">
-                      <p className="truncate font-medium text-slate-950">{favorite.title}</p>
-                      <p className="mm-numeric text-sm mm-secondary">
-                        {favorite.totalCalories} calories, {countLabel(favorite.itemCount, 'food')}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0">
-                      <Link href={`/logger?favorite=${favorite.id}`} className="mm-link px-3 text-sm" aria-label={`Log ${favorite.title}`}>
-                        Log
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={!isOnline}
-                        onClick={() => setConfirmState({ kind: 'favorite', id: favorite.id, title: favorite.title })}
-                        className="-mr-3 grid h-11 w-11 place-items-center rounded-full mm-secondary hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                        aria-label={`Remove ${favorite.title}`}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 leading-6 mm-secondary">While you check a meal, choose More, then Save as favorite. It shows up here to log again.</p>
-            )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-slate-950">{favorite.title}</span>
+                      <span className="mm-numeric block text-sm mm-secondary">{favorite.totalCalories} calories</span>
+                    </span>
+                    <span className="px-3 text-sm font-medium" style={{ color: 'var(--accent)' }} aria-hidden="true">Log</span>
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={!isOnline}
+                    onClick={() => setConfirmState({ kind: 'favorite', id: favorite.id, title: favorite.title })}
+                    className="-mr-3 grid h-11 w-11 shrink-0 place-items-center rounded-full mm-secondary hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    aria-label={`Remove ${favorite.title}`}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!showAllFavorites && favorites.length > favoritesShown ? (
+              <button type="button" onClick={() => setShowAllFavorites(true)} className="mm-link mt-1 text-sm">Show more</button>
+            ) : null}
           </section>
         ) : null}
       </div>

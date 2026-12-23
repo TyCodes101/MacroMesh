@@ -21,12 +21,12 @@ type OnboardingInitial = {
   nutritionPreferences?: string | null;
 };
 
-const steps = ['Welcome', 'Goal', 'Targets', 'Basics', 'Start'];
+const steps = ['Name', 'Goal', 'Targets', 'Basics', 'Start'];
 
 const goalOptions = [
-  { value: 'LOSE_WEIGHT', label: 'Lose weight', description: 'Stay in a comfortable calorie deficit and keep protein high.' },
-  { value: 'MAINTAIN', label: 'Maintain', description: 'Keep your intake steady and consistent day to day.' },
-  { value: 'GAIN_MUSCLE', label: 'Build muscle', description: 'Focus on protein and a steady calorie surplus.' },
+  { value: 'LOSE_WEIGHT', label: 'Lose weight' },
+  { value: 'MAINTAIN', label: 'Maintain' },
+  { value: 'GAIN_MUSCLE', label: 'Build muscle' },
 ] as const;
 
 export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
@@ -96,11 +96,6 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between text-[0.8125rem] font-medium mm-secondary">
-          <span>Step {step + 1} of {steps.length}</span>
-          <span>{steps[step]}</span>
-        </div>
         <div
           className="grid gap-1.5"
           style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
@@ -118,43 +113,23 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             />
           ))}
         </div>
-      </div>
 
       {step === 0 ? (
-        <section className="space-y-6">
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-slate-950">Log meals by describing them</h2>
-            <p className="max-w-xl text-[0.9375rem] leading-6 mm-secondary">
-              Restaurant meals, brands and partial servings all work. You check every food before it counts toward your day.
-            </p>
-          </div>
-          <ul className="grid gap-2.5 sm:grid-cols-3">
-            {['Check before you save', 'See where numbers come from', 'Repeat a meal without retyping'].map((item) => (
-              <li key={item} className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full" style={{ background: 'var(--mm-accent)', color: 'var(--mm-on-accent)' }} aria-hidden="true">
-                  <Check className="h-3 w-3" strokeWidth={3} />
-                </span>
-                {item}
-              </li>
-            ))}
-          </ul>
-          <label className="block space-y-2 text-sm font-medium text-slate-700">
-            <span>What should we call you?</span>
-            <input
-              value={form.name}
-              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-              className="app-input px-4 py-3"
-            />
-          </label>
+        <section>
+          <h1><label htmlFor="onboarding-name" className="mm-title">What should we call you?</label></h1>
+          <input
+            id="onboarding-name"
+            autoComplete="given-name"
+            value={form.name}
+            onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+            className="app-input mt-4 px-4 py-3"
+          />
         </section>
       ) : null}
 
       {step === 1 ? (
         <section className="space-y-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">What feels most important right now?</h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Pick the goal that best matches how you want the app to guide your day.</p>
-          </div>
+          <h1 className="mm-title">What’s your goal?</h1>
           <div className="grid gap-3">
             {goalOptions.map((option) => {
               const active = form.goal === option.value;
@@ -167,10 +142,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
                   className="flex min-h-16 items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 text-left transition"
                   style={{ borderColor: active ? 'var(--mm-accent)' : 'var(--border)', background: active ? 'var(--surface-muted)' : 'var(--surface)', boxShadow: active ? 'inset 0 0 0 1px var(--mm-accent)' : 'none' }}
                 >
-                  <span className="min-w-0">
-                    <span className="block font-semibold text-slate-950">{option.label}</span>
-                    <span className="mt-0.5 block text-sm mm-secondary">{option.description}</span>
-                  </span>
+                  <span className="font-semibold text-slate-950">{option.label}</span>
                   <span
                     className="grid h-6 w-6 shrink-0 place-items-center rounded-full border"
                     style={{ borderColor: active ? 'var(--mm-accent)' : 'var(--border)', background: active ? 'var(--mm-accent)' : 'transparent', color: 'var(--mm-on-accent)' }}
@@ -188,8 +160,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 2 ? (
         <section className="space-y-5">
           <div>
-            <h2 className="text-xl font-bold text-slate-950">Set your daily targets</h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Change these anytime in Profile.</p>
+            <h1 className="mm-title">Set your daily targets</h1>
             <p className="mt-2 text-[0.8125rem] leading-5 mm-secondary">
               Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.
             </p>
@@ -208,7 +179,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
               />
             </label>
             <label className="block space-y-2 text-sm font-medium text-slate-700">
-              <span>Protein target</span>
+              <span>Daily protein target (g)</span>
               <input
                 type="number"
                 value={form.proteinGoal}
@@ -222,10 +193,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
       {step === 3 ? (
         <section className="space-y-5">
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">Add the basics</h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">Change these anytime in Profile.</p>
-          </div>
+          <h1 className="mm-title">About you</h1>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-2 text-sm font-medium text-slate-700">
               <span>Age</span>
@@ -249,7 +217,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
               </select>
             </label>
             <label className="block space-y-2 text-sm font-medium text-slate-700 sm:col-span-2">
-              <span>Nutrition preferences, optional</span>
+              <span>Food preferences, optional</span>
               <textarea
                 value={form.nutritionPreferences}
                 onChange={(event) => setForm((current) => ({ ...current, nutritionPreferences: event.target.value }))}
@@ -263,20 +231,8 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
 
       {step === 4 ? (
         <section className="space-y-5">
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">You’re ready to log your first meal</h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-6 mm-secondary">
-              Next, just talk naturally. Try “half a Chipotle bowl and a Fairlife shake,” then adjust portions or save it as a favorite. You’ll always get a review step before anything saves.
-            </p>
-          </div>
-          <div className="rounded-2xl p-4 text-sm mm-secondary" style={{ background: 'var(--surface-muted)' }}>
-            <p><span className="font-medium text-slate-900">Goal:</span> {goalOptions.find((option) => option.value === form.goal)?.label}</p>
-            <p className="mt-1"><span className="font-medium text-slate-900">Targets:</span> {Math.max(1200, form.dailyCalorieGoal)} calories, {form.proteinGoal}g protein</p>
-            {form.nutritionPreferences.trim() ? (
-              <p className="mt-1"><span className="font-medium text-slate-900">Preferences:</span> {form.nutritionPreferences.trim()}</p>
-            ) : null}
-          </div>
-          <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm leading-6 text-slate-700">
+          <h1 className="mm-title">You’re ready to log your first meal</h1>
+          <label className="flex items-start gap-3 text-[0.9375rem] leading-6 text-slate-700">
             <input
               type="checkbox"
               checked={agreed}
@@ -288,14 +244,6 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
               <Link className="underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>. Estimates are not medical advice.
             </span>
           </label>
-          <div className="flex flex-col gap-2.5" aria-label="Example conversation">
-            <div className="ml-auto max-w-[85%] rounded-2xl px-4 py-3 text-sm" style={{ background: 'var(--mm-accent)', color: 'var(--mm-on-accent)' }}>
-              half a Chipotle bowl and a Fairlife shake
-            </div>
-            <div className="max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 text-slate-800" style={{ background: 'var(--surface-muted)' }}>
-              Got it. I’ll keep the partial serving and branded shake separate, then show calories, macros, and sources before saving.
-            </div>
-          </div>
         </section>
       ) : null}
 
@@ -320,7 +268,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           </button>
         ) : (
           <button type="button" onClick={finish} disabled={saving || !agreed} className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto">
-            {saving ? 'Saving...' : 'Start logging'}
+            {saving ? 'Saving…' : 'Start logging'}
           </button>
         )}
       </div>

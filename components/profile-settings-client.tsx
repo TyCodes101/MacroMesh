@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { ArrowLeft } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
 import type { AccountFoundationSnapshot } from '@/lib/auth-session';
@@ -37,17 +37,14 @@ const goalOptions = [
   {
     value: 'LOSE_WEIGHT',
     label: 'Lose weight',
-    description: 'Aim for a steady deficit and keep protein support high.',
   },
   {
     value: 'MAINTAIN',
     label: 'Maintain',
-    description: 'Keep intake steadier and focus on consistency.',
   },
   {
     value: 'GAIN_MUSCLE',
     label: 'Build muscle',
-    description: 'Bias toward recovery, protein, and a modest surplus.',
   },
 ] as const;
 
@@ -105,23 +102,21 @@ function AiConsentControl() {
   );
 }
 
-function SaveState({ saving, savedLabel, error }: { saving: boolean; savedLabel: string; error: string | null }) {
+/** `saved` is null until something changes, because an untouched form has nothing to report. The button says when it is saving. */
+function SaveState({ saving, saved, error }: { saving: boolean; saved: boolean | null; error: string | null }) {
   return (
     <p role="status" className={`inline-flex min-h-6 items-center gap-1.5 text-sm ${error && !saving ? 'text-rose-700' : 'mm-secondary'}`}>
-      {saving ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-      {saving ? 'Saving' : (error ?? savedLabel)}
+      {saving ? null : (error ?? (saved === false ? 'Not saved yet' : saved === true ? 'Saved' : null))}
     </p>
   );
 }
 
 function SectionLayout({
   title,
-  description,
   children,
   badge,
 }: {
   title: string;
-  description: string;
   children: ReactNode;
   badge?: ReactNode;
 }) {
@@ -136,7 +131,6 @@ function SectionLayout({
           <h1 className="mm-title">{title}</h1>
           {badge ?? null}
         </div>
-        <p className="mt-1 leading-6 mm-secondary">{description}</p>
       </header>
       {children}
     </div>
@@ -164,7 +158,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
   const [activityLevel, setActivityLevel] = useState(initial.activityLevel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(true);
+  const [saved, setSaved] = useState<boolean | null>(null);
 
   async function save() {
     setSaving(true);
@@ -183,8 +177,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
   return (
     <SectionLayout
       title="Goals"
-      description="What you’re working toward, and how much you move."
-      badge={<SaveState saving={saving} savedLabel={saved ? 'Saved' : 'Unsaved'} error={error} />}
+      badge={<SaveState saving={saving} saved={saved} error={error} />}
     >
       <section className="app-section min-w-0">
         <h2 className="mm-headline">Goal</h2>
@@ -203,7 +196,6 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
                 className={`rounded-2xl border px-4 py-3.5 text-left ${active ? 'border-[var(--mm-accent)] bg-slate-50' : 'border-slate-200'}`}
               >
                 <p className="font-semibold text-slate-950">{option.label}</p>
-                <p className="mt-1 text-sm text-slate-600">{option.description}</p>
               </button>
             );
           })}
@@ -234,8 +226,8 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
         </div>
 
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-            {saving ? 'Saving...' : 'Save goals'}
+          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save goals'}
           </button>
         </div>
       </section>
@@ -248,7 +240,7 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
   const [proteinGoal, setProteinGoal] = useState(initial.proteinGoal);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(true);
+  const [saved, setSaved] = useState<boolean | null>(null);
 
   async function save() {
     setSaving(true);
@@ -267,8 +259,7 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
   return (
     <SectionLayout
       title="Nutrition targets"
-      description="Your calories and protein for each day."
-      badge={<SaveState saving={saving} savedLabel={saved ? 'Saved' : 'Unsaved'} error={error} />}
+      badge={<SaveState saving={saving} saved={saved} error={error} />}
     >
       <section className="app-section min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -285,7 +276,7 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
             />
           </label>
           <label className="space-y-2 text-sm text-slate-600">
-            <span>Protein target</span>
+            <span>Daily protein target (g)</span>
             <input
               type="number"
               value={proteinGoal}
@@ -299,8 +290,8 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
         </div>
 
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-            {saving ? 'Saving...' : 'Save targets'}
+          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save targets'}
           </button>
         </div>
       </section>
@@ -312,7 +303,7 @@ export function PreferencesSettingsForm() {
   const [preferences, setPreferences] = useState<PreferencesState>(readStoredPreferences);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(true);
+  const [saved, setSaved] = useState<boolean | null>(null);
 
   async function save() {
     setSaving(true);
@@ -329,17 +320,12 @@ export function PreferencesSettingsForm() {
     }
   }
 
-  const badge = useMemo(
-    () => <SaveState saving={saving} savedLabel={saved ? 'Saved on this device' : 'Unsaved'} error={error} />,
-    [error, saved, saving],
-  );
-
   return (
-    <SectionLayout title="Start screen" description="Choose which screen opens first in this browser." badge={badge}>
+    <SectionLayout title="Start screen" badge={<SaveState saving={saving} saved={saved} error={error} />}>
       <section className="app-section min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-2 text-sm text-slate-600">
-            <span>Default start screen</span>
+            <span>Screen that opens first in this browser</span>
             <select
               value={preferences.defaultScreen}
               onChange={(event) => {
@@ -349,7 +335,7 @@ export function PreferencesSettingsForm() {
               className="app-select px-4 py-3"
             >
               <option value="dashboard">Today</option>
-              <option value="logger">Log Meal</option>
+              <option value="logger">Log</option>
               <option value="history">History</option>
               <option value="insights">Insights</option>
             </select>
@@ -357,8 +343,8 @@ export function PreferencesSettingsForm() {
         </div>
 
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-            {saving ? 'Saving...' : 'Save preferences'}
+          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save start screen'}
           </button>
         </div>
       </section>
@@ -372,7 +358,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
   const [nutritionPreferences, setNutritionPreferences] = useState(initial.nutritionPreferences ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(true);
+  const [saved, setSaved] = useState<boolean | null>(null);
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
@@ -430,7 +416,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
       link.remove();
       // Safari, including iOS, can drop the download if the URL is revoked in the same tick as the click.
       window.setTimeout(() => window.URL.revokeObjectURL(url), 30_000);
-      setDataActionNotice('Export downloaded. It has your profile, meals, favorites and weigh-ins as a JSON file.');
+      setDataActionNotice('Export downloaded.');
     } catch {
       setDataActionNotice('We couldn’t export your data right now. Please try again.');
     } finally {
@@ -450,7 +436,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
         throw new Error(payload?.error ?? 'We couldn’t reset your meal history right now. Please try again.');
       }
 
-      setDataActionNotice('Meal history reset. Your profile stayed intact, and the app is ready for a clean logging pass.');
+      setDataActionNotice('Meal history reset.');
       setResetConfirmOpen(false);
       router.refresh();
     } catch {
@@ -463,8 +449,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
   return (
     <SectionLayout
       title="Account"
-      description="Your name, food preferences, and what MacroMesh does with your data."
-      badge={<SaveState saving={saving} savedLabel={saved ? 'Saved' : 'Unsaved'} error={error} />}
+      badge={<SaveState saving={saving} saved={saved} error={error} />}
     >
       <section className="app-section min-w-0">
         <div className="grid gap-4">
@@ -480,7 +465,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             />
           </label>
           <label className="space-y-2 text-sm text-slate-600">
-            <span>Nutrition preferences</span>
+            <span>Food preferences</span>
             <textarea
               value={nutritionPreferences}
               onChange={(event) => {
@@ -493,8 +478,8 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
           </label>
 
           <div className="flex justify-end">
-            <button type="button" onClick={save} disabled={saving || saved || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-              {saving ? 'Saving...' : 'Save account changes'}
+            <button type="button" onClick={save} disabled={saving || saved !== false || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+              {saving ? 'Saving…' : 'Save changes'}
             </button>
           </div>
 
@@ -502,36 +487,24 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
             <p className="font-semibold text-slate-900">{account?.mode === 'guest' ? 'You’re using a guest profile' : 'You’re signed in'}</p>
             <p className="mt-1 text-[0.9375rem] leading-6 mm-secondary">
               {account?.mode === 'guest'
-                ? 'Your meals, favorites and goals are saved to this browser’s session. Clearing cookies can cut off access to them, so export first.'
-                : 'Your meals, favorites and goals are saved to your account.'}
+                ? 'Clearing this browser’s cookies can lock you out of your meals. Export them first.'
+                : 'Your meals are saved to your account.'}
             </p>
           </div>
-
-          <nav className="app-section mm-list" aria-label="Related settings">
-            <Link href="/onboarding" className="flex min-h-12 items-center justify-between font-medium">
-              <span>Revisit onboarding basics</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-            <Link href="/profile/goals" className="flex min-h-12 items-center justify-between font-medium">
-              <span>Review goals and activity</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </nav>
 
           <AiConsentControl />
 
           <div className="app-section text-[0.9375rem] text-slate-600">
             <p className="font-semibold text-slate-900">Your data</p>
-            <p className="mt-2 leading-6">Export gives you a JSON backup. Reset clears logged meals and keeps your profile, goals and preferences. Resetting your history does not delete your account.</p>
-            <Link className="mt-2 inline-block underline" href="/privacy#data-collection">What MacroMesh collects and why</Link>
+            <Link className="mt-1 inline-block underline" href="/privacy#data-collection">What MacroMesh collects and why</Link>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" onClick={exportData} disabled={exporting || resetting} className="app-button-secondary inline-flex items-center justify-center gap-2 px-4 py-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60">
-              {exporting ? 'Preparing export...' : 'Export meal history'}
+              {exporting ? 'Preparing export…' : 'Export my data'}
             </button>
-            <button type="button" onClick={() => setResetConfirmOpen(true)} disabled={resetting || exporting} className="inline-flex items-center min-h-11 justify-center gap-2 rounded-2xl bg-rose-50 px-4 text-sm font-medium text-rose-700 transition disabled:cursor-not-allowed disabled:opacity-60">
-              {resetting ? 'Resetting...' : 'Reset meal history'}
+            <button type="button" onClick={() => setResetConfirmOpen(true)} disabled={resetting || exporting} className="inline-flex items-center min-h-11 justify-center gap-2 rounded-2xl bg-rose-50 px-4 text-sm font-medium text-rose-700 disabled:cursor-not-allowed disabled:opacity-60">
+              {resetting ? 'Resetting…' : 'Reset meal history'}
             </button>
           </div>
 
@@ -561,8 +534,8 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
       </AppModal>
       <AppModal
         open={resetConfirmOpen}
-        title="Reset meal history"
-        description="This clears logged meals and favorites from your account data. Your profile, goals, and nutrition preferences will stay in place."
+        title="Reset meal history?"
+        description="This permanently clears logged meals and favorites. Your profile and goals stay."
         onClose={() => {
           if (!resetting) setResetConfirmOpen(false);
         }}
@@ -572,15 +545,11 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
               Cancel
             </button>
             <button type="button" onClick={resetMealHistory} disabled={resetting} className="inline-flex items-center gap-2 min-h-11 rounded-2xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-70">
-              {resetting ? 'Resetting...' : 'Reset history'}
+              {resetting ? 'Resetting…' : 'Reset history'}
             </button>
           </>
         }
-      >
-        <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800">
-          Reset is permanent for saved meal history. Export first if you want a JSON backup.
-        </div>
-      </AppModal>
+      />
     </SectionLayout>
   );
 }

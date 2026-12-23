@@ -12,7 +12,6 @@ export type ItemTrustPresentation = {
   badgeTone: 'verified' | 'branded' | 'generic' | 'estimated';
   sourceLabel: string;
   confidenceLabel: string;
-  helperText: string;
   trusted: boolean;
 };
 
@@ -100,7 +99,7 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
   if (requiresReview(item) || explicitConfidence === 'Needs Review') {
     return {
       badgeLabel: 'Needs Review', badgeTone: 'estimated', sourceLabel, confidenceLabel: 'Needs Review',
-      helperText: 'Check the food, serving and any changes before saving.', trusted: false,
+      trusted: false,
     };
   }
 
@@ -110,7 +109,6 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
       badgeTone: 'estimated',
       sourceLabel,
       confidenceLabel: explicitConfidence ?? 'Estimated',
-      helperText: 'Estimated from the best available details. Review only if the portion or product was different.',
       trusted: false,
     };
   }
@@ -125,7 +123,6 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
       badgeTone: 'verified',
       sourceLabel,
       confidenceLabel: explicitConfidence ?? 'Verified',
-      helperText: 'Matched to structured nutrition data. Adjust only if your serving or product version differed.',
       trusted: true,
     };
   }
@@ -136,7 +133,6 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
       badgeTone: 'generic',
       sourceLabel,
       confidenceLabel: explicitConfidence ?? 'Matched',
-      helperText: 'This came from USDA FoodData Central. Adjust if your portion differed.',
       trusted: true,
     };
   }
@@ -147,7 +143,6 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
       badgeTone: 'branded',
       sourceLabel,
       confidenceLabel: explicitConfidence ?? 'Matched',
-      helperText: 'This came from a branded food database match. Adjust if your product version differs.',
       trusted: true,
     };
   }
@@ -161,7 +156,6 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
       badgeTone: 'branded',
       sourceLabel,
       confidenceLabel: explicitConfidence ?? 'Matched',
-      helperText: 'Closest structured product match. You can adjust it if your exact version differs.',
       trusted: true,
     };
   }
@@ -171,7 +165,6 @@ export function getItemTrustPresentation(item: TrustItemLike): ItemTrustPresenta
     badgeTone: 'generic',
     sourceLabel,
     confidenceLabel: explicitConfidence ?? 'Matched',
-    helperText: 'Structured reference match. Portion and recipe differences can still change totals.',
     trusted: true,
   };
 }
@@ -217,25 +210,4 @@ export function summarizeStoredItems(
   const estimatedCount = items.length - trustedCount;
 
   return summarizeTrustCounts(trustedCount, estimatedCount);
-}
-
-export function getConfidenceCopy(score: number) {
-  if (score >= 0.85) {
-    return {
-      title: 'Verified meal review',
-      description: 'Specific details and trusted matches made this meal easier to verify quickly.',
-    };
-  }
-
-  if (score >= 0.65) {
-    return {
-      title: 'Solid meal analysis',
-      description: 'Most of this meal looks trustworthy, with a little estimation still mixed in.',
-    };
-  }
-
-  return {
-    title: 'More detail would help',
-    description: 'A few ingredients or portions are still estimated, so a quick edit may improve accuracy.',
-  };
 }

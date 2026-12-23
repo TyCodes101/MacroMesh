@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { OPERATOR, POLICY_LAST_UPDATED, SUPPORT_EMAIL, SUPPORT_PATH, TERMS_PATH } from '@/lib/legal';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy · MacroMesh',
+  title: 'Privacy Policy, MacroMesh',
   description: 'What MacroMesh collects, why, who processes it, and how to export or delete your data.',
 };
 
@@ -63,7 +63,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
         </li>
         <li>
           <strong>Diagnostics:</strong> we use limited error and connection reports to keep MacroMesh working.
-          iPhone diagnostics are off by default under Profile → Privacy &amp; About. If enabled, reports include
+          iPhone diagnostics are off by default in Profile, under Privacy &amp; About. If enabled, reports include
           app and OS versions, device model, crash stack frames and connection error categories.
           We remove message text, requests and user details from native Sentry crash events.
         </li>
@@ -95,7 +95,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <div className="space-y-3">
         <p>
-          On iPhone, usage statistics are off unless you turn on Share usage stats in Profile → Privacy &amp; About. (Earlier test builds had them on by default.) When they are on, MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
+          On iPhone, usage statistics are off unless you turn on Share usage stats in Profile, under Privacy &amp; About. (Earlier test builds had them on by default.) When they are on, MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
           corrections, reminder use, sign-in and deletion, and rating prompts. Events include a random install ID,
           app version, build, event time, and coarse categories such as input method or a count range. App opens
           and meal saves also include your calendar date to measure return visits.
@@ -119,10 +119,10 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           search terms to identify foods, estimate portions and answer questions. Web chat can send this context
           when you submit a message. If you use Restaurant mode,
           the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
-          On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
+          On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off in Profile, under AI meal
           logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, MacroMesh asks
           the first time you send a meal to the AI and remembers your choice in that browser. You can change it under
-          Profile → AI meal logging. OpenAI does not use this data to train its models and keeps it for up to 30 days
+          Profile, AI meal logging. OpenAI does not use this data to train its models and keeps it for up to 30 days
           to detect abuse, unless the law requires longer. MacroMesh does not add your name, email, weight or Apple
           Health data to what it sends OpenAI, but anything you type yourself is sent as written.
         </li>
@@ -149,7 +149,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
       <p>
         If you use Sign in with Apple, you can export your data or permanently delete your account from the Account section of Profile in the iOS app. Deleting your account
         removes your meals, profile, weight entries, and sign-in links from our database. We attempt to revoke the Apple
-        sign-in token when one is available. Guests can use Profile → Delete my
+        sign-in token when one is available. Guests can open Profile and choose Delete my
         data to remove the data tied to their session. Anyone can email us for help exporting or deleting their data.
       </p>
     ),
