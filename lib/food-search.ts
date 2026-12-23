@@ -11,6 +11,8 @@ import {
   scaleCatalogFood,
   type CatalogFoodRecord,
   queryNamesChain,
+  conflictsWithMenuSize,
+  findCatalogFoodById,
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { measuredLookupText, usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
@@ -654,13 +656,19 @@ export function rankFoodSearchResultsByUserHistory({
         result, index, identityScore,
         tier: identityTier(identityScore),
         unnamedChain: result.sourceType === 'OFFICIAL_RESTAURANT' && Boolean(result.brand) && !queryNamesChain(query, result.brand!),
+        // "8 count grilled nuggets" is not the 12 count, and "large lemonade" is not the medium.
+        menuConflict: result.sourceType === 'OFFICIAL_RESTAURANT' && result.items.some(item => {
+          const food = item.catalog_food_id ? findCatalogFoodById(item.catalog_food_id) : null;
+          return Boolean(food && conflictsWithMenuSize(query, food));
+        }),
         servingScore: servingCompatibilityScore(requested, result),
         servingQualityScore: implicitServingQualityScore(requested, result),
         preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
       };
     })
     .sort((left, right) =>
-      right.tier - left.tier
+      Number(left.menuConflict) - Number(right.menuConflict)
+      || right.tier - left.tier
       // A chain's menu row still lists for "plain bagel", but after the plain food unless the chain was named.
       || Number(left.unnamedChain) - Number(right.unnamedChain)
       || right.servingScore - left.servingScore
@@ -1659,7 +1667,9 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       continue;
     }
     if (identityClean && !impossible) {
-      if (fullPhrasing === queries[0]) anyCoveredByRawQuery = true;
+      // An unnamed chain's soup ("Panera chicken noodle soup") does not make the plain food a different brand.
+      const unnamedChain = result.sourceType === 'OFFICIAL_RESTAURANT' && Boolean(result.brand) && !queryNamesChain(queries[0]!, result.brand!);
+      if (fullPhrasing === queries[0]) anyCoveredByRawQuery ||= !unnamedChain;
       else coveredOnlyByRewrite.add(result);
       kept.push(result);
       continue;

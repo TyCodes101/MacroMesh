@@ -406,33 +406,40 @@ function matchStarbucksSegment(segment: string, factor: number): ParsedFoodItem[
   return [];
 }
 
+// The count on the menu picks the row: "12 ct grilled nuggets" is not the 8 count.
+function chickFilANuggetCount(segment: string) {
+  const count = segment.match(/\b(\d+)\s*(?:-?\s*(?:count|ct|pc|pcs|piece|pieces))?\s+(?:[a-z]+\s+){0,2}nugg/)?.[1]
+    ?? segment.match(/\bnugg\w*\s+(\d+)\s*(?:count|ct|pc|pcs|piece|pieces)?\b/)?.[1];
+  return count ? Number(count) : null;
+}
+
 function matchChickFilASegment(segment: string, factor: number): ParsedFoodItem[] {
-  if (segment.includes('grilled') && segment.includes('nugget')) {
-    const food = findCatalogFoodById('chickfila_grilled_nuggets_8');
-    return food ? scaleItems([scaleCatalogFood(food, 8, 'count')], factor) : [];
-  }
-
-  if (segment.includes('12 count') && (segment.includes('nugget') || segment.includes('nuggest'))) {
-    const food = findCatalogFoodById('chickfila_nuggets_12');
-    return food ? scaleItems([scaleCatalogFood(food, 12, 'count')], factor) : [];
-  }
-
+  const one = (id: string, quantity: number, unit: string) => {
+    const food = findCatalogFoodById(id);
+    return food ? scaleItems([scaleCatalogFood(food, quantity, unit)], factor) : [];
+  };
   if (segment.includes('nugget') || segment.includes('nuggest')) {
-    const food = findCatalogFoodById('chickfila_nuggets_8');
-    return food ? scaleItems([scaleCatalogFood(food, 8, 'count')], factor) : [];
+    const count = chickFilANuggetCount(segment);
+    if (segment.includes('grilled')) {
+      if (count === 12) return one('chickfila_grilled_nuggets_12', 1, 'order');
+      return count === null || count === 8 ? one('chickfila_grilled_nuggets_8', 8, 'count') : [];
+    }
+    if (count === 5) return one('chickfila_nuggets_5', 1, 'order');
+    if (count === 12) return one('chickfila_nuggets_12', 12, 'count');
+    // Another count (30, or a number of orders) is left to the menu name match.
+    return count === null || count === 8 ? one('chickfila_nuggets_8', 8, 'count') : [];
   }
 
   if (segment.includes('fries')) {
-    const food = segment.includes('large')
-      ? findCatalogFoodById('chickfila_waffle_fries_large')
-      : findCatalogFoodById('chickfila_waffle_fries');
-
-    return food ? scaleItems([scaleCatalogFood(food, 1, food.servingUnit)], factor) : [];
+    if (segment.includes('large')) return one('chickfila_waffle_fries_large', 1, 'large order');
+    if (segment.includes('small')) return one('chickfila_waffle_fries_small', 1, 'small order');
+    return one('chickfila_waffle_fries', 1, 'medium order');
   }
 
-  if (segment.includes('sandwich')) {
-    const food = findCatalogFoodById('chickfila_sandwich');
-    return food ? scaleItems([scaleCatalogFood(food, 1, 'sandwich')], factor) : [];
+  // Only the plain sandwich is the classic one. A spicy, deluxe, grilled or breakfast
+  // sandwich has its own menu row.
+  if (segment.includes('sandwich') && !/\b(?:spicy|deluxe|grilled|club|egg|biscuit|muffin)\b/.test(segment)) {
+    return one('chickfila_sandwich', 1, 'sandwich');
   }
 
   return [];
