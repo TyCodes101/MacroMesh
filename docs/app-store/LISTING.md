@@ -41,7 +41,7 @@ FIX ANYTHING LATER
 Open any saved meal from Today or History to change a portion, edit a value or delete it. Values you type yourself are marked as your own edit.
 
 SEE YOUR DAY AT A GLANCE
-Today shows calories left, protein, meals logged and your streak. History groups meals by day and searches by food, date or macros. Progress charts your weight trend.
+Today shows calories left, protein, carbs and fat. Progress shows your weight, weekly averages and streak. History groups meals by day and searches by food, date or macros.
 
 FOLLOW YOUR WEIGHT TREND
 Record a weigh-in manually or connect Apple Health to import weight. Turn on weekly updates in Profile if you want your calorie target to follow your trend.

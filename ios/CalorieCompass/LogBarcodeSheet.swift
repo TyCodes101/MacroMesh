@@ -17,7 +17,7 @@ struct BarcodeLookupSheet: View {
     @State private var permissionState = BarcodeCameraPermissionState.current
     @State private var isScannerVisible = false
     @State private var notFoundBarcode: String?
-    @State private var message = "Scan a package barcode or enter UPC/EAN digits manually."
+    @State private var message: String?
 
     private var fieldLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
@@ -35,35 +35,39 @@ struct BarcodeLookupSheet: View {
                         }
                     }
                     scannerPermissionCard
-                    Text(message)
-                        .font(.mm(.caption))
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                    if let message {
+                        Text(message)
+                            .font(.mm(.caption))
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                    }
                     TextField(logTitle: "Barcode digits", text: $barcode)
                         .keyboardType(.numberPad)
                         .textFieldStyle(LogToolTextFieldStyle())
                         .accessibilityLabel("Barcode digits")
                     Button(action: lookup) {
-                        if isLoading { ProgressView().tint(MacroMeshTokens.onAccent) } else { Label("Look Up Barcode", systemImage: "barcode") }
+                        if isLoading { ProgressView().tint(MacroMeshTokens.onAccent) } else { Text("Look up barcode") }
                     }
                     .buttonStyle(LogToolButtonStyle.primary)
                     .disabled(isLoading || !fallbackModel.canLookup)
                     VStack(spacing: 10) {
                         fieldLayout {
-                            Button("Create Custom") {
+                            Button("Create custom food") {
                                 onCreateCustomFood(fallbackModel.normalizedBarcode)
                             }
                             .buttonStyle(LogToolButtonStyle.secondary)
-                            Button("Quick Add") {
+                            Button("Quick add") {
                                 onQuickAdd(fallbackModel.normalizedBarcode)
                             }
                             .buttonStyle(LogToolButtonStyle.secondary)
                         }
-                        Button("Snap the label") {
-                            onScanLabel(fallbackModel.canLookup ? fallbackModel.normalizedBarcode : nil)
+                        if notFoundBarcode == nil {
+                            Button("Scan label") {
+                                onScanLabel(fallbackModel.canLookup ? fallbackModel.normalizedBarcode : nil)
+                            }
+                            .buttonStyle(LogToolButtonStyle.secondary)
                         }
-                        .buttonStyle(LogToolButtonStyle.secondary)
                         if aiConsent.canSend {
-                            Button("Describe with AI") {
+                            Button("Describe it") {
                                 onDescribeWithAI(fallbackModel.normalizedBarcode)
                             }
                             .buttonStyle(LogToolButtonStyle.secondary)
@@ -93,14 +97,9 @@ struct BarcodeLookupSheet: View {
     private var scannerPermissionCard: some View {
         MMCard(padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Camera barcode scanner")
-                        .font(.mm(.headline))
-                        .foregroundStyle(MacroMeshTokens.textPrimary)
-                    Text(permissionState.permissionCopy)
-                        .font(.mm(.subheadline))
-                        .foregroundStyle(MacroMeshTokens.textSecondary)
-                }
+                Text(permissionState.permissionCopy)
+                    .font(.mm(.subheadline))
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
                 if permissionState.allowsScanning && isScannerVisible {
                     BarcodeScannerPreview { scannedCode in
                         barcode = scannedCode.filter(\.isNumber)
@@ -117,7 +116,7 @@ struct BarcodeLookupSheet: View {
                     }
                     .buttonStyle(LogToolButtonStyle.secondary)
                 } else {
-                    Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide Camera" : "Open Camera") : "Enable Camera Scanner") {
+                    Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide camera" : "Open camera") : "Allow camera") {
                         handleCameraButton()
                     }
                     .buttonStyle(LogToolButtonStyle.secondary)
@@ -159,8 +158,8 @@ struct BarcodeLookupSheet: View {
                         dismiss()
                     } else {
                         notFoundBarcode = digits
-                        message = "We don’t have this barcode yet."
-                        UIAccessibility.post(notification: .announcement, argument: "Barcode not found. Snap the label to log it.")
+                        message = nil
+                        UIAccessibility.post(notification: .announcement, argument: "Barcode not found. Scan the label to log it.")
                     }
                 case .failure(let error):
                     message = RetryCopy.nonDestructiveFailure(action: "look up that barcode", error: error)
@@ -178,21 +177,14 @@ private struct BarcodeNotFoundCard: View {
     var body: some View {
         MMCard(padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "text.viewfinder")
-                        .font(.mm(.headline))
-                        .foregroundStyle(MacroMeshTokens.accent)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("We don’t have this one yet")
-                            .font(.mm(.subheadline, .bold))
-                            .foregroundStyle(MacroMeshTokens.textPrimary)
-                        Text("Snap the nutrition label and MacroMesh will remember barcode \(barcode) next time.")
-                            .font(.mm(.caption))
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                    }
-                }
+                Text("We don’t have barcode \(barcode) yet")
+                    .font(.mm(.subheadline, .bold))
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                Text("Scan the nutrition label and this barcode will work next time.")
+                    .font(.mm(.footnote))
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
                 Button(action: onSnapLabel) {
-                    Label("Snap the label", systemImage: "camera.viewfinder")
+                    Text("Scan label")
                 }
                 .buttonStyle(LogToolButtonStyle.primary)
                 .accessibilityIdentifier("barcode-not-found-snap-label")

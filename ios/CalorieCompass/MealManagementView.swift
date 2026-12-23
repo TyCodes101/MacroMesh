@@ -303,10 +303,10 @@ struct MealDetailView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("\(meal.safeTotalCalories.displayWhole) cal will be removed from \(meal.displayDate).")
+            Text("\(meal.safeTotalCalories.displayWhole) calories will be removed from \(meal.displayDate).")
         }
         .alert("Discard your changes?", isPresented: $showDiscardConfirmation) {
-            Button("Discard", role: .destructive) { cancelEditing() }
+            Button("Discard changes", role: .destructive) { cancelEditing() }
             Button("Keep editing", role: .cancel) { }
         } message: {
             Text("The meal stays as it was last saved.")
@@ -366,7 +366,7 @@ struct MealDetailView: View {
             nutrientField("Carbs (g)", index, \.carbs)
             nutrientField("Fat (g)", index, \.fat)
             if item.source_name == MealDraft.userEditSourceName {
-                Text("Edited by you. Shown as an estimate.")
+                Text("You edited this, so it shows as an estimate.")
                     .font(.mm(.footnote))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             }

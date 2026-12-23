@@ -158,7 +158,7 @@ struct PremiumHistoryView: View {
                 Button("Delete \(meal.displayTitle)", role: .destructive) { deleteMeal(meal) }
                 Button("Cancel", role: .cancel) { mealPendingDelete = nil }
             } message: { meal in
-                Text("\(meal.safeTotalCalories.displayWhole) cal will be removed from \(meal.displayDate).")
+                Text("\(meal.safeTotalCalories.displayWhole) calories will be removed from \(meal.displayDate).")
             }
         }
     }
@@ -170,7 +170,7 @@ struct PremiumHistoryView: View {
             } else if loading || refreshing {
                 ProgressView("Loading meals")
             } else {
-                EmptyStateCard(title: "No saved meals yet", message: "Meals you save show up here, day by day.",
+                EmptyStateCard(title: "No saved meals yet", message: "Your history starts with your first meal.",
                                buttonTitle: "Log a meal", action: openLog)
             }
         }
@@ -270,7 +270,7 @@ struct PremiumHistoryView: View {
         HStack(spacing: 14) {
             ForEach(HistoryWeek.macros, id: \.title) { macro in
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3).fill(macro.color).frame(width: 10, height: 10)
+                    Rectangle().fill(macro.color).frame(width: 10, height: 10)
                     Text(macro.title).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary)
                 }
             }
@@ -398,7 +398,7 @@ struct PremiumHistoryView: View {
     private var searchResults: some View {
         let groups = HistorySorting.groupMealsByDay(HistorySorting.filteredMeals(meals, query: searchText, filter: selectedFilter))
         if groups.isEmpty {
-            EmptyStateCard(title: "No matching meals", message: "Try a food, a restaurant, a date or a calorie number.",
+            EmptyStateCard(title: "No matching meals", message: "Try another food, restaurant or date.",
                            buttonTitle: nil, action: nil)
                 .padding(.vertical, 12)
         } else {
@@ -653,7 +653,7 @@ private struct HistoryWeekBars: View {
                     VStack(spacing: 8) {
                         bar(day, selected: selected)
                         Text(day.date, format: dynamicTypeSize >= .xxLarge ? .dateTime.weekday(.narrow) : .dateTime.weekday(.abbreviated))
-                            .font(.mm(.caption, selected ? .bold : .regular))
+                            .font(.mm(.caption))
                             .foregroundStyle(selected ? MacroMeshTokens.textPrimary : MacroMeshTokens.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -698,7 +698,7 @@ private struct HistoryWeekBars: View {
             .opacity(selected ? 1 : 0.42)
             .frame(maxWidth: 32)
             .frame(height: height)
-            .clipShape(RoundedRectangle(cornerRadius: min(8, height / 2), style: .continuous))
+            .clipShape(Rectangle())
             .scaleEffect(y: appeared || reduceMotion ? 1 : 0, anchor: .bottom)
             .frame(height: Self.height, alignment: .bottom)
     }

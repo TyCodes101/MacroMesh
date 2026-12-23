@@ -15,7 +15,7 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
         capture(app, "store-03-history")
         app.tabBars.buttons["Progress"].tap()
-        XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Weight"].firstMatch.waitForExistence(timeout: 10))
         capture(app, "store-04-progress")
     }
 
@@ -78,7 +78,7 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
         capture(app, "07-history")
         app.tabBars.buttons["Progress"].tap()
-        XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Weight"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Weigh-ins"].firstMatch.waitForExistence(timeout: 10))
         revealProgressContent("progress-weigh-ins-chart", in: app)
         capture(app, "08-progress")
@@ -291,7 +291,7 @@ final class CoreFlowUITests: XCTestCase {
 
         show(latte, in: app)
         latte.tap()
-        let replace = app.buttons["Not right? Pick the exact food"]
+        let replace = app.buttons["Pick a different food"]
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         show(replace, in: app)
         replace.tap()

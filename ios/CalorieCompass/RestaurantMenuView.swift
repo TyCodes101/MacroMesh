@@ -53,7 +53,7 @@ struct RankedMenuDish: Codable, Identifiable, Equatable {
 
     var macroText: String {
         let prefix = isOfficial ? "" : "~"
-        return "\(prefix)\(Int(protein.rounded()))g P · \(prefix)\(Int(carbs.rounded()))g C · \(prefix)\(Int(fat.rounded()))g F"
+        return "\(prefix)\(Int(protein.rounded())) g protein, \(prefix)\(Int(carbs.rounded())) g carbs, \(prefix)\(Int(fat.rounded())) g fat"
     }
 }
 
@@ -123,7 +123,7 @@ struct RestaurantMenuSheet: View {
                 .padding(MacroMeshTheme.spacing)
             }
             .background(MacroMeshTheme.background.ignoresSafeArea())
-            .navigationTitle("Restaurant mode")
+            .navigationTitle("Scan Menu")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -149,19 +149,16 @@ struct RestaurantMenuSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("What fits your day?")
-                .font(.mm(.title2, .bold))
-                .foregroundColor(MacroMeshTheme.text)
-            Text("Snap a menu and MacroMesh ranks the dishes by your remaining calories and protein.")
+            Text("Take a photo of a menu to see which dishes fit your remaining calories and protein.")
                 .font(.mm(.subheadline))
-                .foregroundColor(MacroMeshTheme.muted)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
     }
 
     private var consentCard: some View {
         AppCard {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Uses AI")
+                Text("Allow AI logging?")
                     .font(.mm(.headline))
                     .foregroundColor(MacroMeshTheme.text)
                 Text(AIMealLoggingConsent.disclosure)
@@ -170,7 +167,7 @@ struct RestaurantMenuSheet: View {
                 Text(Self.photoDisclosure)
                     .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
-                Link("Privacy policy", destination: AppConfig.privacyPolicyURL)
+                Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
                     .font(.mm(.subheadline))
                 Button("Allow AI logging") {
                     aiConsent = .granted
@@ -196,12 +193,12 @@ struct RestaurantMenuSheet: View {
                         errorMessage = nil
                         showCamera = true
                     } label: {
-                        Label("Take Menu Photo", systemImage: "camera.fill")
+                        Text("Take a photo of the menu")
                     }
                     .buttonStyle(PrimaryCTAButtonStyle())
                 }
                 PhotosPicker(selection: $selectedItem, matching: .images, photoLibrary: .shared()) {
-                    Label("Choose From Photos", systemImage: "photo.on.rectangle")
+                    Text("Choose a photo")
                 }
                 .buttonStyle(SecondaryCTAButtonStyle())
                 Text(Self.photoDisclosure)
@@ -237,11 +234,11 @@ struct RestaurantMenuSheet: View {
                     .foregroundColor(MacroMeshTheme.text)
             }
             if let remaining = result.remaining {
-                Text("\(Int(remaining.calories.rounded())) cal and \(Int(remaining.protein.rounded()))g protein left today")
+                Text("\(Int(remaining.calories.rounded())) calories and \(Int(remaining.protein.rounded())) g protein left today")
                     .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
             } else {
-                Text("Set a calorie goal in Profile to rank by fit. For now, dishes are sorted by protein per calorie.")
+                Text("Sorted by protein per calorie. Set a calorie goal in Profile to sort by what fits.")
                     .font(.mm(.subheadline))
                     .foregroundColor(MacroMeshTheme.muted)
             }
@@ -258,7 +255,7 @@ struct RestaurantMenuSheet: View {
         Text(result.notice)
             .font(.mm(.footnote))
             .foregroundColor(MacroMeshTheme.muted)
-        Button("Scan Another Menu") {
+        Button("Scan another menu") {
             self.result = nil
             selectedItem = nil
         }

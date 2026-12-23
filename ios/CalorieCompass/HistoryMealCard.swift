@@ -27,12 +27,12 @@ struct HistoryMealCardModel: Equatable {
         let caloriesValue = meal.safeTotalCalories.displayWhole
         let caloriesText = "\(caloriesValue)"
 
-        let subtitleText = "\(meal.displayMealType) • \(meal.displayDate)"
+        let subtitleText = "\(meal.displayMealType), \(meal.displayDate)"
 
         let macros = (meal.safeTotalProtein.displayWhole, meal.safeTotalCarbs.displayWhole, meal.safeTotalFat.displayWhole)
         let macroLineText: String? = {
             guard caloriesValue > 0 || macros.0 > 0 || macros.1 > 0 || macros.2 > 0 else { return nil }
-            return "P \(macros.0)g  •  C \(macros.1)g  •  F \(macros.2)g"
+            return "\(macros.0) g protein, \(macros.1) g carbs, \(macros.2) g fat"
         }()
 
         let trustBadgeText = MealTrustBadgeBuilder.badgeText(meal: meal)
@@ -52,17 +52,14 @@ struct HistoryMealCardModel: Equatable {
 extension HistoryMealCardModel {
     var isEstimate: Bool { ["Estimated", "Mixed"].contains(trustBadgeText) }
 
-    /// "Lunch, estimated". A meal with one guessed food says so, even when the rest is verified.
+    /// "Lunch, estimated". Only a meal with something to check says so; the opened meal names each source.
     func detailText(mealType: String) -> String {
         if isZeroCalorie { return "\(mealType), needs review" }
-        let trust = switch trustBadgeText {
-        case "Mixed": "partly estimated"
-        case "Restaurant": "restaurant match"
-        case "Brand": "brand match"
-        case "USDA": "USDA match"
-        default: trustBadgeText.lowercased()
+        switch trustBadgeText {
+        case "Mixed": return "\(mealType), partly estimated"
+        case "Estimated": return "\(mealType), estimated"
+        default: return mealType
         }
-        return "\(mealType), \(trust)"
     }
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
-import { SUPPORT_EMAIL } from '@/lib/legal';
+import { PRIVACY_POLICY_PATH, SUPPORT_EMAIL } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Support, MacroMesh',
@@ -47,6 +48,11 @@ export default function SupportPage() {
           <p className="mt-2 leading-6 mm-secondary">{faq.answer}</p>
         </section>
       ))}
+      <p className="mm-secondary">
+        <Link className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={PRIVACY_POLICY_PATH}>
+          Privacy Policy
+        </Link>
+      </p>
     </div>
   );
 }

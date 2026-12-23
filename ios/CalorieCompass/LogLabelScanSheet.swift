@@ -90,47 +90,16 @@ struct NutritionLabelSheet: View {
 
     private var startContent: some View {
         VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
-            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                Text("Snap the nutrition label")
-                    .font(.mm(.title3, .bold))
-                    .foregroundStyle(MacroMeshTokens.textPrimary)
-                Text("MacroMesh reads serving size, calories, fat, carbs, fiber and protein. You check every number before it's logged.")
-                    .font(.mm(.subheadline))
-                    .foregroundStyle(MacroMeshTokens.textSecondary)
-            }
-
-            if barcode == nil, let onScanBarcode, BarcodeCameraPermissionState.current != .unavailable {
-                MMCard(padding: 14) {
-                    HStack(spacing: MacroMeshTokens.Space.sm) {
-                        Image(systemName: "barcode.viewfinder")
-                            .font(.mm(.title3))
-                            .foregroundStyle(MacroMeshTokens.accent)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Packaged food? Try the barcode first.")
-                                .font(.mm(.subheadline, .semibold))
-                                .foregroundStyle(MacroMeshTokens.textPrimary)
-                            Text("It's one tap when we have it.")
-                                .font(.mm(.caption))
-                                .foregroundStyle(MacroMeshTokens.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Button("Scan barcode", action: onScanBarcode)
-                            .font(.mm(.subheadline, .semibold))
-                            .frame(minHeight: 44)
-                    }
-                }
-            }
-
             if NutritionLabelCameraSupport.hasCamera && !NutritionLabelCameraSupport.cameraDenied {
                 Button {
                     showCamera = true
                 } label: {
-                    Label("Scan label with camera", systemImage: "camera.viewfinder")
+                    Text("Take a photo of the label")
                 }
                 .buttonStyle(LogToolButtonStyle.primary)
             } else if NutritionLabelCameraSupport.cameraDenied {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-                    Text("Camera access is off for MacroMesh. Turn it on in Settings to scan labels, or choose a photo.")
+                    Text("Camera access is off for MacroMesh.")
                         .font(.mm(.footnote))
                         .foregroundStyle(MacroMeshTokens.textSecondary)
                     Button("Open Settings") {
@@ -141,36 +110,36 @@ struct NutritionLabelSheet: View {
             }
 
             PhotosPicker(selection: $selectedItem, matching: .images, photoLibrary: .shared()) {
-                Label("Choose a photo", systemImage: "photo")
+                Text("Choose a photo")
             }
             .buttonStyle(LogToolButtonStyle.secondary)
 
-            Button("Type the numbers in instead") {
+            Button("Type the numbers") {
                 phase = .form
                 focusedField = .name
             }
             .buttonStyle(LogToolButtonStyle.secondary)
+
+            if barcode == nil, let onScanBarcode, BarcodeCameraPermissionState.current != .unavailable {
+                Button("Scan barcode", action: onScanBarcode)
+                    .buttonStyle(LogToolButtonStyle.secondary)
+            }
 
             privacyNote
         }
     }
 
     private var privacyNote: some View {
-        Label("The photo is read on your iPhone. It's never uploaded or saved.", systemImage: "lock.fill")
+        Text("The photo is read on your iPhone. It's never uploaded or saved.")
             .font(.mm(.caption))
             .foregroundStyle(MacroMeshTokens.textSecondary)
     }
 
     private func barcodeMissBanner(_ barcode: String) -> some View {
         MMCard(padding: 14) {
-            HStack(alignment: .top, spacing: MacroMeshTokens.Space.sm) {
-                Image(systemName: "barcode")
-                    .font(.mm(.headline))
-                    .foregroundStyle(MacroMeshTokens.accent)
-                Text("We don't have barcode \(barcode) yet. Snap the label and MacroMesh will remember it the next time you scan.")
-                    .font(.mm(.subheadline))
-                    .foregroundStyle(MacroMeshTokens.textPrimary)
-            }
+            Text("We don't have barcode \(barcode) yet. Scan the nutrition label and it will work next time.")
+                .font(.mm(.subheadline))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
         }
     }
 
@@ -285,7 +254,7 @@ struct NutritionLabelSheet: View {
             adaptiveRow {
                 Button("Scan again") { restart() }
                     .buttonStyle(LogToolButtonStyle.secondary)
-                Button("Quick Add instead") { onQuickAdd() }
+                Button("Quick add") { onQuickAdd() }
                     .buttonStyle(LogToolButtonStyle.secondary)
             }
             privacyNote

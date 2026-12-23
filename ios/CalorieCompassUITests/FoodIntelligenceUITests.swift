@@ -49,7 +49,7 @@ final class FoodIntelligenceUITests: XCTestCase {
         XCTAssertTrue(milkChocolate.label.contains("1 bar"))
         XCTAssertTrue(reviewButton("KitKat King Size").exists)
         XCTAssertTrue(reviewButton("KitKat Mini").exists)
-        let macros = resultsList.staticTexts["3g protein · 27g carbs · 11g fat"]
+        let macros = resultsList.staticTexts["3 g protein, 27 g carbs, 11 g fat"]
         XCTAssertFalse(macros.exists)
         resultsList.buttons["Show details for KitKat Milk Chocolate"].tap()
         XCTAssertTrue(macros.waitForExistence(timeout: 2))
@@ -72,7 +72,7 @@ final class FoodIntelligenceUITests: XCTestCase {
         XCTAssertTrue(food.waitForExistence(timeout: 3))
         let increase = app.buttons["Increase KitKat Milk Chocolate serving"]
         XCTAssertTrue(increase.exists, "Portion steppers stay on every food")
-        let details = app.buttons["Not right? Pick the exact food"]
+        let details = app.buttons["Pick a different food"]
         XCTAssertFalse(details.exists)
         food.tap()
         XCTAssertTrue(details.waitForExistence(timeout: 3))
@@ -178,9 +178,10 @@ final class OnboardingUITests: XCTestCase {
         let savedTarget = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value MATCHES %@", "250 of 2,?309 calories.*"), object: target)
         await fulfillment(of: [savedTarget], timeout: 10)
-        let streak = app.staticTexts["1d"]
-        for _ in 0..<8 where !streak.isHittable { app.swipeUp() }
-        XCTAssertTrue(streak.exists)
+        app.tabBars.buttons["Progress"].tap()
+        let streak = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Current streak, 1 day")).firstMatch
+        XCTAssertTrue(streak.waitForExistence(timeout: 10))
         captureProfileSheets(app)
 
         XCUIDevice.shared.press(.home)
