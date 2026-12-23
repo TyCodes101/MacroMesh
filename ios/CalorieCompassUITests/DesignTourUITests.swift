@@ -9,6 +9,14 @@ extension XCUIApplication {
         return window.exists ? window.frame : frame
     }
 
+    /// A point on the app's window. Measured from the app itself, a drag on an iPad starts too high and too far left.
+    @MainActor
+    func screenPoint(_ offset: CGVector) -> XCUICoordinate {
+        let window = windows.firstMatch
+        let surface: XCUIElement = window.exists ? window : self
+        return surface.coordinate(withNormalizedOffset: offset)
+    }
+
     /// In the design tour, has the system check the screen for cut-off text, weak contrast, small buttons and
     /// missing names, and writes each finding to the log as one "SCREEN CHECK" line.
     @MainActor
@@ -318,8 +326,8 @@ final class DesignTourUITests: XCTestCase {
         let needsComposerClearance = screen.width < 420
         let safeTop = screen.minY + screen.height * 0.16
         let safeBottom = screen.minY + screen.height * 0.58
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.24))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.56))
+        let upper = app.screenPoint(CGVector(dx: 0.52, dy: 0.24))
+        let lower = app.screenPoint(CGVector(dx: 0.52, dy: 0.56))
         for _ in 0..<12 {
             if !needsComposerClearance, element.isHittable { return }
             let position = element.exists ? element.frame.midY : safeBottom + 1
@@ -340,8 +348,8 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
         let screen = app.screenFrame
         let viewport = screen.insetBy(dx: 0, dy: screen.height * 0.16)
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.43))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.70))
         for _ in 0..<12 {
             let frame = element.frame
             if viewport.contains(frame), element.isHittable { return }
@@ -561,8 +569,8 @@ final class CoreFlowUITests: XCTestCase {
     /// Scrolls until the element's middle is clear of the bars at the top and bottom.
     @MainActor
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.6))
         let screen = app.screenFrame
         let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
         for _ in 0..<10 {

@@ -265,7 +265,7 @@ jobs:
         env:
           TOUR_UDID: ${{ steps.device.outputs.udid }}
           # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
-          # Off on the iPad: the scaled-up iPhone app gets wrong contrast results there, and swipes stop working after a check.
+          # Off on the iPad: the scaled-up iPhone app gets wrong contrast results there.
           TEST_RUNNER_MACROMESH_SCREEN_CHECK: ${{ matrix.phone == 'ipad' && '0' || '1' }}
         run: |
           set -euo pipefail
