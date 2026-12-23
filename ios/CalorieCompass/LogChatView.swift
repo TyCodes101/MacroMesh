@@ -770,7 +770,7 @@ struct LogChatView: View {
     }
 
     /// Short enough to be read whole at the largest text sizes.
-    private var composerPrompt: String {
+    private var composerPrompt: LocalizedStringKey {
         if dynamicTypeSize.isAccessibilitySize { return showReviewCard ? "Edit meal" : "Add food" }
         return showReviewCard ? "Tell me what to change" : "Describe what you ate"
     }
