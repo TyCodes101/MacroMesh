@@ -144,39 +144,58 @@ struct GoalAboutFields: View {
             if draft.isUnderage {
                 Text("MacroMesh is for ages 13 and up. You can close setup at any time.")
             } else {
-                if dynamicTypeSize.isAccessibilitySize {
-                    Menu {
-                        sexPicker
-                    } label: {
-                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                            Text("Sex for calorie estimate")
-                                .foregroundStyle(MacroMeshTokens.textPrimary)
-                            Text(sexLabel)
-                                .foregroundStyle(MacroMeshTokens.accent)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Sex for calorie estimate")
-                    .accessibilityValue(sexLabel)
-                } else {
-                    sexPicker
-                }
+                choice("Sex for calorie estimate", value: sexLabel) { sexPicker }
                 input(draft.metric ? "Height (cm)" : "Height (feet)", text: $draft.height, field: .height, type: draft.metric ? .decimalPad : .numberPad)
                 if !draft.metric { input("Height (inches)", text: $draft.inches, field: .inches, type: .decimalPad) }
                 input("Current weight (\(draft.weightUnit))", text: $draft.weight, field: .weight, type: .decimalPad)
-                Picker("Activity", selection: $draft.activity) {
-                    Text("Low, mostly seated").tag("LOW")
-                    Text("Moderate, some exercise").tag("MODERATE")
-                    Text("High, hard exercise most days").tag("HIGH")
-                    Text("Very high, athletic training").tag("VERY_HIGH")
-                }
+                choice("Activity", value: activityLabel) { activityPicker }
             }
         } footer: {
             Text("Used to estimate your daily calories. Your answer for sex stays on this device.")
                 .foregroundStyle(MacroMeshTokens.textSecondary)
         }
+    }
+
+    /// At the largest text sizes a picker squeezes its value into a few letters per line, so the value goes below the label.
+    @ViewBuilder
+    private func choice<Options: View>(_ label: String, value: String, @ViewBuilder picker: () -> Options) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Menu {
+                picker()
+            } label: {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    Text(label)
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                    Text(value)
+                        .foregroundStyle(MacroMeshTokens.accent)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+        } else {
+            picker()
+        }
+    }
+
+    private static let activities = [
+        ("LOW", "Low, mostly seated"),
+        ("MODERATE", "Moderate, some exercise"),
+        ("HIGH", "High, hard exercise most days"),
+        ("VERY_HIGH", "Very high, athletic training")
+    ]
+
+    private var activityPicker: some View {
+        Picker("Activity", selection: $draft.activity) {
+            ForEach(Self.activities, id: \.0) { id, title in Text(title).tag(id) }
+        }
+    }
+
+    private var activityLabel: String {
+        Self.activities.first { $0.0 == draft.activity }?.1 ?? ""
     }
 
     private var sexPicker: some View {
@@ -413,6 +432,8 @@ struct FirstRunSetup: View {
             }
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
+            // Also stops the form from resizing without end at the largest text sizes as the bar slides.
+            .keepsBarButtons()
             .toolbar {
                 if step != .welcome {
                     ToolbarItem(placement: .topBarLeading) { Button("Back", action: goBack).disabled(saving) }

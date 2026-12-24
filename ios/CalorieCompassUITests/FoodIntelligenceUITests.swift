@@ -253,7 +253,10 @@ final class OnboardingUITests: XCTestCase {
         enter("150", in: "setup-weight", app: app)
         app.buttons["Continue"].tap()
         let target = app.descendants(matching: .any).matching(identifier: "setup-calorie-target").firstMatch
-        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Your goal"].waitForExistence(timeout: 5))
+        // On a short screen at the largest text size the calories are below the visible rows.
+        for _ in 0..<4 where !target.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(target.exists)
         attach(app, "Goal" + suffix)
         let sources = app.buttons["Where the numbers come from"].firstMatch
         for _ in 0..<8 where !sources.isHittable { app.swipeUp() }
