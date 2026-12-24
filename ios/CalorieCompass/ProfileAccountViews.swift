@@ -132,10 +132,14 @@ struct AccountSignInEntryPoint: View {
 
     private func handleAppleAuthorization(_ result: Result<ASAuthorization, Error>) {
         interactionState = .signingIn
+        let guestID = authSession.isGuest ? authSession.userId : nil
         authService.handleAppleAuthorizationResult(result) { serviceResult in
             DispatchQueue.main.async {
                 switch serviceResult {
-                case .success(.signedIn):
+                case .success(.signedIn(let account)):
+                    if let guestID, let accountID = account.userId {
+                        UnsavedMealStore.shared.handOver(fromGuest: guestID, to: accountID)
+                    }
                     Telemetry.shared.record(.appleSignIn)
                     interactionState = .success("Signed in.")
                     onSessionChanged()
