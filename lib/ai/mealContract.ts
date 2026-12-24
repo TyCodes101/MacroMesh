@@ -236,7 +236,7 @@ function relativeCount(text: string): CountCorrection | null {
   if (/^(?:i had )?(?:a second|another) serving same size$/.test(text)) return { add: 1 };
   if (/^(?:actually )?(?:i )?(?:shared|split) (?:it |that )?equally with (?:my|one|a) [a-z]+$/.test(text)
       || /^(?:(?:no |actually )?(?:make it |ate )?)half(?: portion actually| only| that many)$/.test(text)) return { factor: 0.5 };
-  const phrase = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').replace(/^(?:i (?:also )?(?:had|ate|drank)|add|actually) /, '')
+  const phrase = text.replace(/(?: (?:lol|pls|btw|please|sorry))+$/, '').replace(/^(?:(?:i )?(?:also )?(?:had|ate|drank)|add|actually) /, '')
     .replace(/ (?:too|as well|please|same thing)$/, '');
   if (/^second(?: one)?$/.test(text)) return null; // ordinal answer, not another serving
   const match = phrase.match(/^(another|(?:a )?second|(?:\d+|one|two|three|four|five|six) more)(?: (?:of )?([a-z ]+))?$/);

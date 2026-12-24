@@ -56,7 +56,7 @@ const descriptorWords = new Set([
  * a banana and strawberries"). When the dish is logged, the parts after "with" are in it; when the parts
  * are logged, the dish word is just their name.
  */
-const builtDish = /\b(bowls?|salads?|smoothies?|shakes?|omelets?|omelettes?|wraps?|poke|scrambles?|parfaits?)\s+with\s+(.+)$/i;
+const builtDish = /\b(bowls?|salads?|smoothies?|shakes?|omelets?|omelettes?|wraps?|poke|scrambles?|parfaits?|sandwich(?:es)?|subs?|hoagies?|pizzas?|quesadillas?|burgers?)\s+with\s+(.+)$/i;
 
 /** Only a turn that logs food can miss one: removals, edits and questions name foods on purpose. */
 const loggingIntents = new Set(['new_food_item', 'add_to_current_meal', 'clarification_answer', 'start_new_meal', 'unknown']);
@@ -99,6 +99,10 @@ function splitPlainFoods(part: string, plainSplit: Set<string>): string[] {
 /** "Didn't eat breakfast" and "skipped lunch" say there was no food. */
 export const saysNothingEaten = (part: string) =>
   /^\s*(?:i\s+)?(?:(?:did\s*n?[o'’]?t|have\s*n?[o'’]?t)\s+(?:eat|eaten|have|had)|skipped|no)\s+(?:any\s+|my\s+)?(?:breakfast|lunch|dinner|snacks?|food|anything|much)(?:\s+(?:today|yet|this morning|tonight))?\s*$/i.test(part);
+
+/** "Didn't eat the fries", "skipped the rice". "Left half the fries" and "didn't finish" still ate some. */
+export const foodLeftOut = (part: string) =>
+  /^\s*(?:(?:but|and|i|we)\s+)*(?:did\s*n?[o'’]?t\s+(?:eat|have|get|touch)|did not (?:eat|have|get|touch)|skipped|never (?:ate|had|touched)|without|minus|hold the|no(?! (?:sugar|salt) added| bake| fat| carbs?\b| cal))\s+(?!breakfast\b|lunch\b|dinner\b|all\b|much\b|the whole\b)/i.test(part);
 
 /** "Movie night, ate 2 tacos": what comes before the eating verb sets the scene when it names an occasion and no food. */
 const ateVerb = /^\s*(?:i\s+)?(?:just\s+)?(?:had|ate|drank|crushed|smashed|demolished|devoured|finished|killed|inhaled|downed|grabbed|snacked on|munched on)\b/i;
@@ -158,7 +162,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   const dishParts = built ? built[2]!.toLowerCase() : '';
   const coveredCompact = covered.join('');
   return parts.filter((part, index) => {
-    if (saysNothingEaten(part) || tellsAStory(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
+    if (saysNothingEaten(part) || foodLeftOut(part) || tellsAStory(part) || asideAboutFood.test(part) || (index === 0 && setsTheScene(part, parts[1]))) return false;
     // A comma often separates a product from its scale reading. Keep
     // named sides ("40 g nuts after work") in the missing-food check.
     if (index && readWeight(mealDescription(part))) return false;
@@ -171,7 +175,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     // A salad or omelette has its own base, so it stays a missed food unless the greens were logged.
     if (dishWord && (/^(?:smoothie|shake)$/.test(dishWord) || (dishWord === 'salad' && covered.some((word) => /^(?:lettuce|lettuc|spinach|kale|romain|romaine|arugula|green|cabbag|cabbage)$/.test(word)))) && content.every((word) => stem(word) === dishWord || descriptorWords.has(word))) return false;
     // A part listed after "bowl with" is inside the logged bowl.
-    if (dishLogged && dishParts.includes(part.toLowerCase().trim()) && !/\b(?:side|drink|soda|coke|pepsi|sprite|juice|coffee|tea|latte|beer|chips|fries|cookies?|dessert)\b/i.test(part)) return false;
+    if (dishLogged && dishParts.includes(part.toLowerCase().trim()) && !/\b(?:side|drink|soda|coke|pepsi|sprite|juice|coffee|tea|latte|beer|chips|fries|cookies?|dessert|salad|soup|rings)\b/i.test(part)) return false;
     // "nutter butters, 2 cookies" or "wings, 6 of them" restate the food before them, which had no amount;
     // "a banana and two cookies" lists a second food.
     const previous = parts[index - 1];

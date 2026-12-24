@@ -7,7 +7,7 @@ import { normalizeServingUnit } from '@/lib/food-scaling';
 import { loggedOrder } from '@/lib/meal-rows';
 import { barcodeSpellings, sameBarcode } from '@/lib/nutrition/barcode';
 
-const customFoodPrefix = 'Custom food:';
+export const customFoodPrefix = 'Custom food:';
 const customFoodBarcodePrefix = 'Custom food barcode:';
 
 export type CustomFoodInput = {
