@@ -361,7 +361,8 @@ jobs:
         env:
           MACROMESH_UI_TEST_BASE_URL: http://127.0.0.1:8765
         run: |
-          set -uo pipefail
+          # The steps after a failed test still print what failed.
+          set +e -uo pipefail
           node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
           node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
