@@ -132,10 +132,14 @@ struct AccountSignInEntryPoint: View {
 
     private func handleAppleAuthorization(_ result: Result<ASAuthorization, Error>) {
         interactionState = .signingIn
+        let guestID = authSession.isGuest ? authSession.userId : nil
         authService.handleAppleAuthorizationResult(result) { serviceResult in
             DispatchQueue.main.async {
                 switch serviceResult {
-                case .success(.signedIn):
+                case .success(.signedIn(let account)):
+                    if let guestID, let accountID = account.userId {
+                        UnsavedMealStore.shared.handOver(fromGuest: guestID, to: accountID)
+                    }
                     Telemetry.shared.record(.appleSignIn)
                     interactionState = .success("Signed in.")
                     onSessionChanged()
@@ -176,6 +180,9 @@ struct AccountSignInEntryPoint: View {
                 switch result {
                 case .success(let response):
                     interactionState = .success(response.successMessage)
+                    // The account stays the same, so nothing else tells the other screens that meals arrived.
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
                     onSessionChanged()
                 case .failure(let error):
                     interactionState = .error(AccountManagementContent.failureMessage(action: "migrate guest data", error: error))

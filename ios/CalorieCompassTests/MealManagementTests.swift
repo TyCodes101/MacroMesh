@@ -195,6 +195,88 @@ final class MealReviewEditingTests: XCTestCase {
     }
 }
 
+final class UnsavedMealTests: XCTestCase {
+    private let file = FileManager.default.temporaryDirectory.appendingPathComponent("unsaved-\(UUID().uuidString)/meals.json")
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        super.tearDown()
+    }
+
+    private func meal(attempt: MealSaveAttempt? = nil) -> UnsavedMeal {
+        let item = MealRequestItem(food_name: "Latte", quantity: 1, unit: "serving", calories: 250, protein: 8, carbs: 20, fat: 9, fiber: 0, sugar: 0, sodium: 0, notes: nil, source_type: nil, source_name: nil, confidence_label: nil)
+        return UnsavedMeal(id: UUID(), items: [MealItem(from: item)], mealType: "breakfast", mealTypePickedByUser: true,
+                           state: MealAssistantState(currentMealItems: [item], mealType: "breakfast"), source: .quickAdd,
+                           initialItems: [item], saveAttempt: attempt, startedAt: Date(timeIntervalSinceReferenceDate: 800_000_000))
+    }
+
+    func testAMealInReviewSurvivesClosingTheApp() {
+        // Closed mid-save: the same key goes out again, so the server can tell it is the same meal.
+        let saved = [meal(), meal(attempt: MealSaveAttempt(signature: "latte", key: "key-1"))]
+        UnsavedMealStore(file: file).save(saved, owner: "me")
+        XCTAssertEqual(UnsavedMealStore(file: file).load(owner: "me"), saved)
+    }
+
+    func testAnUnsavedMealNeverReachesAnotherAccount() {
+        let store = UnsavedMealStore(file: file)
+        store.save([meal()], owner: "me")
+        XCTAssertEqual(store.load(owner: "someone-else"), [])
+        XCTAssertEqual(store.load(owner: "me"), [])
+    }
+
+    func testSigningInBringsTheGuestsUnsavedMeals() {
+        let store = UnsavedMealStore(file: file)
+        let meals = [meal(), meal(attempt: MealSaveAttempt(signature: "latte", key: "key-1"))]
+        store.save(meals, owner: "guest")
+        store.handOver(fromGuest: "guest", to: "account")
+        // The guest's Log screen finishing late can't take the meals back or erase them.
+        store.save([], owner: "guest")
+        store.save([meal()], owner: "guest")
+        XCTAssertEqual(store.load(owner: "account"), meals)
+        XCTAssertEqual(UnsavedMealStore(file: file).load(owner: "account"), meals)
+    }
+
+    func testSigningInNeverBringsAnotherPersonsMeals() {
+        let store = UnsavedMealStore(file: file)
+        store.save([meal()], owner: "someone-else")
+        store.handOver(fromGuest: "guest", to: "account")
+        XCTAssertEqual(store.load(owner: "account"), [])
+
+        store.save([meal()], owner: "guest")
+        store.handOver(fromGuest: "guest", to: "account")
+        XCTAssertEqual(store.load(owner: "another-account"), [])
+    }
+
+    func testStartingWithoutConnectionKeepsTheOwner() {
+        let store = UnsavedMealStore(file: file)
+        store.save([meal()], owner: "me")
+        let offline = store.load(owner: nil)
+        XCTAssertEqual(offline.count, 1)
+        store.save(offline + [meal()], owner: nil)
+        XCTAssertEqual(store.load(owner: "me").count, 2)
+        store.save([meal()], owner: nil)
+        XCTAssertEqual(store.load(owner: "someone-else"), [])
+    }
+
+    func testSavingTheLastMealClearsTheFile() {
+        let store = UnsavedMealStore(file: file)
+        store.save([meal()], owner: "me")
+        store.save([], owner: "me")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testAMealIsSavedToTheDayItWasEntered() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let dinner = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 20)))
+        let later = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 23, minute: 50)))
+        let morning = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 8)))
+        XCTAssertNil(MealSaveDay.date(startedAt: dinner, now: later, calendar: calendar))
+        XCTAssertEqual(MealSaveDay.date(startedAt: dinner, now: morning, calendar: calendar), "2026-12-23")
+        XCTAssertNil(MealSaveDay.date(startedAt: morning, now: dinner, calendar: calendar))
+    }
+}
+
 final class BackendRetryPolicyTests: XCTestCase {
     func testLostSaveResponseUsesTheAlreadySavedMealOnRetry() {
         let data = Data(#"{"error":"That meal was already saved.","duplicate":true,"mealId":"existing-meal"}"#.utf8)
@@ -444,6 +526,29 @@ final class MealManagementTests: XCTestCase {
         let replaced = HistoryPaging.replacing(edited, in: merged)
         XCTAssertEqual(replaced.first?.rawText, "Chicken bowl, large")
         XCTAssertEqual(replaced.count, 2)
+    }
+
+    func testRefreshingHistoryKeepsOlderPagesOnScreen() {
+        func meal(_ id: String, calories: Double = 100) -> MealResponse {
+            MealResponse(id: id, mealType: "lunch", rawText: id, date: nil, createdAt: nil, confidenceScore: nil, totalCalories: calories, totalProtein: 0, totalCarbs: 0, totalFat: 0, itemCount: 1, trustedCount: nil, estimatedCount: nil, coverageSummary: nil, items: nil)
+        }
+        let loaded = ["d", "c", "b", "a"].map { meal($0) }
+
+        let fresh = MealHistoryPage(meals: [meal("e"), meal("d", calories: 200), meal("c")], nextCursor: "c")
+        let refreshed = HistoryPaging.refreshing(loaded, with: fresh)
+        XCTAssertEqual(refreshed?.compactMap(\.id), ["e", "d", "c", "b", "a"])
+        XCTAssertEqual(refreshed?[1].totalCalories, 200)
+
+        // A short list is the whole history, and pages that don't meet would leave a gap.
+        XCTAssertNil(HistoryPaging.refreshing(loaded, with: MealHistoryPage(meals: [meal("d")], nextCursor: nil)))
+        XCTAssertNil(HistoryPaging.refreshing(loaded, with: MealHistoryPage(meals: [meal("z")], nextCursor: "z")))
+    }
+
+    func testDeletingAMealThatIsAlreadyGoneCounts() {
+        let gone = Data(#"{"error":"That meal is no longer in your history.","code":"MEAL_NOT_FOUND"}"#.utf8)
+        XCTAssertNotNil(BackendService.recoveredMealDelete(status: 404, data: gone))
+        XCTAssertNil(BackendService.recoveredMealDelete(status: 404, data: Data("{}".utf8)))
+        XCTAssertNil(BackendService.recoveredMealDelete(status: 500, data: gone))
     }
 
     func testMealsListDecodesWithAndWithoutANextCursor() throws {
@@ -1676,6 +1781,25 @@ final class NativeSessionStateTests: XCTestCase {
         XCTAssertEqual(NativeSessionState.fromError(BackendError.offline), .offline(message: BackendError.offline.localizedDescription))
         XCTAssertEqual(NativeSessionState.fromError(BackendError.unauthorized), .expired(message: BackendError.unauthorized.localizedDescription))
         XCTAssertEqual(NativeSessionState.fromError(BackendError.forbidden), .expired(message: BackendError.forbidden.localizedDescription))
+    }
+
+    func testLosingTheConnectionKeepsTheSessionAndItsMeals() {
+        let response = SessionResponse(account: nil, user: SessionUser(id: "u1", name: nil, mode: "guest"))
+        for session in [NativeSessionState.guest(response), .authenticated(response)] {
+            XCTAssertEqual(session.after(BackendError.offline), session)
+            XCTAssertEqual(session.after(BackendError.server("Busy")), session)
+            XCTAssertFalse(session.needsReconnect)
+            XCTAssertEqual(session.after(BackendError.unauthorized), .expired(message: BackendError.unauthorized.localizedDescription))
+        }
+        XCTAssertEqual(NativeSessionState.loading.after(BackendError.offline), .loading)
+    }
+
+    func testAStartWithoutConnectionTriesAgainLater() {
+        let offline = NativeSessionState.fromError(BackendError.offline)
+        XCTAssertTrue(offline.needsReconnect)
+        XCTAssertTrue(NativeSessionState.unauthenticated(message: "Busy").needsReconnect)
+        XCTAssertFalse(NativeSessionState.loading.needsReconnect)
+        XCTAssertFalse(NativeSessionState.expired(message: "Expired").needsReconnect)
     }
 
     func testSetupExpiredAndOfflineStatesBlockActions() {

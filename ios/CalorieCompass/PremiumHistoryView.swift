@@ -78,11 +78,15 @@ struct HistoryWeek: Equatable {
 
 struct PremiumHistoryView: View {
     @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var budget = TodayBudget.shared
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var meals: [MealResponse] = []
     @State private var loading = false
     @State private var refreshing = false
+    /// The newest load of the first page. Older answers may still list a meal that was just deleted.
+    @State private var pageRequest: UUID?
+    @State private var isOnScreen = false
     @State private var error: String?
     @State private var actionMessage: String?
     @State private var searching = false
@@ -130,7 +134,15 @@ struct PremiumHistoryView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .onAppear(perform: loadMeals)
+            .onAppear {
+                isOnScreen = true
+                loadMeals()
+            }
+            .onDisappear { isOnScreen = false }
+            .onChange(of: scenePhase) { _, phase in
+                // Meals can come from the website too, and the app may have been away for days.
+                if phase == .active, isOnScreen, inFlightMealID == nil { refreshMeals() }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealsDidChange)) { _ in
                 guard inFlightMealID == nil else { return }
                 refreshMeals()
@@ -492,10 +504,15 @@ struct PremiumHistoryView: View {
     private func loadMeals() {
         guard !loading else { return }
         loading = true
+        // This load takes over from a refresh that is still running.
+        refreshing = false
         error = nil
+        let request = UUID()
+        pageRequest = request
         BackendService.fetchMealHistoryPage(limit: HistoryPaging.pageSize) { result in
             DispatchQueue.main.async {
                 loading = false
+                guard pageRequest == request else { return }
                 switch result {
                 case .success(let page):
                     meals = page.meals
@@ -512,15 +529,24 @@ struct PremiumHistoryView: View {
     }
 
     private func refreshMeals() {
-        guard !refreshing else { return }
         refreshing = true
+        let request = UUID()
+        pageRequest = request
         BackendService.fetchMealHistoryPage(limit: HistoryPaging.pageSize) { result in
             DispatchQueue.main.async {
+                // A later change started its own refresh, and only that one knows about it.
+                guard pageRequest == request else { return }
                 refreshing = false
                 switch result {
                 case .success(let page):
-                    meals = page.meals
-                    nextCursor = page.nextCursor
+                    // Keep the older pages, or the week being looked at would go blank after an edit.
+                    if let combined = HistoryPaging.refreshing(meals, with: page) {
+                        meals = combined
+                    } else {
+                        meals = page.meals
+                        nextCursor = page.nextCursor
+                        if !searching, weekNeedsOlderMeals { loadOlderMeals() }
+                    }
                     olderError = nil
                     error = nil
                 case .failure(let err):
@@ -541,7 +567,10 @@ struct PremiumHistoryView: View {
             DispatchQueue.main.async {
                 loadingOlder = false
                 // A refresh replaced the list while this page loaded; its cursor is stale.
-                guard nextCursor == cursor else { return }
+                guard nextCursor == cursor else {
+                    if !searching, weekNeedsOlderMeals { loadOlderMeals() }
+                    return
+                }
                 switch result {
                 case .success(let page):
                     meals = HistoryPaging.appending(page.meals, to: meals)
@@ -647,6 +676,13 @@ enum HistoryPaging {
             guard let id = meal.id else { return true }
             return !known.contains(id)
         }
+    }
+
+    /// Puts a fresh first page in front of the older meals already loaded, or nil when the two don't meet.
+    static func refreshing(_ current: [MealResponse], with page: MealHistoryPage) -> [MealResponse]? {
+        guard page.nextCursor != nil, let last = page.meals.last?.id,
+              let index = current.firstIndex(where: { $0.id == last }), index + 1 < current.count else { return nil }
+        return appending(Array(current[(index + 1)...]), to: page.meals)
     }
 
     /// Swaps in the saved version of an edited meal, keeping its place in the list.

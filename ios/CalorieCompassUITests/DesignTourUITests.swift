@@ -480,6 +480,37 @@ final class CoreFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testClosingTheAppBeforeSavingKeepsTheMeal() {
+        let app = launch("flow-closed", arguments: ["--test-unsaved-meals"])
+        waitForToday(app, calories: "1450")
+        app.buttons["Logging tools"].tap()
+        app.buttons["Quick Add"].tap()
+        quickAdd(app, calories: "250", name: "Latte")
+        let latte = app.buttons["Review food Latte"]
+        XCTAssertTrue(latte.waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        waitForToday(app, calories: "1450")
+        app.tabBars.buttons["Log"].tap()
+        let goBack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go back to your unsaved ")).firstMatch
+        XCTAssertTrue(goBack.waitForExistence(timeout: 5))
+        capture(app, "flow-12-meal-after-closing")
+        goBack.tap()
+        XCTAssertTrue(latte.waitForExistence(timeout: 5))
+        app.buttons["Save meal"].tap()
+        waitForToday(app, calories: "1700")
+
+        // Once saved it must not come back.
+        app.terminate()
+        app.launch()
+        waitForToday(app, calories: "1700")
+        app.tabBars.buttons["Log"].tap()
+        XCTAssertTrue(app.textFields["Meal description"].waitForExistence(timeout: 5))
+        XCTAssertFalse(goBack.exists)
+    }
+
+    @MainActor
     func testLogAgainOpensTheSameFoodsForReview() {
         let app = launch("flow-again")
         waitForToday(app, calories: "1450")
