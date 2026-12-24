@@ -194,7 +194,11 @@ final class DesignTourUITests: XCTestCase {
             ("Privacy & About", "Privacy & About", "Done", "26-profile-privacy")
         ] {
             let button = app.buttons[row].firstMatch
-            for _ in 0..<14 where !button.isHittable {
+            // A row behind the floating tab bar still counts as hittable, but the tap lands on the tab bar.
+            func reachable() -> Bool {
+                button.isHittable && button.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.82
+            }
+            for _ in 0..<14 where !reachable() {
                 // One swipe on a tall screen can carry a row past the top.
                 if button.exists, button.frame.midY < app.screenFrame.midY {
                     app.swipeDown(velocity: .slow)
@@ -202,8 +206,8 @@ final class DesignTourUITests: XCTestCase {
                     app.swipeUp(velocity: .slow)
                 }
             }
-            if !button.isHittable { print(app.debugDescription) }
-            XCTAssertTrue(button.isHittable, "\(row) can't be reached")
+            if !reachable() { print(app.debugDescription) }
+            XCTAssertTrue(reachable(), "\(row) can't be reached")
             if row == "Goal weight" { capture(app, "27-profile-calorie-target") }
             button.tap()
             let bar = app.navigationBars[title]
