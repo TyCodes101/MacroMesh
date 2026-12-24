@@ -27,6 +27,7 @@ final class FoodIntelligenceUITests: XCTestCase {
         app = nil
     }
 
+    @MainActor
     func testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood() throws {
         app.tab("Log").tap()
         let foodSearch = app.buttons["Food Search"]
