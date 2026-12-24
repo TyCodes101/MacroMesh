@@ -600,8 +600,9 @@ final class CoreFlowUITests: XCTestCase {
     /// Scrolls until the element's middle is clear of the bars at the top and bottom.
     @MainActor
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
-        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.35))
-        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.6))
+        // Above the middle: on an iPhone SE the save bar starts at 0.58, and a drag there doesn't scroll.
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.25))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.5))
         let screen = app.screenFrame
         let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
         for _ in 0..<10 {

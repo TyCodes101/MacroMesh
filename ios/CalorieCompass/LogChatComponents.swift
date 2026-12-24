@@ -352,6 +352,7 @@ struct FoodReportSheet: View {
     let items: [MealRequestItem]
     let onDone: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedIndex = 0
     @State private var reason: FoodReportReason?
     @State private var note = ""
@@ -374,7 +375,8 @@ struct FoodReportSheet: View {
                     }
                     Text("What's wrong?")
                         .font(.mm(.subheadline, .semibold))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: MacroMeshTokens.Space.xs)], spacing: MacroMeshTokens.Space.xs) {
+                    // One column at the largest text sizes, or "Something else" breaks in the middle of a word.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 280 : 140), spacing: MacroMeshTokens.Space.xs)], spacing: MacroMeshTokens.Space.xs) {
                         ForEach(FoodReportReason.allCases) { option in
                             Button(option.title) { reason = option }
                                 .buttonStyle(LogToolButtonStyle(prominent: reason == option))
