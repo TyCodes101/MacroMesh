@@ -38,7 +38,10 @@ const nicknames: Array<[RegExp, string]> = [
 export const spellOutNicknames = (text: string) => nicknames.reduce((said, [pattern, phrase]) => said.replace(pattern, phrase), text);
 
 /** "Chicken nuggets 10" is 10 chicken nuggets. The AI reads that by itself; the rules need the count in front. */
-export const trailingCountFirst = (text: string) => text.replace(/^\s*((?:(?!(?:i|it|was|were|is|are|had|have|make|made|to|only|just|like|about|add|no|and|of|than|change|remove)\b)[a-z']+\s+){0,3}(?!(?:guys|jacks?|lbs|grams|calories|cals|minutes|hours|days|carbs|this|was|heinz)\b)[a-z']{3,}s)\s+x?(\d{1,2})\s*[.!]*$/i, '$2 $1');
+const amountThenState = /^\s*([a-z][a-z ]{2,24}?),?\s+((?:\d+\s+(?:and\s+(?:an?\s+)?)?)?\d+(?:[./]\d+)?)\s*(cups?|oz|ounces?|g|grams?|tbsps?)\s+(cooked|raw|dry|uncooked)[.!]*$/i;
+/** "6 oz chicken weighed raw" lost its 6 oz. */
+const weighedState = /^\s*(\d+(?:\.\d+)?\s*(?:oz|ounces?|g|grams?|lbs?))\s+(?:of\s+)?([a-z][a-z ]{2,30}?),?\s+(?:weighed|measured)\s+(raw|cooked|dry|uncooked)[.!]*$/i;
+export const trailingCountFirst = (text: string) => text.replace(weighedState, '$1 $3 $2').replace(amountThenState, (_all, food: string, count: string, unit: string, state: string) => `${count.replace(/\s+and\s+(?:an?\s+)?/, ' ')} ${unit} ${state} ${food}`).replace(/^\s*((?:(?!(?:i|it|was|were|is|are|had|have|make|made|to|only|just|like|about|add|no|and|of|than|change|remove)\b)[a-z']+\s+){0,3}(?!(?:guys|jacks?|lbs|grams|calories|cals|minutes|hours|days|carbs|this|was|heinz)\b)[a-z']{3,}s)\s+x?(\d{1,2})\s*[.!]*$/i, '$2 $1');
 
 const emoji = /\p{Extended_Pictographic}\uFE0F?/u;
 const joiner = /(?:\d|\bx|\band|\bplus|\bwith|\badd|[,+&])\s*$/i;

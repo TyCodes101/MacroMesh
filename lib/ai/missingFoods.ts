@@ -69,7 +69,7 @@ function words(text: string) {
 /** Words logged under another name: "penne" is logged as pasta, a "psl" as a pumpkin spice latte. */
 const sameFood: Record<string, string[]> = {
   penne: ['pasta'], spaghetti: ['pasta'], macaroni: ['pasta'], rotini: ['pasta'], linguine: ['pasta'], fettuccine: ['pasta'], noodle: ['pasta', 'noodle'],
-  psl: ['pumpkin'], oj: ['orange'], pb: ['peanut'], fry: ['fries', 'potato'], fries: ['fry', 'potato'], soda: ['cola', 'coke', 'pepsi', 'sprite'], coke: ['coca', 'cola'],
+  mac: ['macaroni'], chix: ['chicken'], psl: ['pumpkin'], oj: ['orange'], pb: ['peanut'], fry: ['fries', 'potato'], fries: ['fry', 'potato'], soda: ['cola', 'coke', 'pepsi', 'sprite'], coke: ['coca', 'cola'],
 };
 
 const stem = (word: string) => (word.length > 4 && word.endsWith('es') ? word.slice(0, -2) : word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word);
@@ -116,7 +116,9 @@ const clearsTheCard = /^\s*(?:start(?:ing)? over|reset|new meal|scratch (?:that|
 const exercise = /^\s*(?:(?:i\s+)?(?:did|ran|walked|biked|swam)\b.*|\d+\s*(?:x\s*\d+\s*)?(?:push|sit|pull|chin)[- ]?ups?|\d+\s*(?:burpees?|squats?|lunges?|jumping jacks|reps|laps|steps|miles?(?: run)?))\s*$/i;
 /** "Finally ate something" names no food. */
 const ateSomething = /^\s*(?:(?:i|we)\s+)?(?:(?:finally|just|also|really)\s+)*(?:had|ate|eaten|got)\s+(?:something|smth|sum|food|lunch|dinner|breakfast)\s*$/i;
-const tellsAStory = (part: string) => ateSomething.test(part) || storyVerb.test(part) || justAMeal.test(part) || clearsTheCard.test(part) || exercise.test(part);
+/** "One of the little frozen ones" and "a good helping" describe the food before them. */
+const describesOne = /^\s*(?:(?:one|some|two|a couple)\s+)?of\s+(?:the|those|these|them)\b.*\b(?:ones?|kind|type|them)\s*$|^\s*(?:an?\s+)?(?:(?:good|big|small|huge|decent|normal|generous)\s+)*(?:helping|portion|serving)\s*$/i;
+const tellsAStory = (part: string) => describesOne.test(part) || ateSomething.test(part) || storyVerb.test(part) || justAMeal.test(part) || clearsTheCard.test(part) || exercise.test(part);
 
 /** "Before cooking" and "nothing else in it" describe the food beside them. */
 const asideAboutFood = /^\s*(?:(?:weighed |measured )?(?:before|after) (?:cooking|baking|frying|boiling|draining)|(?:and )?(?:nothing|not(?:hing)? (?:much|anything)) else(?: (?:in|on|with) (?:it|them|that))?)[.!]*\s*$/i;
