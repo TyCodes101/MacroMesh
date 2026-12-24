@@ -369,6 +369,7 @@ struct FirstRunSetup: View {
     @FocusState private var keyboardField: GoalSetupField?
     /// The layout follows the keyboard, not `keyboardField`. On iOS 17.0 a layout change on focus resets the
     /// focus value while the keyboard stays up, which left the buttons over the next field and "Done" dead.
+    /// It changes once the keyboard has stopped moving. A change during its animation sometimes never let that animation end.
     @State private var keyboardShown = false
     /// Same flag the launch age check writes. An under-13 age typed in setup withdraws it.
     @AppStorage(MacroMeshApp.ageEligibilityKey) private var ageEligible = false
@@ -452,8 +453,8 @@ struct FirstRunSetup: View {
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in keyboardShown = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
             keyboardShown = false
             withdrawEligibilityIfUnderage()
         }
