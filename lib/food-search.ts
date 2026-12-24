@@ -243,7 +243,13 @@ function normalizedTokens(text: string) {
 
 function prepareSearchText(text: string) {
   const normalized = normalizeSearchText(text);
-  return { normalized, compact: normalized.replace(/ /g, ''), words: normalizedTokens(normalized) };
+  return {
+    normalized,
+    compact: normalized.replace(/ /g, ''),
+    words: normalizedTokens(normalized),
+    egg: /\beggs?\b/.test(normalized),
+    eggo: /\beggo\b/.test(normalized),
+  };
 }
 
 type SearchText = ReturnType<typeof prepareSearchText>;
@@ -294,8 +300,7 @@ function preparedSearchScore(query: SearchText, value: SearchText) {
   if (!queryTokens.length || !valueTokens.length) return null;
 
   // Eggo and eggs differ by one letter but identify unrelated foods.
-  if ((/\beggs?\b/.test(normalizedQuery) && /\beggo\b/.test(normalizedValue)) ||
-      (/\beggo\b/.test(normalizedQuery) && /\beggs?\b/.test(normalizedValue))) return null;
+  if ((query.egg && value.eggo) || (query.eggo && value.egg)) return null;
   if (normalizedQuery === normalizedValue) return 120;
   if (normalizedValue.startsWith(normalizedQuery) || valueTokens[0]?.startsWith(normalizedQuery)) return 104;
   if (normalizedValue.includes(normalizedQuery)) return 92;
@@ -305,6 +310,8 @@ function preparedSearchScore(query: SearchText, value: SearchText) {
 
   // Each word of the record can match only one word of the query, exact matches first, so "mike ikes"
   // can't count "Jersey Mike's" twice (once exactly, once as a near-spelling of "ikes").
+  // Most catalog names share no word with the query, so they leave here before any list is copied.
+  if (!queryTokens.some((queryToken) => valueTokens.some((valueToken) => fuzzyTokenMatches(queryToken, valueToken)))) return null;
   let score = 0;
   let matched = 0;
   const unused = [...valueTokens];
@@ -499,6 +506,7 @@ function matchesFoodIdentity(identityText: string, candidate: string) {
 }
 
 function compactIncludesAtWord(compact: string, words: string[], needle: string) {
+  if (!compact.includes(needle)) return false;
   // Valid when the match starts at a word ("chickfila" in "chick fil a") or stays inside one word
   // ("chicken" in "mcchicken"); invalid when it starts inside a word and runs into the next.
   const spans: [number, number][] = [];
@@ -509,7 +517,7 @@ function compactIncludesAtWord(compact: string, words: string[], needle: string)
     spans.push([at, at + word.length]);
     cursor = at + word.length;
   }
-  if (!spans.length) return compact.includes(needle);
+  if (!spans.length) return true;
   for (let at = compact.indexOf(needle); at >= 0; at = compact.indexOf(needle, at + 1)) {
     const end = at + needle.length;
     if (at === 0 || spans.some(([start, stop]) => at === start || (at >= start && end <= stop))) return true;
@@ -863,16 +871,20 @@ export function buildFoodSearchResults({
   const results: FoodSearchResult[] = [];
   const identityQuery = normalizeFoodQuery(trimmed);
   const normalizedQuery = requestedQuery ?? identityQuery;
-  const identityQueries = [...new Set([trimmed, identityQuery.searchText, identityQuery.matchedQuery].filter(Boolean))].map(prepareSearchText);
+  const identityQueries = [...new Map([trimmed, identityQuery.searchText, identityQuery.matchedQuery]
+    .filter(Boolean)
+    .map(prepareSearchText)
+    .map((prepared) => [prepared.normalized, prepared])).values()];
   const matchesIdentity = (value: string) => {
     const prepared = prepareSearchText(value);
     return identityQueries.some((query) => preparedSearchScore(query, prepared) !== null);
   };
+  const foodName = readAmount(trimmed).name;
   results.push(
     ...searchCatalog(catalogFoods)
-      .filter(({ food }) => !plainWordsForLabel(food, readAmount(trimmed).name))
       .map(({ food, candidates }) => ({ food, score: catalogSearchScore(identityQueries, candidates) }))
       .filter((candidate): candidate is { food: SearchCatalogFood; score: number } => candidate.score !== null)
+      .filter(({ food }) => !plainWordsForLabel(food, foodName))
       // At the same score the plain food comes before an unnamed chain's row, so six chain rows can't crowd it out.
       .sort((left, right) => right.score - left.score
         || Number(unnamedChainFood(left.food, trimmed)) - Number(unnamedChainFood(right.food, trimmed))
