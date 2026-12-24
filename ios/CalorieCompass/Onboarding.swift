@@ -196,20 +196,19 @@ struct GoalAboutFields: View {
     }
 
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        // The label is right above. At the largest text sizes a full prompt wraps to three lines and pushes the form apart.
+        let prompt = dynamicTypeSize.isAccessibilitySize ? "Required" : "Enter \(label.lowercased())"
+        return VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).accessibilityHidden(true)
             TextField(
                 label,
                 text: text,
-                prompt: Text("Enter \(label.lowercased())").foregroundColor(MacroMeshTokens.textSecondary)
+                prompt: Text(prompt).foregroundColor(MacroMeshTokens.textSecondary)
             )
                 .accessibilityIdentifier("setup-\(field)")
                 .keyboardType(type)
                 .focused(keyboardField, equals: field)
         }
-        // At the largest text sizes the prompt wraps, and on iOS 17 only part of the field takes a tap.
-        .contentShape(Rectangle())
-        .onTapGesture { keyboardField.wrappedValue = field }
     }
 }
 

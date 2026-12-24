@@ -344,6 +344,7 @@ final class OnboardingUITests: XCTestCase {
         // without giving the field focus, and typeText then fails. Wait for focus and tap once more if needed.
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: textField)
         if XCTWaiter.wait(for: [focused], timeout: 2) != .completed {
+            attach(app, "No focus in \(field)")
             textField.tap()
         }
         textField.typeText(value)
