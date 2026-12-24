@@ -109,7 +109,7 @@ When no database is configured, the web app can return `localOnly: true`.
 ## Other existing endpoints
 
 - `GET /api/dashboard?date=<iso-date>` returns dashboard summary data.
-- `GET /api/session` returns account and user mode.
+- `GET /api/session` returns account and user mode. `user: null` means the token is no longer valid, and the app replaces it with a new guest's. If the stored sessions were lost, it answers 503 `SESSIONS_UNAVAILABLE` instead: keep the token and try again later.
 - `POST /api/profile` creates/saves profile data.
 - `PATCH /api/profile` updates profile settings.
 - `GET /api/profile/export` exports account data.
