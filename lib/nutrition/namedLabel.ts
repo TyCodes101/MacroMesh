@@ -10,16 +10,21 @@ export function drinkLabel(name: string) {
   return cans.get(spelled(name)) ?? null;
 }
 
+/** Ounces of a drink are fluid ounces, read off the can: "20 oz coke". Every canned drink on file is a 12 fl oz can. */
+export function cannedDrinkOunces(label: Parameters<typeof scaleCatalogFood>[0], ounces: number, unit: string | undefined): ParsedFoodItem | null {
+  if (label.servingUnit !== 'can' || !/^(?:fl )?oz$/.test(unit ?? '')) return null;
+  return { ...scaleCatalogFood(label, ounces / 12, 'can'), quantity: ounces, unit: 'fl oz', userQuantity: ounces, userUnit: 'fl oz', confidence_label: 'Estimated', is_trusted: false,
+    notes: `Scaled from the label's 12 fl oz can of ${label.canonicalName}.` };
+}
+
 /** The package label for a product named with a plain count ("a sprite", "2 cans of coke"). Other sizes aren't on the label. */
 export function namedLabelRow(said: string): ParsedFoodItem | null {
   const { amount, name } = readAmount(said.toLowerCase().replace(/^an? (?=\d)/, ''));
   const label = drinkLabel(name);
   if (!label || (amount.size && amount.size !== 'regular') || (amount.unit && !/^(?:cans?|(?:fl )?oz)$/.test(amount.unit)) || !(amount.quantity > 0 && amount.quantity <= 100)) return null;
-  // Every canned drink on file is a 12 fl oz can.
-  const ounces = amount.unit?.endsWith('oz') ? amount.quantity : null;
-  const item = scaleCatalogFood(label, ounces ? ounces / 12 : amount.quantity, label.servingUnit);
-  if (ounces) return { ...item, quantity: ounces, unit: 'fl oz', userQuantity: ounces, userUnit: 'fl oz', original_user_text: said, confidence_label: 'Estimated', is_trusted: false,
-    notes: `Scaled from the label's 12 fl oz can of ${label.canonicalName}.` };
+  const ounces = cannedDrinkOunces(label, amount.quantity, amount.unit ?? undefined);
+  if (ounces) return { ...ounces, original_user_text: said };
+  const item = scaleCatalogFood(label, amount.quantity, label.servingUnit);
   // Zero calories stay zero in a can or a cup, so only a sugared drink is an assumption.
   if (amount.unit || !label.calories) return { ...item, original_user_text: said };
   return { ...item, original_user_text: said, confidence_label: 'Estimated', is_trusted: false,

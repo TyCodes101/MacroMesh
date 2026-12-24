@@ -55,10 +55,6 @@ function safeParseJson(value: string) {
   }
 }
 
-function searchText(value: string | null | undefined) {
-  return (value ?? '').trim().toLowerCase();
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
@@ -173,16 +169,20 @@ export function toggleFavorite(favorites: QuickFood[], food: QuickFood) {
   return [{ ...food, createdAt, lastUsedAt: createdAt }, ...favorites];
 }
 
+const searchable = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\p{M}'’]/gu, '');
+
+/** Every typed word is in the text, in any order: "jalapeno" finds "Jalapeño", "mac big" finds "Big Mac". */
+function matchesSearch(text: string, query: string) {
+  const inside = searchable(text);
+  return searchable(query).split(/\s+/).every((word) => inside.includes(word));
+}
+
 export function filterQuickFoods(foods: QuickFood[], query: string) {
-  const normalized = searchText(query);
-  if (!normalized) return foods;
-  return foods.filter((food) => `${food.name} ${food.brand ?? ''}`.toLowerCase().includes(normalized));
+  return foods.filter((food) => matchesSearch(`${food.name} ${food.brand ?? ''}`, query));
 }
 
 export function filterMealTemplates(templates: MealTemplate[], query: string) {
-  const normalized = searchText(query);
-  if (!normalized) return templates;
-  return templates.filter((template) => template.name.toLowerCase().includes(normalized));
+  return templates.filter((template) => matchesSearch(template.name, query));
 }
 
 export function validateTemplateName(templates: MealTemplate[], name: string, currentTemplateId?: string | null) {

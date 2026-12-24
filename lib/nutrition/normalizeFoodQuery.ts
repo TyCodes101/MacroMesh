@@ -153,7 +153,11 @@ function extractConversationParts(text: string) {
   };
 }
 
+/** Names that start with a number: "five guys cheeseburger" is one burger, not five. */
+export const numberInName = /^(?:five guys|3 musketeers|three musketeers|(?:5|five) hour|7 ?up|7 eleven|100 grand)\b/;
+
 function extractQuantity(text: string) {
+  if (numberInName.test(text)) return { quantity: 1, remainder: text };
   const measurementMatch = text.match(/^(?:(?:a|an|one)\s+)?(\d+(?:\.\d+)?)\s*(?:g|grams?|oz|ounces?|ml|milliliters?|cups|cup(?!\s+noodles?\b)|tbsp|tablespoons?|tsp|teaspoons?|scoops?)\s+(?!of$)(.+)$/);
   if (measurementMatch) {
     return {

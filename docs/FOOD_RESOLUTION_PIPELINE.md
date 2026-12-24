@@ -83,3 +83,7 @@ Verify restaurant, branded, generic, modifier, typo, multi-item, correction, mac
 ## Known Limitations
 
 Homemade meals and unfamiliar foods can still require estimates or clarification. Provider freshness and restaurant coverage depend on available data sources; the pipeline prevents silent substitution but cannot guarantee perfect nutrition for every food.
+
+## Food Search list
+
+`GET /api/food-search` (the iPhone app's Food Search) shows a list to choose from, so its last step differs from chat. `lib/nutrition/searchList.ts` keeps every row that carries all the typed words, marks doubtful ones `Needs Review`, and adds rows from the bundled catalog, package labels and USDA table. Added USDA and label rows are always `Estimated`. A catalog row without the typed words is dropped, and an empty list says so in `emptyMessage`.

@@ -135,9 +135,10 @@ describe('App Review readiness', () => {
     mocks.search.mockImplementationOnce(async (_input, options) => {
       await expect(options.search.ai.resolveQuery({ rawQuery: 'eggs' })).resolves.toBeNull();
       await expect(options.search.ai.rankCandidates({ originalQuery: 'eggs', resolver: null, candidates: [] })).resolves.toBeNull();
-      return { results: [{ name: 'Eggs' }] };
+      return { query: 'eggs', normalizedQuery: 'eggs', usedResolver: false, results: [{ id: 'fdc:1', name: 'Eggs', brand: null, restaurant: null, sourceLabel: 'USDA', needsReview: false, items: [] }] };
     });
-    await expect((await searchFoods(request)).json()).resolves.toEqual({ results: [{ name: 'Eggs' }] });
+    const { results } = await (await searchFoods(request)).json();
+    expect(results).toContainEqual(expect.objectContaining({ id: 'fdc:1', name: 'Eggs' }));
     expect(mocks.search).toHaveBeenCalledOnce();
     expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(request, 'lookup');
   });
