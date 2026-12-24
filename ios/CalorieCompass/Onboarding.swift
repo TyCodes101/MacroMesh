@@ -432,7 +432,6 @@ struct FirstRunSetup: View {
             }
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
-            // Also stops the form from resizing without end at the largest text sizes as the bar slides.
             .keepsBarButtons()
             .toolbar {
                 if step != .welcome {
