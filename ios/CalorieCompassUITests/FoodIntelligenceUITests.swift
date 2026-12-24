@@ -28,7 +28,7 @@ final class FoodIntelligenceUITests: XCTestCase {
     }
 
     func testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood() throws {
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         let foodSearch = app.buttons["Food Search"]
         XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
         foodSearch.tap()
@@ -109,9 +109,9 @@ final class FoodIntelligenceUITests: XCTestCase {
         XCTAssertTrue(retry.waitForExistence(timeout: 3))
         retry.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
+        XCTAssertTrue(app.tab("Today").isSelected)
 
-        app.tabBars.buttons["History"].tap()
+        app.tab("History").tap()
         let historyList = app.scrollViews["Meal history"]
         XCTAssertTrue(historyList.waitForExistence(timeout: 5))
         let savedHistoryMeal = app.descendants(matching: .any)
@@ -141,7 +141,7 @@ final class OnboardingUITests: XCTestCase {
         decline.tap()
         XCTAssertTrue(app.staticTexts["You must be at least 13 to use MacroMesh. You can close the app now."].exists)
         XCTAssertFalse(app.buttons["Set up later"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Log"].exists)
+        XCTAssertFalse(app.tab("Log").exists)
         attach(app, "Age eligibility blocked")
         app.buttons["Back"].tap()
         app.buttons["Yes, I’m 13 or older"].tap()
@@ -154,7 +154,7 @@ final class OnboardingUITests: XCTestCase {
         let app = fixture.app
         finishSetup(app)
         XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected)
+        XCTAssertTrue(app.tab("Log").isSelected)
 
         let tools = app.buttons["More food tools"]
         XCTAssertTrue(tools.waitForExistence(timeout: 5))
@@ -172,13 +172,13 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(save.exists)
         save.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
-        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(app.tab("Today").isSelected)
+        app.tab("Today").tap()
         let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
         let savedTarget = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value MATCHES %@", "250 of 2,?309 calories.*"), object: target)
         await fulfillment(of: [savedTarget], timeout: 10)
-        app.tabBars.buttons["Progress"].tap()
+        app.tab("Progress").tap()
         let streak = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Current streak, 1 day")).firstMatch
         XCTAssertTrue(streak.waitForExistence(timeout: 10))
@@ -213,7 +213,7 @@ final class OnboardingUITests: XCTestCase {
     func testSetupAtLargestDynamicType() {
         let app = freshApp(large: true).app
         finishSetup(app, suffix: " · largest text")
-        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected || app.buttons["2 eggs and toast"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tab("Log").isSelected || app.buttons["2 eggs and toast"].waitForExistence(timeout: 5))
         captureProfileSheets(app, suffix: " · largest text")
     }
 
@@ -263,7 +263,7 @@ final class OnboardingUITests: XCTestCase {
 
     @MainActor
     private func captureProfileSheets(_ app: XCUIApplication, suffix: String = "") {
-        app.tabBars.buttons["Profile"].tap()
+        app.tab("Profile").tap()
         let settings = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         tapProfileSetting("Reminders", in: settings, app: app, maxScrolls: 12)
@@ -284,7 +284,8 @@ final class OnboardingUITests: XCTestCase {
         let navigationBar = app.navigationBars["Profile"]
         XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
         let top = navigationBar.frame.maxY
-        let bottom = app.tabBars.firstMatch.frame.minY
+        let tabBar = app.tabBars.firstMatch
+        let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
         let upper = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.37))
         let lower = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
         // A partially exposed row can be hittable while its center is covered by the tab bar.

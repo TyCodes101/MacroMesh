@@ -329,6 +329,7 @@ struct RemindersEntrySheet: View {
                 .font(.mm(.body))
                 .navigationTitle("Reminders")
                 .navigationBarTitleDisplayMode(.inline)
+                .keepsBarButtons()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
@@ -404,6 +405,7 @@ struct PrivacyAboutSheet: View {
             }
             .navigationTitle("Privacy & About")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

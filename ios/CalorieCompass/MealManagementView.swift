@@ -54,6 +54,7 @@ struct SavedMealEditorSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationTitle(meal.displayTitle)
                 .navigationBarTitleDisplayMode(.inline)
+                .keepsBarButtons()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 }
@@ -262,6 +263,7 @@ struct MealDetailView: View {
         .font(.mm(.body))
         .navigationTitle(editing ? "Edit meal" : "Meal")
         .navigationBarTitleDisplayMode(.inline)
+        .keepsBarButtons()
         .interactiveDismissDisabled(hasChanges || isMutating)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

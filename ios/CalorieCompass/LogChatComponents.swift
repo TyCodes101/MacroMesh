@@ -4,8 +4,23 @@ extension View {
     func logToolSheetChrome(_ title: String) -> some View {
         navigationTitle(title)
             .toolbarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .tint(MacroMeshTokens.accent)
             .background { MacroMeshTokens.groupedBackground.ignoresSafeArea() }
+    }
+
+    /// Keeps Cancel and Save on screen in a sheet. On the folding iPhone the bar otherwise slides away on scroll.
+    @ViewBuilder
+    func keepsBarButtons() -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
