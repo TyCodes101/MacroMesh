@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { PRIVACY_POLICY_PATH, SUPPORT_EMAIL } from '@/lib/legal';
+import { PRIVACY_POLICY_PATH, SOURCES_PATH, SUPPORT_EMAIL } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Support, MacroMesh',
@@ -16,7 +16,7 @@ const faqs = [
   },
   {
     question: 'How do I export my data?',
-    answer: 'Sign in with Apple, then open Profile in the iOS app and choose Export account data in the Account section.',
+    answer: 'Open Profile in the iPhone app and choose Export account data in the Account section. It works for guests too.',
   },
   {
     question: 'How do I delete my account?',
@@ -51,6 +51,11 @@ export default function SupportPage() {
       <p className="mm-secondary">
         <Link className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={PRIVACY_POLICY_PATH}>
           Privacy Policy
+        </Link>
+      </p>
+      <p className="mm-secondary">
+        <Link className="font-medium text-[var(--mm-accent)] underline underline-offset-2" href={SOURCES_PATH}>
+          Where the numbers come from
         </Link>
       </p>
     </div>

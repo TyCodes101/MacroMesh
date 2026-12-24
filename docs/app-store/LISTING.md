@@ -1,6 +1,6 @@
 # MacroMesh App Store listing (version 1.0)
 
-Use these fields for the 1.0 build. Confirm the version and review the screenshots against the selected build before submission.
+This is the only copy of the App Store text. Use these fields for the 1.0 build. Confirm the version and review the screenshots against the selected build before submission.
 
 ## Name and subtitle
 
@@ -44,13 +44,18 @@ SEE YOUR DAY AT A GLANCE
 Today shows calories left, protein, carbs and fat. Progress shows your weight, weekly averages and streak. History groups meals by day and searches by food, date or macros.
 
 FOLLOW YOUR WEIGHT TREND
-Record a weigh-in manually or connect Apple Health to import weight. Turn on weekly updates in Profile if you want your calorie target to follow your trend.
+Record a weigh-in manually or connect Apple Health to import weight and, if you choose, save your daily calories back to Health. Turn on weekly updates in Profile if you want your calorie target to follow your trend. Links to the research behind your targets are in the app.
 
 YOUR CHOICES
-Start as a guest with no account. Sign in with Apple only if you want your data tied to an account. Describing meals in your own words uses AI, and MacroMesh asks permission before sharing your meal with OpenAI. Search, barcode, label and Quick Add work without AI. Delete your data or your account from Profile at any time.
+Start as a guest with no account. Sign in with Apple only if you want your data tied to an account. Describing meals in your own words uses AI, and MacroMesh asks permission before sharing your meals and food searches with OpenAI. Search, barcode, label and Quick Add work without AI. Delete your data or your account from Profile at any time.
 
 Nutrition values are estimates for general information and are not medical advice. Talk to a professional if you are pregnant, have a medical condition, or have a history of disordered eating.
+
+Powered by fatsecret nutrition API (www.fatsecret.com)
 ```
+
+Keep the last line. fatsecret's free plans require it in the store description. The app and website credit fatsecret and
+Open Food Facts next to their foods and on [Where the numbers come from](https://macromesh-app.vercel.app/sources).
 
 ## Screenshots
 

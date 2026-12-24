@@ -121,6 +121,8 @@ struct FoodSearchSheet: View {
                             }
                             Divider()
                         }
+                        FoodDataCreditLinks(sources: results.flatMap { [$0.sourceName, $0.providerId] })
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .scrollDismissesKeyboard(.immediately)
