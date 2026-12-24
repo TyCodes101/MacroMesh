@@ -241,6 +241,9 @@ enum HealthWeightMapper {
     }
 
     static func sample(from weight: HKQuantitySample, bodyFat: [HKQuantitySample], calendar: Calendar = DateParser.userGregorianCalendar) -> HealthWeightSample? {
+        // Some scales note where the reading was taken. That says which day it was, wherever the phone is now.
+        var calendar = calendar
+        if let zone = (weight.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
         let pounds = weight.quantity.doubleValue(for: .pound())
         let matchedFat = bodyFat
             .filter { abs($0.startDate.timeIntervalSince(weight.startDate)) <= bodyFatMatchWindow }
@@ -331,7 +334,7 @@ final class AdaptiveTargetsSync {
 
     func runOnForeground() {
         // Opening the app several times a minute shouldn't re-run all of this.
-        if running || (lastRun.map { Date().timeIntervalSince($0) < 120 } ?? false) { return }
+        if running || (lastRun.map { abs(Date().timeIntervalSince($0)) < 120 } ?? false) { return }
         running = true
         Task {
             defer { running = false; lastRun = Date() }

@@ -224,6 +224,30 @@ describe('meal logger client', () => {
     expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument();
   });
 
+  it.each([false, true])('saves a meal checked before midnight to the day it was entered (reloaded: %s)', async (reloaded) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 19, 23, 50) });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => buildAssistantResponse() })
+      .mockResolvedValue({ ok: true, json: async () => ({ meal: { id: 'meal-1', date: '2026-08-19T00:00:00.000Z' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} today="2026-08-19" />);
+    fireEvent.change(screen.getByLabelText('Meal description'), { target: { value: 'chipotle bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
+    await screen.findByRole('button', { name: 'Save meal' });
+
+    vi.setSystemTime(new Date(2026, 7, 20, 0, 20));
+    if (reloaded) {
+      view.unmount();
+      render(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} today="2026-08-20" />);
+    } else {
+      view.rerender(<MealLoggerClient favoriteMeals={[]} recentMeals={[]} today="2026-08-20" />);
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to Wed, Aug 19' }));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/history?updated=meal-1'));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ date: '2026-08-19' });
+    vi.useRealTimers();
+  });
+
   it('retries a failed message once, without repeating it in the chat', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Try again in a minute.' }) })

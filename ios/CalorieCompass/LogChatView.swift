@@ -1730,7 +1730,7 @@ struct LogChatView: View {
         guard !isLoading, !hasUnsentText else { return }
         let requestItems = items.map { $0.asMealRequestItem() }
         let saveSignature = MealAssistantClientLogic.saveSignature(for: requestItems)
-        if let recentSavedMeal, recentSavedMeal.signature == saveSignature, Date().timeIntervalSince(recentSavedMeal.savedAt) <= 8 {
+        if let recentSavedMeal, recentSavedMeal.signature == saveSignature, abs(Date().timeIntervalSince(recentSavedMeal.savedAt)) <= 8 {
             stabilityReporter.record(.duplicateSubmissionBlocked(screen: "Meal review"))
             messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "That meal was already saved. Send the next one when you’re ready."))
             return

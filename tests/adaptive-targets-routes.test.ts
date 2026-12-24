@@ -200,9 +200,18 @@ describe('Apple Health weight sync', () => {
     expect(created.data[0]).toMatchObject({ source: 'apple_health', userId: 'user-1', weightLbs: 198.6 });
     expect(db.weightEntry.update).toHaveBeenCalledWith({
       where: { id: 'w1' },
-      data: { weightLbs: 198.4, bodyFatPercent: 22.1, date: new Date('2026-12-03T00:00:00.000Z') },
+      data: { weightLbs: 198.4, bodyFatPercent: 22.1 },
     });
     expect(db.userProfile.update).toHaveBeenCalledWith({ where: { userId: 'user-1' }, data: { weightLbs: 198.4 } });
+  });
+
+  it('keeps the day a weigh-in was first saved on when Apple Health is connected again in another country', async () => {
+    db.weightEntry.findMany.mockResolvedValue([{ date: new Date('2026-12-03T00:00:00.000Z'), weightLbs: 198.4 }]).mockResolvedValueOnce([
+      { id: 'w1', externalId: sample('1', 0).externalId, weightLbs: 198.4, bodyFatPercent: null, date: new Date('2026-12-02T00:00:00.000Z') },
+    ]);
+    const payload = await (await sync(json({ samples: [{ ...sample('1', 198.4), day: '2026-12-03' }] }))).json();
+    expect(payload).toMatchObject({ inserted: 0, updated: 0 });
+    expect(db.weightEntry.update).not.toHaveBeenCalled();
   });
 
   it('writes in one fixed order, so two phones syncing the same weights cannot lock each other out', async () => {

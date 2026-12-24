@@ -1,4 +1,5 @@
 import XCTest
+import HealthKit
 @testable import CalorieCompass
 
 final class AdaptiveTargetsTests: XCTestCase {
@@ -38,6 +39,19 @@ final class AdaptiveTargetsTests: XCTestCase {
         XCTAssertEqual(sample?.bodyFatPercent, 22.0)
     }
 
+    func testWeighInKeepsTheDayOfTheZoneItWasTakenIn() {
+        let evening = ISO8601DateFormatter().date(from: "2026-12-04T02:30:00Z")!
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        func day(_ metadata: [String: Any]?) -> String? {
+            let weight = HKQuantitySample(type: HKQuantityType(.bodyMass), quantity: HKQuantity(unit: .pound(), doubleValue: 180),
+                                          start: evening, end: evening, metadata: metadata)
+            return HealthWeightMapper.sample(from: weight, bodyFat: [], calendar: tokyo)?.day
+        }
+        XCTAssertEqual(day([HKMetadataKeyTimeZone: "America/New_York"]), "2026-12-03")
+        XCTAssertEqual(day(nil), "2026-12-04")
+    }
+
     func testFirstImportIsSplitIntoServerSizedPages() {
         let samples = (0..<905).map {
             HealthWeightSample(externalId: "id-\($0)", day: "2026-12-01", weightLbs: 180, bodyFatPercent: nil, measuredAt: "2026-12-01T07:00:00-05:00")
@@ -59,6 +73,7 @@ final class AdaptiveTargetsTests: XCTestCase {
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(10 * 3600), calendar: newYork), .newDay)
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(60), calendar: newYork), .refresh)
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(5), calendar: newYork), .current)
+        XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(-3600), calendar: newYork), .refresh)
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: nil, now: evening, calendar: newYork), .current)
     }
 
