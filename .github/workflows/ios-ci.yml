@@ -313,8 +313,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', only: testSetupAtLargestDynamicType, times: 6 }
+          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2', only: testSetupAtLargestDynamicType, times: 16 }
+          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3', only: testSetupThenFirstMealUpdatesToday, times: 14 }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
@@ -379,7 +380,7 @@ jobs:
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
             -parallel-testing-enabled NO -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
-            -only-testing:CalorieCompassUITests/OnboardingUITests/testSetupAtLargestDynamicType -test-iterations 10 \
+            -only-testing:CalorieCompassUITests/OnboardingUITests/${{ matrix.only }} -test-iterations ${{ matrix.times }} \
             -resultBundlePath ios-devices.xcresult test 2>&1 | tee ios-devices.log |
             grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST|t = "
           status=${PIPESTATUS[0]}
