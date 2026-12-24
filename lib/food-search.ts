@@ -14,6 +14,7 @@ import {
   conflictsWithMenuSize,
   findCatalogFoodById,
 } from '@/lib/nutrition/catalog';
+import { cannedDrinkOunces } from '@/lib/nutrition/namedLabel';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { measuredLookupText, usdaTableAnswers } from '@/lib/nutrition/providers/usdaTable';
 import { foodWords, readAmount, usdaNameWords } from '@/lib/nutrition/usdaTable';
@@ -729,10 +730,12 @@ const catalogAliasesById = new Map<string, string[]>();
 
 export function catalogFoodToSearchResult(food: SearchCatalogFood, query?: ReturnType<typeof normalizeFoodQuery>): FoodSearchResult {
   catalogAliasesById.set(`catalog:${food.id}`, food.aliases ?? []);
-  const hasRequestedAmount = Boolean(query?.quantityUnit) || (query?.quantity ?? 1) !== 1;
+  // "8 count nuggets" asks for the 8 count, not eight 12 counts.
+  const otherSize = Boolean(query && conflictsWithMenuSize(query.rawText, food));
+  const hasRequestedAmount = !otherSize && (Boolean(query?.quantityUnit) || (query?.quantity ?? 1) !== 1);
   const quantity = hasRequestedAmount ? query?.quantity ?? food.servingQuantity : food.servingQuantity;
   const unit = hasRequestedAmount ? query?.quantityUnit ?? query?.unitHint ?? food.servingUnit : food.servingUnit;
-  const item = scaleCatalogFood(food, quantity, unit);
+  const item = (hasRequestedAmount ? cannedDrinkOunces(food, quantity, unit) : null) ?? scaleCatalogFood(food, quantity, unit);
   const estimated = isEstimatedItem(item);
   const source = getNutritionSourceById(food.sourceId);
   const sourceLabel = labelForTrustedItem(item, food.brand ?? source?.brand ?? null);

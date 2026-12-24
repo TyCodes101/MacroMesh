@@ -79,6 +79,9 @@ describe('logger quicklists', () => {
     expect(filterQuickFoods(foods, 'quest')).toEqual([quest]);
     expect(filterQuickFoods(foods, 'core power')).toEqual([fairlife]);
     expect(filterQuickFoods(foods, '')).toEqual(foods);
+    expect(filterQuickFoods(foods, ' Power  CORE ')).toEqual([fairlife]);
+    const pepper = { ...quest, name: 'Jalapeño', brand: null };
+    expect(filterQuickFoods([pepper], 'jalapeno')).toEqual([pepper]);
   });
 
   it('filters meal templates by template name', () => {

@@ -7,7 +7,8 @@ import { createFoodSearchDiagnostics } from '@/lib/food-search';
 // Same resolver and ranker, answers shared across server instances.
 import { cachedRankCandidates as defaultRankCandidates, cachedResolveQuery as defaultResolveQuery } from '@/lib/ai/cachedFoodSearchAi';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
-import { finalizeSearchResults, identityReason } from '@/lib/nutrition/trust/finalize';
+import { buildSearchList, guessedSpelling, respellBrand, withoutSentence } from '@/lib/nutrition/searchList';
+import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
 import { applyHotfixesToSearch } from '@/lib/nutrition/trust/hotfixes';
 import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { guardRoute } from '@/lib/rate-limit/route';
@@ -59,26 +60,28 @@ export async function GET(request: Request) {
       getReusableMealLibrary(),
     ]));
 
-    const lookup = cleanMealFrame(query, true);
-    const weighed = exactWeight(lookup);
-    const response = weighed ? {
-      query, normalizedQuery: query, results: [weightedResult(weighed)], clarificationQuestion: null,
-      usedResolver: false, usedRanking: false, cache: { resolverHit: false, rankingHit: false, selectedResultHit: false },
-    } : await searchFoodIntelligence({
-      query: lookup,
-      origin: 'search',
-      customFoods,
-      favoriteMeals: reusableMeals.favoriteMeals,
-      recentMeals: reusableMeals.recentMeals,
-    }, { search: { diagnostics, ai } });
-    const finalized = { ...response, ...(lookup === query ? {} : { query }), results: applyHotfixesToSearch(finalizeSearchResults(response.results, lookup), await loadFoodHotfixes(), query) };
-    if (finalized.results[0]?.reason === identityReason) {
-      const alternatives = finalized.results.filter(result => result.reason !== identityReason);
-      const choices = [...new Set(alternatives.map(result => result.name))].slice(0, 3);
-      finalized.clarificationQuestion = choices.length
-        ? 'For “' + query + '”, did you mean ' + choices.join(', ') + ' or something else?'
-        : 'Which brand and flavor did you mean for “' + query + '”?';
-      finalized.results = alternatives;
+    const search = async (lookup: string) => {
+      const weighed = exactWeight(lookup);
+      const response = weighed ? {
+        query, normalizedQuery: query, results: [weightedResult(weighed)], clarificationQuestion: null,
+        usedResolver: false, usedRanking: false, cache: { resolverHit: false, rankingHit: false, selectedResultHit: false },
+      } : await searchFoodIntelligence({
+        query: lookup,
+        origin: 'search',
+        customFoods,
+        favoriteMeals: reusableMeals.favoriteMeals,
+        recentMeals: reusableMeals.recentMeals,
+      }, { search: { diagnostics, ai } });
+      const checked = { ...response, ...(lookup === query ? {} : { query }), results: finalizeSearchResults(response.results, lookup) };
+      const list = weighed ? checked : buildSearchList(checked, lookup);
+      return { ...list, results: applyHotfixesToSearch(list.results, await loadFoodHotfixes(), query) };
+    };
+    const lookup = withoutSentence(cleanMealFrame(query, true));
+    let finalized = await search(lookup);
+    const respelled = finalized.results.length ? null : respellBrand(lookup);
+    if (respelled) {
+      const again = await search(respelled);
+      if (again.results.length) finalized = { ...again, query, normalizedQuery: respelled, results: again.results.map(guessedSpelling) };
     }
     return NextResponse.json(diagnostics ? { ...finalized, pipeline_debug: diagnostics } : finalized);
   } catch {
