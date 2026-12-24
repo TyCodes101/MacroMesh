@@ -413,7 +413,6 @@ struct FirstRunSetup: View {
             }
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
-            .keepsBarButtons()
             .toolbar {
                 if step != .welcome {
                     ToolbarItem(placement: .topBarLeading) { Button("Back", action: goBack).disabled(saving) }
