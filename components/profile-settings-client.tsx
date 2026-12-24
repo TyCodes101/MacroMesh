@@ -73,7 +73,7 @@ const activityOptions = [
   },
 ] as const;
 
-/** Web twin of iOS Profile -> AI meal logging. Off means typed meals never reach OpenAI. */
+/** Web twin of iOS Profile -> AI logging. Off means typed meals never reach OpenAI. */
 function AiConsentControl() {
   const consent = useSyncExternalStore(subscribeAiConsent, () => readAiConsent(), () => 'undecided' as const);
   const on = consent === 'granted';
@@ -81,7 +81,7 @@ function AiConsentControl() {
     <div className="app-section text-[0.9375rem] text-slate-600">
       <label className="flex items-start justify-between gap-4">
         <span>
-          <span className="block font-semibold text-slate-900">AI meal logging</span>
+          <span className="block font-semibold text-slate-900">AI logging</span>
           <span className="mt-1 block leading-6">
             {on ? 'On. What you type in the logger is sent to OpenAI to identify foods and portions.'
               : consent === 'denied' ? 'Off. Typed meals are not sent to OpenAI. Barcode and nutrition label logging still work.'
