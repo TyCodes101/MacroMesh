@@ -31,11 +31,32 @@ const nicknames: Array<[RegExp, string]> = [
   [/\bchoc\b/gi, 'chocolate'],
   [/\bevoo\b/gi, 'olive oil'],
   // "PB" alone is peanut butter; "PB&J" and "PB and J" are read elsewhere as the sandwich.
-  [/\bpb\b(?!\s*(?:&|and|n)\s*j\b|j\b)/gi, 'peanut butter'],
+  [/\bpb\b(?!\s*(?:&|and|n)\s*j(?:'?s)?\b|j\b)/gi, 'peanut butter'],
+];
+
+// Shorthand and asides that glued foods together or put a joke's amount on the card. The AI reads these as typed.
+const shorthand: Array<[RegExp, string]> = [
+  [/^\s*(?:keto|low[- ]carb|paleo|vegan|cutting|bulking)\s*:\s*/i, ''],
+  // "A dozen eggs lol jk 2 eggs" is 2 eggs.
+  [/^.*\b(?:jk|just kidding)\b[\s,.:!-]*(?=(?:\d|an?\b|one\b|two\b|three\b)\s*[a-z])/i, ''],
+  [/\bthree[- ]quarters?\s+of\s+an?\s+(?=cup|pound|pint)/gi, '3/4 '],
+  [/\beggs?\s+(scrambled|fried)\s+in\s+(?=\d|an?\s)/gi, '$1 eggs and '],
+  [/^\s*an?\s+(?=\d+(?:\.\d+)?\s*(?:fl\s*)?oz\s+(?:can\s+of\s+)?(?:sugar[- ]free\s+)?(?:red bull|monster|celsius)\b)/i, ''],
+  // The slices are already in the sandwich, so they were counted twice.
+  [/\bgrilled cheese with (?:(?:[12]|one|two|a) slices? of )?(?:cheddar|american|swiss|provolone|mozzarella)(?: cheese)?(?: and butter)?\s+and\s+(?!butter)/gi, 'grilled cheese, '],
+  [/\bgrilled cheese with (?:(?:[12]|one|two|a) slices? of )?(?:cheddar|american|swiss|provolone|mozzarella)(?: cheese)?(?: and butter)?\b/gi, 'grilled cheese'],
+  // The AI gets the grams and calories in brackets; the rules read them as part of the name.
+  [/\b(?:a lot|lots|tons|a ton|a whole lot|a big bowl) of\s+popcorn\b/gi, '8 cups of popcorn'],
+  [/\b(rice krisp(?:ie|y)) treat/gi, 'rice krispies treat'],
 ];
 
 /** Nicknames go before the spelling fixer, which reads "nugs" as a typo of "nuts". */
 export const spellOutNicknames = (text: string) => nicknames.reduce((said, [pattern, phrase]) => said.replace(pattern, phrase), text);
+
+/** "Apple w 2 tbsp peanut butter". */
+export const spellOutWith = (text: string) => text.replace(/(?<=[a-z]\s)w(?=\s+(?:\d|[a-z]{2}))/gi, 'with');
+
+export const withoutShorthand = (text: string) => shorthand.reduce((said, [pattern, phrase]) => said.replace(pattern, phrase), text);
 
 /** "Chicken nuggets 10" is 10 chicken nuggets. The AI reads that by itself; the rules need the count in front. */
 const amountThenState = /^\s*([a-z][a-z ]{2,24}?),?\s+((?:\d+\s+(?:and\s+(?:an?\s+)?)?)?\d+(?:[./]\d+)?)\s*(cups?|oz|ounces?|g|grams?|tbsps?)\s+(cooked|raw|dry|uncooked)[.!]*$/i;

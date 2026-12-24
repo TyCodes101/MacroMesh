@@ -1,4 +1,5 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { piecesPerOrder } from '../orderPieces';
 import { readWeight } from '../weighedFood';
 import { sourcePortion } from '@/lib/nutrition/scaling';
 
@@ -85,7 +86,8 @@ function pinned(item: EvidenceItem, stated: Stated[]) {
   return stated.some(({ value, unit }) => {
     if (unit && unit in weightUnits) return grams !== null && near(grams, value * weightUnits[unit]!);
     if (unit && unit in volumeUnits) return (ml !== null && near(ml, value * volumeUnits[unit]!)) || near(quantity, value);
-    return near(quantity, value);
+    // "3 rangoons" is the 3 pieces in one order.
+    return near(quantity, value) || quantity * (piecesPerOrder(item.catalog_food_id, item.unit) ?? 0) === value;
   });
 }
 
