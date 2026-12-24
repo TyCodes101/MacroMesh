@@ -254,10 +254,73 @@ struct GoalTargetFields: View {
                         Text("MacroMesh uses a minimum calorie target of \(minimum) per day\(draft.isTeen ? " for ages 13–17" : "").")
                             .foregroundStyle(.secondary)
                     }
+                    NavigationLink(NumberSourcesView.title) { NumberSourcesView() }
                 }
             }
             Section { Text(GoalSetupDraft.guidance).font(.mm(.footnote)).foregroundStyle(.secondary) }
         }
+    }
+}
+
+/// The formulas and references behind the targets, with links. App Review asks for these (guideline 1.4.1), and the
+/// website says the same at /sources, so keep the two in step.
+struct NumberSourcesView: View {
+    static let title = "Where the numbers come from"
+
+    private struct Reference: Identifiable {
+        let id: String
+        let text: String
+        let source: String
+        let url: URL
+    }
+
+    private static let references = [
+        Reference(id: "Calories you burn",
+                  text: "With your age, height and weight, MacroMesh estimates resting energy with the Mifflin-St Jeor equation, then multiplies it by 1.375 to 1.9 for your activity level. Without them, or under 18, it uses 13 to 19 calories per pound.",
+                  source: "Mifflin and others, 1990",
+                  url: URL(string: "https://pubmed.ncbi.nlm.nih.gov/2305711/")!),
+        Reference(id: "Losing weight",
+                  text: "Slow, steady loss of about 1 to 2 pounds a week is easier to keep off. MacroMesh never suggests fewer than 1,200 calories a day (1,600 for ages 13 to 17), and suggests no weight loss for teens or at a body mass index of 18.5 or less.",
+                  source: "Centers for Disease Control and Prevention",
+                  url: URL(string: "https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html")!),
+        Reference(id: "Weekly updates",
+                  text: "If you turn them on, MacroMesh compares the calories you logged with your weight trend, counting 3,500 calories for each pound. That figure is an approximation, and people differ.",
+                  source: "Hall, 2008",
+                  url: URL(string: "https://pubmed.ncbi.nlm.nih.gov/17848938/")!),
+        Reference(id: "Protein",
+                  text: "Suggested targets are 0.75 to 0.9 grams per pound of body weight, for people who are active.",
+                  source: "International Society of Sports Nutrition, 2017",
+                  url: URL(string: "https://pubmed.ncbi.nlm.nih.gov/28642676/")!),
+        Reference(id: "Fat and carbs",
+                  text: "Fat is 25% of your calories, within the 20 to 35% range for adults. Carbs are what is left.",
+                  source: "National Academies",
+                  url: URL(string: "https://www.nationalacademies.org/read/27957")!)
+    ]
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Targets are estimates for general information, not medical advice. Talk to a doctor or dietitian before you make medical decisions.")
+            }
+            ForEach(Self.references) { reference in
+                FormSection(reference.id) {
+                    Text(reference.text)
+                    Link(reference.source, destination: reference.url)
+                }
+            }
+            FormSection("Food databases") {
+                Text("Calories for foods come from these databases, restaurants’ published nutrition, or an estimate. Each food shows which one it is.")
+                ForEach(FoodDataCredit.all) { credit in
+                    Link(credit.text, destination: credit.url)
+                }
+                Text("Open Food Facts data comes from its contributors, under the Open Database License.")
+                Link("Open Database License", destination: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")!)
+            }
+        }
+        .plainFormBackground()
+        .font(.mm(.body))
+        .navigationTitle(Self.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

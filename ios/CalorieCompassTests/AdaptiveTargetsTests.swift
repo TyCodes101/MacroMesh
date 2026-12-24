@@ -77,6 +77,26 @@ final class AdaptiveTargetsTests: XCTestCase {
         XCTAssertNil(glitch?.bodyFatPercent)
     }
 
+    func testADayWithNoMealsLeftIsTakenOutOfHealth() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 9)))
+        let result = HealthWeightMapper.emptiedDays(
+            written: ["2026-12-10", "2026-12-20", "2026-12-21", "2026-12-22"],
+            totals: [DailyIntakeTotal(day: "2026-12-20", calories: 1_900), DailyIntakeTotal(day: "2026-12-22", calories: 0)],
+            now: now, calendar: calendar
+        )
+        XCTAssertEqual(result.emptied, ["2026-12-21", "2026-12-22"])
+        XCTAssertEqual(result.window.count, 7)
+        XCTAssertTrue(result.window.contains("2026-12-17") && result.window.contains("2026-12-23"))
+    }
+
+    func testFoodDatabasesThatAskForCreditGetIt() {
+        XCTAssertEqual(FoodDataCredit.required(for: ["FatSecret Platform", nil, "USDA FoodData Central"]), [.fatsecret])
+        XCTAssertEqual(FoodDataCredit.required(for: ["open-food-facts"]), [.openFoodFacts])
+        XCTAssertTrue(FoodDataCredit.required(for: ["Quick Add", nil]).isEmpty)
+    }
+
     @MainActor
     func testAnotherAccountStartsAFreshHealthImport() throws {
         let suite = "health-owner-\(UUID().uuidString)"

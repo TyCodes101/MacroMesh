@@ -441,6 +441,38 @@ struct FoodTrustBadge: View {
     }
 }
 
+/// Credit lines the food databases ask for. fatsecret's free plans require this exact linked text wherever its
+/// content is shown, so don't reword it. The website has the same list in lib/food-data-credits.ts.
+struct FoodDataCredit: Identifiable, Equatable {
+    let text: String
+    let url: URL
+    let match: String
+    var id: String { match }
+
+    static let usda = FoodDataCredit(text: "USDA FoodData Central", url: URL(string: "https://fdc.nal.usda.gov/")!, match: "usda")
+    static let fatsecret = FoodDataCredit(text: "Powered by fatsecret Platform API", url: URL(string: "https://platform.fatsecret.com")!, match: "fatsecret")
+    static let openFoodFacts = FoodDataCredit(text: "Open Food Facts", url: URL(string: "https://world.openfoodfacts.org")!, match: "open food facts")
+    static let all = [usda, fatsecret, openFoodFacts]
+
+    /// Credits that must appear next to foods from these sources. USDA data is public domain and needs none.
+    static func required(for sources: [String?]) -> [FoodDataCredit] {
+        let names = sources.compactMap { $0?.lowercased().replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression) }
+        return [fatsecret, openFoodFacts].filter { credit in names.contains { $0.contains(credit.match) } }
+    }
+}
+
+struct FoodDataCreditLinks: View {
+    let sources: [String?]
+
+    var body: some View {
+        ForEach(FoodDataCredit.required(for: sources)) { credit in
+            Link(credit.text, destination: credit.url)
+                .font(.mm(.caption))
+                .buttonStyle(TextButtonStyle())
+        }
+    }
+}
+
 struct MealReviewCard: View {
     static let reviewTitle = "Review meal"
     @Binding var items: [MealItem]
@@ -480,6 +512,7 @@ struct MealReviewCard: View {
                     items.removeAll { $0.id == id }
                 }, onFindExact: onFindExact.map { handler in { handler(item) } })
             }
+            FoodDataCreditLinks(sources: items.flatMap { [$0.source, $0.providerUsed] })
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
