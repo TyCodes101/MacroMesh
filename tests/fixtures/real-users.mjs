@@ -77,7 +77,7 @@ export function loadSealedTwoUsers() {
   return cases.map((_, index) => cases[(index * 11) % cases.length]);
 }
 
-/** Written 2026-12-24 for one real-AI run. Kept out of every fix until then. */
+/** Its one real-AI run was 2026-12-24 (110 of 140), so it is a regression set now. */
 export function loadSealedThreeUsers() {
   const cases = readCases('./real-users-sealed-3.txt', 'U');
   return cases.map((_, index) => cases[(index * 11) % cases.length]);

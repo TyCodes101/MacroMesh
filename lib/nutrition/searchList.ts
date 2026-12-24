@@ -168,6 +168,9 @@ function usdaResult(row: UsdaRow, phrase: Phrase): FoodSearchResult | null {
   const unit = text.match(plainUnit)?.[1];
   const portion = stated ?? { grams, quantity: 1, unit: unit === 'tablespoon' ? 'tbsp' : unit === 'teaspoon' ? 'tsp' : unit ?? 'serving', portionText: text, typicalAmount: true };
   const item = usdaTableItem({ row, ...portion }, phrase.text, '');
+  // USDA files frosted flakes as "Cereal, corn flakes, flavored", which doesn't look like what was typed.
+  const renamed = phrase.words.length > 1 && findUsdaRow(phrase.name)?.f === row.f && !wordsIn(phrase.words, new Set(listWords(row.n)), phrase.last);
+  if (renamed) item.food_name = `${phrase.name[0]!.toUpperCase()}${phrase.name.slice(1)} (${item.food_name})`;
   // These are choices the person didn't name exactly, so none of them claims a match.
   return listResult(`usda:${row.f}`, item.food_name, { ...item, confidence_label: 'Estimated', is_trusted: false });
 }

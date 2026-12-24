@@ -1,5 +1,6 @@
 import type { CountCorrection } from '@/lib/ai/mealContract';
 import { extraFood, rowCalled } from '@/lib/ai/shortFollowUp';
+import { matchRow } from '@/lib/ai/removeFood';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 
 /**
@@ -101,7 +102,9 @@ export function readTrade(message: string, rows: Row[]): { index: number; food: 
   const traded = text.match(/^(?:there (?:was|were) )?no ([a-z][a-z ]*?)(?: actually)?\s*[,.;-]?\s+(?:but |and )?(?:actually )?(?:(?:i )?(?:had|got|ate)\s+(.+?)\s+instead|(?:it|that|they) (?:was|were) (?:actually )?(?:just |only )?(.+?)(?: instead)?)$/);
   const tradedFor = traded?.[2] ?? traded?.[3];
   if (traded && tradedFor && !/^(?:good|great|bad|fine|ok|okay|small|medium|large|big|half|\d.*|not? .*)$/.test(tradedFor)) {
-    const index = rowCalled(rows, traded[1]!);
+    // "Fries" on the card can be called "Fast food French fries potatoes".
+    const match = matchRow(traded[1]!, rows);
+    const index = rowCalled(rows, traded[1]!) ?? (match.kind === 'one' ? match.index : null);
     return index === null ? null : { index, food: extraFood(tradedFor, '') };
   }
   // "It was oat milk not cream" keeps the cream's amount.

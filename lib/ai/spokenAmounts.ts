@@ -16,6 +16,16 @@ export function plainNumbers(message: string) {
     .replace(/\b(\d+(?:\.\d+)?|hundred)\s*gramm?es?\b/gi, '$1 grams')
     .replace(/\b(an?|one|two|three|four|five|six|seven|eight|nine)\s+hundred(?:\s+(?:and\s+)?(fifty))?(?=\s+(?:g|grams?|ml|calories|cals?)\b)/gi, (_all, count: string, half?: string) => String((/^an?$/i.test(count) ? 1 : ones.indexOf(count.toLowerCase())) * 100 + (half ? 50 : 0)))
     .replace(new RegExp(`\\b(${Object.keys(tens).join('|')})(?:[\\s-]+(${ones.slice(1).join('|')}))?(?=\\s+[a-z])`, 'gi'), (_all, ten: string, one?: string) => String(tens[ten.toLowerCase()]! + (one ? ones.indexOf(one.toLowerCase()) : 0)))
+    // "Burrito bowl at home: 4oz chicken, 1 cup rice" made the title and the chicken one food with no calories.
+    .replace(/^\s*(?![^:]*\b(?:breakfast|lunch|dinner|supper|snacks?|brunch|today|yesterday|morning|night|change|make|add|remove|label|calories|protein)\b)[a-z][a-z' ]{3,50}:\s*(?=\d[^,\n]*[a-z][^,\n]*,\s*\S)/i, '')
+    // "Idk maybe a cup of chili" logged "Idk maybe a cup" as a second food.
+    .replace(/^\s*(?:(?:idk|i dunno|i don'?t know|not sure)[\s,]+)+(?:(?:maybe|probably|like|about|i think)[\s,]+)+/i, '')
+    // "About a cup and a half of chili" was one cup, or a food called "half of chili".
+    .replace(/\ba (cup|bowl|slice|glass|can|bottle|serving) and a half\b/gi, (_all, unit: string) => `1.5 ${unit}s`)
+    // "Chicken wings, 6" was ten wings, the usual order, and a stray 6.
+    .replace(/^(\s*(?:i (?:had|ate) )?)((?:[a-z']+ ){0,3}[a-z']{3,}s),? (\d{1,2})(?:,(?=\s*(?:with|w\/?)\s))?(?=\s*(?:$|[,.](?!\d)|(?:with|and|w\/?)\s))/i, (all, before: string, food: string, count: string) => (/\b(?:make|change|add|remove|was|were|is|calories|cals|grams|carbs|minutes|hours|days|weeks|lbs|pounds|plus|minus|times)\b/i.test(food) ? all : `${before}${count} ${food}`))
+    // "Cheerios w skim" lost the milk.
+    .replace(/\b(cereal|cheerios|(?:corn |frosted |bran )?flakes|krispies|granola|raisin bran|oatmeal|chex|life|kix)\s+(?:w\/?|with)\s+(skim|1%|2%|whole|oat|almond|soy)(?=\s*(?:$|[,.]))/gi, '$1 with $2 milk')
     // "1 / 2 cup" was read as 2 cups, and "3oz.chicken" as a food called ".chicken".
     .replace(/(?<![\d./]\s*)\b([1-7])\s+\/\s+([2-8])(?=\s+[a-z])/gi, (all, top: string, bottom: string) => (Number(top) < Number(bottom) ? `${top}/${bottom}` : all))
     .replace(new RegExp(`(\\d\\s*${unitWord})\\.\\s*(?=[a-z])`, 'gi'), '$1 ')

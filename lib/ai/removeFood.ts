@@ -23,6 +23,7 @@ const counts: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five
 const alias: Record<string, string[]> = {
   noodle: ['pasta'], spaghetti: ['pasta'], penne: ['pasta'], pasta: ['spaghetti', 'penne', 'noodle', 'macaroni'], guac: ['guacamole'], guacamole: ['guac'],
   fry: ['fries'], fries: ['fry'], soda: ['coke', 'cola', 'pepsi', 'sprite'], coke: ['cola', 'coca'], oj: ['orange'], pb: ['peanut'], burger: ['cheeseburger', 'hamburger', 'mcdouble', 'whopper'],
+  cheese: ['cheddar', 'swiss', 'mozzarella', 'provolone', 'parmesan', 'feta', 'gouda', 'brie'],
   veggie: ['vegetable'], vegetable: ['veggie'], mayo: ['mayonnaise'], oat: ['oatmeal'], oats: ['oatmeal'], toast: ['toasted'], oatmeal: ['oat', 'oats'],
 };
 
