@@ -1946,7 +1946,14 @@ class BackendService {
     static func deleteMeal(id: String, completion: @escaping (Result<MealMutationResponse, Error>) -> Void) {
         guard !id.hasPrefix("local-") else { completion(.failure(BackendError.unsupported("Local-only meals cannot be deleted until the backend saves them."))); return }
         guard let urlRequest = request(path: "api/meals/\(id)", method: "DELETE") else { completion(.failure(BackendError.badURL)); return }
-        perform(urlRequest, completion: completion)
+        perform(urlRequest, recover: recoveredMealDelete, completion: completion)
+    }
+
+    /// The meal is already gone, for example because the answer to an earlier delete got lost. That is what was asked for.
+    static func recoveredMealDelete(status: Int, data: Data) -> MealMutationResponse? {
+        guard status == 404, let error = try? JSONDecoder().decode(APIErrorResponse.self, from: data),
+              error.code == "MEAL_NOT_FOUND" else { return nil }
+        return MealMutationResponse(meal: nil, deleted: nil, dashboard: nil, error: nil)
     }
 
     static func fetchDashboard(completion: @escaping (Result<DashboardResponse, Error>) -> Void) {
@@ -2060,4 +2067,5 @@ private struct APIErrorResponse: Codable {
     let error: String?
     let duplicate: Bool?
     let mealId: String?
+    let code: String?
 }

@@ -169,6 +169,7 @@ final class AppleAuthService: AuthService {
         guard let token = storage.readBackendSessionToken() else {
             storage.clearSessionToken()
             PreparedAccountExport.removeAll()
+            UnsavedMealStore.shared.clear()
             completion(.success(.signedOut))
             return
         }
@@ -176,6 +177,7 @@ final class AppleAuthService: AuthService {
         BackendService.logoutNativeSession(token: token) { [storage] _ in
             storage.clearSessionToken()
             PreparedAccountExport.removeAll()
+            UnsavedMealStore.shared.clear()
             completion(.success(.signedOut))
         }
     }
@@ -183,6 +185,7 @@ final class AppleAuthService: AuthService {
     func clearLocalSessionAfterAccountDeletion() {
         storage.clearSessionToken()
         PreparedAccountExport.removeAll()
+        UnsavedMealStore.shared.clear()
     }
 
     func prepareGuestUpgrade(completion: @escaping (Result<AuthActionResult, AuthServiceError>) -> Void) {

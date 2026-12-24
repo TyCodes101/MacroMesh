@@ -20,6 +20,7 @@ extension Notification.Name {
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var sessionStore = SessionStore()
+    @ObservedObject private var network = NetworkMonitor.shared
     @State private var selectedTab: MainTab = .today
     @State private var completedSaveCount = 0
     @State private var showMealSaveConfirmation = false
@@ -60,7 +61,7 @@ struct ContentView: View {
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "calendar") }
                         .tag(MainTab.today)
-                    LogChatView(showingOnboarding: showingSetup) { opensToday in
+                    LogChatView(ownerID: dataOwnerID, showingOnboarding: showingSetup) { opensToday in
                         completedSaveCount += 1
                         showMealSaveConfirmation = true
                         if opensToday { selectedTab = .today }
@@ -109,11 +110,15 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
+                sessionStore.reconnectIfNeeded()
                 MealReminderScheduler.shared.refreshMeals()
                 recordUsageOpen()
                 AdaptiveTargetsSync.shared.runOnForeground()
             }
             if phase == .background { Telemetry.shared.background() }
+        }
+        .onChange(of: network.isOnline) { _, online in
+            if online { sessionStore.reconnectIfNeeded() }
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

@@ -17,6 +17,8 @@ struct ProfileData: Codable, Equatable {
 
 struct ProfileView: View {
     @EnvironmentObject private var sessionStore: SessionStore
+    /// The account the values on screen belong to.
+    @State private var loadedUserID: String?
     @State private var profile: ProfileData? = nil
     @State private var loading = false
     @State private var error: String? = nil
@@ -128,11 +130,31 @@ struct ProfileView: View {
                 Text(AIMealLoggingConsent.disclosure)
             }
             .onAppear {
+                loadedUserID = sessionStore.state.authSession.userId ?? loadedUserID
                 loadProfile()
                 loadGrowthData()
             }
             .onChange(of: sessionStore.state.authSession.userId) { _, userID in
-                guard userID != nil else { return }
+                guard let userID else { return }
+                if let loadedUserID, loadedUserID != userID {
+                    // Another account: its screen must never start with the last person's numbers.
+                    profile = nil
+                    dirtyProfile = nil
+                    analytics = nil
+                    dashboard = nil
+                    weightEntries = nil
+                    editing = false
+                    showGoalWizard = false
+                    showWeightSheet = false
+                }
+                loadedUserID = userID
+                loadProfile()
+                loadGrowthData()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { note in
+                // The weekly check-in changed the targets. Saving the profile sends all of it back, so an old copy
+                // here would undo that.
+                guard profile != nil, note.userInfo?["profileSaved"] as? Bool != true else { return }
                 loadProfile()
                 loadGrowthData()
             }
@@ -159,8 +181,10 @@ struct ProfileView: View {
     private func loadProfile() {
         let recovering = error != nil
         loading = true; error = nil
+        let userID = loadedUserID
         BackendService.fetchProfile { result in
             DispatchQueue.main.async {
+                guard userID == loadedUserID else { return }
                 loading = false
                 switch result {
                 case .success(let raw):
@@ -181,8 +205,10 @@ struct ProfileView: View {
     }
 
     private func loadGrowthData() {
+        let userID = loadedUserID
         BackendService.fetchGrowthData { summary, result in
             DispatchQueue.main.async {
+                guard userID == loadedUserID else { return }
                 if let summary { analytics = summary }
                 if case .success(let response) = result {
                     weightEntries = response
@@ -192,7 +218,7 @@ struct ProfileView: View {
 
         BackendService.fetchDashboard { result in
             DispatchQueue.main.async {
-                if case .success(let response) = result {
+                if userID == loadedUserID, case .success(let response) = result {
                     dashboard = response
                 }
             }
