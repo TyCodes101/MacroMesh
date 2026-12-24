@@ -160,6 +160,12 @@ function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: Retur
     const shared = content.filter(has).length;
     // Only the brand was said ("goldfish" for Goldfish): nothing to check.
     if (content.length && shared === 0) return null;
+    // "2 waters" is not "Oatmeal, cooked with water": what a food is made with doesn't name it.
+    const [head = '', made = ''] = food.canonicalName.split(/ (?:with|in) /);
+    const madeWith = new Set(normalizeSearchText(made).split(' '));
+    const named = new Set(normalizeSearchText(head).split(' '));
+    if (shared && content.filter(token => has(token) && !/^(?:cooked|raw|plain|prepared)$/.test(token)).every(token => [token, token.replace(/e?s$/, '')].some(form => madeWith.has(form)
+        && !named.has(form) && !aliases.some(alias => alias.tokens.has(form))))) return null;
     // A chain's menu row must carry every food the person named: "cream cheese" from Panera is
     // not its mac and cheese. A typo ("waffle fres") is not a food word, so it doesn't count against it.
     if (getNutritionSourceById(food.sourceId)?.sourceType === 'OFFICIAL_RESTAURANT'

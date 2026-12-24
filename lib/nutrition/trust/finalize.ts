@@ -356,10 +356,17 @@ export function guardAssistantAmounts<T extends {
   next_state: { currentMealItems?: ParsedFoodItem[] | null; pendingMeal?: { items?: ParsedFoodItem[] | null; totals?: Totals } | null };
 }>(response: T, said?: string | null, message?: string | null, before: ParsedFoodItem[] = []): T {
   const settled = settledFoods(before, response.meal.items, message);
-  const meal = finalizeMealResponse(response.meal, said, message, settled);
+  // A large amount the person already set stays as it is when a later message is about another food.
+  const check = (item: ParsedFoodItem, all: ParsedFoodItem[]) => {
+    const checked = settled(item) ? finalizeFoodItem(item) : finalizeItemInMeal(item, said, message, all);
+    return before.some((old) => sameFood(old, item)) ? preserveReviewedAmount(item, checked) : checked;
+  };
+  const items = response.meal.items.map((item) => check(item, response.meal.items));
+  const amountsChanged = items.some((item, index) => item.calories !== response.meal.items[index]!.calories);
+  const meal = { ...response.meal, items, ...(amountsChanged && response.meal.totals ? { totals: sumTotals(items) } : {}) };
   const state = response.next_state;
-  const current = state.currentMealItems?.map((item, _index, all) => settled(item) ? finalizeFoodItem(item) : finalizeItemInMeal(item, said, message, all));
-  const pendingItems = state.pendingMeal?.items?.map((item, _index, all) => settled(item) ? finalizeFoodItem(item) : finalizeItemInMeal(item, said, message, all));
+  const current = state.currentMealItems?.map((item, _index, all) => check(item, all));
+  const pendingItems = state.pendingMeal?.items?.map((item, _index, all) => check(item, all));
   const same = (next: ParsedFoodItem[] | undefined, prev: ParsedFoodItem[] | null | undefined) => !next || next.every((item, index) => item === prev?.[index]);
   if (same(meal.items, response.meal.items) && same(current, state.currentMealItems) && same(pendingItems, state.pendingMeal?.items)) return response;
   const pending = pendingItems && state.pendingMeal

@@ -40,9 +40,13 @@ const otherNames: Record<string, string> = { coke: 'cola', soda: 'cola', oj: 'or
 export function rowCalled(rows: Row[], text: string) {
   const said = wordsOf(otherNames[text.trim()] ?? text);
   const head = said.at(-1);
-  const index = head ? rowNamed(rows, said.join(' ')) : null;
-  if (index === null) return null;
-  return wordsOf(headOf(rows[index]!).replace(/\s+with(?:out)?\s.*$/, '')).filter((word) => !/^(?:slice|piece|classic|large|medium|small)$/.test(word)).at(-1) === head ? index : null;
+  if (!head) return null;
+  const named = rows.map((row, index) => ({ index, all: wordsOf(row.food_name), name: wordsOf(headOf(row).replace(/\s+with(?:out)?\s.*$/, '')).filter((word) => !/^(?:slice|piece|classic|large|medium|small)$/.test(word)) }))
+    .filter(({ all, name }) => name.at(-1) === head && said.every((word) => all.includes(word)));
+  if (named.length < 2) return named[0]?.index ?? null;
+  // "Rice" beside fried rice is the row called only that.
+  const exact = named.filter(({ name }) => name.join(' ') === said.join(' '));
+  return exact.length === 1 ? exact[0]!.index : null;
 }
 
 const meat = /^(?:chicken|beef|steak|pork|turkey|shrimp|fish|tofu|sausage|ham|tuna|veggie|bean)\b/;
@@ -83,6 +87,11 @@ export function readShortFollowUp(message: string, rows: Row[]): ShortFollowUp |
     return index === null ? null : { kind: 'ask', index };
   }
 
+  // "The toast had butter" adds butter. It isn't more toast.
+  const had = said.match(/^(?:the |my )?([a-z][a-z ]*?) (?:also )?(?:had|has|came with) (?:some |an? (?:little|bit of) |a )?([a-z]+(?: [a-z]+)?)(?: (?:on|in) (?:it|top|them))?$/);
+  const holder = had && !/^(?:it|that|this|they|i|we|which)$/.test(had[1]!) && !notKind.test(had[2]!) && !/\b(?:calories|cal|cals|protein|carbs?|fat|and|with|extra|without)\b/.test(had[2]!) ? rowCalled(rows, had[1]!) : null;
+  if (had && holder !== null) return only ? readShortFollowUp(`with ${had[2]}`, rows) : { kind: 'add', foods: [extraFood(had[2]!, headOf(rows[holder]!))] };
+
   // "Its 3 slices of the bacon" and "2 slices with butter" give a food on the card its amount.
   const counted = said.match(new RegExp(`^(?:it'?s|its|it was|was|i had|had)\\s+(${amount}\\s+${measure})\\s+of\\s+(?:the\\s+)?([a-z][a-z ]*)$`));
   const countedRow = counted ? rowNamed(rows, counted[2]!) : null;
@@ -104,6 +113,9 @@ export function readShortFollowUp(message: string, rows: Row[]): ShortFollowUp |
   const without = text.match(/^(?:no|without|minus|hold the)\s+(?:the\s+)?([a-z][a-z ]*)$/);
   const parts = only && headOf(only).match(/^(.+?)\s+with\s+(.+)$/);
   if (only && without && parts && wordsOf(parts[2]!).join(' ') === wordsOf(without[1]!).join(' ')) return { kind: 'replace', index: 0, food: atItsCount({ ...only, food_name: parts[1]! }, parts[1]!) };
+
+  // "No cheese" takes something out. It isn't a kind of food.
+  if (without) return null;
 
   // "And mustard" with a hot dog and a bun on the card.
   const topping = !only && text.match(/^(?:and|plus|with)\s+((?:some\s+)?[a-z][a-z ]*)$/);

@@ -12,6 +12,7 @@ import { findHotfix } from '@/lib/nutrition/trust/hotfixes';
 import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoods';
 import { adviceReply, isInstructionOverride, isUnsafeAssistantReply, messageSafetyReply } from '@/lib/ai/messageSafety';
+import { readCardEdit } from '@/lib/ai/cardEdits';
 import { readableMessage } from '@/lib/ai/foodLines';
 import { flagIgnoredCorrection } from '@/lib/ai/ignoredCorrection';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
@@ -155,7 +156,9 @@ async function handleTurn(request: Request) {
     ]);
     if (limited) return limited;
     // Bind relative increments to the owner's original draft revision, including thin retries.
-    const countEdit = parsePortionCorrection(message);
+    const cardEdit = readCardEdit(message, echo.currentMealItems);
+    const scaled = cardEdit?.kind === 'resize' ? [...cardEdit.changes.values()].find((change) => 'factor' in change) : undefined;
+    const countEdit = scaled ?? parsePortionCorrection(message);
     const countRequest = stored && echo.draftVersion && countEdit && ('add' in countEdit || 'factor' in countEdit)
       ? createHash('sha256').update(JSON.stringify([echo.draftVersion, message, echo.currentMealItems])).digest('hex') : undefined;
     if (stored && countRequest && stored.payload.countRequest === countRequest) {

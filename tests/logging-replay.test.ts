@@ -65,8 +65,8 @@ it('asks which food "i only ate half" means when several are logged, then halves
 
 it('does not halve only the last addition for a whole-meal "half"', async () => {
   const { finalState } = await replay('add a coke', 'i ate half the meal');
-  expect(finalState.currentMealItems.find(i => /eggs/i.test(i.food_name))?.calories).toBe(72);
-  expect(finalState.currentMealItems.find(i => /coke/i.test(i.food_name))?.quantity ?? 1).not.toBe(0.5);
+  expect(finalState.currentMealItems.find(i => /eggs/i.test(i.food_name))?.calories).toBe(36);
+  expect(finalState.currentMealItems.find(i => /coke/i.test(i.food_name))?.quantity).toBe(0.5);
 });
 
 function readBadge(notes: string) {

@@ -23,6 +23,10 @@ export function restatedAmount(message: string, rows: ParsedFoodItem[]): { index
   const cup = rows.length === 1 && /^handfuls?$/i.test(rows[0]!.unit ?? '')
     ? text.match(/^(?:(?:no|oh|actually|it was|more like|make it|about)[\s,]+)*(an?|half an?|\d+(?:[./]\d+)?)\s*(?:(?:full|whole)\s+)?(cups?|tbsps?|oz|ounces?|g|grams?)$/i) : null;
   if (cup) return { index: 0, food: `${/^an?$/i.test(cup[1]!) ? '1' : cup[1]} ${cup[2]} ${rows[0]!.food_name.toLowerCase()}` };
+  // "Make the chicken 6 oz" when it was logged as a serving.
+  const set = text.match(/^(?:make|change) the ([a-z][a-z' -]+?) (?:to )?(\d+(?:\.\d+)?)\s*(cups?|tbsps?|tsps?|oz|ounces?|g|grams?)$/i);
+  const target = set ? matchRow(set[1]!, rows) : null;
+  if (set && target?.kind === 'one' && unsized.test(rows[target.index]!.unit ?? '')) return { index: target.index, food: `${set[2]} ${set[3]} ${set[1]}` };
   const measured = text.match(new RegExp(`^${opener}((?:\\d+\\s+)?\\d+(?:[./]\\d+)?|half an?|an?)\\s*(cups?|tbsps?|tablespoons?|tsps?|teaspoons?|oz|ounces?|g|grams?)\\s+(?:of\\s+)?(?:the\\s+)?([a-z][a-z' -]+)$`, 'i'));
   if (!measured || rows.length < 2 || /\b(?:and|with|plus|more|extra|instead)\b/i.test(measured[3]!)) return null;
   const match = matchRow(measured[3]!, rows);

@@ -300,6 +300,13 @@ export function foodIdentityViolations(query: string, candidateName: string, can
     }
   }
 
+  // "Water" is not "Oatmeal, cooked with water": what a food is made with doesn't name it.
+  const [ownName = '', madeWith] = candidateName.split(/\s(?:with|in)\s/i);
+  const ownStems = new Set(normalizeIdentityText([candidateBrand ?? '', ownName].join(' ')).split(' ').filter(Boolean).map(stem));
+  if (madeWith && !violations.length && !shape.required.some((token) => candidateHas(ownStems, token))) {
+    violations.push({ code: 'ID', detail: 'record only uses the food as an ingredient' });
+  }
+
   // 2. Form change: the record's own name adds a food or dish the user never said.
   const headTokens = tokenize(headSegment(candidateFull));
   const querySynonyms = new Set(shape.tokens.flatMap((token) => synonyms[token] ?? []).map(stem));
