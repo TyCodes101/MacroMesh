@@ -88,9 +88,9 @@ export async function POST(request: Request) {
           ? { ...dish, source: 'estimate', sourceLabel: 'Needs Review', confidenceLabel: 'Estimated', reviewItem }
           : { ...dish, reviewItem };
       }),
-      notice: chain
+      notice: (menu.more ? 'This menu is long, so not every dish may be listed. Take a closer photo of one section to see the rest. ' : '') + (chain
         ? `Dishes marked Verified use ${chain}'s published nutrition. Everything else is an AI estimate from the menu, so check portions in review.`
-        : 'These are AI estimates from the menu text. Restaurant portions vary, so check each one in review before saving.',
+        : 'These are AI estimates from the menu text. Restaurant portions vary, so check each one in review before saving.'),
     };
     return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
