@@ -187,7 +187,7 @@ export function MealLoggerClient({
   const [templateDraftOpen, setTemplateDraftOpen] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const pendingAiRef = useRef<(() => void) | null>(null);
-  const aiOffMessage = 'AI meal logging is off. Turn it on in Profile, or log with a barcode or nutrition label.';
+  const aiOffMessage = 'AI logging is off. Turn it on in Profile, or log with a barcode or nutrition label.';
 
   /** Ask once before meal text first goes to OpenAI; true means hold this send. */
   function holdForAiConsent(run: () => void) {

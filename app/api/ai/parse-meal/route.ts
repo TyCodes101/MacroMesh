@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     if (consentDenied && !barcode && !nutritionLabel) {
       return NextResponse.json({
         code: 'AI_CONSENT_REQUIRED',
-        message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
+        message: 'Turn on AI logging in Profile, or log with food search or Quick Add.',
       });
     }
     const limited = await guardRoute(request, 'ai', 5);

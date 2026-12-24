@@ -10,6 +10,7 @@ import { NumberInput } from '@/components/number-input';
 import { TrustBadge } from '@/components/trust-badge';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { formatShortDay } from '@/lib/calendar-day';
+import { creditsFor } from '@/lib/food-data-credits';
 import { formatFoodAmount } from '@/lib/food-amount';
 import { getItemSourceLabel, getItemSourceLine, getItemTrustPresentation, summarizeParsedItems } from '@/lib/trust';
 
@@ -240,6 +241,9 @@ export function MealReviewPanel({
           );
         })}
       </ul>
+      {creditsFor(items).map((credit) => (
+        <p key={credit.href}><a className="mm-link text-[0.8125rem]" href={credit.href} target="_blank" rel="noreferrer">{credit.text}</a></p>
+      ))}
 
       <div className="flex items-center justify-between border-t py-1" style={{ borderColor: 'var(--separator)' }}>
         <button type="button" onClick={onAddItem} className="mm-link gap-2 text-[0.9375rem]">

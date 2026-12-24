@@ -5,7 +5,7 @@ export const siteOrigin = 'https://macromesh-app.vercel.app';
 export const appStoreUrl: string | null = null;
 
 /** Pages anyone can read without a session. App Store review links the privacy policy, terms and support pages. */
-export const publicPaths = ['/start', '/privacy', '/terms', '/support'] as const;
+export const publicPaths = ['/start', '/privacy', '/terms', '/support', '/sources'] as const;
 
 /** API and signed-in app screens. They only redirect or return JSON for a crawler, so keep them out of search. */
 export const crawlerBlockedPaths = ['/api/', '/logger', '/history', '/insights', '/profile', '/onboarding'] as const;

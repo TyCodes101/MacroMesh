@@ -529,7 +529,7 @@ describe('meal logger client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
     fireEvent.click(await screen.findByRole('button', { name: /not now/i }));
 
-    expect(await screen.findByText(/AI meal logging is off/i)).toBeInTheDocument();
+    expect(await screen.findByText(/AI logging is off/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send meal' }));
     expect(fetchMock).not.toHaveBeenCalled();
   });

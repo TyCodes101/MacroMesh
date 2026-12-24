@@ -1797,7 +1797,7 @@ class BackendService {
         completion: @escaping (Result<MenuScanResponse, Error>) -> Void
     ) -> Task<Void, Never>? {
         guard consent.canSend else {
-            completion(.failure(BackendError.unsupported("Turn on AI meal logging in Profile to scan menus.")))
+            completion(.failure(BackendError.unsupported("Turn on AI logging in Profile to scan menus.")))
             return nil
         }
         guard var urlRequest = request(path: "api/menu-scan", method: "POST") else { completion(.failure(BackendError.badURL)); return nil }

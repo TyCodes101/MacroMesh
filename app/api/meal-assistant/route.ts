@@ -125,7 +125,7 @@ async function handleTurn(request: Request) {
       await getCurrentUserWithProfile();
       return makeResponse({
         code: 'AI_CONSENT_REQUIRED',
-        message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
+        message: 'Turn on AI logging in Profile, or log with food search or Quick Add.',
       });
     }
     const { message: typed, state: echo, context, conversationHistory } = body;

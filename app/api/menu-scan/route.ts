@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   if (request.headers.get('x-macromesh-ai-consent') !== 'granted') {
     return NextResponse.json({
       code: 'AI_CONSENT_REQUIRED',
-      error: 'Turn on AI meal logging in Profile to scan menus. You can still log with search or Quick Add.',
+      error: 'Turn on AI logging in Profile to scan menus. You can still log with search or Quick Add.',
     }, { status: 403 });
   }
   if (!getServerOpenAIApiKey()) {

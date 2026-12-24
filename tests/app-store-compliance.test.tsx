@@ -5,8 +5,10 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import PrivacyPage from '@/app/privacy/page';
+import SourcesPage from '@/app/sources/page';
 import SupportPage from '@/app/support/page';
 import TermsPage from '@/app/terms/page';
+import { creditsFor, foodDataCredits } from '@/lib/food-data-credits';
 import { DATA_USE_PATH, SUPPORT_EMAIL } from '@/lib/legal';
 
 const iosRoot = path.resolve(__dirname, '../ios/CalorieCompass');
@@ -23,6 +25,25 @@ describe('public policy pages', () => {
     expect(screen.getByRole('heading', { name: /export and deletion/i })).toBeInTheDocument();
     expect(document.getElementById(DATA_USE_PATH.split('#')[1])).toHaveTextContent(/before you save/i);
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+  });
+
+  it('cites every target and credits the food databases, on the web and on iPhone', () => {
+    render(<SourcesPage />);
+    const swift = readFileSync(path.join(iosRoot, 'Onboarding.swift'), 'utf8') + readFileSync(path.join(iosRoot, 'MealReviewCard.swift'), 'utf8');
+    const outside = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '').filter((href) => href.startsWith('https://'));
+    expect(outside).toHaveLength(9);
+    for (const href of outside) expect(swift).toContain(href);
+    expect(screen.getByRole('link', { name: 'Powered by fatsecret Platform API' })).toHaveAttribute('href', 'https://platform.fatsecret.com');
+    for (const { text } of foodDataCredits) expect(swift).toContain(text);
+    const listing = readFileSync(path.resolve(__dirname, '../docs/app-store/LISTING.md'), 'utf8');
+    expect(listing).toContain('Powered by fatsecret nutrition API (www.fatsecret.com)');
+  });
+
+  it('credits a food database only next to its own foods', () => {
+    const names = (items: Parameters<typeof creditsFor>[0]) => creditsFor(items).map(({ match }) => match);
+    expect(names([{ source_name: 'FatSecret barcode database' }, { source_name: 'USDA FoodData Central' }])).toEqual(['fatsecret']);
+    expect(names([{ source_name: null, provider_used: 'open-food-facts' }])).toEqual(['open food facts']);
+    expect(names([{ source_name: 'Your calories' }])).toEqual([]);
   });
 
   it('connects the terms to privacy controls and operator support', () => {

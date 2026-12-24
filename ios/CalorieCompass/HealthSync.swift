@@ -16,6 +16,7 @@ final class HealthSyncStore: ObservableObject {
         static let weightAnchor = "macroMesh.health.weightAnchor"
         static let lastSync = "macroMesh.health.lastSync"
         static let owner = "macroMesh.health.owner"
+        static let writtenDays = "macroMesh.health.writtenDays"
     }
 
     /// Weigh-ins this far back are imported on first connect.
@@ -83,6 +84,8 @@ final class HealthSyncStore: ObservableObject {
         defaults.set(userID, forKey: Keys.owner)
         // No recorded owner means an update from an older version, where the anchor belongs to the current account.
         if previous != nil { defaults.removeObject(forKey: Keys.weightAnchor) }
+        // Calories another account wrote stay in Health. This account only corrects its own days.
+        defaults.removeObject(forKey: Keys.writtenDays)
     }
 
     /// Sends new, changed and deleted Apple Health weigh-ins to MacroMesh. Safe to call often: it resumes from the
@@ -154,9 +157,23 @@ final class HealthSyncStore: ObservableObject {
     func writeDietaryEnergy(_ totals: [DailyIntakeTotal]) async {
         guard isConnected, writesDietaryEnergy, let store,
               store.authorizationStatus(for: Self.dietaryEnergy) == .sharingAuthorized else { return }
+        let owner = defaults.string(forKey: Keys.owner)
+        var written = Set(defaults.stringArray(forKey: Keys.writtenDays) ?? [])
         let samples = totals.compactMap { HealthWeightMapper.dietarySample(for: $0, type: Self.dietaryEnergy) }
-        guard !samples.isEmpty else { return }
-        try? await store.save(samples)
+        if !samples.isEmpty, (try? await store.save(samples)) != nil {
+            written.formUnion(totals.filter { $0.calories > 0 }.map(\.day))
+        }
+        // A day whose meals were all deleted has no total to overwrite the old one, so take that sample out.
+        let (window, emptied) = HealthWeightMapper.emptiedDays(written: written, totals: totals)
+        if !emptied.isEmpty {
+            let own = HKQuery.predicateForObjects(
+                withMetadataKey: HKMetadataKeySyncIdentifier,
+                allowedValues: emptied.map(HealthWeightMapper.dietaryIdentifier)
+            )
+            if (try? await store.deleteObjects(of: Self.dietaryEnergy, predicate: own)) != nil { written.subtract(emptied) }
+        }
+        guard defaults.string(forKey: Keys.owner) == owner else { return }
+        defaults.set(written.intersection(window).sorted(), forKey: Keys.writtenDays)
     }
 
     // MARK: - HealthKit queries
@@ -269,6 +286,16 @@ enum HealthWeightMapper {
         return pages
     }
 
+    static func dietaryIdentifier(_ day: String) -> String { "macromesh-dietary-\(day)" }
+
+    /// The 7 finished days the server reports on, and which of the days already written no longer have calories.
+    static func emptiedDays(
+        written: Set<String>, totals: [DailyIntakeTotal], now: Date = Date(), calendar: Calendar = DateParser.userGregorianCalendar
+    ) -> (window: Set<String>, emptied: Set<String>) {
+        let window = Set((1...7).compactMap { calendar.date(byAdding: .day, value: -$0, to: now) }.map { localDay($0, calendar: calendar) })
+        return (window, written.intersection(window).subtracting(totals.filter { $0.calories > 0 }.map(\.day)))
+    }
+
     static func dietarySample(for total: DailyIntakeTotal, type: HKQuantityType, calendar: Calendar = DateParser.userGregorianCalendar) -> HKQuantitySample? {
         guard total.calories > 0 else { return nil }
         let parts = total.day.split(separator: "-").compactMap { Int($0) }
@@ -281,7 +308,7 @@ enum HealthWeightMapper {
             start: start,
             end: end.addingTimeInterval(-1),
             metadata: [
-                HKMetadataKeySyncIdentifier: "macromesh-dietary-\(total.day)",
+                HKMetadataKeySyncIdentifier: dietaryIdentifier(total.day),
                 HKMetadataKeySyncVersion: Int(Date().timeIntervalSince1970),
             ]
         )
@@ -324,7 +351,7 @@ final class AdaptiveTargetsSync {
                 NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
             }
             if health.writesDietaryEnergy, let state = try? await AdaptiveTargetsAPI.fetchState() {
-                await health.writeDietaryEnergy(state.recentIntake ?? [])
+                if let intake = state.recentIntake { await health.writeDietaryEnergy(intake) }
             }
         }
     }

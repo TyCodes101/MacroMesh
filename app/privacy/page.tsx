@@ -115,14 +115,14 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
-          <strong>OpenAI</strong> can process meal descriptions, recent messages, meal details, preferences and
-          search terms to identify foods, estimate portions and answer questions. Web chat can send this context
+          <strong>OpenAI</strong> can process meal descriptions, recent messages, meal details, recent and favorite meals,
+          preferences, the calories and protein you have left today, and food search terms to identify foods, estimate portions and answer questions. Web chat can send this context
           when you submit a message. If you use Restaurant mode,
           the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
-          On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off in Profile, under AI meal
-          logging and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, MacroMesh asks
+          On iOS, MacroMesh asks for permission before using AI logging. You can turn it off in Profile, under AI
+          logging, and continue to use food search, barcodes, nutrition labels, and Quick Add. On the web, MacroMesh asks
           the first time you send a meal to the AI and remembers your choice in that browser. You can change it under
-          Profile, AI meal logging. OpenAI does not use this data to train its models and keeps it for up to 30 days
+          Profile, AI logging. OpenAI does not use this data to train its models and keeps it for up to 30 days
           to detect abuse, unless the law requires longer. MacroMesh does not add your name, email, weight or Apple
           Health data to what it sends OpenAI, but anything you type yourself is sent as written.
         </li>
@@ -147,7 +147,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     heading: 'Export and deletion',
     body: (
       <p>
-        If you use Sign in with Apple, you can export your data or permanently delete your account from the Account section of Profile in the iOS app. Deleting your account
+        In the iPhone app, open Profile and choose Export account data to get a copy of your data, as a guest or signed in. If you use Sign in with Apple, you can also permanently delete your account there. Deleting your account
         removes your meals, profile, weight entries, and sign-in links from our database. We attempt to revoke the Apple
         sign-in token when one is available. Guests can open Profile and choose Delete my
         data to remove the data tied to their session. Anyone can email us for help exporting or deleting their data.
@@ -198,11 +198,11 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           </li>
           <li>
             <strong>Who receives it:</strong> only the service providers listed above that run MacroMesh on our behalf
-            (OpenAI for AI meal logging if you use it, Vercel, Neon, and Sentry for error reports without message text).
+            (OpenAI for AI logging if you use it, Vercel, Neon, and Sentry for error reports without message text).
             We do not share it with other third parties or affiliates.
           </li>
           <li>
-            <strong>Your choices:</strong> Apple Health and iPhone AI meal logging stay off until you turn them on. You
+            <strong>Your choices:</strong> Apple Health and iPhone AI logging stay off until you turn them on. You
             can withdraw consent, export or delete your data, and ask which providers received it, as described above.
             Email us to use these rights.
           </li>
