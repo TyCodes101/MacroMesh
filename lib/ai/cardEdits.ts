@@ -36,7 +36,9 @@ function recounted(rows: Row[], text: string) {
   const changes = new Map<number, CountCorrection>();
   for (const [amount, name] of pairs) {
     const [, unit, food] = name!.match(/^(slices?|pieces?|cups?|bowls?|strips?|cans?|glass(?:es)?)\s+(?:of\s+)?(.+)$/) ?? [];
-    const index = rowCalled(rows, (food ?? name!).replace(/^(?:the|my)\s+/, ''));
+    // "3 eggs 4 strips": the strips are the only food on the card that comes in slices.
+    const sliced = /^(?:strips?|slices?|pieces?)$/.test(name!) ? rows.flatMap((row, at) => (/^(?:strips?|slices?|pieces?)$/i.test(row.unit) || /\bbacon\b/i.test(row.food_name) ? [at] : [])) : [];
+    const index = sliced.length === 1 ? sliced[0]! : rowCalled(rows, (food ?? name!).replace(/^(?:the|my)\s+/, ''));
     if (index === null || changes.has(index) || (unit && single(unit) !== single(rows[index]!.unit))) return null;
     changes.set(index, { count: numberOf(amount!) });
   }
