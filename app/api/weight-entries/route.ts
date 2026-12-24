@@ -13,7 +13,7 @@ import { getRequestToday } from '@/lib/request-day';
 import { newestWeighInFirst } from '@/lib/weigh-ins';
 
 const requestSchema = z.object({
-  weightLbs: z.number().positive().max(1000),
+  weightLbs: z.number().min(50).max(1000),
   date: z.string().refine(isValidLogDateInput).optional(),
 });
 

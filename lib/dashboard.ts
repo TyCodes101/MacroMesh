@@ -2,7 +2,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
-import { minimumDailyCalorieGoal } from '@/lib/profile-settings';
+import { minimumCalorieGoalFor } from '@/lib/goal-safety';
 import { addDaysUtc, isoDay, startOfDayUtc } from '@/lib/date';
 import { buildWeeklyTrendFromMeals, sumMealTotals } from '@/lib/dashboard-aggregation';
 import { calculateRemainingCalories, toProgressValue } from '@/lib/nutrition';
@@ -68,7 +68,7 @@ async function dayContext(user: CurrentUser, inputDate?: Date | string) {
 
   const profile = {
     ...user.profile,
-    dailyCalorieGoal: Math.max(minimumDailyCalorieGoal, user.profile.dailyCalorieGoal),
+    dailyCalorieGoal: Math.max(minimumCalorieGoalFor(user.profile.age), user.profile.dailyCalorieGoal),
   };
   const date = startOfDayUtc(inputDate ?? await getRequestToday());
   const nextDay = addDaysUtc(date, 1);

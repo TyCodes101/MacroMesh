@@ -1,6 +1,7 @@
 import { ActivityLevel, GoalType } from '@prisma/client';
 
 import { getPreferredUserName } from '@/lib/auth-session';
+import { goalForAge, minimumCalorieGoalFor } from '@/lib/goal-safety';
 
 export type ProfileSettingsSnapshot = {
   name: string;
@@ -30,8 +31,6 @@ type CurrentUserLike = {
   } | null;
 } | null;
 
-export const minimumDailyCalorieGoal = 1200;
-
 export const defaultProfileSettings: ProfileSettingsSnapshot = {
   // Shown until the person picks a name. Never a real person's name: it reaches every new user.
   name: 'Guest',
@@ -51,9 +50,9 @@ export function buildProfileSettingsSnapshot(user: CurrentUserLike): ProfileSett
     age: user?.profile?.age ?? defaultProfileSettings.age,
     heightCm: user?.profile?.heightCm ?? defaultProfileSettings.heightCm,
     weightLbs: user?.profile?.weightLbs ?? defaultProfileSettings.weightLbs,
-    goal: user?.profile?.goal ?? defaultProfileSettings.goal,
+    goal: goalForAge(user?.profile?.goal ?? defaultProfileSettings.goal, user?.profile?.age),
     activityLevel: user?.profile?.activityLevel ?? defaultProfileSettings.activityLevel,
-    dailyCalorieGoal: Math.max(minimumDailyCalorieGoal, user?.profile?.dailyCalorieGoal ?? defaultProfileSettings.dailyCalorieGoal),
+    dailyCalorieGoal: Math.max(minimumCalorieGoalFor(user?.profile?.age), user?.profile?.dailyCalorieGoal ?? defaultProfileSettings.dailyCalorieGoal),
     proteinGoal: user?.profile?.proteinGoal ?? defaultProfileSettings.proteinGoal,
     nutritionPreferences: user?.profile?.aiPreferenceNotes ?? defaultProfileSettings.nutritionPreferences,
   };

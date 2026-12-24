@@ -1,4 +1,5 @@
 import { addDaysUtc, isoDay, startOfDayUtc } from '@/lib/date';
+import { isAtLowestHealthyWeight, isTeenAge, minimumCalorieGoalFor } from '@/lib/goal-safety';
 
 type MealMetric = {
   date: Date | string;
@@ -295,7 +296,7 @@ export function calculateGoalTargets({
   const weightKg = weightLbs * 0.45359237;
   const maintenanceCalories = estimateMaintenanceCalories({ weightLbs, activityLevel, age, heightCm, sex });
   const weeklyAdjustment = Math.min(Math.max(ratePerWeekLbs, 0), weightLbs * 0.01) * 500;
-  const deficitCap = typeof age === 'number' && age < 18 ? 0 : 500;
+  const deficitCap = isTeenAge(age) || isAtLowestHealthyWeight(weightLbs, heightCm) ? 0 : 500;
   const targetDelta = typeof goalWeightLbs === 'number' && Number.isFinite(goalWeightLbs) ? goalWeightLbs - weightLbs : null;
   const shouldAdjustForGoal =
     targetDelta === null ||
@@ -308,7 +309,7 @@ export function calculateGoalTargets({
         ? Math.min(weeklyAdjustment * 0.65, 300)
         : 0
     : 0;
-  const dailyCalorieGoal = Math.max(1200, round(maintenanceCalories + directionAdjustment));
+  const dailyCalorieGoal = Math.max(minimumCalorieGoalFor(age), round(maintenanceCalories + directionAdjustment));
   const proteinPerPound = proteinPreference === 'high' || goal !== 'MAINTAIN' ? 0.9 : 0.75;
   const referenceWeight = goalWeightLbs && goalWeightLbs > 0 ? Math.min(weightLbs, goalWeightLbs) : weightLbs;
   const fatGoal = round((dailyCalorieGoal * 0.25) / 9);

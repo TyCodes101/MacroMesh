@@ -18,7 +18,7 @@ const requestSchema = z.object({
   name: z.string().trim().min(1).max(100),
   age: z.number().int().min(minimumAge).max(120).optional(),
   heightCm: z.number().int().min(30).max(300).optional(),
-  weightLbs: z.number().positive().max(1000).optional(),
+  weightLbs: z.number().min(50).max(1000).optional(),
   goal: z.nativeEnum(GoalType),
   activityLevel: z.nativeEnum(ActivityLevel),
   dailyCalorieGoal: z.number().int().positive().max(20_000),

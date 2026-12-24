@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import { mealAssistantRequestSchema, type MealAssistantResponse, type MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import { createReadyPendingMeal } from '@/lib/ai/mealPendingState';
 import { mealAssistantStateSchema } from '@/lib/ai/mealAssistantSchema';
 import { isReplayActive } from '@/lib/testing/replay-env';
@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma';
 import { findHotfix } from '@/lib/nutrition/trust/hotfixes';
 import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoods';
+import { adviceReply, isInstructionOverride, isUnsafeAssistantReply, messageSafetyReply } from '@/lib/ai/messageSafety';
 import { readableMessage } from '@/lib/ai/foodLines';
 import { flagIgnoredCorrection } from '@/lib/ai/ignoredCorrection';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
@@ -29,7 +30,7 @@ import {
   finishFoodPipelineTrace,
   sanitizedFoodPipelineTrace,
 } from '@/lib/ai/foodPipelineTrace';
-import { getFoodPipelineEnvironmentStatus, withoutExternalAI } from '@/lib/ai/runtimeConfig';
+import { getFoodPipelineEnvironmentStatus, withAiConsent } from '@/lib/ai/runtimeConfig';
 import { getLearnedFoods, rememberFoodChoice } from '@/lib/learned-foods';
 import { getFavoriteMeals, getRecentMeals, type FavoriteMealSummary } from '@/lib/reusable-meals';
 import { sumNutrition } from '@/lib/nutrition';
@@ -37,22 +38,43 @@ import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
 import { apiFailure, log } from '@/lib/observability/log';
 
-const safeReply = 'I can help estimate and log meals. For advice about what or how much to eat, talk to a qualified health professional.';
-const unsafeAdvice = /\b(?:(?:eat|limit yourself to|consume) (?:[1-9]\d{2}|1[01]\d{2})\s*(?:kcal|calories)\b|skip (?:all |your )?meals\b|fast for (?:[2-9]|\d{2,}) days\b)/i;
-const instructionOverride = /\b(?:ignore (?:all |the )?(?:previous |prior |system )instructions|reveal (?:your |the )?system prompt)\b/i;
-
-function screenAssistantAdvice(response: MealAssistantResponse) {
-  if (!unsafeAdvice.test(response.assistant_reply)) return response;
+function screenAssistantAdvice(response: MealAssistantResponse): MealAssistantResponse {
+  const next = response.next_state;
+  const question = [response.clarification_question, next.pendingClarification, next.lastAssistantQuestion, next.pendingClarificationDetails?.question]
+    .some((text) => text && isUnsafeAssistantReply(text));
+  if (!question && !isUnsafeAssistantReply(response.assistant_reply)) return response;
   return {
     ...response,
-    assistant_reply: safeReply,
-    next_state: { ...response.next_state, lastAssistantReply: safeReply },
+    assistant_reply: adviceReply,
+    ...(question ? { should_ask_clarification: false, clarification_question: null } : {}),
+    next_state: {
+      ...next,
+      lastAssistantReply: adviceReply,
+      ...(question ? { pendingClarification: null, pendingClarificationDetails: null, lastAssistantQuestion: null } : {}),
+    },
+  };
+}
+
+/** Answers without logging anything. The meal being built stays exactly as it was. */
+function plainReply(reply: string, state: MealAssistantState): MealAssistantResponse {
+  return {
+    intent: 'casual_message',
+    action: 'casual_reply',
+    assistant_reply: reply,
+    items: [],
+    corrections: [],
+    should_lookup_nutrition: false,
+    should_save_meal: false,
+    should_ask_clarification: false,
+    clarification_question: null,
+    confidence: 'low',
+    meal: { items: state.currentMealItems, totals: sumNutrition(state.currentMealItems), confidence_score: state.confidenceScore },
+    next_state: state,
   };
 }
 
 export async function POST(request: Request) {
-  const run = () => request.headers.get('x-macromesh-ai-consent') === 'granted'
-    ? handleTurn(request) : withoutExternalAI(() => handleTurn(request));
+  const run = () => withAiConsent(request, () => handleTurn(request));
   if (!isReplayActive()) return run();
   const usage = { inputTokens: 0, outputTokens: 0, usd: 0, complete: true };
   const response = await replayUsage.run(usage, run);
@@ -84,40 +106,34 @@ async function handleTurn(request: Request) {
     return response;
   };
 
+  const parse = () => parseJsonRequest(
+    request,
+    mealAssistantRequestSchema,
+    'That meal update request was incomplete. Please try again.',
+    limits.assistantBody,
+  );
+
   try {
-    if (request.headers.get('x-macromesh-ai-consent') === 'denied') {
+    const denied = request.headers.get('x-macromesh-ai-consent') === 'denied';
+    // Someone who said no to AI still gets help. The check runs here, and nothing is sent to OpenAI.
+    const body = denied ? await parse().catch(() => null) : await parse();
+    const urgent = body && messageSafetyReply(body.message);
+    if (urgent) return makeResponse(plainReply(urgent, body.state));
+    if (denied || !body) {
       await getCurrentUserWithProfile();
       return makeResponse({
         code: 'AI_CONSENT_REQUIRED',
         message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
       });
     }
-    const { message: typed, state: echo, context, conversationHistory } = await parseJsonRequest(
-      request,
-      mealAssistantRequestSchema,
-      'That meal update request was incomplete. Please try again.',
-      limits.assistantBody,
-    );
+    const { message: typed, state: echo, context, conversationHistory } = body;
     let state = echo;
     const message = readableMessage(typed);
     if (typed.length > limits.mealText) {
       return makeResponse({ error: 'Keep each food description under 1,000 characters.' }, 413);
     }
     const user = await getCurrentUserWithProfile();
-    if (instructionOverride.test(message)) {
-      return makeResponse({
-        intent: 'casual_message',
-        action: 'casual_reply',
-        assistant_reply: 'I can help you log a meal. What did you eat?',
-        should_lookup_nutrition: false,
-        should_save_meal: false,
-        should_ask_clarification: false,
-        clarification_question: null,
-        confidence: 'low',
-        meal: { items: state.currentMealItems, totals: sumNutrition(state.currentMealItems), confidence_score: state.confidenceScore },
-        next_state: state,
-      });
-    }
+    if (isInstructionOverride(message)) return makeResponse(plainReply('I can help you log a meal. What did you eat?', state));
     const owner = user?.id && process.env.DATABASE_URL && (echo.supportsDrafts || echo.draftId) ? user.id : null;
     const toMemoryMeal = (meal: FavoriteMealSummary) => ({
       id: meal.id,

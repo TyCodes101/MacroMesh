@@ -14,6 +14,7 @@ import {
   type FormulaSex,
   type GoalTypeValue,
 } from '@/lib/growth-metrics';
+import { isAtLowestHealthyWeight, isTeenAge, minimumCalorieGoalFor, minimumDailyCalorieGoal } from '@/lib/goal-safety';
 
 /** Energy in one pound of body-weight change. The standard approximation for mixed fat and lean tissue. */
 export const KCAL_PER_LB = 3500;
@@ -41,8 +42,8 @@ export const adaptiveConfig = {
   maxWeeklyChangeKcal: 150,
   /** Changes smaller than this are noise: keep the current target. */
   minChangeKcal: 25,
-  /** Never recommend fewer calories than this. Matches the app's minimum daily goal. */
-  calorieFloor: 1200,
+  /** Never recommend fewer calories than this. Matches the app's minimum daily goal; ages 13 to 17 have a higher one. */
+  calorieFloor: minimumDailyCalorieGoal,
   maxDeficitFraction: 0.25,
   maxDeficitKcal: 1000,
   maxSurplusKcal: 500,
@@ -124,7 +125,7 @@ export type AdaptiveResult = {
   change: number;
   macros: { protein: number; carbs: number; fat: number };
   goalReached: boolean;
-  limits: { weeklyCapApplied: boolean; floorApplied: boolean; minorAdjustmentSkipped: boolean; teenNoDeficit: boolean };
+  limits: { weeklyCapApplied: boolean; floorApplied: boolean; minorAdjustmentSkipped: boolean; teenNoDeficit: boolean; healthyWeightNoDeficit: boolean };
   data: { weighIns: number; loggedDays: number; windowDays: number; spanDays: number };
   /** What would unlock a measured estimate, in plain words. Empty once the engine is measuring. */
   needs: string[];
@@ -243,16 +244,17 @@ function gainRate(profile: AdaptiveProfile, weightLbs: number) {
 /** Lowest daily target the engine will set: the app minimum, or resting energy when we can estimate it. */
 export function calorieFloor(profile: AdaptiveProfile, weightLbs: number) {
   const resting = estimateRestingCalories({ weightLbs, age: profile.age, heightCm: profile.heightCm, sex: profile.sex });
-  return Math.max(adaptiveConfig.calorieFloor, resting === null ? 0 : round(resting, 10));
+  return Math.max(minimumCalorieGoalFor(profile.age), resting === null ? 0 : round(resting, 10));
 }
 
 /** Three calorie numbers from one maintenance estimate. Lose and gain respect the rate, deficit and floor limits. */
 export function buildCalorieOptions(maintenance: number, profile: AdaptiveProfile, weightLbs: number) {
   const floor = calorieFloor(profile, weightLbs);
-  const isTeen = typeof profile.age === 'number' && profile.age < 18;
+  const isTeen = isTeenAge(profile.age);
+  const noWeightToLose = !isTeen && isAtLowestHealthyWeight(weightLbs, profile.heightCm);
   const maintain = Math.max(floor, round(maintenance, 10));
 
-  const requestedLoss = isTeen ? 0 : lossRate(profile, weightLbs);
+  const requestedLoss = isTeen || noWeightToLose ? 0 : lossRate(profile, weightLbs);
   const deficit = Math.min(
     (requestedLoss * KCAL_PER_LB) / 7,
     maintenance * adaptiveConfig.maxDeficitFraction,
@@ -268,6 +270,7 @@ export function buildCalorieOptions(maintenance: number, profile: AdaptiveProfil
   return {
     floor,
     isTeen,
+    noWeightToLose,
     options: {
       maintain: { calories: maintain, ratePerWeekLbs: 0 },
       lose: { calories: lose, ratePerWeekLbs: round(actualLossRate, 0.05) },
@@ -399,7 +402,7 @@ export function computeAdaptiveTargets(input: AdaptiveInput): AdaptiveResult {
 
   estimatedMaintenance = clamp(estimatedMaintenance, config.absoluteTdeeBounds.low, config.absoluteTdeeBounds.high);
 
-  const { floor, isTeen, options } = buildCalorieOptions(estimatedMaintenance, profile, referenceWeight);
+  const { floor, isTeen, noWeightToLose, options } = buildCalorieOptions(estimatedMaintenance, profile, referenceWeight);
   const goalReached = goalWasReached(profile, referenceWeight);
   const goalCalories = goalReached || profile.goal === 'MAINTAIN'
     ? options.maintain.calories
@@ -441,7 +444,7 @@ export function computeAdaptiveTargets(input: AdaptiveInput): AdaptiveResult {
     change: recommended - current,
     macros,
     goalReached,
-    limits: { weeklyCapApplied, floorApplied, minorAdjustmentSkipped, teenNoDeficit: isTeen },
+    limits: { weeklyCapApplied, floorApplied, minorAdjustmentSkipped, teenNoDeficit: isTeen, healthyWeightNoDeficit: noWeightToLose },
     data: { weighIns: windowWeights.length, loggedDays: completeDays.length, windowDays: config.windowDays, spanDays },
     needs,
     summary: buildSummary({
@@ -452,6 +455,7 @@ export function computeAdaptiveTargets(input: AdaptiveInput): AdaptiveResult {
       change: recommended - current,
       recommended,
       goalReached,
+      noWeightToLose: noWeightToLose && profile.goal === 'LOSE_WEIGHT',
       weeklyCapApplied,
       floorApplied,
       needs,
@@ -467,6 +471,7 @@ function buildSummary(input: {
   change: number;
   recommended: number;
   goalReached: boolean;
+  noWeightToLose: boolean;
   weeklyCapApplied: boolean;
   floorApplied: boolean;
   needs: string[];
@@ -486,6 +491,7 @@ function buildSummary(input: {
     if (input.needs.length) parts.push(`Add ${input.needs.join(' and ')} in the last 3 weeks to measure what you really burn.`);
   }
   if (input.goalReached) parts.push('You reached your goal weight, so your target is set to maintain.');
+  else if (input.noWeightToLose) parts.push('You’re already at the low end of a healthy weight for your height, so MacroMesh won’t plan more loss.');
   if (input.change === 0) {
     parts.push(`Your target stays at ${formatKcal(input.recommended)}.`);
   } else {

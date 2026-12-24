@@ -1,5 +1,6 @@
 import { finalizeReview } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
+import { withAiConsent } from '@/lib/ai/runtimeConfig';
 import { z } from 'zod';
 
 import { parsedFoodItemSchema } from '@/lib/ai/types';
@@ -18,6 +19,10 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  return withAiConsent(request, () => handlePost(request));
+}
+
+async function handlePost(request: Request) {
   try {
     const body = await boundedJson(request, limits.assistantBody);
     capFoodMatchText(body);

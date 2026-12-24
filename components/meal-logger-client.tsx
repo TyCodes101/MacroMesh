@@ -36,6 +36,7 @@ import {
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { RecentMealQuickLog } from '@/lib/history';
 import { detectLoggerCommand } from '@/lib/logger-intent';
+import { messageSafetyReply } from '@/lib/ai/messageSafety';
 import { scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 
 import {
@@ -869,6 +870,17 @@ export function MealLoggerClient({
     const trimmedMessage = message.trim();
 
     if (!trimmedMessage || loading) {
+      return;
+    }
+
+    // Answered here so it works offline and for someone who said no to AI.
+    const urgentReply = messageSafetyReply(trimmedMessage);
+    if (urgentReply) {
+      clearFeedback();
+      setUtilityMenuOpen(false);
+      setComposerText('');
+      appendChatMessage('user', trimmedMessage);
+      appendChatMessage('assistant', urgentReply);
       return;
     }
 

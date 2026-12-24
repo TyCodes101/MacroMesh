@@ -10,6 +10,11 @@ export function withoutExternalAI<T>(run: () => T): T {
   return structuredOnly.run(true, run);
 }
 
+/** Runs a route with AI only when the request says the person allowed it. Food then resolves from databases alone. */
+export function withAiConsent<T>(request: Request, run: () => T): T {
+  return request.headers.get('x-macromesh-ai-consent') === 'granted' ? run() : withoutExternalAI(run);
+}
+
 function readNonEmpty(env: RuntimeEnv, key: string) {
   const value = env[key]?.trim();
   return value || null;

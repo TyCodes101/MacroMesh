@@ -1,7 +1,7 @@
 import type { ActivityLevel, GoalType, Prisma, PrismaClient } from '@prisma/client';
 
 import { addDaysUtc, isoDay, startOfDayUtc } from '@/lib/date';
-import { minimumDailyCalorieGoal } from '@/lib/profile-settings';
+import { minimumCalorieGoalFor } from '@/lib/goal-safety';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 
 import {
@@ -132,7 +132,7 @@ function evaluate(
       activityLevel: profile.activityLevel,
       goalWeightLbs: profile.goalWeightLbs,
       weeklyRateLbs: profile.weeklyRateLbs,
-      currentCalorieGoal: Math.max(minimumDailyCalorieGoal, profile.dailyCalorieGoal),
+      currentCalorieGoal: Math.max(minimumCalorieGoalFor(profile.age), profile.dailyCalorieGoal),
       proteinGoal: profile.proteinGoal,
     },
     weights: inputs.weights,

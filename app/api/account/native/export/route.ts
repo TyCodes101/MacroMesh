@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
 
 import { accountExportResponse } from '@/lib/account-export-response';
+import { apiFailure } from '@/lib/observability/log';
 import { logWriteFailure } from '@/lib/persistence';
 
 import { exportNativeAccountData } from '@/lib/account-lifecycle';
@@ -22,7 +23,8 @@ export async function GET(request: Request) {
   const limited = await guardRoute(request, 'write');
   if (limited) return limited;
 
-  const nativeSession = await getNativeAccountSessionFromRequest(request);
+  const nativeSession = await getNativeAccountSessionFromRequest(request).catch(() => null);
+  if (!nativeSession) return apiFailure('/api/account/native/export');
   if (!nativeSession.ok) {
     return nativeSessionErrorResponse(nativeSession);
   }

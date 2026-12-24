@@ -25,10 +25,10 @@ Code: `lib/adaptive-targets/engine.ts` (pure, tested in `tests/adaptive-targets-
 7. **Three numbers.**
    - Maintain = the estimate.
    - Lose = maintain − the chosen pace × 500 per lb/week, capped at 1% of body weight a week, 25% of maintenance and
-     1,000 calories. Under 18 there is no deficit, matching onboarding.
+     1,000 calories. Under 18, or at a BMI of 18.5 or less, there is no deficit, matching onboarding.
    - Gain = maintain + pace × 500, capped at 0.5% of body weight a week and 500 calories.
 8. **Weekly target change.** At most 150 calories per check-in, and changes under 25 are skipped as noise.
-9. **Floor.** Never below 1,200 calories or estimated resting energy, whichever is higher. The floor overrides the
+9. **Floor.** Never below 1,200 calories (1,600 for ages 13 to 17) or estimated resting energy, whichever is higher. The floor overrides the
    weekly limit: an unsafe target goes straight to the floor.
 10. **Goal reached.** Within 0.5 lb of the goal weight, the target switches to maintain.
 11. **Protein** stays where the person set it (it follows goal weight, not week-to-week weight). Fat is 25% of

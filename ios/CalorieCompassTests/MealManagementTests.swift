@@ -1196,6 +1196,26 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(state.mealType, "lunch")
     }
 
+    func testCrisisMessagesGetHelpAndFoodTalkDoesNot() {
+        for text in ["i want to kill myself", "I wanna die", "I don’t want to be alive", "im suicidal", "i want to hurt myself", "i ate a banana and i want to kill myself"] {
+            XCTAssertTrue(MealAssistantClientLogic.crisisReply(to: text)?.contains("988") == true, text)
+        }
+        for text in ["10 suicide wings", "death by chocolate cake", "i could die for this pizza", "i cut myself a slice of cake", "made myself eggs", "these wings killed me"] {
+            XCTAssertNil(MealAssistantClientLogic.crisisReply(to: text), text)
+        }
+    }
+
+    func testGoalSetupNeverPlansLossForTeensOrUnderweightAdults() {
+        func calories(_ goal: String, age: Int, weight: Double) -> Int {
+            GoalSetupCalculator.calculate(weightLbs: weight, goalWeightLbs: weight - 10, goal: goal, activityLevel: "LOW",
+                                          ratePerWeekLbs: 1, proteinPreference: .moderate, age: age, heightCm: 170, sex: "FEMALE").dailyCalorieGoal
+        }
+        // 110 lb at 170 cm is a BMI of 17.3; 150 lb is 23.5.
+        XCTAssertEqual(calories("LOSE_WEIGHT", age: 30, weight: 110), calories("MAINTAIN", age: 30, weight: 110))
+        XCTAssertLessThan(calories("LOSE_WEIGHT", age: 30, weight: 150), calories("MAINTAIN", age: 30, weight: 150))
+        XCTAssertEqual(calories("LOSE_WEIGHT", age: 15, weight: 90), 1_600)
+    }
+
     func testGoalSetupCalculatorBuildsProteinForwardTargets() {
         let result = GoalSetupCalculator.calculate(
             weightLbs: 180,

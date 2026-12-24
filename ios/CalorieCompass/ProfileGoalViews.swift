@@ -96,8 +96,9 @@ struct ProfileEditorSheet: View {
                     LabeledField(title: "Daily protein (g)", prompt: "Not set", text: intBinding(\.proteinGoal), keyboard: .numberPad)
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        if let calories = profile?.dailyCalorieGoal, calories < 1200 {
-                            Text("MacroMesh uses a minimum goal of 1,200 calories.")
+                        let minimum = GoalSetupCalculator.minimumCalories(age: profile?.age)
+                        if let calories = profile?.dailyCalorieGoal, calories < minimum {
+                            Text("MacroMesh uses a minimum goal of \(minimum) calories.")
                         }
                         Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
                     }
