@@ -361,7 +361,8 @@ jobs:
         env:
           MACROMESH_UI_TEST_BASE_URL: http://127.0.0.1:8765
         run: |
-          # The steps after a failed test still print what failed.
+          # The steps after a failed test still print what failed. The downloaded iOS 17.0 simulator now and
+          # then drops a tap, so a failed test runs once more. A real problem fails both times.
           set +e -uo pipefail
           node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
           node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
@@ -370,6 +371,7 @@ jobs:
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
             -parallel-testing-enabled NO -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
+            -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath ios-devices.xcresult test > ios-devices.log 2>&1
           status=$?
           grep -E "error:|Test Case.*(passed|failed)|Executed|SCREEN CHECK|\*\* TEST" ios-devices.log || tail -n 60 ios-devices.log

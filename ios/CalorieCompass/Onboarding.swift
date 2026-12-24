@@ -283,6 +283,9 @@ struct FirstRunSetup: View {
     @State private var saveError: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var keyboardField: GoalSetupField?
+    /// The layout follows the keyboard, not `keyboardField`. On iOS 17.0 a layout change on focus resets the
+    /// focus value while the keyboard stays up, which left the buttons over the next field and "Done" dead.
+    @State private var keyboardShown = false
     /// Same flag the launch age check writes. An under-13 age typed in setup withdraws it.
     @AppStorage(MacroMeshApp.ageEligibilityKey) private var ageEligible = false
 
@@ -337,11 +340,11 @@ struct FirstRunSetup: View {
                 .font(.mm(.body))
                 .id(step)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
+                    if !dynamicTypeSize.isAccessibilitySize, !keyboardShown { setupProgress }
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .clipped()
-                if keyboardField == nil { setupFooter }
+                if !keyboardShown { setupFooter }
             }
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -349,14 +352,14 @@ struct FirstRunSetup: View {
                 if step != .welcome {
                     ToolbarItem(placement: .topBarLeading) { Button("Back", action: goBack).disabled(saving) }
                 }
-                if keyboardField != nil {
+                if keyboardShown {
                     ToolbarItem(placement: .topBarTrailing) {
                         if !draft.isUnderage { Button("Set up later") { onSkip(step) } }
                     }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { keyboardField = nil }
+                    Button("Done", action: closeKeyboard)
                         .accessibilityIdentifier("setup-dismiss-keyboard")
                 }
             }
@@ -364,6 +367,11 @@ struct FirstRunSetup: View {
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+            withdrawEligibilityIfUnderage()
+        }
         // Check the finished entry, not each keystroke: typing 15 passes through 1.
         .onChange(of: keyboardField) { previous, _ in
             if previous == .age { withdrawEligibilityIfUnderage() }
@@ -436,8 +444,13 @@ struct FirstRunSetup: View {
         saving || (step == .about && !draft.validAbout) || (step == .goal && draft.result == nil)
     }
 
-    private func advance() {
+    private func closeKeyboard() {
         keyboardField = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    private func advance() {
+        closeKeyboard()
         if step != .reminders { Telemetry.shared.record(.setupStep, ["step": .text(step.rawValue)]) }
         switch step {
         case .welcome: step = .about
@@ -456,7 +469,7 @@ struct FirstRunSetup: View {
 
     private func goBack() {
         withdrawEligibilityIfUnderage()
-        keyboardField = nil
+        closeKeyboard()
         saveError = nil
         switch step {
         case .welcome: break
