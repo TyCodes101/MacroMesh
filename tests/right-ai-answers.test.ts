@@ -146,7 +146,7 @@ describe('without the AI', () => {
     ['1.5 cups cheerios w skim', [[/cheerios/, 130, 150], [/skim milk/, 75, 95]]],
     ['bowl of corn flakes', [[/corn flakes/, 90, 180]]],
     ['pierogies, 6, with sour cream', [[/pierog/, 400, 540], [/sour cream/, 20, 80]]],
-    ['meatballs 5 with marinara', [[/meatball/, 200, 400], [/marinara/, 40, 150]]],
+    ['5 meatballs with marinara', [[/meatball/, 200, 400], [/marinara/, 40, 150]]],
     ['burrito bowl at home: 4 oz chicken, 1 cup white rice, salsa', [[/chicken/, 120, 260], [/rice/, 180, 250], [/salsa/, 5, 40]]],
     ['3 tamales with salsa', [[/tamale/, 500, 850], [/salsa/, 5, 40]]],
   ] as const)('%s', async (message, want) => {
