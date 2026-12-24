@@ -286,7 +286,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
         let top = navigationBar.frame.maxY
         let tabBar = app.tabBars.firstMatch
-        let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
+        let bottom = tabBar.exists ? tabBar.frame.minY : app.screenFrame.maxY
         let upper = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.37))
         let lower = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
         // A partially exposed row can be hittable while its center is covered by the tab bar.
@@ -308,9 +308,9 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     private func enter(_ value: String, in field: String, app: XCUIApplication) {
         let textField = app.textFields[field]
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.59))
-        let window = app.frame
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.59))
+        let window = app.screenFrame
         let formViewport = CGRect(
             x: window.minX,
             y: window.minY + window.height * 0.15,

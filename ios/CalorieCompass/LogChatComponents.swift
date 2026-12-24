@@ -9,6 +9,11 @@ extension View {
             .background { MacroMeshTokens.groupedBackground.ignoresSafeArea() }
     }
 
+    /// On an iPad the app runs in a window, and its close button covers the top of a screen without a title bar.
+    func clearsWindowButtons() -> some View {
+        padding(.top, UIDevice.current.model.hasPrefix("iPad") ? 16 : 0)
+    }
+
     /// Keeps Cancel and Save on screen in a sheet. On the folding iPhone the bar otherwise slides away on scroll.
     @ViewBuilder
     func keepsBarButtons() -> some View {
