@@ -1,4 +1,5 @@
 import { savedEvidence } from '@/lib/mealTrace';
+import { savedCatalogId } from '@/lib/nutrition/scaling';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 
 type NativeMealItemRecord = {
@@ -41,7 +42,7 @@ function normalizeStoredSourceType(sourceType: string | null): ParsedFoodItem['s
 export function mapMealForNative(meal: NativeMealRecord) {
   const items = meal.items.map((item) => {
     const sourceType = normalizeStoredSourceType(item.nutritionSourceType);
-    return {
+    const saved = {
       food_name: item.foodName,
       quantity: item.quantity,
       unit: item.unit,
@@ -58,6 +59,8 @@ export function mapMealForNative(meal: NativeMealRecord) {
       catalog_food_id: item.catalogFoodId ?? null,
       ...savedEvidence(item.notes, sourceType),
     };
+    // Without its catalog row, an edit can't confirm the food again and marks it Needs Review.
+    return saved.catalog_food_id ? saved : { ...saved, catalog_food_id: savedCatalogId(saved) };
   });
   const trustedCount = items.filter((item) => item.is_trusted).length;
   const estimatedCount = items.filter((item) => item.source_type === 'AI_ESTIMATE' || item.confidence_label === 'Estimated').length;
