@@ -17,6 +17,42 @@ final class HistorySortingTests: XCTestCase {
         XCTAssertEqual(groups[1].meals.map(\.id), ["2"])
     }
 
+    private func calendar(_ zone: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+        return calendar
+    }
+
+    private func meal(_ id: String, day: String, createdAt: String, calories: Double = 500) -> MealResponse {
+        MealResponse(id: id, mealType: "lunch", rawText: id, date: "\(day)T00:00:00.000Z", createdAt: createdAt, confidenceScore: nil, totalCalories: calories, totalProtein: 0, totalCarbs: 0, totalFat: 0, itemCount: 1, trustedCount: nil, estimatedCount: nil, coverageSummary: nil, items: nil)
+    }
+
+    func testWeekKeepsItsMealsWhenClocksChangeAtMidnight() throws {
+        // In Cairo, April 30, 2027 starts at 1 AM.
+        let cairo = try calendar("Africa/Cairo")
+        let meals = [meal("before", day: "2027-04-29", createdAt: "2027-04-29T10:00:00Z", calories: 700),
+                     meal("change", day: "2027-04-30", createdAt: "2027-04-30T09:00:00Z", calories: 900),
+                     meal("week", day: "2027-04-23", createdAt: "2027-04-23T10:00:00Z", calories: 400)]
+        for now in ["2027-04-30T10:00:00Z", "2027-05-02T10:00:00Z"] {
+            let date = try XCTUnwrap(ISO8601DateFormatter().date(from: now))
+            let days = HistoryWeek.build(meals: meals, weeksAgo: 0, now: date, calendar: cairo).days
+            XCTAssertEqual(days.count, 7)
+            XCTAssertEqual(days.map(\.calories).filter { $0 > 0 }, [700, 900], now)
+            XCTAssertEqual(HistoryWeek.build(meals: meals, weeksAgo: 1, now: date, calendar: cairo).averageCalories, 400, now)
+        }
+    }
+
+    func testMealsKeepTheirDayAndOrderAfterAFlight() throws {
+        // Breakfast and dinner on December 25 in Tokyo, opened later in Los Angeles.
+        let meals = [meal("breakfast", day: "2026-12-25", createdAt: "2026-12-24T23:00:00Z"),
+                     meal("dinner", day: "2026-12-25", createdAt: "2026-12-25T10:00:00Z")]
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-26T20:00:00Z"))
+        let losAngeles = try calendar("America/Los_Angeles")
+        let groups = HistorySorting.groupMealsByDay(meals, now: now, calendar: losAngeles)
+        XCTAssertEqual(groups.map(\.day), [try XCTUnwrap(losAngeles.date(from: DateComponents(year: 2026, month: 12, day: 25)))])
+        XCTAssertEqual(groups.first?.meals.map(\.id), ["dinner", "breakfast"])
+    }
+
     func testSearchesFoodSourceMealTypeAndMacrosThenAppliesFilters() throws {
         let restaurantItem = MealRequestItem(
             food_name: "Cava Chicken Bowl",

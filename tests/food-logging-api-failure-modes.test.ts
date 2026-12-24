@@ -260,6 +260,9 @@ describe('food logging API failure modes', () => {
 
     expect(response.status).toBe(200);
     expect(mocks.saveConfirmedMeal).toHaveBeenCalledTimes(1);
+    // A repeat of a save made before midnight must not move the meal, so the save itself decides the day.
+    expect(mocks.saveConfirmedMeal.mock.calls[0][0].date).toBeUndefined();
+    expect(mocks.getDashboardData).toHaveBeenCalledWith(new Date('2026-12-13T00:00:00.000Z'));
   });
 
   it('returns a traceable save failure when meal persistence fails', async () => {

@@ -248,7 +248,8 @@ final class MealReminderScheduler: ObservableObject {
                 content.title = slot.title
                 content.body = slot.body
                 content.sound = .default
-                let components = calendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: date)
+                // No time zone, so breakfast stays at 8 AM on the phone's clock after a flight, before the app is opened again.
+                let components = calendar.dateComponents([.month, .day, .hour, .minute], from: date)
                 return UNNotificationRequest(identifier: "\(prefix)\(slot.rawValue).\(dayFormatter.string(from: day))",
                     content: content, trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
             }

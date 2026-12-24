@@ -284,7 +284,7 @@ export function buildQuickSuggestions(args: {
   const favorite = args.favoriteMeals[0];
   const remembered = args.assistantMemory?.recurringMeals?.[0];
   // Meals are filed under the person's calendar day, so compare day with day and not with the clock.
-  const today = args.today ?? calendarDayInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const today = args.today ?? deviceDay();
   const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   const yesterdayMeal = args.recentMeals.find((meal) => (meal.date ?? meal.createdAt).slice(0, 10) === yesterday);
 
@@ -531,6 +531,16 @@ export function getDefaultMealType(timeZone?: string | null): MealTypeValue {
   return 'snack';
 }
 
+/** Today on this device's own clock. */
+export function deviceDay() {
+  return calendarDayInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+}
+
+/** A meal belongs to the day it was entered, also when it is saved after midnight. Null while it is still that day. */
+export function earlierMealDay(mealDay: string | null) {
+  return mealDay && mealDay < deviceDay() ? mealDay : null;
+}
+
 const unsavedMealKey = 'macromesh.unsaved-meal';
 const unsavedMealHours = 12;
 
@@ -543,6 +553,8 @@ export type UnsavedMeal = {
   confidenceScore: number;
   sourceReusableMealId: string | null;
   saveAttempt: { draft: string; key: string } | null;
+  /** The day it was entered. */
+  day?: string | null;
 };
 
 /** A meal that was being checked when this tab reloaded or left the page. An old one is not brought back. */

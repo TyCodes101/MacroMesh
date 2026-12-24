@@ -77,7 +77,9 @@ final class MealReminderTests: XCTestCase {
         await enabled.reschedule(now: now, calendar: west)
         XCTAssertTrue(initialIDs.isSubset(of: Set(center.removed)))
         let trigger = center.requests.values.first?.trigger as? UNCalendarNotificationTrigger
-        XCTAssertEqual(trigger?.dateComponents.timeZone, west.timeZone)
+        XCTAssertNil(trigger?.dateComponents.timeZone, "A set time zone would ring lunch at 2 AM after a flight")
+        XCTAssertEqual(trigger?.dateComponents.hour, 12)
+        XCTAssertNotNil(trigger?.nextTriggerDate())
         center.status = .denied
         await enabled.reschedule(now: now, calendar: west)
         XCTAssertTrue(center.requests.isEmpty)

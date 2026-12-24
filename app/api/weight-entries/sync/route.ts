@@ -32,7 +32,8 @@ const requestSchema = z.object({
 
 /**
  * Bulk import of weigh-ins from Apple Health (and the smart scales that write to it). Idempotent: a sample already
- * synced is updated in place, never duplicated. Manual entries are never touched.
+ * synced is updated in place, never duplicated. It keeps its first day: reconnecting Apple Health in another country
+ * sends old weigh-ins again with that country's calendar day. Manual entries are never touched.
  */
 export async function POST(request: Request) {
   const limited = await guardRoute(request, 'write');
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
       const existing = valid.length
         ? await tx.weightEntry.findMany({
             where: { userId: user.id, externalId: { in: valid.map((sample) => sample.externalId) } },
-            select: { id: true, externalId: true, weightLbs: true, bodyFatPercent: true, date: true },
+            select: { id: true, externalId: true, weightLbs: true, bodyFatPercent: true },
           })
         : [];
       const byExternalId = new Map(existing.map((entry) => [entry.externalId, entry]));
@@ -83,10 +84,9 @@ export async function POST(request: Request) {
       for (const sample of valid) {
         const current = byExternalId.get(sample.externalId);
         if (!current) continue;
-        const date = startOfDayUtc(sample.day);
         const bodyFat = sample.bodyFatPercent ?? null;
-        if (current.weightLbs === sample.weightLbs && current.bodyFatPercent === bodyFat && current.date.getTime() === date.getTime()) continue;
-        await tx.weightEntry.update({ where: { id: current.id }, data: { weightLbs: sample.weightLbs, bodyFatPercent: bodyFat, date } });
+        if (current.weightLbs === sample.weightLbs && current.bodyFatPercent === bodyFat) continue;
+        await tx.weightEntry.update({ where: { id: current.id }, data: { weightLbs: sample.weightLbs, bodyFatPercent: bodyFat } });
         updated += 1;
       }
 

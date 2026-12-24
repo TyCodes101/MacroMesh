@@ -8,7 +8,6 @@ import clsx from 'clsx';
 
 import { MobileNav, TopNav } from '@/components/mobile-nav';
 import { NewDayRefresh } from '@/components/new-day-refresh';
-import { TimeZoneCookie } from '@/components/time-zone-cookie';
 
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -30,7 +29,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
         </header>
       ) : null}
 
-      <TimeZoneCookie />
       <NewDayRefresh />
       <main className={clsx('min-w-0', immersiveLogger && 'app-main-immersive')}>{children}</main>
       {!immersiveLogger && (
