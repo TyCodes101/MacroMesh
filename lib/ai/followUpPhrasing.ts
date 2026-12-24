@@ -56,6 +56,11 @@ function aboutOneRow(text: string, state: Pick<MealAssistantState, 'currentMealI
   }
   if (rows.length !== 1) return null;
   const only = rows[0]!;
+  const dozen = said.match(/^(?:make (?:it|that) |change (?:it |that )?to |it was |i had )?(half )?(?:a )?dozen$/);
+  if (dozen) return `make it ${dozen[1] ? 6 : 12}`;
+  const fewer = said.match(/^(?:minus|subtract|take away) (\d{1,2}|one|two|three|four|five)$/)?.[1];
+  if (fewer) return `${fewer} less`;
+  if (/^(?:fl oz|fluid ounces?)$/i.test(only.unit) && /^(?:make (?:it|that) |it was )?an? pint$/.test(said)) return `make the ${name(0)} 16 fl oz`;
   if (/^(?:i )?(?:actually )?(?:(?:had |ate |it was )?twice (?:as much|that|the amount)|(?:had|ate) double that)$/.test(said)) return `make the ${name(0)} ${only.quantity * 2}${/^(?:serving|item|piece)s?$/.test(only.unit) ? '' : ` ${only.unit}`}`;
   const measured = said.match(new RegExp(`^(?:it was |more like |about |actually )*(?:(?:an? )?(?:full|whole) (cup|scoop|can|bottle|glass)|(\\d+(?:\\.\\d+)?)\\s*(g|grams?|oz|ounces?|cups?))$`));
   // Only a row that already has a measure can be scaled. A serving is looked up again at the new weight.

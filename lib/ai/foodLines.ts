@@ -1,3 +1,5 @@
+import { milkInItsDrink, plainNumbers } from '@/lib/ai/spokenAmounts';
+
 const bullet = /^\s*(?:[-–—*•·▪◦]\s*|\[[ x]?\]\s*)/i;
 const numbered = /^\s*(\d{1,2})[.)]\s+/;
 const mealHeader = /^(?:for\s+)?(breakfast|lunch|dinner|supper|brunch|snacks?)\s*[:-]?$/i;
@@ -61,4 +63,4 @@ export function shortMacros(message: string) {
 /** "1 and 1/2 cups" was read as the half alone. */
 const mixedNumber = (message: string) => message.replace(/\b(\d+) and (?:an? )?(\d\/\d)\b/g, '$1 $2');
 
-export const readableMessage = (typed: string) => foodListOnOneLine(shortMacros(labelNumbersFirst(mixedNumber(typed))));
+export const readableMessage = (typed: string) => foodListOnOneLine(shortMacros(labelNumbersFirst(milkInItsDrink(plainNumbers(mixedNumber(typed))))));

@@ -27,7 +27,7 @@ import {
   stripConversationalLeadIn,
   makeGenericEstimate,
   dedupeParsedItems,
-  makeWholeMilkItem,
+  makeCerealMilkItem,
   estimateBroccoli,
   detectKnownFoodEstimates, recipeEstimate,
   detectChipotleBowlEstimate,
@@ -128,6 +128,8 @@ import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 import { countCorrectionWordMatches, fatAddingPrep, parseBrandReveal, parseNamedCountCorrection, parsePrepCorrection, replaceCountedMenuSize, withPrep } from '@/lib/ai/followUpCorrections';
+import { readCardEdit } from '@/lib/ai/cardEdits';
+import { milkInItsDrink } from '@/lib/ai/spokenAmounts';
 import { canonicalFollowUp } from '@/lib/ai/followUpPhrasing';
 import { holdsWords, namedAfterSentence, readShortFollowUp, readSwap } from '@/lib/ai/shortFollowUp';
 import { uncertaintyQuestion } from '@/lib/ai/uncertainFood';
@@ -3630,7 +3632,8 @@ function buildContextualContinuityReply(state: MealAssistantState) {
   const lastItem = state.currentMealItems.at(-1);
 
   if (lastItem) {
-    return `I have ${shorten(lastItem.food_name, 48)} in this meal. Send another item, a correction, or save it when you’re ready.`;
+    const names = state.currentMealItems.map((item) => shorten(item.food_name, 48));
+    return `I have ${names.length > 3 ? `${names.length} foods` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} in this meal. Send another item, a correction, or save it when you’re ready.`;
   }
 
   if (state.pendingClarification) {
@@ -4932,7 +4935,7 @@ function buildCerealClarificationItems(message: string, state: MealAssistantStat
   ];
 
   if (hasMilk) {
-    items.push(makeWholeMilkItem(message, quantity));
+    items.push(makeCerealMilkItem(message, quantity));
   }
 
   return items;
@@ -8687,6 +8690,8 @@ function tidyFallbackLabel(label: string) {
 const oneWing = { calories: 90, protein: 8, carbs: 0.5, fat: 6.5, fiber: 0, sugar: 0, sodium: 200 };
 
 function inferFallbackNutrition(normalized: string) {
+  // 6 oz of battered fish and 5 oz of fries from USDA. The word "chips" alone had made it a bag of chips.
+  if (/\bfish (?:and|n) chips\b/.test(normalized)) return { calories: 835, protein: 31, carbs: 85, fat: 42, fiber: 6, sugar: 1, sodium: 1100 };
   // McDonald's US nutrition (Quarter Pounder with Cheese 520 kcal; without cheese 420 kcal). Still an estimate.
   if (/\bquarter pounder\b|\bqpc\b/.test(normalized)) {
     return /\b(?:no|without) cheese\b/.test(normalized) || (!/\bcheese\b|\bqpc\b/.test(normalized))
@@ -10573,13 +10578,18 @@ export async function runMealAssistant(
   const said = asAdditionToLiveMeal(countDozens(totalOfEach(frameMealMessage(slashedSandwich(canonicalFollowUp(rawInput.message, rawInput.state))), rawInput.state)), rawInput.state);
   const input = answerWithItsFood({ ...rawInput, typedMessage: rawInput.typedMessage ?? rawInput.message, message: usesOwnAmount(said, dependencies) ? said : plainAmounts(said, rawInput.state.currentMealItems.length > 0 || Boolean(rawInput.state.pendingClarification)) });
   const trace = dependencies.trace ?? createFoodPipelineTrace();
-  const reread = startedOver(rawInput);
+  const reread = startedOver(rawInput) ?? cerealWithMilk(rawInput);
   if (reread) return runMealAssistant(reread, { ...dependencies, trace });
   const milky = withItsMilk(rawInput);
   if (milky) {
     const drink = await runMealAssistant(milky, { ...dependencies, trace });
     // Milk alone would take the place of the latte it went in.
     return drink.meal.items.length && drink.meal.items.every((item) => item.calories <= 0 || !milkDrink.test(item.food_name)) ? keepLiveMeal(rawInput, drink) : drink;
+  }
+  const edited = withCardEdit(rawInput);
+  if (edited) {
+    trace.decisionPath ??= 'shortcut:correction';
+    return edited;
   }
   const framed = rawInput.state.currentMealItems.length && !rawInput.state.saved ? null : partOfTheFood(rawInput.message);
   if (framed) {
@@ -10617,7 +10627,7 @@ export async function runMealAssistant(
     return swapped.meal.items.length === 1 && swapped.meal.items[0]!.calories > 0 && !swapped.should_ask_clarification ? swapped : askWhichFoodToResize(input);
   }
   if (trace.decisionPath !== 'model' && !dependencies.classify) {
-    const separate = await readListedFoods(rawInput, response, dependencies);
+    const separate = await readListedFoods(rawInput, response, dependencies) ?? await addMeasuredFoods(rawInput, response, dependencies);
     if (separate) return separate;
   }
   if (trace.decisionPath !== 'model' && !dependencies.classify) {
@@ -10629,6 +10639,25 @@ export async function runMealAssistant(
 }
 
 const isOpenCard = (state: MealAssistantState) => state.currentMealItems.length > 0 && !state.saved && !state.pendingClarification;
+
+/** One message about several foods on the card. Every other row stays as it is. */
+function withCardEdit(input: MealAssistantRunInput): MealAssistantResponse | null {
+  const { state, message } = input;
+  const edit = isOpenCard(state) ? readCardEdit(message, state.currentMealItems) : null;
+  if (!edit) return null;
+  const finish = (response: MealAssistantResponse) => finalizeResponse(response, input, input.context ?? emptyContext);
+  if (edit.kind === 'say') return finish(buildRemovalReply({ kind: 'reply', reply: edit.reply }, message, state));
+  if (edit.kind === 'drop') return finish(buildRemovalReply({ kind: 'remove', indexes: edit.indexes }, message, state));
+  const items = state.currentMealItems.map((item, index) => {
+    const change = edit.changes.get(index);
+    return change ? applyCountCorrection(item, change) : item;
+  });
+  if (!items.every((item): item is ParsedFoodItem => Boolean(item))) return null;
+  const changed = items.filter((_, index) => edit.changes.has(index)).map((item) => formatParsedItemLabel(item)).join(' and ');
+  const response = buildCountChangeResponse(message, state, items, items[0]!);
+  const reply = `Updated that to ${changed}. About ${Math.round(sumTotals(items).calories)} calories total.`;
+  return finish({ ...response, assistant_reply: reply, next_state: { ...response.next_state, lastAssistantReply: reply } });
+}
 
 /** Without the AI: "chicken ones", "with a bun" or "more rice" about the food on the card. */
 async function withShortFollowUp(input: MealAssistantRunInput, response: MealAssistantResponse, dependencies: MealAssistantDependencies): Promise<MealAssistantResponse | null> {
@@ -10642,7 +10671,9 @@ async function withShortFollowUp(input: MealAssistantRunInput, response: MealAss
   const rows = state.currentMealItems;
   const usable = (item: ParsedFoodItem) => item.calories > 0 && item.confidence_label !== 'Needs Review' && !placeholderEstimates.has(item) && !namedAfterSentence(item.food_name);
   const added = response.meal.items.filter((item) => !rows.some((row) => row.food_name === item.food_name));
-  const loggedFood = added.length > 0 && added.every(usable);
+  // "With 2 tbsp oat milk" isn't logged by a whole cup of it.
+  const spoons = Number(message.trim().match(/^with\s+(\d+(?:\.\d+)?)\s*(?:tbsps?|tsps?|cups?|oz|g|slices?)\b/i)?.[1] ?? NaN);
+  const loggedFood = added.length > 0 && added.every(usable) && !(added.length === 1 && spoons && added[0]!.quantity !== spoons);
   const run = (next: string, from: MealAssistantState) => runMealAssistant({ ...input, message: next, typedMessage: undefined, conversationHistory: [], state: from }, { ...dependencies, trace: createFoodPipelineTrace() });
   const lookUp = async (food: string) => {
     const looked = await run(food, { ...state, ...emptyCard, activeQuestion: null, previousUserMessage: null, sourceReusableMealId: null });
@@ -10672,6 +10703,13 @@ async function withShortFollowUp(input: MealAssistantRunInput, response: MealAss
     if (found && !smaller && (kept || inIts(found))) {
       return finalizeResponse(buildCountChangeResponse(message, state, rows.map((row, index) => (index === swap.index ? found : row)), found), input, input.context ?? emptyContext);
     }
+  }
+  const same = response.meal.items.length === rows.length && rows.every((row, index) => { const now = response.meal.items[index]!; return now.food_name === row.food_name && now.quantity === row.quantity && now.unit === row.unit && Math.round(now.calories) === Math.round(row.calories); });
+  // "No cheese" on a ham and cheese sandwich said "Updated" and changed nothing.
+  const without = same ? message.trim().match(/^(?:no|without|hold the|minus)\s+(?:the\s+)?([a-z]+(?: [a-z]+){0,2})[.!]*$/i)?.[1] : null;
+  if (without && !/^(?:i|an?|you|we|it|please|thanks?|thank you|problem|worries|way|idea|more|changes?|need|that)\b/i.test(without) && !readShortFollowUp(message, rows)) {
+    const removal = resolveRemoval(`remove ${without}`, rows);
+    if (removal) return finalizeResponse(buildRemovalReply(removal, message, state), input, input.context ?? emptyContext);
   }
   const plan = readShortFollowUp(message, rows);
   if (plan?.kind === 'ask') {
@@ -10797,33 +10835,89 @@ async function readListedFoods(rawInput: MealAssistantRunInput, response: MealAs
     .replace(/^\s*(?:an?\s+|my\s+)?salad with\s+/i, (lead) => (response.meal.items.some((row) => /\bsalad\b/i.test(row.food_name)) ? lead : '1 side salad, '))
     .replace(/^\s*(?:for (?:breakfast|lunch|dinner|a snack)\s*[:,]?\s*)?(?:(?:i|just)\s+)*(?:(?:had|ate|drank)\s+)?/i, '');
   // "1 tbsp honey with 3 strips of bacon" measures two foods. "A hot dog with a bun" is one.
-  const parts = (/^\d/.test(text) ? text.replace(/\s+with\s+(?=\d)/gi, ', ') : text)
+  const parts = (/^\d/.test(text) ? text.replace(text.split(/\s+with\s+/i).length > 2 ? /\s+with\s+(?=\d|half\b|an? )/gi : /\s+with\s+(?=\d|half\b|an? (?:glass|cup|side|slice|can|bottle|bowl) of\b)/gi, ', ') : text)
     .split(/\s*(?:\n|;|\+|,(?:\s*and\b)?|\band\b|&)\s*/).map((part) => part.trim()).filter(Boolean);
   const rows = response.meal.items;
-  if (parts.length < 2 || parts.length > MAX_MERGED_ITEMS) return null;
+  if (parts.length > MAX_MERGED_ITEMS) return null;
   const measured = parts.every((part) => listedAmount.test(part));
+  // "Cheeseburger and cheese" came back as the cheese alone. "Mac and cheese" is one row that names both.
+  const bare = /^[a-z][a-z']*(?: [a-z][a-z']*){0,2}$/i;
+  // "Coffee with 2 tbsp cream" came back as 2 tbsp of coffee with cream.
+  const [, base, extra] = text.match(/^([a-z][a-z']*(?: [a-z][a-z']*){0,2})\s+with\s+(\d.+)$/i) ?? [];
+  const mixed = base && extra && parts.length === 1 && rows.length === 1 && /\b(?:coffee|tea|oatmeal|yogurt|cereal|toast)$/i.test(base) && (
+    extra.startsWith(String(rows[0]!.quantity)) && /\bwith\b/i.test(rows[0]!.food_name)
+    // "Coffee with 2 tsp sugar" came back as plain coffee.
+    || !itemCoversTerm(rows, extra.replace(leadingMeasure, '').replace(/^(?:tbsps?|tsps?|packets?)\s+(?:of\s+)?/i, '')) && !/\bwith\b/i.test(rows[0]!.food_name));
+  if (mixed) parts.splice(0, 1, base, extra);
+  const halfRead = mixed || parts.length === 2 && rows.length === 1 && parts.every((part) => bare.test(part)) && !/\b(?:and|with)\b|&/i.test(rows[0]!.food_name)
+    && parts.filter((part) => itemCoversTerm(rows, part)).length === 1;
+  if (parts.length < 2) return null;
   // A comma also sets off how a food was cooked ("salmon, baked"), so an unmeasured part only counts after "and".
-  if (!measured && (/[,;\n]/.test(text.replace(/^1 side salad, /, '')) || !(parts.some((part) => listedAmount.test(part)) && parts.every((part) => listedAmount.test(part) || /^[a-z][a-z']*(?: [a-z][a-z']*){0,2}$/i.test(part))))) return null;
+  if (!measured && !halfRead && (/[,;\n]/.test(text.replace(/^1 side salad, /, '')) || !(parts.some((part) => listedAmount.test(part)) && parts.every((part) => listedAmount.test(part) || /^[a-z][a-z']*(?: [a-z][a-z']*){0,2}$/i.test(part))))) return null;
   const answered = (part: string) => {
     const said = part.match(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?|tbsps?|tablespoons?|tsps?|teaspoons?|cups?)\b/i);
     return !said || rows.some((row) => row.quantity === Number(said[1]) && (normalizeQuantityUnit(row.unit) === normalizeQuantityUnit(said[2]!) || (/^(?:oz|ounces?)$/i.test(said[2]!) && /^fl oz$/i.test(row.unit))));
   };
   if (rows.length >= parts.length && rows.every((row) => row.calories > 0 || row.confidence_label !== 'Needs Review') && parts.every(answered)) return null;
   // "2 cups mac and cheese" is one food. Without an amount on each part, only an amount that went missing splits the list.
-  if (!measured && !text.startsWith('1 side salad, ') && (rows.length < parts.length || parts.every(answered))) return null;
+  if (!measured && !halfRead && !text.startsWith('1 side salad, ') && (rows.length < parts.length || parts.every(answered))) return null;
   // "A venison steak, 6 oz" is one food and its weight.
   if (parts.some((part) => /^(?:(?:about|around|like|roughly|maybe)\s+)*(?:\d+(?:\.\d+)?|an?|half(?: an?)?|[a-z]+)\s*(?:oz|ounces?|g|grams?|lbs?|pounds?|ml|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|slices?|pieces?|servings?)$/i.test(part))) return null;
   const items: ParsedFoodItem[] = [];
   for (const part of parts) {
-    const alone = await runMealAssistant({ ...rawInput, message: part, typedMessage: part }, { ...dependencies, classify: async (input) => classifyFallback(input), trace: createFoodPipelineTrace() });
+    const only = { ...rawInput, message: part, typedMessage: part };
+    const first = await runMealAssistant(only, { ...dependencies, classify: async (input) => classifyFallback(input), trace: createFoodPipelineTrace() });
+    // "2 beers" on its own is read from USDA, not asked about.
+    const named = first.meal.items.length ? null : usdaNamedRow(part, part);
+    const spoken = first.meal.items.length ? null : readSpokenMeal(part) ?? (named && [named]);
+    const alone = spoken?.length === 1 ? { ...first, should_ask_clarification: false, meal: { ...first.meal, items: spoken } } : first;
     const read = alone.should_ask_clarification || alone.meal.items.length !== 1 ? undefined : alone.meal.items[0]!;
     // The whole message may already hold this food at the amount given ("a glass of orange juice").
     const item = read && (read.calories > 0 || read.confidence_label !== 'Needs Review') ? read
       : rows.find((row) => row.calories > 0 && row.confidence_label !== 'Needs Review' && answered(part) && itemCoversTerm([row], part.replace(leadingMeasure, '')) && !items.includes(row));
+    // "Cream" could be several things, so the coffee keeps its usual cream instead of becoming 2 tbsp of coffee.
+    if (!item && mixed) return runMealAssistant({ ...rawInput, message: `${base} with ${extra!.replace(leadingMeasure, '').replace(/^\d+(?:\.\d+)?\s*(?:tbsps?|tsps?|oz|cups?|g)\s+(?:of\s+)?/i, '')}`, typedMessage: undefined }, { ...dependencies, trace: createFoodPipelineTrace() });
     if (!item) return null;
     items.push(item);
   }
   return buildDirectFoodEstimateResponse({ input: rawInput, state, items, context: rawInput.context ?? emptyContext, intent: 'new_food_item' });
+}
+
+/** "Add 2 tbsp cream and 1 tsp sugar" resized the coffee to 1 tsp. Foods with their own amounts that aren't on the card join it. */
+async function addMeasuredFoods(rawInput: MealAssistantRunInput, response: MealAssistantResponse, dependencies: MealAssistantDependencies) {
+  const { state } = rawInput;
+  const said = isOpenCard(state) && !state.editingMealId ? rawInput.message.match(/^\s*(?:please\s+)?(?:also\s+)?((?:add|plus|and|with)\s+(?:in\s+)?)?(\d[^?]*?)[.!\s]*$/i) : null;
+  if (!said || response.should_save_meal) return null;
+  // "Half and half" is one food, and neither half of it is an amount.
+  const parts = said[2]!.replace(/\bhalf (?:and|&|n) half\b/gi, 'half~half').split(/\s*(?:,(?:\s*and\b)?|\+|&|\band\b)\s*/).filter(Boolean).map((part) => part.replace('half~half', 'half and half'));
+  if (!said[1] && parts.length < 2) return null;
+  if (parts.length > MAX_MERGED_ITEMS || !parts.some((part) => /^\S+ more /i.test(part)) && response.meal.items.length >= state.currentMealItems.length + parts.length) return null;
+  const items: ParsedFoodItem[] = [];
+  const unread: string[] = [];
+  let card = state;
+  for (const part of parts) {
+    // "2 more eggs and 1 banana" counts up the eggs.
+    if (/^\d+(?:\.\d+)? more [a-z]/i.test(part) && itemCoversTerm(card.currentMealItems, part.replace(/^\S+ more /i, ''))) {
+      const counted = await runMealAssistant({ ...rawInput, message: part, typedMessage: part, state: card }, { ...dependencies, trace: createFoodPipelineTrace() });
+      if (counted.intent !== 'quantity_change') return null;
+      card = { ...card, currentMealItems: counted.meal.items };
+      continue;
+    }
+    const food = part.replace(leadingMeasure, '').replace(/^(?:tbsps?|tablespoons?|tsps?|teaspoons?|oz|ounces?|fl oz|g|grams?|ml|scoops?|packets?)\s+(?:of\s+)?/i, '');
+    if (!listedAmount.test(part) || food === part || !/[a-z]{3}/i.test(food) || /\b(?:more|extra|another|less|fewer)\b/i.test(part) || itemCoversTerm(card.currentMealItems, food)) return null;
+    const alone = { ...rawInput, message: part, typedMessage: part, state: { ...state, ...emptyCard, previousUserMessage: null, lastAssistantReply: null } };
+    const usable = (item?: ParsedFoodItem | null) => (item && item.calories > 0 && item.confidence_label !== 'Needs Review' ? item : null);
+    const item = usable((await runMealAssistant(alone, { ...dependencies, classify: async (input) => classifyFallback(input), trace: createFoodPipelineTrace() })).meal.items[0])
+      ?? usable(usdaNamedRow(part, part))
+      ?? (getServerOpenAIApiKey() ? usable((await runMealAssistant(alone, { ...dependencies, trace: createFoodPipelineTrace() })).meal.items[0]) : null);
+    // A read that kept the amount in the name ("2 tbsp half and half") shows it twice.
+    if (item) items.push({ ...item, food_name: item.food_name.toLowerCase() === part.toLowerCase() ? food.charAt(0).toUpperCase() + food.slice(1) : item.food_name });
+    else unread.push(part);
+  }
+  if (!items.length) return null;
+  const added = buildDirectFoodEstimateResponse({ input: rawInput, state: card, items, context: rawInput.context ?? emptyContext, intent: 'add_to_current_meal' });
+  // "2 tbsp walnuts and 1 cup milk" added the milk and never mentioned the walnuts.
+  return unread.length ? { ...added, assistant_reply: `${added.assistant_reply} I couldn't read ${unread.join(' or ')}, so that isn't counted yet. Send it with its calories to add it.` } : added;
 }
 
 /** Without a model, a message nobody could place used to replace the whole meal under review. */
@@ -11006,6 +11100,18 @@ function totalOfEach(message: string, state: MealAssistantState) {
   return `${Math.round(Number(each[1]) * item.quantity * 100) / 100} ${each[2]}`;
 }
 
+/** "2 cups with whole milk" after "For the cereal, what kind was it?" is the cereal and its milk, two foods. */
+function cerealWithMilk(input: MealAssistantRunInput): MealAssistantRunInput | null {
+  const { state } = input;
+  if (state.currentMealItems.length || !/^For the cereal, what kind was it/.test(state.pendingClarification ?? '')) return null;
+  const answer = input.message.trim().replace(/^(?:(?:about|around|like|maybe|just|i had|it was)\s+)+/i, '').replace(/[.!]+$/, '');
+  const milky = answer.match(/^(.*?),?\s*(?:\bwith|\bw\/|\band|\bin)\s+((?:an?|half(?: an?)?|one|two|\d+(?:[./]\d+)?)\s*(?:cups?|oz|ounces?|ml|tbsp)\s+(?:of\s+)?)?((?:[a-z0-9%]+\s+)?milk)$/i);
+  if (!milky) return null;
+  const cereal = milky[1]!.trim();
+  const named = /\b(?!(?:about|cups?|bowls?|small|medium|large|half|some|one|two)\b)[a-z]{3,}/i.test(cereal);
+  return { ...input, message: `${named ? (/^(?:\d|an?\b|one\b|two\b|half\b)/i.test(cereal) ? cereal : `1 cup ${cereal}`) : `${cereal || '1 bowl'} of cereal`} and ${milky[2] ?? '0.5 cup '}${milky[3]}`, typedMessage: undefined, state: { ...state, ...emptyCard, activeQuestion: null } };
+}
+
 /** "2 slices" after "How much bread did you have?" is 2 slices of bread, not a slice of whatever comes in slices. */
 function answerWithItsFood(input: MealAssistantRunInput): MealAssistantRunInput {
   const { state, message } = input;
@@ -11094,7 +11200,7 @@ function readTrailingCalories(message: string, decision: MealAssistantModelOutpu
   };
 }
 
-const milkWords = /^(?:(?:it was|it had|with|w\/)\s+)?((?:oat|almond|soy|coconut|whole|skim|nonfat|fat[- ]free|1%|2%|lactose[- ]free)(?:\s+milk)?)[.!]*$/i;
+const milkWords = /^(?:(?:it was|it had|with|w\/)\s+)?((?:oat|almond|soy|coconut|whole|skim|nonfat|fat[- ]free|1%|2%|lactose[- ]free)(?:\s+milk)?)(?:\s+instead)?[.!]*$/i;
 const milkDrink = /\b(?:latte|cappuccino|mocha|macchiato|coffee|cold brew|flat white|cortado|chai|matcha|hot chocolate|frappuccino)\b/i;
 
 /** "Oat milk" after "latte" is the milk in the latte, not a cup of oat milk beside it. The drink is read again with it. */
@@ -11102,9 +11208,11 @@ function withItsMilk(input: MealAssistantRunInput): MealAssistantRunInput | null
   const { state } = input;
   const milk = input.message.trim().match(milkWords)?.[1]?.toLowerCase();
   const drink = state.currentMealItems[0];
-  const said = drink?.userTextSpan ?? state.previousUserMessage ?? '';
+  // "With almond milk instead" after an oat milk latte takes the oat milk's place.
+  const typed = drink?.userTextSpan ?? state.previousUserMessage ?? '';
+  const said = typed.replace(/\s+with\s+[a-z0-9%-]+\s+milk\b|\b(?:oat|almond|soy|coconut|whole|skim|nonfat|[12]%)\s+milk\s+/i, '');
   if (!milk || !drink || state.currentMealItems.length > 1 || state.saved || state.editingMealId || !milkDrink.test(said) || /\bmilk\b/i.test(said) || splitFoods(said, pairJoiner).length > 1) return null;
-  return { ...input, message: `${said.trim()} with ${/milk$/.test(milk) ? milk : `${milk} milk`}`, state: { ...state, ...emptyCard } };
+  return { ...input, message: milkInItsDrink(`${said.trim()} with ${/milk$/.test(milk) ? milk : `${milk} milk`}`), state: { ...state, ...emptyCard } };
 }
 
 async function runMealClauses(rawInput: MealAssistantRunInput, dependencies: MealAssistantDependencies): Promise<MealAssistantResponse> {
@@ -11500,6 +11608,7 @@ async function runMealAssistantTurn(
 
   // "-3 eggs" or "0 cookies" can't be logged as written; ask instead of guessing.
   const invalidAmount = state.pendingClarification ? null : invalidAmountQuestion(workingInput.message);
+  if (invalidAmount && isOpenCard(state)) return finalizeResponse(buildDirectResponse({ intent: 'correction', assistantReply: invalidAmount, nextState: state, message: workingInput.message }), workingInput, context);
   if (invalidAmount) {
     return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, invalidAmount), workingInput, context);
   }
