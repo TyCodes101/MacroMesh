@@ -10,6 +10,7 @@ import { AppModal } from '@/components/app-modal';
 import type { AccountFoundationSnapshot } from '@/lib/auth-session';
 import type { ProfileSettingsSnapshot } from '@/lib/profile-settings';
 import { readAiConsent, subscribeAiConsent, writeAiConsent } from '@/lib/ai-consent-client';
+import { calorieMinimumNote, isTeenAge, minimumCalorieGoalFor, teenGoalNote } from '@/lib/goal-safety';
 
 // Only the start screen is stored. Unit and notification controls were removed because nothing read them.
 type PreferencesState = {
@@ -183,7 +184,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
       <section className="app-section min-w-0">
         <h2 className="mm-headline">Goal</h2>
         <div className="mt-3 grid gap-2.5">
-          {goalOptions.map((option) => {
+          {goalOptions.filter((option) => option.value !== 'LOSE_WEIGHT' || !isTeenAge(initial.age)).map((option) => {
             const active = goal === option.value;
             return (
               <button
@@ -201,6 +202,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
             );
           })}
         </div>
+        {isTeenAge(initial.age) ? <p className="mt-3 text-sm leading-6 text-slate-600">{teenGoalNote}</p> : null}
       </section>
 
       <section className="app-section min-w-0">
@@ -239,6 +241,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
 export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnapshot }) {
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState(initial.dailyCalorieGoal);
   const [proteinGoal, setProteinGoal] = useState(initial.proteinGoal);
+  const minimumCalories = minimumCalorieGoalFor(initial.age);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<boolean | null>(null);
@@ -249,6 +252,8 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
 
     try {
       await saveProfilePatch({ dailyCalorieGoal, proteinGoal });
+      // The server raises a target under the minimum, so show what was really saved.
+      setDailyCalorieGoal(Math.max(minimumCalories, dailyCalorieGoal));
       setSaved(true);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'We couldn’t save your settings right now. Please try again.');
@@ -266,6 +271,7 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm text-slate-600">
             <span>Daily calorie target</span>
+            {dailyCalorieGoal < minimumCalories ? <span>{calorieMinimumNote(initial.age)}</span> : null}
             <NumberInput
               value={dailyCalorieGoal}
               onChange={(value) => {

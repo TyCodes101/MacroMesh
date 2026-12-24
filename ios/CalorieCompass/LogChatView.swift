@@ -1225,6 +1225,14 @@ struct LogChatView: View {
         let isRetry = retryText != nil
         let trimmedInput = (retryText ?? inputText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedInput.isEmpty else { return }
+        // Works offline and for someone who said no to AI. Nothing leaves the phone.
+        if !isLoading, let reply = MealAssistantClientLogic.crisisReply(to: trimmedInput) {
+            messages.append(MealAssistantTranscriptMessage(role: "user", text: trimmedInput))
+            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: reply))
+            inputText = ""
+            mealInputFocused = false
+            return
+        }
         guard aiConsent.canSend else {
             mealInputFocused = false
             activeSheet = aiConsent.shouldAsk ? .aiConsent : .foodSearch

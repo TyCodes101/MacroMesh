@@ -249,8 +249,9 @@ struct GoalTargetFields: View {
                     LabeledContent("Protein", value: "\(targets.proteinGoal) g")
                     LabeledContent("Carbs", value: "\(targets.carbsGoal) g")
                     LabeledContent("Fat", value: "\(targets.fatGoal) g")
-                    if targets.dailyCalorieGoal == 1_200 {
-                        Text("MacroMesh uses a minimum calorie target of 1,200 per day.")
+                    let minimum = GoalSetupCalculator.minimumCalories(age: draft.ageNumber)
+                    if targets.dailyCalorieGoal == minimum {
+                        Text("MacroMesh uses a minimum calorie target of \(minimum) per day\(draft.isTeen ? " for ages 13–17" : "").")
                             .foregroundStyle(.secondary)
                     }
                 }

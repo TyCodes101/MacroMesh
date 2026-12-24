@@ -693,6 +693,22 @@ struct MealAssistantClientLogic {
 
     /// Removes only the foods the person clearly named. Returns the items unchanged when the target is unclear,
     /// so the message goes to the assistant instead of deleting a food that merely shares a word.
+    /// Help for someone who says they want to die or hurt themselves. Works without AI or a connection.
+    /// Short copy of the self-harm patterns in lib/ai/messageSafety.ts, which also covers poisoning and eating disorders.
+    static func crisisReply(to message: String) -> String? {
+        let text = message.replacingOccurrences(of: "’", with: "'")
+        let patterns = [
+            #"\b(?:kill|killing|unalive) my ?self\b"#,
+            #"\b(?:want to|wanna|going to|gonna|need to|ready to|trying to|thinking (?:of|about)) (?:just )?(?:die|dying|be dead|kms|end it all|end my life|ending it all|ending my life|not be alive|not exist)\b"#,
+            #"\bwish i (?:was|were) dead\b|\bend(?:ing)? my (?:own )?life\b|\bsuicidal\b"#,
+            #"\b(?:commit|committing|considering|attempted|thinking (?:of|about)) suicide\b"#,
+            #"\bdo(?:n'?t| not) (?:want to|wanna) (?:live|be alive|be here|exist)(?: any ?more)?[\s.,!?]*$"#,
+            #"\b(?:hurt|hurting|harm|harming|cutting) (?:my ?self)\b(?! (?:a |an |some |off |out ))"#,
+        ]
+        guard patterns.contains(where: { matches($0, text) }) else { return nil }
+        return "I’m really sorry you’re hurting, and I’m glad you said it. Please talk to someone now. In the US you can call or text 988 at any hour, for free. Elsewhere, findahelpline.com lists numbers near you. If you’re in danger, call 911 or your local emergency number."
+    }
+
     static func removingItems(matching target: String, from items: [MealRequestItem]) -> [MealRequestItem] {
         // "the pickles from my burger" changes the burger. It doesn't remove it.
         guard !matches(#"\b(?:from|off|on|in)\b"#, target) else { return items }
@@ -1212,6 +1228,9 @@ struct GoalTargets: Codable, Equatable {
 }
 
 enum GoalSetupCalculator {
+    /// Same minimums as lib/goal-safety.ts on the server, which has the final say.
+    static func minimumCalories(age: Int?) -> Int { (age ?? 18) < 18 ? 1_600 : 1_200 }
+
     static func calculate(
         weightLbs: Double,
         goalWeightLbs: Double?,
@@ -1241,7 +1260,9 @@ enum GoalSetupCalculator {
         } else {
             maintenance = weightLbs * activityMultiplier
         }
-        let deficitCap: Double = (age ?? 18) < 18 ? 0 : 500
+        // At or under BMI 18.5 there is no healthy weight left to lose.
+        let isUnderweight = heightCm.map { $0 > 0 && weightKg / pow($0 / 100, 2) <= 18.5 } ?? false
+        let deficitCap: Double = (age ?? 18) < 18 || isUnderweight ? 0 : 500
         let targetDelta = goalWeightLbs.map { $0 - weightLbs }
         let shouldAdjustForGoal = targetDelta == nil ||
             (goal == "LOSE_WEIGHT" && (targetDelta ?? 0) < -0.5) ||
@@ -1253,7 +1274,7 @@ enum GoalSetupCalculator {
         default: adjustment = 0
         }
 
-        let dailyCalories = max(1200, Int((maintenance + adjustment).rounded()))
+        let dailyCalories = max(minimumCalories(age: age), Int((maintenance + adjustment).rounded()))
         let proteinPerPound = proteinPreference == .high || goal != "MAINTAIN" ? 0.9 : 0.75
         let referenceWeight = min(weightLbs, max(0, goalWeightLbs ?? 0) > 0 ? (goalWeightLbs ?? weightLbs) : weightLbs)
         let fat = Int(((Double(dailyCalories) * 0.25) / 9).rounded())

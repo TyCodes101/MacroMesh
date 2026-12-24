@@ -1,5 +1,6 @@
 import { finalizeReview, hasSavedDecision } from '@/lib/nutrition/trust/finalize';
 import { NextResponse } from 'next/server';
+import { withAiConsent } from '@/lib/ai/runtimeConfig';
 
 import { getCustomFoods } from '@/lib/custom-foods';
 import { revalidateFoodIntelligenceItems } from '@/lib/food-intelligence/engine';
@@ -7,7 +8,13 @@ import { isDatabaseWriteError, logWriteFailure, SavedFoodNotFoundError, sessionE
 import { repeatReusableMeal } from '@/lib/reusable-meals';
 import { guardRoute } from '@/lib/rate-limit/route';
 
-export async function POST(request: Request, context: { params: Promise<{ reusableMealId: string }> }) {
+type RouteContext = { params: Promise<{ reusableMealId: string }> };
+
+export async function POST(request: Request, context: RouteContext) {
+  return withAiConsent(request, () => handlePost(request, context));
+}
+
+async function handlePost(request: Request, context: RouteContext) {
   const limited = await guardRoute(request, 'write');
   if (limited) return limited;
   const { reusableMealId } = await context.params;

@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 
+import { apiFailure } from '@/lib/observability/log';
+
 import { readNativeSessionTokenFromRequest, revokeNativeSessionToken } from '@/lib/auth/native-session';
 
 export async function POST(request: Request) {
   const sessionToken = await readNativeSessionTokenFromRequest(request);
-  const result = await revokeNativeSessionToken(sessionToken);
+  const result = await revokeNativeSessionToken(sessionToken).catch(() => null);
+  // The token still works, so never report a sign-out that did not happen.
+  if (!result) return apiFailure('/api/auth/logout');
 
   if (result.revoked) {
     return NextResponse.json({

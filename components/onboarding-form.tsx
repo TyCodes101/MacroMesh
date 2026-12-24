@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft } from 'lucide-react';
 
 import { NumberInput } from '@/components/number-input';
+import { calorieMinimumNote, goalForAge, isTeenAge, minimumDailyCalorieGoal, minimumTeenCalorieGoal, teenGoalNote } from '@/lib/goal-safety';
 import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
 
 const termsAcceptanceKey = 'macromesh.termsAccepted';
@@ -82,7 +83,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The name is only a greeting. Left empty, the person stays "Guest", as before sign-up.
-        body: JSON.stringify({ ...form, name: form.name.trim() || 'Guest' }),
+        body: JSON.stringify({ ...form, goal: goalForAge(form.goal, form.age), name: form.name.trim() || 'Guest' }),
       });
 
       const data = await response.json().catch(() => null);
@@ -188,8 +189,8 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Daily calorie target</span>
-              {form.dailyCalorieGoal < 1200 && (
-                <span className="text-sm text-slate-600">MacroMesh uses a minimum goal of 1,200 calories.</span>
+              {form.dailyCalorieGoal < minimumDailyCalorieGoal && (
+                <span className="text-sm text-slate-600">{calorieMinimumNote(null)}</span>
               )}
               <NumberInput
                 min={1}
@@ -218,6 +219,12 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       {step === 3 ? (
         <section className="space-y-5">
           <h1 tabIndex={-1} className="mm-title">About you</h1>
+          {isTeenAge(form.age) && form.age >= 13 && (form.goal === 'LOSE_WEIGHT' || form.dailyCalorieGoal < minimumTeenCalorieGoal) ? (
+            <p role="status" className="text-sm leading-6 text-slate-600">
+              {form.goal === 'LOSE_WEIGHT' ? `${teenGoalNote} Your goal will be set to maintain. ` : null}
+              {form.dailyCalorieGoal < minimumTeenCalorieGoal ? calorieMinimumNote(form.age) : null}
+            </p>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Age</span>
@@ -229,7 +236,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             </label>
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Weight (lb)</span>
-              <NumberInput min={1} max={1000} value={form.weightLbs} onChange={(value) => setForm((current) => ({ ...current, weightLbs: value }))} className="app-input px-4 py-3" />
+              <NumberInput min={50} max={1000} value={form.weightLbs} onChange={(value) => setForm((current) => ({ ...current, weightLbs: value }))} className="app-input px-4 py-3" />
             </label>
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Activity level, optional</span>
