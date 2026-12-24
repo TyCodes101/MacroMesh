@@ -340,12 +340,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(textField.exists)
         XCTAssertTrue(formViewport.contains(textField.frame), "Expected \(field) above the pinned setup buttons.")
         textField.tap()
-        // At the largest text size the form is still settling after the swipe, so the first tap can land
-        // without giving the field focus, and typeText then fails. Wait for focus and tap once more if needed.
+        // On iOS 17 the element's frame includes the label, and at the largest text size its center is the label.
+        // Tap lower, on the field itself, when the first tap gives no focus.
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: textField)
         if XCTWaiter.wait(for: [focused], timeout: 2) != .completed {
-            attach(app, "No focus in \(field)")
-            textField.tap()
+            textField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)).tap()
         }
         textField.typeText(value)
         app.buttons["setup-dismiss-keyboard"].tap()

@@ -196,7 +196,7 @@ struct GoalAboutFields: View {
     }
 
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
-        // The label is right above. At the largest text sizes a full prompt wraps to three lines and pushes the form apart.
+        // The label is right above. At the largest text sizes a full prompt doesn't fit on its line.
         let prompt = dynamicTypeSize.isAccessibilitySize ? "Required" : "Enter \(label.lowercased())"
         return VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).accessibilityHidden(true)
