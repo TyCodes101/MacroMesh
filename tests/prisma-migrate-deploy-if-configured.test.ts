@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -142,6 +142,7 @@ describe('Prisma migration deploy retry', () => {
     const failed = 'Error: P3018 A migration failed to apply. Migration name: 20261222_example_P10011';
     expect(await runMigration(migration(failed, 2), { delaysMs: [0, 0] })).toBe(1);
     expect(attempts()).toBe(1);
+    expect(printed).toContain('docs/backend/BACKUP_RESTORE.md');
   });
 
   it('retries a preview database without printing its output', async () => {
@@ -155,5 +156,18 @@ describe('Prisma migration deploy retry', () => {
     const missing = { command: path.join(directory, 'missing'), args: [] };
     expect(await runMigration(missing, { delaysMs: [0] })).toBe(1);
     expect(printed).toContain('Failed to start migration deploy');
+  });
+});
+
+describe('migration files', () => {
+  const migrations = path.join(process.cwd(), 'prisma/migrations');
+  const names = readdirSync(migrations, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+
+  // Postgres undoes a whole file when one statement fails, unless the file ends its own transaction.
+  it.each(names)('%s is undone as a whole if it fails partway', (name) => {
+    const statements = readFileSync(path.join(migrations, name, 'migration.sql'), 'utf8')
+      .replace(/--.*$/gm, '').split(';').map((statement) => statement.trim()).filter(Boolean);
+    expect(statements.filter((statement) => /^(?:begin|start\s+transaction|commit|end|rollback)\b/i.test(statement))).toEqual([]);
+    if (statements.some((statement) => /\bconcurrently\b/i.test(statement))) expect(statements).toHaveLength(1);
   });
 });
