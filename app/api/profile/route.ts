@@ -5,6 +5,7 @@ import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
+import { shareableEmail } from '@/lib/auth-session';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { buildProfileSettingsSnapshot, defaultProfileSettings } from '@/lib/profile-settings';
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     const body = await boundedJson(request, limits.writeBody);
     const payload = requestSchema.parse(body);
     const user = await saveProfile(payload);
-    return NextResponse.json(user);
+    return NextResponse.json({ ...user, email: shareableEmail(user.email) });
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
@@ -101,7 +102,7 @@ export async function PATCH(request: Request) {
     };
 
     const user = await saveProfile(payload);
-    return NextResponse.json(user);
+    return NextResponse.json({ ...user, email: shareableEmail(user.email) });
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;

@@ -343,4 +343,16 @@ describe('universal Food Intelligence Engine', () => {
     expect(second.items[0]).toMatchObject({ food_name: 'Banana', quantity: 1 });
     expect(lookup).toHaveBeenCalledTimes(2);
   });
+
+  it('looks up only the start of a paragraph-long food name', async () => {
+    const resolveQuery = vi.fn().mockResolvedValue(null);
+    const name = `Banana ${'remove the '.repeat(90)}`;
+    const review = await revalidateFoodIntelligenceItems({
+      origin: 'history', mealType: 'breakfast', items: [item({ food_name: name })],
+    }, { search: { catalogFoods: [], ai: { resolveQuery }, providers: [] } });
+
+    for (const [{ rawQuery }] of resolveQuery.mock.calls) expect(rawQuery.length).toBeLessThanOrEqual(200);
+    expect(resolveQuery).toHaveBeenCalled();
+    expect(review.items[0]).toMatchObject({ food_name: name, review_status: 'required' });
+  });
 });

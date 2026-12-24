@@ -107,6 +107,14 @@ describe('profile route', () => {
     });
   });
 
+  it('never sends a web guest their stored session id back after a save', async () => {
+    saveProfile.mockResolvedValue({ id: 'user_1', email: 'cookie-id@guest.caloriecompass.local' });
+    const response = await PATCH(new Request('http://localhost/api/profile', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proteinGoal: 150 }),
+    }));
+    expect(await response.json()).toEqual({ id: 'user_1', email: null });
+  });
+
   it('refuses an age under 13 with a clear reason and saves nothing', async () => {
     const response = await PATCH(new Request('http://localhost/api/profile', {
       method: 'PATCH',
