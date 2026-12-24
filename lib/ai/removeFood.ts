@@ -71,7 +71,11 @@ export function matchRow(target: string, rows: Row[]): Match {
     return wanted.some((want) => has(new Set(row.head), want))
       && (!dishNouns.has(noun) || wanted.some((want) => has(new Set([noun]), want)));
   };
-  const named = one(where((row) => covers(row) && namesRow(row)));
+  // The meatballs are part of "spaghetti and meatballs". "The mac" is all of the mac and cheese.
+  const second = (row: Row) => new Set(nameWords(row.food_name.split(/\s+(?:and|&)\s+/i).slice(1).join(' ')));
+  const first = (row: Row) => new Set(nameWords(row.food_name.split(/\s+(?:and|&)\s+/i)[0]!));
+  const secondHalf = (index: number) => wanted.every((word) => second(rows[index]!).has(word) && !first(rows[index]!).has(word));
+  const named = one(where((row) => covers(row) && namesRow(row)).filter((index) => !secondHalf(index)));
   if (named) return named;
   // "French fries" for a row called "Fries": the row has nothing the person didn't say.
   const shorter = one(where((row) => row.head.length > 0 && row.head.every((word) => has(new Set(wanted), word)) && has(new Set(row.head), wanted.at(-1)!)));

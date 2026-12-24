@@ -215,20 +215,31 @@ function sortKnownEstimateItems(items: ParsedFoodItem[], message: string) {
   return [...items].sort((left, right) => getKnownItemOrderIndex(left, normalizedMessage) - getKnownItemOrderIndex(right, normalizedMessage));
 }
 
-export function makeWholeMilkItem(message: string, quantity = 1) {
+/** Calories, protein, carbs, fat and sugar in a cup of each milk (USDA), so "2% milk" with cereal isn't whole milk. */
+const milks: Array<[RegExp, string, number, number, number, number, number]> = [
+  [/\b(?:2\s*%|2 percent|reduced[- ]fat)/i, 'Reduced fat milk', 122, 8, 12, 5, 12],
+  [/\b(?:1\s*%|1 percent|low[- ]?fat)/i, 'Low fat milk', 102, 8, 12, 2, 12],
+  [/\b(?:skim|non-?fat|fat[- ]free)\b/i, 'Skim milk', 83, 8, 12, 0, 12],
+  [/\balmond milk\b/i, 'Almond milk', 40, 1, 1, 3, 0],
+  [/\boat milk\b/i, 'Oat milk', 120, 3, 16, 5, 7],
+  [/\bsoy milk\b/i, 'Soy milk', 100, 7, 8, 4, 6],
+];
+
+export function makeCerealMilkItem(message: string, quantity = 1) {
+  const [, label, calories, protein, carbs, fat, sugar] = milks.find(([said]) => said.test(message)) ?? [null, 'Whole milk', 150, 8, 12, 8, 12] as const;
   return makeGenericEstimate(
     {
-      key: 'whole milk',
-      label: 'Whole milk',
+      key: label.toLowerCase(),
+      label,
       quantity,
       unit: quantity === 1 ? 'cup' : 'cups',
-      calories: 150 * quantity,
-      protein: 8 * quantity,
-      carbs: 12 * quantity,
-      fat: 8 * quantity,
-      sugar: 12 * quantity,
+      calories: calories * quantity,
+      protein: protein * quantity,
+      carbs: carbs * quantity,
+      fat: fat * quantity,
+      sugar: sugar * quantity,
       sodium: 120 * quantity,
-      sourceName: 'Whole milk common serving estimate',
+      sourceName: `${label} common serving estimate`,
       sourceType: 'GENERIC_REFERENCE',
     },
     message,
@@ -431,7 +442,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
 
     if (hasMilk) {
-      items.push(makeWholeMilkItem(message, quantity));
+      items.push(makeCerealMilkItem(message, quantity));
     }
   }
 
@@ -549,7 +560,13 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  const withoutWhites = normalized.replace(/\b(?:\d+(?:\.\d+)?\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:large\s+)?egg whites?\b/g, ' ');
+  // A large yolk is 17 g and 55 kcal in USDA. "2 egg yolks" had been 2 whole eggs.
+  if (/\begg yolks?\b/.test(normalized)) {
+    const yolks = readCountBefore('(?:large\\s+)?egg yolks?', 1);
+    items.push(makeGenericEstimate({ key: 'egg_yolks', label: 'Egg yolks', quantity: yolks, unit: yolks === 1 ? 'egg yolk' : 'egg yolks', calories: yolks * 55, protein: yolks * 2.7, carbs: yolks * 0.6, fat: yolks * 4.5, sodium: yolks * 8, sourceName: 'Egg yolk common serving estimate' }, message));
+  }
+
+  const withoutWhites = normalized.replace(/\b(?:\d+(?:\.\d+)?\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:large\s+)?egg (?:whites?|yolks?)\b/g, ' ');
   if (recipeMatches('eggs', withoutWhites)) {
     const eggCount = withoutWhites.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|${countWordPattern})\\s*x?\\s*(?:(?:scrambled|fried|(?:hard )?boiled|large|small|medium)\\s+)?eggs?\\b`));
     const quantity = eggCount ? parseCount(eggCount[1] ?? '1') : 1;
@@ -1085,7 +1102,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
   }
 
   if (/\bwhole milk\b/.test(normalized) && !/\bcereal\b/.test(normalized)) {
-    items.push(makeWholeMilkItem(message, 1));
+    items.push(makeCerealMilkItem(message, 1));
   }
 
   if (/\bmilk\b/.test(normalized) && !/\bwhole milk\b/.test(normalized) && !/\b(?:cereal|coffee|smoothies?)\b/.test(normalized)) {

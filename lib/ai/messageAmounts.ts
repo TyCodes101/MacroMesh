@@ -123,6 +123,10 @@ export function invalidAmountQuestion(message: string): string | null {
     return `I can't log zero ${food}. How much did you have?`;
   }
 
+  // "0g chicken" and "chicken 0g" were logged as a full serving.
+  const weightless = text.match(/(?:^|[\s,])0+(?:\.0+)?\s*(?:g|grams?|oz|ounces?|ml|cups?)\s+(?:of\s+)?([a-z][a-z\s]{0,30})$/) ?? text.match(/^([a-z][a-z\s]{1,30}?),?\s+0+(?:\.0+)?\s*(?:g|grams?|oz|ounces?|ml|cups?)$/);
+  if (weightless && !/^(?:(?:of\s+)?(?:sugar|fat|carbs?|protein|net|added|trans)\b)|\b(?:make|change|has|have|had|is|was)\b/.test(weightless[1]!)) return `I can't log zero ${weightless[1]!.trim()}. How much did you have?`;
+
   return null;
 }
 

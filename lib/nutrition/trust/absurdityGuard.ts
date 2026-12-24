@@ -57,7 +57,12 @@ export function statedAmountAllows(item: GuardItem, said?: string | null) {
     const count = ir.count?.value ?? (amount && !gramsPer[amount.unit] ? amount.qty : null);
     if (count && count >= 2 && (servings === 0 || count >= servings * 0.8) && Number(item.calories) / count <= ABSURD_ITEM_CALORIES) return true;
   }
-  return false;
+  // Doubling 10 cans of coke is 20 cans. The card said 1 can while the reply said 20.
+  const times = /\b(?:double|twice|2x)\b/i.test(said) ? 2 : /\b(?:triple|three times|3x)\b/i.test(said) ? 3 : 0;
+  if (times && Number(item.calories) <= ABSURD_ITEM_CALORIES * times) return true;
+  // "Make it 1000" states the count without the food.
+  const set = said.match(/\b(?:make|change) (?:it|that) (?:to )?(\d+)(?=\s*(?:[.!,]|$))/i);
+  return Boolean(set && Number(set[1]) >= 2 && Number(set[1]) === item.quantity && Number(item.calories) / item.quantity <= ABSURD_ITEM_CALORIES);
 }
 
 function round(value: number, places = 0) {

@@ -246,7 +246,8 @@ export function applyStandardPortion(item: MealAssistantItem): StandardPortionRe
   if (item.action === 'remove') return null;
   const text = itemText(item);
   const unit = (item.unit ?? '').trim().toLowerCase();
-  if (weightOrVolumeUnit.test(unit)) return null;
+  // "Beers and 3 shots of vodka" is two foods, not vodka.
+  if (weightOrVolumeUnit.test(unit) || /(?:\band|\bwith|\bplus|,)\s+\d/.test(item.name)) return null;
 
   for (const portion of standardPortions) {
     const nameText = `${item.name} ${(item.modifiers ?? []).join(' ')}`.toLowerCase();
@@ -283,7 +284,7 @@ export function applyStandardPortion(item: MealAssistantItem): StandardPortionRe
       return {
         portion,
         note: `Standard portion: ${portion.unitLabel}, about ${portion.perUnit.calories} kcal each.`,
-        item: { ...item, quantity: count, unit: portion.unitLabel, estimate: scale(portion.perUnit, count) },
+        item: { ...item, name: item.name.replace(/^(?:an?\s+)?(?:shots?|glass(?:es)?|pints?)\s+of\s+/i, ''), quantity: count, unit: portion.unitLabel, estimate: scale(portion.perUnit, count) },
       };
     }
 
