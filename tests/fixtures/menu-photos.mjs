@@ -1,0 +1,67 @@
+// Real menu photos from Open Images (CC BY 2.0, found under the label "Menu"). The photos are not in the repo:
+// https://open-images-dataset.s3.amazonaws.com/<split>/<id>.jpg
+// `dishes` was typed from each photo by eye before any AI saw it, with "Section: name" where the name alone says little.
+const list = (text) => text.split(/\s*[;\n]\s*/).map((line) => line.trim()).filter(Boolean);
+
+export const menuPhotos = [
+  { id: '24470f8fb7b58553', kind: 'clear, set dinner', dishes: list(`Mini Meatballs Stuffed with Smoked Mozzarella; Shrimp, Spinach & Artichoke Dip; Bruschetta; Crisp House Salad; Hot Sourdough Bread with Garlic Butter; Mulligatawny Soup; Wild Mushroom Sauce Served on Cavatappi Pasta; Pomodoro Sauce Served on Cavatappi Pasta; Parmesan Asparagus Risotto; Chicken Marsala; Italian Sausage with Red Onion Marmalade; Spumoni Ice Cream`) },
+  { id: '33693676fb3f5b81', kind: 'clear, two columns', dishes: list(`Shawarma Plate; Kebab Plate; Shish Kebab Plate; Shish Tawook Plate; Moe Plate; Falafel Plate; Lamb Loin Chops; Arabesque Steak; Shrimp Plate; Red Snapper; Fish & Chips; Barbeque Chicken; Chicken Tekka; Chicken Mousahab; Chicken Wing Plate`) },
+  { id: '97beec1e76e97425', kind: 'names that need the section (House, Steak)', dishes: list(`Chicken Club; Chicken Rustica; House; Steak; Corned Beef; Applewood Smoked BLT; Ham & Cheese; Smothered Tuna; Im a Vegetarian; The Bacon Cheese; Herb French Fries; Side Salad`) },
+  { id: '5e0dcb5bdf74c5bf', kind: 'dim, German dishes', dishes: list(`Grilled Chicken Sandwich; Homemade Pork Burger; Bowl of Soup & 1/2 Chicken Sandwich; Bowl of Soup & House Salad; Schnitzel; Holsteiner Schnitzel; Jägerschnitzel; Schnitzel Old Hamburg; Zigeunerschnitzel; Senatorenteller; Goulasch; Königsberger Klopse`) },
+  { id: 'bf90926156d2c3e2', kind: 'glare, same name at two prices', dishes: list(`No. 1 One Egg; No. 2 One Egg; No. 3 Two Eggs; No. 4 Two Eggs; No. 5 French Toast; No. 6 French Toast; No. 7 Pancakes; No. 8 Pancakes; Cheese Omelette; Western Omelette; Spanish Omelette; Ham, Bacon Sausage or Pastrami Omelette; Virginia Ham Steak and Two Eggs; Eggs Benedict; Corned Beef Hash 'N' Eggs; Steak 'N' Eggs; Hungry Man's Special; One Egg on Roll; Two Eggs on Roll; Waffle; Waffle with Seasonal Fruit; Roll; Side Orders: One Egg; Toast; Assorted Muffins; English Muffins; Fresh Fruit`) },
+  { id: '87fc2c5181396287', kind: 'shadow, small type', dishes: list(`Ceviche: White Fish; Ceviche: Mixed Seafood; Spicy Tuna Tartare; Nigiri Sushi Tasting; Chirashi; Big Eye Tuna Poke; Shrimp & Mint; Seared Tuna Caesar; Amberjack Crudo; Sashimi Combination; Oyster Foi Rockefeller; Classic Deviled Eggs; Spicy Yuzu Chicken Wings; Caviar & French Toast; Shrimp & Jalapeño Hush Puppies; Grilled Shrimp Salad; Grass Fed Beef Carpaccio; Pork Belly Kim Chi Fried Rice; PBR Seafood Hot Pot; 1/2 Organic Chicken; Grilled Prime Ribeye; Asparagus Tempura; Roasted Shishito Peppers; Edamame; Field Green Salad; White Rice; Sweet Potato Chips; Togarashi Waffle Fries`) },
+  { id: '39714bf292725a08', kind: 'blue light, sizes and counts', dishes: list(`Nachos for One; Nachos Twice the Size; Chips & Homemade Salsa; Cheese Fries; Chili Cheese Fries; Soft Taco; Chili: Plain In a Bowl; Chili: All the Way; Conch Chowder; Smoked Fish Dip; Buffalo Wings; Spicy Caribbean Wings; Fried Chicken Tenders; Spicy Conch Fritters; Plain Caesar; Chicken Caesar; Yellowfin Tuna Caesar; Shrimp Caesar; Taco Salad; Vegetarian Salad`) },
+  { id: '64d6d4865d5c61a4', kind: 'tilted, dark', dishes: list(`Spiced BBQ Chicken Wings; Smoked Ham & White Bean Soup; Avocado Palm Heart & Baby Artichoke Salad; Californian Seared Tuna & Red Slaw Taco; Chicken or Eggplant Cilantro & Jalapeno Quesadilla; Bourbon Glazed Baby Back Ribs; All Star Lanes Prime Beef Burger & Fries; Award Winning Texas Chilli con Carne & Rice; Vegetarian Texas Chilli & Rice; Blackened Salmon with Candied Beets; Baked Macaroni with 3 Cheeses; Slow Cooked Boston Butt Pork with Baked Beans; Sin City Chocolate Mousse; New York Cheesecake; All Star Chocolate Fudge Brownie; Mini Waffles with Maple Syrup`) },
+  { id: 'd5063f31191f5fff', kind: 'pizzas named after footballers', dishes: list(`Vialli; Maradona; Zola; Shearer; Matthaus; Di Matteo; Owen; Pele'; Giggs; Beckham; Cantona`) },
+  { id: 'c52c251de476c8bf', kind: 'cocktails with joke names', dishes: list(`The Naked Man; Don't Drink Tequila; The Marshmallow; Creamsicle; Slutty Pumpkin; S.O.B; Robin Sparkles; Tantrum; Have You Met the Captain; Daddy's Home; The Pineapple Incident`) },
+  { id: '64a72489628ef52d', kind: 'long, Chinese and English', dishes: list(`Fried Ho-Fun or Rice Topped with Beef & Vegetable; Fried Ho-Fun or Rice Topped with Pork & Vegetable; Fried Ho-Fun or Rice Topped with Beef Brisket & Vegetable; Fried Ho-Fun or Rice Topped with Squid & Vegetable; Fried Ho-Fun With Beef in Soya Sauce; Fried Ho-Fun With Chicken in Soya Sauce; Fried Ho-Fun With Pork in Soya Sauce; Fried Ho-Fun With Mixed Meat in Soya Sauce; Fried Ho-Fun With Pork Chop in Soya Sauce; Fried Ho-Fun With Roast Pork in Soya Sauce; Fried Ho-Fun Topped with Sliced Pork or Beef in Black Bean Sauce; Fried Udon Noodle with Seafood in XO Sauce; Fried Rice with Seafood in XO sauce; Singapore Style Fried Rice Vermicelli; Malaysia Style Fried Ho-Fun; Braised Vermicelli with Preserved Veg & Shredded Duck or Pork; Braised Udon Chicken, Salted Fish & Aubergine in Spicy Sauce; Fried Noodles in Supreme Soya Sauce; Fried Noodles with Shredded Pork; Crispy Noodle with Beef in Satay Sauce; Crispy Noodle with Chicken in Satay Sauce; Crispy Noodle with Shredded Pork in Satay Sauce; Crispy Noodle with Squid in Satay Sauce`) },
+  { id: 'fe1dc71c18f22e48', kind: '64 dishes, four columns, soft focus', dishes: list(`Kani; Saba; Tamago; Sake; Hiramasa; Inari; Amaebi; Tako; Maguro; Ebi; Hotategai; Unagi; Ika; Hotate Gunkan; Maguro Gunkan; Tobiko Gunkan; Kappa Maki; Avocado Maki; Tekka Maki; Sake Maki; California Maki; Avocado Salmon Maki; Spicy Tuna Maki; Maguro Sarada Maki; Ebi Furai Maki; California Temaki; Sake Temaki; Maguro Temaki; Yasai Temaki; Unagi Temaki; Ramu Kare; Tebasaki; Seaweed salad; Wafu Sarada; Edamame; Salmon Tartar; Miso shiru; Yakitori; Nasu Kushi; Nasu Dengaku; Grilled spicy Zucchini; Grilled butter Mushroom; Gyu Maki; Teriyaki Salmon; Ramuyaki; Teriyaki Chicken; Teriyaki Beef; Wafu Steak; Yakimeshi; Yaki Udon; Yasaitame; Chuka Harumaki; Wakadori No Karaage; Ebi Furai; Gyoza; Ebi Tempura; Yasai Tempura; Sakana Tempura; Chikuwa; Chicken Udon Soup; Beef Udon Soup; Tempura Prawn Noodle; Tempura Veggie Noodle; Mini Unagi Don`) },
+  { id: 'edb2d1815a9d716c', kind: 'tiny type, "Fried" under six headings', restaurant: "Wheeler's City", dishes: list(`Oysters: Grilled; Wheeler's Potted Crab; Smoked Salmon; Wheeler's Caesar Salad; Avocado Pear with Prawns; Avocado Pear with Crabmeat; Smoked Ham; Smoked Eel; King Prawns; Potted Shrimps; Melon in Season; Smoked Ham and Melon; Escargots; Smoked Mackerel Pâté; Prawn Cocktail; Crab Cocktail; Deep Fried Whitebait; Asparagus; Prawn Thermidor; Soup of the Day; Bisque of Lobster; Wheeler's Fish Soup; Mussels Marinière; Crab Salad; Wheeler's Seafood Platter; Lobster Salad; Salmon Salad; Dover Sole: Grilled; Dover Sole: Fried Fillets; Dover Sole: Meunière; Dover Sole: Colbert; Dover Sole: Wheeler's; Dover Sole: Capri; Lemon Sole: Mornay; Lemon Sole: Bonne Femme; Lemon Sole: Florentine; Lemon Sole: Véronique; Lemon Sole: Palace; Lemon Sole: Cubat; Lemon Sole: Normande; Lemon Sole: Cardinal; Lemon Sole: Walewska; Plaice: Grilled; Plaice: Fried; Plaice: Meunière; Salmon: Poached; Salmon: Meunière; Salmon: Cleopatré; Salmon: Dieppoise; Salmon: Cardinal; Lobster: Grilled; Lobster: Imperial; Lobster: Thermidor; Lobster: Américaine; Scallops: Fried; Scallops: Meunière; Scallops: Grilled; Scallops: Walewska; Skate: Fried; Skate: Au Beurre Noir; Skate: Maison; Scampi: Fried; Scampi: Mornay; Scampi: Meunière; Scampi: Provençale; Scampi: Walewska; Sirloin Steak; Potatoes: Boiled; Potatoes: Fried; Potatoes: Sauté; Salads in season; Mushrooms; Spinach; Mange-tout; Peas; French Beans; Fresh Strawberries or Raspberries and Cream; Ice Creams and Sorbets; Sweets from the Trolley; Stilton, Cheddar, Brie with Celery`) },
+  { id: 'a6302f0ffff7bd79', kind: 'mostly out of focus, wine', dishes: list(`Riesling Johannesburg White; Gewürztraminer; Muscat Blanc; ScissorTail; White Merlot; Pink; Oklahoma Sparkle; Chardonnay; Sweet Dreams`) },
+  { id: '4022308193f73760', kind: 'dark, wine named under each dish', dishes: list(`Mushroom Bisque; Maine Fruit Wood Smoked Salmon; Steamed Prince Edward Island Mussels; Market Greens Salad; Coconut Fried Shrimp; Braised Boneless Beef Short Ribs; Brown Derby Cobb Salad; Hijiki Crusted Ahi Tuna; Grilled Rib Eye Steak; Barbecue Breast of Chicken; Noodle Bowl`) },
+  { id: 'c1bfd9c6e7279456', kind: 'handwritten whiteboard', dishes: list(`Pizza Kebab; Pizza Mexico; Bucatini alla Matriciana; Paccheri alla Romana; Parmiggiana di Zucchini; Insalada Nizzarda; Involtino Gigante; Rigatoni Royale`) },
+  { id: '23f5e3894b1b0030', kind: 'handwritten chalkboard', restaurant: 'Hitchhiker Brewing', dishes: list(`Alternate Route Altbier; Cobblestone Kölsch; Soles Farmhouse Saison; Roadie IPA; Rucksack Porter; Centerline Black IPA; Tumbleweed Oatmeal Brown; Hitchhiker Ginger Ale; Hitchhiker Root Beer; Grierson's Ginger Apple Cider; Fighting Elleck Apple Cider; Unoaked Chardonnay; Merlot; Hot Dog; Nuts; Hummus & Pita; Local Cheese & Meat Board; Jerky`) },
+  { id: '17a36975f89537dd', kind: 'long, Japanese only', dishes: list(`味噌らーめん; 味噌煮玉子らーめん; 味噌ちゃーしゅーめん; 味噌ねぎらーめん; 味噌辛ねぎらーめん; 味噌野菜らーめん; 味噌キムチらーめん; 特製あじとら味噌らーめん; 辛味噌らーめん; 辛味噌煮玉子らーめん; 辛味噌ちゃーしゅーめん; 辛味噌ねぎらーめん; 辛味噌辛ねぎらーめん; 辛味噌野菜らーめん; 辛味噌キムチらーめん; 特製あじとら辛味噌らーめん; 正油らーめん; 正油煮玉子らーめん; 正油ちゃーしゅーめん; 正油ねぎらーめん; 正油辛ねぎらーめん; 特製あじとら正油らーめん; 塩らーめん; 塩煮玉子らーめん; 塩ちゃーしゅーめん; 塩ねぎらーめん; 塩辛ねぎらーめん; 塩野菜らーめん; とんこつらーめん; とんこつ煮玉子らーめん; とんこつちゃーしゅー; とんこつ辛ねぎらーめん; 特製あじとらとんこつらーめん; 坦々麺; 辛ねぎ坦々麺; つけ麺; 冷し中華; 冷しつけ麺; お子様らーめんセット; 焼き餃子; ゆで餃子; あげ餃子; ニンニク焼餃子; ごはん; 半ごはん; 豚丼; ツナマヨ丼; 明太マヨ丼; チャーハン; 半チャーハン`) },
+  { id: '6726fd5ee7ec1a3f', kind: 'Spanish', dishes: list(`Puyazo al Chimichurri; Churrasquito; Filete de Pollo a la Barbacoa; Camarones a la Plancha; Mar y Tierra; Pollo Rosty; Deditos de Pollo al Adobe; Hamburguesa Adobe; Albondigas Adobe; Papas al Cajun; Adobe Nachos; Adobe Sabores; canelones bañados en salsa de café`) },
+  { id: '8b9b6ba4cd1192b9', kind: 'Korean and French', dishes: list(`Sukju salade; Yachae Salade, Mandoo; Dolsot Bibimbap; Tak Galbi; Doeji Bulgogi / Jehyuk Bokkeum; Bulgogi; Ojingo Bokkeum; JajangMyeon`) },
+  { id: '94fa027d46bb505d', kind: 'Thai and English, misspelled', dishes: list(`Khao Soil Curried Noodles with Chicken; Khao Soil Curried Noodles with Pork; Khao Soil Curried Noodles with Beef; Khao Soil Curried Noodles with Spareribs; Noodles Soup with Pork or Beef; The North Chiangmai Spaghetti Soft Rice Noodles; Rice Muslim-Style Curried Chicken; Rice with Crispy Bacon; Spring Rolls`) },
+  { id: '148f240d3c7d80f2', kind: 'sideways, Chinese only', dishes: list(`明爐古法枝竹羊腩煲; 紅燒大斑尾; 白灼中蝦; 椒鹽中蝦; 百花釀蟹拑; 榨菜牛崧扒菠菜; 南乳藕片; 油鹽水西洋菜; 蒜茸芥蘭; 金銀蛋浸菠菜; 椒絲腐乳浸西洋菜; 黃耳雲耳炒斑球; 東坡海皇滑豆腐; XO醬公魚乾肉碎四季豆; 避風塘玉子豆腐; 台灣小炒; 沙爹韭菜花炒三鮮; 堯柱竹笙扒豆苗; 豉椒鐵板雞球; 清蒸游水立魚; 海味扒豆苗; 皇子菇扒豆苗; 皇子菇黃耳炒三鮮; 薑蔥什菌豬頸肉; 皇子菇炒斑球; 千島蝦球; 白灼桂花蚌; 椒鹽桂花蚌; 黑椒牛仔骨; 美極牛仔骨; 中式牛仔骨; 鐵板乾燒蝦球; 鐵板豉汁三鮮東洋豆腐; XO醬公魚乾韭菜苗炒牛肉; XO醬皇子菇蝦仁桂花蚌`) },
+  { id: '2eb1732af9415c2b', kind: "McDonald's meals (India): each price includes fries or a Coke", restaurant: "McDonald's", dishes: list(`Veg. Surprise + Small Coke; McAloo Tikki + Small Coke; Veg. Pizza McPuff + Small Coke; Chicken McGrill + Small Coke; McVeggie Burger with Cheese; Wrap Paneer Salsa; Filet-O-Fish; McChicken Burger; Wrap Chicken Mexican; Chicken Maharaja Mac; Chicken McNuggets`) },
+  { id: '745bfed170a4a3c4', kind: 'not a menu: a hot dog', notMenu: true, dishes: [] },
+  { id: '16e5154855a5744e', kind: 'not a menu: a memorial plaque', notMenu: true, dishes: [] },
+];
+
+const words = (text) => {
+  const cleaned = text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/['’]/g, '');
+  const latin = cleaned.match(/[a-z0-9]+/g) ?? [];
+  const other = [...cleaned.replace(/[^\p{L}]|[a-z]/gu, '')];
+  return new Set([...latin.filter((word) => !['with', 'and', 'the', 'a', 'in', 'of', 'or', 'no'].includes(word)), ...other]);
+};
+
+/** Pairs each dish on the menu with the closest dish read, once each, best pairs first. */
+export function gradeMenuPhoto(photo, read) {
+  const pairs = [];
+  photo.dishes.forEach((dish, want) => {
+    const wanted = words(dish);
+    read.forEach((item, got) => {
+      const name = words(item.name);
+      const full = words(`${item.section ?? ''} ${item.name}`);
+      const share = [...wanted].filter((word) => full.has(word)).length / wanted.size;
+      const extra = [...name].filter((word) => !wanted.has(word)).length / Math.max(1, name.size);
+      if (share >= 0.6) pairs.push({ want, got, score: share - extra * 0.3 });
+    });
+  });
+  const wants = new Set();
+  const gots = new Set();
+  for (const pair of pairs.sort((a, b) => b.score - a.score)) {
+    if (wants.has(pair.want) || gots.has(pair.got)) continue;
+    wants.add(pair.want);
+    gots.add(pair.got);
+  }
+  return {
+    found: wants.size,
+    total: photo.dishes.length,
+    missed: photo.dishes.filter((_, index) => !wants.has(index)),
+    extra: read.filter((_, index) => !gots.has(index)).map((item) => item.name),
+  };
+}
