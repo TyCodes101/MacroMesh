@@ -4,16 +4,16 @@ All MacroMesh data lives in one Neon Postgres 17 database: project `neon-cyan-ke
 
 ## What protects the data
 
-Read from Neon on 2026-12-24 (55 MB of data, Launch plan):
+Set on 2026-12-24 with Tyler's go (55 MB of data, Launch plan):
 
-| Protection | Today | Available on Launch |
-| --- | --- | --- |
-| Instant restore to any moment | last 6 hours | up to 7 days |
-| Automatic daily snapshots | off, none exist | yes, kept up to 35 days |
-| Recovering a deleted project | 7 days | 7 days |
-| Copy outside Neon | none | `backup-and-verify.sh` |
+| Protection | Setting |
+| --- | --- |
+| Instant restore to any moment | last 7 days, the most Launch allows. It fills up from 2026-12-24, so the full 7 days are there from 2026-12-31 |
+| Automatic daily snapshot | 09:00 UTC, each kept 30 days |
+| Recovering a deleted project | 7 days |
+| Copy outside Neon | none yet, `backup-and-verify.sh` makes one |
 
-The 6 hours came from the Free plan and did not change with the upgrade. A mistake noticed the next morning can't be undone until that is raised under Settings, Postgres, History window. Sources: [history window](https://neon.com/docs/postgres/backup-restore/history-window), [snapshots](https://neon.com/docs/guides/backup-restore), [deleted projects](https://neon.com/docs/manage/projects#recover-a-deleted-project).
+Sources: [history window](https://neon.com/docs/postgres/backup-restore/history-window), [snapshots](https://neon.com/docs/guides/backup-restore), [deleted projects](https://neon.com/docs/manage/projects#recover-a-deleted-project).
 
 ## Something is wrong: first steps
 
