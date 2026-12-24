@@ -35,6 +35,14 @@
     "pierogi": 2708720,
     "pierogies": 2708720,
     "pierogis": 2708720,
+    "naan": 171845,
+    "naan bread": 171845,
+    "plain naan": 171845,
+    "dry oats": 173904,
+    "dry oatmeal": 173904,
+    "dry rolled oats": 173904,
+    "2% greek yogurt": 2705423,
+    "low fat greek yogurt": 2705423,
     "dry pasta": 169736,
     "uncooked pasta": 169736,
     "pasta dry": 169736,
@@ -397,6 +405,7 @@
     "2706356": 167742
   },
   "measures": {
+    "2709237": {"1 grape": 4.9},
     "169736": { "1 cup": 100 },
     "2705817": { "1 piece or stick (4\" x 1\" x 3/4\")": 32 },
     "2709281": {
