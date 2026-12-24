@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, match, real-users, or all
+        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, match, real-users, menu-photos, or all
         required: true
         default: chat1000
       only:
@@ -127,8 +127,32 @@ jobs:
           echo STORE-END
           exit $status
 
+      - name: Real menu photos
+        if: env.SUITE == 'menu-photos'
+        env:
+          DATABASE_URL: ''
+          DATABASE_URL_UNPOOLED: ''
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-replay-placeholder' }}
+          MENU_PHOTOS_STORE: ${{ github.workspace }}/.replay-store/menu-photos
+          MENU_PHOTOS_LIVE_USD: ${{ steps.plan.outputs.live }}
+          MENU_PHOTOS_DIR: ${{ github.workspace }}/.menu-photos
+        run: |
+          npm ci --no-audit --no-fund
+          mkdir -p .menu-photos
+          for id in $(node -e "import('./tests/fixtures/menu-photos.mjs').then(m=>console.log(m.menuPhotos.map(p=>p.id).join(' ')))"); do
+            curl -sf -o ".menu-photos/$id.jpg" "https://open-images-dataset.s3.amazonaws.com/test/$id.jpg" \
+              || curl -sf -o ".menu-photos/$id.jpg" "https://open-images-dataset.s3.amazonaws.com/validation/$id.jpg"
+          done
+          status=0
+          npx vitest run tests/menu-photos.test.ts || status=$?
+          cat .replay-store/menu-photos/stats.json
+          echo RESULTS-BEGIN
+          gzip -9c .replay-store/menu-photos/results.jsonl | base64 -w 4000
+          echo RESULTS-END
+          exit $status
+
       - name: Install and build
-        if: steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users'
+        if: steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users' && env.SUITE != 'menu-photos'
         run: |
           npm ci --no-audit --no-fund
           # The build only migrates on Vercel, so create the tables in this job's own throwaway Postgres.
@@ -136,7 +160,7 @@ jobs:
           npm run build
 
       - name: Start the app with replay on
-        if: steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users'
+        if: steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users' && env.SUITE != 'menu-photos'
         env:
           MACROMESH_REPLAY: ${{ steps.plan.outputs.mode }}
           MACROMESH_REPLAY_MAX_LIVE_USD: ${{ steps.plan.outputs.live }}
@@ -191,7 +215,7 @@ jobs:
         run: node scripts/sweep-match.mjs
 
       - name: Replay report (fails if any OpenAI call was blocked)
-        if: always() && steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users'
+        if: always() && steps.plan.outputs.skip != 'true' && env.SUITE != 'real-users' && env.SUITE != 'menu-photos'
         run: node scripts/replay-report.mjs .replay-store/stats.json
 
       - name: Save replay store
