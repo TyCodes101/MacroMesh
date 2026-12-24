@@ -11,8 +11,20 @@ const tens: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty:
 const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const unitWord = String.raw`(?:g|grams?|kg|oz|ounces?|lbs?|pounds?|ml|cups?|tbsp|tsp)`;
 
+// "Two sips", "a few bites", "3 bites".
+const mouthfuls = String.raw`\b(an?|one|two|three|four|five|six|a\s+couple(?:\s+of)?|a\s+few|a\s+tiny|a\s+small|a\s+big|\d{1,2})\s+`;
+const someone = String.raw`(?:(?:my|the|his|her|their|someone(?:'?s)?)\s+)?(?:(?:wife|husband|kid|friend|mom|dad|brother|sister|son|daughter|roommate|girlfriend|boyfriend|partner|coworker|gf|bf)'?s'?\s+)?`;
+const mouthfulCount = (count: string) => { const text = count.toLowerCase().trim(); return /couple/.test(text) ? 2 : /few/.test(text) ? 3 : Number(words[text] ?? (/^\d/.test(text) ? text : ones.indexOf(text) > 0 ? ones.indexOf(text) : 1)); };
+
 export function plainNumbers(message: string) {
   return message
+    // "A sip of my friend's milkshake" was a whole cup, and "3 bites of cheesecake" most of a slice.
+    // A sip is about an ounce. A bite is 12 to 15 g (Mattfeld 2017, cafeteria meals of 271 people).
+    .replace(new RegExp(`${mouthfuls}sips?\\s+(?:of|from)\\s+${someone}(?=[a-z])`, 'gi'), (_all, count: string) => `${mouthfulCount(count)} fl oz `)
+    .replace(new RegExp(`${mouthfuls}(?:bites?|bitefuls?|mouthfuls?|forkfuls?)\\s+(?:of|from)\\s+${someone}(?=[a-z])`, 'gi'), (_all, count: string) => `${mouthfulCount(count) * 15} g `)
+    .replace(/\b(spoon(?:ful)?s?|scoops?|tbsp|cups?|side|bit) of mash\b(?!\s*ed)/gi, '$1 of mashed potatoes')
+    // "Oatmeal half cup dry" was half a cup of cooked oatmeal.
+    .replace(/\b(?:oat ?meal|(?:rolled |quick |old fashioned )?oats)[,\s]+((?:an?|half(?: an?)?|1\/[234]|3\/4|\d+(?:\.\d+)?)\s*(?:cups?|g|grams?|oz))[,\s]+(?:dry|uncooked)\b/gi, '$1 dry oats')
     .replace(/\b(\d+(?:\.\d+)?|hundred)\s*gramm?es?\b/gi, '$1 grams')
     .replace(/\b(an?|one|two|three|four|five|six|seven|eight|nine)\s+hundred(?:\s+(?:and\s+)?(fifty))?(?=\s+(?:g|grams?|ml|calories|cals?)\b)/gi, (_all, count: string, half?: string) => String((/^an?$/i.test(count) ? 1 : ones.indexOf(count.toLowerCase())) * 100 + (half ? 50 : 0)))
     .replace(new RegExp(`\\b(${Object.keys(tens).join('|')})(?:[\\s-]+(${ones.slice(1).join('|')}))?(?=\\s+[a-z])`, 'gi'), (_all, ten: string, one?: string) => String(tens[ten.toLowerCase()]! + (one ? ones.indexOf(one.toLowerCase()) : 0)))
@@ -23,7 +35,7 @@ export function plainNumbers(message: string) {
     // "About a cup and a half of chili" was one cup, or a food called "half of chili".
     .replace(/\ba (cup|bowl|slice|glass|can|bottle|serving) and a half\b/gi, (_all, unit: string) => `1.5 ${unit}s`)
     // "Chicken wings, 6" was ten wings, the usual order, and a stray 6.
-    .replace(/^(\s*(?:i (?:had|ate) )?)((?:[a-z']+ ){0,3}[a-z']{3,}s), ?(\d{1,2})(?:,(?=\s*(?:with|w\/?)\s))?(?=\s*(?:$|[,.](?!\d)|(?:with|and|w\/?)\s))/i, (all, before: string, food: string, count: string) => (/\b(?:make|change|add|remove|was|were|is|calories|cals|grams|carbs|minutes|hours|days|weeks|lbs|pounds|plus|minus|times)\b/i.test(food) ? all : `${before}${count} ${food}`))
+    .replace(/^(\s*(?:i (?:had|ate) )?)((?:[a-z']+ ){0,3}[a-z']{3,}s), ?(\d{1,2})(?:,(?=\s*(?:with|w\/?)\s))?(?=\s*(?:$|[,.](?!\d)|(?:with|and(?!\s+(?:an?\s+)?half)|w\/?)\s))/i, (all, before: string, food: string, count: string) => (/\b(?:make|change|add|remove|was|were|is|calories|cals|grams|carbs|minutes|hours|days|weeks|lbs|pounds|plus|minus|times)\b/i.test(food) ? all : `${before}${count} ${food}`))
     // "Cheerios w skim" lost the milk.
     .replace(/\b(cereal|cheerios|(?:corn |frosted |bran )?flakes|krispies|granola|raisin bran|oatmeal|chex|life|kix)\s+(?:w\/?|with)\s+(skim|1%|2%|whole|oat|almond|soy)(?=\s*(?:$|[,.]))/gi, '$1 with $2 milk')
     // "1 / 2 cup" was read as 2 cups, and "3oz.chicken" as a food called ".chicken".

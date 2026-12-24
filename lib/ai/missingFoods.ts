@@ -1,3 +1,4 @@
+import { sourcedDishRow } from '@/lib/ai/sourcedDish';
 import { mealDescription, readWeight } from '@/lib/nutrition/weighedFood';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
@@ -291,7 +292,7 @@ export function noteMissingFoods(response: MealAssistantResponse, message: strin
       || words(row.food_name).join(' ') === words(part).filter((word) => !['a', 'an', 'some', 'the'].includes(word)).join(' ')));
   // "Burger and a Sprite": a drink with its own label is counted, not left for the person to fix.
   // So is a food USDA's own table has under exactly that name ("burger and nachos").
-  const known = missed.map((part) => namedLabelRow(part) ?? usdaNamedRow(part, message));
+  const known = missed.map((part) => namedLabelRow(part) ?? sourcedDishRow(part, message) ?? usdaNamedRow(part, message));
   const labeled = known.filter((row) => row !== null);
   const missing = missed.filter((_, index) => !known[index]);
   if (!missed.length && stillMissing.length === placeholders.length) return response;

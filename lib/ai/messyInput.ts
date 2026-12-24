@@ -186,3 +186,6 @@ export function tidyMessyMeal(message: string) {
       .replace(/\s+,/g, ',').replace(/[ \t]+/g, ' ').trim();
   }).filter(Boolean).join('\n');
 }
+
+/** "Pad thai maybe a cup and a half" looked for a food called "pad thai maybe". */
+export const withoutHedge = (text: string) => text.replace(/\b(one|\d{1,2})\s+and\s+a\s+half\s+(?=[a-z])/gi, (_all, count: string) => `${/one/i.test(count) ? 1 : count}.5 `).replace(/^(\s*[a-z][a-z' ]*[a-z])[,\s]+(?:maybe|probably|prob|like|roughly|approx(?:imately)?)\s+(?:about\s+|like\s+)?(?=(?:an?|half|\d[\d./]*)\s+(?:and a half\s+)?(?:an?\s+)?(?:cups?|bowls?|slices?|pieces?|oz|ounces?|g|grams?|tbsp)\b)(.+)$/i, (all, food: string, amount: string) => (/\b(?:i|had|ate|drank|was|it|just|got|have|make|change)\b/i.test(food) ? all : `${amount.replace(/^a (cup|bowl|slice|piece) and a half\b/i, '1.5 $1s').replace(/[.!\s]+$/, '')} ${food.trim().replace(/^(?:leftover|some)\s+/i, '')}`));

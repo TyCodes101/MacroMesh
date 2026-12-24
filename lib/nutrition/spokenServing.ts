@@ -265,6 +265,9 @@ function dishServing(said: Said, modelGrams?: number | null): SpokenServing | nu
 
 export function spokenServing(input: SpokenServingInput): SpokenServing | null {
   if (!(input.quantity > 0) || !Number.isFinite(input.quantity)) return null;
+  // USDA's usual omelet is two eggs, so a "3 egg omelet" is one and a half of them, not three omelets.
+  const eggs = !/^(?:cups?|g|grams?|oz)$/.test(input.unit ?? '') && Number(`${input.quantity} ${input.name}`.match(/^(?:1 )?([1-6])[\s-]*eggs? omelet/i)?.[1] ?? 0);
+  if (eggs) return spokenServing({ ...input, name: input.name.replace(/^(?:\d[\s-]*)?eggs?\s+/i, ''), quantity: eggs / 2, unit: 'serving', modelGrams: null });
   const said = readItem(input);
   const attempt = (food: Set<string>) => {
     const withFood = { ...said, food };

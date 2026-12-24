@@ -13,6 +13,7 @@ import { isUncertainIdentity, askAboutUncertainFood, chosenFoodToRemember, pendi
 import { dropWholeMessageEstimates, noteMissingFoods } from '@/lib/ai/missingFoods';
 import { adviceReply, isInstructionOverride, isUnsafeAssistantReply, messageSafetyReply } from '@/lib/ai/messageSafety';
 import { readCardEdit } from '@/lib/ai/cardEdits';
+import { mouthfulsAreGuesses } from '@/lib/ai/guessedMouthfuls';
 import { readableMessage } from '@/lib/ai/foodLines';
 import { flagIgnoredCorrection } from '@/lib/ai/ignoredCorrection';
 import { repairMissedFoods } from '@/lib/ai/repairMissedFoods';
@@ -252,7 +253,7 @@ async function handleTurn(request: Request) {
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
     const before = state.saved ? [] : previousItems(state);
-    const finalized = flagIgnoredCorrection(noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message, before), message), message), message, state);
+    const finalized = mouthfulsAreGuesses(flagIgnoredCorrection(noteMissingFoods(dropWholeMessageEstimates(finalizeAssistantResponse(applyMealContract(screenAssistantAdvice(response), message), said, message, before), message), message), message, state), typed);
     // Reviewed production fixes for reported wrong foods, live without a deploy.
     const rules = await loadFoodHotfixes();
     const finalizedResponse = alignAssistantTrustCopy(applyHotfixesToAssistant(finalized, rules, said));
