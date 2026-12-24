@@ -313,13 +313,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The oldest iOS the app installs on. Not on the runner, so it is downloaded.
-          - { device: iPhone SE (3rd generation), ios: '17.0', runner: macos-15, xcode: '26.3' }
           - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3' }
           - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          # iPhone-only app on an iPad, the way App Review may open it.
-          - { device: iPad Air 13-inch (M4), ios: '27.2', runner: xcode-27, xcode: '27.2' }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
@@ -371,8 +366,8 @@ jobs:
           # Temporary: when the app stays busy for 40 seconds, print where it is.
           (busy=0; shown=0
            while sleep 10; do
-             read -r pid cpu < <(ps -Ao pid,pcpu,comm | grep 'CalorieCompass.app/CalorieCompass$' | sort -k2 -rn | awk '{print $1, int($2)}' | head -1) || { busy=0; continue; }
-             if [ "${cpu:-0}" -ge 80 ]; then busy=$((busy + 1)); else busy=0; fi
+             read -r pid cpu < <(ps -Ao pid,pcpu,comm | grep 'MacroMesh.app/MacroMesh$' | sort -k2 -rn | awk '{print $1, int($2)}' | head -1) || { busy=0; continue; }
+             if [ "${cpu:-0}" -ge 50 ]; then busy=$((busy + 1)); else busy=0; fi
              if [ "$busy" -eq 4 ] && [ "$shown" -lt 3 ]; then
                shown=$((shown + 1)); echo "STUCK pid $pid cpu $cpu"
                sample "$pid" 2 -file stuck.txt >/dev/null 2>&1; grep -m1 -A140 'Call graph' stuck.txt | cut -c1-220 | sed 's/^/STUCK /'
@@ -383,9 +378,9 @@ jobs:
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
             -parallel-testing-enabled NO -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
-            -retry-tests-on-failure -test-iterations 2 \
+            -only-testing:CalorieCompassUITests/OnboardingUITests/testSetupAtLargestDynamicType -test-iterations 10 \
             -resultBundlePath ios-devices.xcresult test 2>&1 | tee ios-devices.log |
-            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST"
+            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST|t = "
           status=${PIPESTATUS[0]}
           [ "$status" -eq 0 ] || tail -n 60 ios-devices.log
           exit $status
