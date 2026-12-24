@@ -20,7 +20,7 @@ const amount = String.raw`(?:\d+(?:\.\d+)?|\d+/\d+|an?|half(?: an?)?|one|two|thr
 const measure = String.raw`(?:slices?|pieces?|strips?|cups?|oz|ounces?|g|grams?|scoops?|tbsps?|tsps?|servings?|bowls?|links?|cans?|bottles?)`;
 const brandWord = /^[a-z][a-z' .&-]{2,24}$/;
 const kindWord = /^[a-z][a-z-]*(?: [a-z][a-z-]*)?$/;
-const notKind = /\b(?:it|that|this|them|same|more|less|good|great|bad|ok|okay|yes|yeah|yep|no|nope|none|thanks|thank|done|save|log|big|small|medium|large|huge|half|one|two|little|only|just|enough|nothing|everything|all|delicious|cold|hot|today|yesterday|breakfast|lunch|dinner|snack|homemade|takeout|what|how|why|help|hello|hi|hey|dry|juicy|tasty|bland|salty|sweet|burnt|gross|fine|amazing|leftover|double|triple|last|first|second|third|start|over|new|reset|clear|scratch|nevermind|never|mind|stop|wrong|undo|remove|delete|cancel)\b/;
+const notKind = /\b(?:it|that|this|them|same|more|less|good|great|bad|ok|okay|yes|yeah|yep|no|nope|none|thanks|thank|done|save|log|big|small|medium|large|huge|half|one|two|little|only|just|enough|nothing|everything|all|delicious|cold|hot|today|yesterday|breakfast|lunch|dinner|snack|homemade|takeout|what|how|why|help|hello|hi|hey|dry|juicy|tasty|bland|salty|sweet|burnt|gross|fine|amazing|leftover|double|triple|last|first|second|third|start|over|new|reset|clear|scratch|nevermind|never|mind|stop|cool|nice|sure|perfect|awesome|right|correct|yum|yummy|lol|hmm|exactly|agreed|looks|wrong|undo|remove|delete|cancel)\b/;
 
 const single = (word: string) => word.replace(/(?<=[^s])s$/, '');
 const wordsOf = (text: string) => (text.toLowerCase().match(/[a-z]+/g) ?? []).map(single);
@@ -114,8 +114,8 @@ export function readShortFollowUp(message: string, rows: Row[]): ShortFollowUp |
   const parts = only && headOf(only).match(/^(.+?)\s+with\s+(.+)$/);
   if (only && without && parts && wordsOf(parts[2]!).join(' ') === wordsOf(without[1]!).join(' ')) return { kind: 'replace', index: 0, food: atItsCount({ ...only, food_name: parts[1]! }, parts[1]!) };
 
-  // "No cheese" takes something out. It isn't a kind of food.
-  if (without) return null;
+  // "No bun" and "no cheese" take something off. Read as a kind, they made a "bun hot dog" and a cheeseburger.
+  if (without && !/\sones?$/.test(text)) return null;
 
   // "And mustard" with a hot dog and a bun on the card.
   const topping = !only && text.match(/^(?:and|plus|with)\s+((?:some\s+)?[a-z][a-z ]*)$/);

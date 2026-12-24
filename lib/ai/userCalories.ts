@@ -31,14 +31,18 @@ export function statedCaloriesAnswer(question: string, message: string): ParsedF
   return match ? calorieOnlyItem(name, Number(match[1])) : null;
 }
 
-/** Use the number on a calorie-labeled single pack. Unknown macros stay unsourced. */
+const packCounts: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+
+/** Use the number on calorie-labeled packs, times how many there were. Unknown macros stay unsourced. */
 export function statedCaloriePack(message: string): ParsedFoodItem | null {
   if (/[?;+]/.test(message)) return null;
   const text = cleanMealFrame(message, true).replace(/^(?:(?:i|we) (?:had|ate) |(?:just )?(?:had|ate) |log )/i, '')
     .replace(/\s+for (?:breakfast|lunch|dinner|a snack)[.!]?$/i, '').replace(/[.!]$/, '');
-  const match = text.match(/^(?:a|one|1)\s+(\d{2,4})[ -](?:calorie|kcal)\s+(?:pack|packet|bag) of ([\p{L}'’-]+(?: [\p{L}'’-]+){0,5})$/iu);
-  if (!match || /\b(?:and|or|with|without|except|plus|then|instead)\b/i.test(match[2])) return null;
-  return calorieOnlyItem(match[2], Number(match[1]));
+  const match = text.match(/^(?:(an?|one|two|three|four|[1-9])\s+)?(\d{2,4})[ -](?:calorie|kcal)\s+(?:pack|packet|bag)s? of ([\p{L}'’-]+(?: [\p{L}'’-]+){0,5})$/iu);
+  if (!match || /\b(?:and|or|with|without|except|plus|then|instead)\b/i.test(match[3]!)) return null;
+  const count = match[1] ? packCounts[match[1].toLowerCase()] ?? Number(match[1]) : 1;
+  const item = calorieOnlyItem(match[3]!, Number(match[2]) * count);
+  return item && count > 1 ? { ...item, quantity: count, unit: 'pack' } : item;
 }
 
 export type FoodWithNumbers = { food: string; calories: number; macros: Partial<Record<'protein' | 'carbs' | 'fat', number>> };

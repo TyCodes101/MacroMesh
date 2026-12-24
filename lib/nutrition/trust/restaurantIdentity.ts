@@ -1,3 +1,4 @@
+import { piecesPerOrder } from '@/lib/nutrition/orderPieces';
 import { dishWords, isFoodNoun, splitFoods } from './foodVocabulary';
 import { mealDescription } from '../weighedFood';
 import { stripCountedLogFraming } from '../quantityText';
@@ -454,6 +455,8 @@ export function statedCountMiss(recordName: string, quantity: number | null | un
     return Math.abs(logged - stated) > 1e-9;
   }
   if (pieceCount) return false;
+  // "4 chick-n-minis" logged as one order of 4 is the count they said.
+  if (stated > 1 && Number(quantity) * (piecesPerOrder(catalogId, loggedUnit) ?? 0) === stated && !/\borders?\b/i.test(message)) return false;
   return Math.abs(Number(quantity) - stated) > 1e-9;
 }
 

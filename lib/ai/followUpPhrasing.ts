@@ -28,7 +28,7 @@ const meats = 'chicken|beef|steak|pork|turkey|shrimp|fish|carnitas|barbacoa|bean
 /** A follow-up that takes off or resizes exactly one food on the card, as the command for it. */
 function aboutOneRow(text: string, state: Pick<MealAssistantState, 'currentMealItems' | 'previousUserMessage'>): string | null {
   const rows = state.currentMealItems;
-  const said = text.replace(new RegExp(lead), '').replace(/[.!]+$/, '');
+  const said = text.replace(new RegExp(lead), '').replace(/[.!]+$/, '').replace(/,?\s+actually$/, '');
   const name = (index: number) => rows[index]!.food_name.toLowerCase();
 
   const placed = said.match(/^(?:remove|delete|take off|take out|drop|scratch|minus|no|forget)\s+(?:the\s+)?(first|second|third|fourth|last)(?:\s+(?:one|item|food|thing))?$/)?.[1];

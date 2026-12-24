@@ -166,9 +166,10 @@ export async function parseMealText(
         }),
       },
     ],
-  }));
+  })).catch(() => null);
 
-  const content = completion.choices[0]?.message?.content;
+  // An outage gets the same answer as an empty reply, not a server error.
+  const content = completion?.choices[0]?.message?.content;
   if (!content) {
     return buildExplicitMockOrUnavailable(effectiveText, mealType, clarification.question);
   }

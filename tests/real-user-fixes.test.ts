@@ -204,3 +204,19 @@ describe('words', () => {
     expect(findMissingFoods('salad with lettuce tomato and 2 tbsp ranch', ['Lettuce', 'Tomato', 'Ranch dressing'])).toEqual([]);
   });
 });
+
+describe('what the AI adds that nobody said', () => {
+  it('counts plain ground turkey as cooked when the AI names the raw row', async () => {
+    const plain = await chat(['4 oz ground turkey', [food('ground turkey, raw', 4, 'oz', 113, 170)]]);
+    expect(plain.meal.items[0]!.food_name).not.toMatch(/raw/i);
+    const raw = await chat(['4 oz raw ground turkey', [food('ground turkey, raw', 4, 'oz', 113, 170)]]);
+    expect(raw.meal.items[0]!.food_name).toMatch(/raw/i);
+  });
+
+  it('keeps the calories typed after the food', async () => {
+    const { meal } = await chat(['costco muffin 690', [food('muffin', 1, 'muffin', 170, 690, { brand: 'Costco' })]]);
+    expect(meal.items).toHaveLength(1);
+    expect(meal.items[0]).toMatchObject({ calories: 690 });
+    expect(meal.items[0]!.notes).toContain('690 calories you gave');
+  });
+});

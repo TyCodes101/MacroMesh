@@ -74,14 +74,12 @@ const sameFood: Record<string, string[]> = {
 
 const stem = (word: string) => (word.length > 4 && word.endsWith('es') ? word.slice(0, -2) : word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word);
 
-const plainSplit = new Set<string>();
-
 /**
  * "salad with chicken" or "celery and peanut butter" name two foods with no amount on either. Split
  * them only when every word on both sides is a common food word, so "quest cookies and cream bar"
  * and "chicken with a little sauce" stay whole. Only used to find a food no logged item covers.
  */
-function splitPlainFoods(part: string): string[] {
+function splitPlainFoods(part: string, plainSplit: Set<string>): string[] {
   if (oneFood.test(part) || /\b(?:made|cooked|mixed|blended|prepared|brewed|steamed)\s+(?:with|in)\b/i.test(part)) return [part];
   const pieces = part.split(/\s+(?:with|and|n)\s+/i);
   if (pieces.length < 2) return [part];
@@ -133,6 +131,7 @@ function misspells(word: string, logged: string) {
 export function findMissingFoods(message: string, itemTexts: string[]): string[] {
   if (correctionCue.test(message)) return [];
   const body = message.replace(leadIn, '');
+  const plainSplit = new Set<string>();
   // "and" only separates foods when the next part has its own amount: "quest cookies and cream bar" is one food.
   const parts = body.split(strongSeparators).flatMap((chunk) => {
     const pieces = chunk.split(wordSeparators);
@@ -143,7 +142,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     }
     return merged;
   }).map((part) => part.replace(/^\s*(?:(?:and|plus|also|with)\s+|w\/\s*)/i, '').replace(/\b(?:with\s+)?no\s+[a-z]+/gi, ' ').trim()).filter(Boolean)
-    .flatMap(splitPlainFoods);
+    .flatMap((part) => splitPlainFoods(part, plainSplit));
   if (parts.length < 2) {
     // "Large iced latte whole milk" has no separator, and the milk alone was logged as the whole drink.
     const drink = body.match(/\b(?:iced\s+)?(?:latte|cappuccino|macchiato|mocha|flat white|cortado)\b/i)?.[0];
@@ -178,7 +177,7 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
     const previous = parts[index - 1];
     if (previous && isRestaurantPortionAside(previous, part)) return false;
     if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
-    if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part)) && content.every((word) => isCommonFoodWord(word) || plainSplit.has(part) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
+    if (!amountCue.test(part) && content.length < 2 && !((listed || plainSplit.has(part) || /^[a-z]+$/i.test(part)) && content.every((word) => isCommonFoodWord(word) || plainSplit.has(part) || /^(?:bowl|cup|plate|glass|mug)\b/i.test(part.trim().replace(/^an?\s+/i, ''))))) return false;
     // "Chicken breast and chicken wings" logged as one breast: the shared word doesn't cover the wings.
     // The chips in fish and chips are the fried potatoes.
     if (/\bfish\s+(?:and|n|&|\+)\s+chips\b/i.test(body) && /^chips$/i.test(part.trim()) && covered.some((word) => /^(?:potato|fry|fri|fries)$/.test(word))) return false;

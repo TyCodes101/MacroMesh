@@ -32,3 +32,13 @@ it('asks for a look when carbs and fat were left blank', async () => {
   expect(items[0].confidence_label).toBe('Needs Review');
   expect(items[0].notes).toContain('left out');
 });
+
+it('asks about the meal when the AI is down instead of failing', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'test-key');
+  const response = await POST(new Request('http://localhost/api/ai/parse-meal', {
+    method: 'POST', headers: { 'x-macromesh-ai-consent': 'granted' }, body: JSON.stringify({ mealType: 'lunch', text: 'grandma casserole surprise' }),
+  }));
+  vi.unstubAllEnvs();
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ items: [] });
+});
