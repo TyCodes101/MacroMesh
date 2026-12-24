@@ -490,6 +490,8 @@ struct MealReviewCard: View {
 struct MealReviewTotals: View {
     let items: [MealItem]
     var showsMacros = true
+    /// False for a meal that will be saved to an earlier day, which leaves today's calories alone.
+    var countsToday = true
     @ObservedObject private var budget = TodayBudget.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -531,7 +533,7 @@ struct MealReviewTotals: View {
 
     @ViewBuilder
     private func leftover(_ calories: Double) -> some View {
-        if let left = budget.remaining(after: calories) {
+        if countsToday, let left = budget.remaining(after: calories) {
             Text(left.displayWhole >= 0 ? "\(left.displayWhole.formatted()) left after" : "\((-left).displayWhole.formatted()) over after")
                 .font(.mm(.subheadline).monospacedDigit())
                 .foregroundStyle(MacroMeshTokens.textSecondary)

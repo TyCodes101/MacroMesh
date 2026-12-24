@@ -53,6 +53,7 @@ struct DashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var sessionStore: SessionStore
+    @ObservedObject private var network = NetworkMonitor.shared
     @State private var dashboard: DashboardResponse? = nil
     @State private var editingMeal: MealResponse?
     @State private var mealActionMessage: String?
@@ -70,18 +71,17 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.lg) {
                     todayStatusLine
                     dayBand
-                        .redacted(reason: loading && dashboard == nil ? .placeholder : [])
-                        .accessibilityHidden(loading && dashboard == nil)
+                        .redacted(reason: dashboard == nil ? .placeholder : [])
+                        .accessibilityHidden(dashboard == nil)
                     if let error, !(loading && dashboard == nil) {
                         InlineRecoveryCard(message: recoverableDashboardMessage(error), retry: loadDashboard)
                             .accessibilityIdentifier("today-recovery")
                     }
-                    if loading && dashboard == nil {
-                        calorieSummary
-                            .redacted(reason: .placeholder)
-                            .accessibilityHidden(true)
-                    } else {
-                        calorieSummary
+                    // Until Today has loaded, a zero or "nothing logged" would read as lost meals.
+                    calorieSummary
+                        .redacted(reason: dashboard == nil ? .placeholder : [])
+                        .accessibilityHidden(dashboard == nil)
+                    if !(loading && dashboard == nil) {
                         if let openSetup {
                             NoticeBox {
                                 VStack(alignment: .leading, spacing: 12) {
@@ -104,7 +104,7 @@ struct DashboardView: View {
                                 .font(.mm(.subheadline))
                             }
                         }
-                        mealsSection
+                        if dashboard != nil { mealsSection }
                     }
                 }
                 .padding(.horizontal, MacroMeshTokens.margin)
@@ -135,6 +135,9 @@ struct DashboardView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { refreshAfterReturning() }
+            }
+            .onChange(of: network.isOnline) { _, online in
+                if online && error != nil { loadDashboard() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 if scenePhase == .active { refreshAfterReturning() }

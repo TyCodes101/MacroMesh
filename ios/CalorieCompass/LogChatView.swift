@@ -340,6 +340,7 @@ struct LogChatView: View {
     @State private var initialReviewItems: [MealRequestItem] = []
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showFavorites = false
     @State private var replyPreviews: [Int: String] = [:]
     @State private var messages: [MealAssistantTranscriptMessage] = []
@@ -378,11 +379,16 @@ struct LogChatView: View {
     @State private var finishedMeal = false
     /// Meals left in review when the person started another one, newest last.
     @State private var unsavedMeals: [UnsavedMeal] = []
+    @State private var restoredMeals = false
+    @State private var reviewStartedAt = Date()
+    /// The last day Log was in use. A new day starts with a clean chat.
+    @State private var chatDay = Date()
     @State private var saveError: String? = nil
-    @State private var saveAttempt: (signature: String, key: String)?
+    @State private var saveAttempt: MealSaveAttempt?
     @State private var keyboardShown = false
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
+    private let ownerID: String?
     private let showingOnboarding: Bool
     /// Passes false when another meal is waiting for review, so the person stays in Log.
     private let onMealSaved: (_ opensToday: Bool) -> Void
@@ -394,6 +400,7 @@ struct LogChatView: View {
         previewMessages: [MealAssistantTranscriptMessage] = [],
         previewReviewItems: [MealItem] = [],
         previewMealType: String? = nil,
+        ownerID: String? = nil,
         showingOnboarding: Bool = false,
         onMealSaved: @escaping (_ opensToday: Bool) -> Void = { _ in }
     ) {
@@ -401,6 +408,7 @@ struct LogChatView: View {
         _reviewItems = State(initialValue: previewReviewItems)
         _showReviewCard = State(initialValue: !previewReviewItems.isEmpty)
         _selectedMealType = State(initialValue: previewMealType ?? MealAssistantClientLogic.defaultMealType())
+        self.ownerID = ownerID
         self.showingOnboarding = showingOnboarding
         self.onMealSaved = onMealSaved
     }
@@ -454,7 +462,7 @@ struct LogChatView: View {
                                 // text size scrolls the meal total into view instead of under the title.
                                 VStack(alignment: .leading, spacing: 14) {
                                     if dynamicTypeSize.isAccessibilitySize, !reviewItems.isEmpty {
-                                        MealReviewTotals(items: reviewItems)
+                                        MealReviewTotals(items: reviewItems, countsToday: saveDate == nil)
                                     }
                                     MealReviewCard(
                                         items: $reviewItems,
@@ -532,7 +540,7 @@ struct LogChatView: View {
                             if showsSaveBar {
                                 Hairline()
                                 if !dynamicTypeSize.isAccessibilitySize {
-                                    MealReviewTotals(items: reviewItems, showsMacros: !keyboardShown)
+                                    MealReviewTotals(items: reviewItems, showsMacros: !keyboardShown, countsToday: saveDate == nil)
                                         .padding(.horizontal, MacroMeshTokens.margin)
                                         .padding(.top, 4)
                                 }
@@ -542,6 +550,13 @@ struct LogChatView: View {
                                         .foregroundStyle(MacroMeshTokens.textSecondary)
                                 }
                                 saveMealBar
+                            }
+                            // Without a session the composer is off, so say why and how to turn it back on.
+                            if let banner = sessionStore.state.banner, sessionStore.state.isActionBlocked,
+                               !sessionStore.state.isPreparingSession {
+                                SessionBannerView(model: banner, onRetry: sessionStore.refresh)
+                                    .padding(.horizontal, MacroMeshTokens.margin)
+                                    .padding(.top, MacroMeshTokens.Space.xs)
                             }
                             composer.disabled(isSavingMeal)
                         }
@@ -585,12 +600,22 @@ struct LogChatView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
             .onAppear {
                 isOnScreen = true
+                restoreUnsavedMeals()
+                startNewDayIfIdle()
                 refreshDefaultMealTypeIfIdle()
                 loadReusableMeals()
                 if aiConsent != .denied { BackendService.wakeChat() }
                 takeRequest()
             }
             .onDisappear { isOnScreen = false }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                startNewDayIfIdle()
+                refreshDefaultMealTypeIfIdle()
+            }
+            .onChange(of: mealsToKeep) { _, meals in
+                keep(meals)
+            }
             .onChange(of: activeSheet?.id) { _, sheet in
                 if sheet == nil { replacingItemID = nil }
             }
@@ -859,7 +884,8 @@ struct LogChatView: View {
                     ProgressView().tint(MacroMeshTokens.onAccent)
                     Text("Saving…")
                 } else {
-                    Text("Save \(selectedMealType)")
+                    Text(saveDate == nil ? "Save \(selectedMealType)"
+                        : "Save \(selectedMealType) to \(saveDayName)")
                 }
             }
             .font(.mm(.headline))
@@ -871,7 +897,7 @@ struct LogChatView: View {
         }
         .buttonStyle(.plain)
         .disabled(saveMealDisabled)
-        .accessibilityLabel("Save meal")
+        .accessibilityLabel(saveDate == nil ? "Save meal" : "Save meal to \(saveDayName)")
         .accessibilityValue("\(total.displayWhole) calories")
         .accessibilityHint(hasUnsentText ? "Send or clear your change first." : "")
         .padding(.horizontal, MacroMeshTokens.margin)
@@ -1104,6 +1130,7 @@ struct LogChatView: View {
 
     private func recordReview(source: MealUsageSource) {
         reviewSource = source
+        reviewStartedAt = Date()
         initialReviewItems = reviewItems.map { $0.asMealRequestItem() }
         Telemetry.shared.record(.review, source.properties(count: reviewItems.count))
     }
@@ -1243,7 +1270,7 @@ struct LogChatView: View {
             return
         }
         guard !sessionStore.state.isActionBlocked else {
-            error = sessionStore.state.isPreparingSession ? "MacroMesh is still setting up your guest session. Please try again in a moment." : "Your session needs attention before logging. Use the Today retry button, then send again."
+            error = sessionStore.state.isPreparingSession ? "MacroMesh is still setting up your guest session. Please try again in a moment." : "Your session needs attention before logging. Tap Try again, then send your meal."
             return
         }
         let userMessage = String(trimmedInput.prefix(1000))
@@ -1563,6 +1590,57 @@ struct LogChatView: View {
         selectedMealType = MealAssistantClientLogic.defaultMealType()
     }
 
+    /// After a night away, yesterday's chat and yesterday's picked meal type don't belong to today's first meal.
+    private func startNewDayIfIdle() {
+        guard !Calendar.current.isDateInToday(chatDay), !isLoading, !isSavingMeal,
+              reviewItems.isEmpty, !hasUnsentText else { return }
+        chatDay = Date()
+        messages.removeAll()
+        replyPreviews.removeAll()
+        choice = nil
+        choiceIndex = nil
+        resetAssistantDraft()
+        finishedMeal = false
+        error = nil
+    }
+
+    private var saveDate: String? { MealSaveDay.date(startedAt: reviewStartedAt) }
+
+    private var saveDayName: String {
+        reviewStartedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    private var mealInReview: UnsavedMeal? {
+        guard !reviewItems.isEmpty else { return nil }
+        return UnsavedMeal(
+            id: reviewSessionID,
+            items: reviewItems,
+            mealType: selectedMealType,
+            mealTypePickedByUser: mealTypePickedByUser,
+            state: assistantState,
+            source: reviewSource,
+            initialItems: initialReviewItems,
+            saveAttempt: saveAttempt,
+            startedAt: reviewStartedAt
+        )
+    }
+
+    private var mealsToKeep: [UnsavedMeal] {
+        unsavedMeals + (showReviewCard ? [mealInReview].compactMap { $0 } : [])
+    }
+
+    private func keep(_ meals: [UnsavedMeal]) {
+        if restoredMeals { UnsavedMealStore.shared.save(meals, owner: ownerID) }
+    }
+
+    /// Meals that were in review when the app was closed come back as cards.
+    private func restoreUnsavedMeals() {
+        guard !restoredMeals else { return }
+        restoredMeals = true
+        let known = Set(mealsToKeep.map(\.id))
+        unsavedMeals.insert(contentsOf: UnsavedMealStore.shared.load(owner: ownerID).filter { !known.contains($0.id) }, at: 0)
+    }
+
     private func discardActiveMeal() {
         if let id = assistantState.draftId { BackendService.discardDraft(id) }
         choice = nil
@@ -1575,16 +1653,8 @@ struct LogChatView: View {
 
     /// Leaves the meal in review for later. Nothing the person entered is lost, and nothing is saved for them.
     private func setMealAside() {
-        guard !reviewItems.isEmpty else { return }
-        unsavedMeals.append(UnsavedMeal(
-            items: reviewItems,
-            mealType: selectedMealType,
-            mealTypePickedByUser: mealTypePickedByUser,
-            state: assistantState,
-            source: reviewSource,
-            initialItems: initialReviewItems,
-            saveAttempt: saveAttempt
-        ))
+        guard let mealInReview else { return }
+        unsavedMeals.append(mealInReview)
         UIAccessibility.post(notification: .announcement, argument: "Your \(selectedMealType) isn't saved yet. It stays in Log.")
         reviewSessionID = UUID()
         choice = nil
@@ -1600,7 +1670,8 @@ struct LogChatView: View {
         guard unsavedMeals.contains(where: { $0.id == meal.id }) else { return }
         unsavedMeals.removeAll { $0.id == meal.id }
         setMealAside()
-        reviewSessionID = UUID()
+        reviewSessionID = meal.id
+        reviewStartedAt = meal.startedAt
         finishedMeal = false
         choice = nil
         choiceIndex = nil
@@ -1617,7 +1688,8 @@ struct LogChatView: View {
         saveAttempt = meal.saveAttempt
         reviewItems = meal.items
         showReviewCard = true
-        let note = [message, "Here's your \(meal.mealType) again. It isn't saved yet."].compactMap { $0 }.joined(separator: " ")
+        let status = meal.saveAttempt == nil ? "It isn't saved yet." : "It may not have saved, so check Today first."
+        let note = [message, "Here's your \(meal.mealType) again. \(status)"].compactMap { $0 }.joined(separator: " ")
         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: note))
         UIAccessibility.post(notification: .announcement, argument: note)
     }
@@ -1664,7 +1736,9 @@ struct LogChatView: View {
         error = nil
         let pending = MealAssistantClientLogic.pendingSaveMetadata(from: assistantState)
         let key = pending.key ?? (saveAttempt?.signature == saveSignature ? saveAttempt?.key : nil) ?? UUID().uuidString
-        saveAttempt = (saveSignature, key)
+        saveAttempt = MealSaveAttempt(signature: saveSignature, key: key)
+        // Write it down before sending: the app can be closed before the answer comes back.
+        keep(mealsToKeep)
         let req = PostMealRequest(
             draftId: assistantState.draftId,
             meal_type: assistantState.mealType,
@@ -1675,7 +1749,7 @@ struct LogChatView: View {
             pending_meal_version: pending.version,
             idempotency_key: key,
             notes: nil,
-            date: nil,
+            date: saveDate,
             items: requestItems
         )
         let source = reviewSource
@@ -1724,6 +1798,8 @@ struct LogChatView: View {
                         }
                     }
                     NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
+                    // Leaving for Today can hold back this screen's own updates.
+                    keep(mealsToKeep)
                     // Saving switches to Today, unless another meal still needs saving here.
                     onMealSaved(!hasUnsavedMeal)
                 case .failure(let err):

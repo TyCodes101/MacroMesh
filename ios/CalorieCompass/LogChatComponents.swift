@@ -50,19 +50,87 @@ struct LogToolButtonStyle: ButtonStyle {
 }
 
 /// A meal the person started and left for another one. It isn't logged, so Log keeps showing it until it is.
-struct UnsavedMeal: Identifiable {
-    let id = UUID()
+struct UnsavedMeal: Identifiable, Codable, Equatable {
+    let id: UUID
     let items: [MealItem]
     let mealType: String
     let mealTypePickedByUser: Bool
     let state: MealAssistantState
     let source: MealUsageSource
     let initialItems: [MealRequestItem]
-    let saveAttempt: (signature: String, key: String)?
+    /// Set once Save was tapped. The meal may have reached the server even though no answer came back.
+    let saveAttempt: MealSaveAttempt?
+    /// When its foods first came up for review. That is the day it is saved to.
+    let startedAt: Date
 
     var summary: String {
         let calories = items.reduce(0) { $0 + $1.calories }
         return "\(items.map(\.name).joined(separator: ", ")), \(calories.displayWhole) cal"
+    }
+}
+
+/// Sending the same key again can't log a meal twice.
+struct MealSaveAttempt: Codable, Equatable {
+    let signature: String
+    let key: String
+}
+
+/// A meal belongs to the day it was entered, also when it is saved the next morning.
+enum MealSaveDay {
+    /// The day to send with a save, or nil when it is still that day.
+    static func date(startedAt: Date, now: Date = Date(), calendar: Calendar = DateParser.userGregorianCalendar) -> String? {
+        guard startedAt < now, !calendar.isDate(startedAt, inSameDayAs: now) else { return nil }
+        return DateParser.calendarDayString(from: startedAt, calendar: calendar)
+    }
+}
+
+/// Keeps meals in review on this phone, so closing the app before saving doesn't lose them.
+final class UnsavedMealStore {
+    static let shared = UnsavedMealStore(file: defaultFile)
+
+    private struct Contents: Codable {
+        let owner: String?
+        let meals: [UnsavedMeal]
+    }
+
+    private let file: URL?
+
+    init(file: URL?) { self.file = file }
+
+    private static var defaultFile: URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        let isTest = arguments.contains("--macromesh-ui-testing") || arguments.contains("--macromesh-onboarding-testing")
+        guard !isTest || arguments.contains("--test-unsaved-meals") else { return nil }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?.appendingPathComponent("MacroMesh/unsaved-meals.json")
+    }
+
+    private var contents: Contents? {
+        guard let file, let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(Contents.self, from: data)
+    }
+
+    /// `owner` is nil until the session has loaded, such as when the app starts without a connection.
+    func load(owner: String?) -> [UnsavedMeal] {
+        guard let contents else { return [] }
+        if let owner, let stored = contents.owner, stored != owner {
+            clear()
+            return []
+        }
+        return contents.meals
+    }
+
+    func save(_ meals: [UnsavedMeal], owner: String?) {
+        guard let file else { return }
+        guard !meals.isEmpty else { return clear() }
+        let next = Contents(owner: owner ?? contents?.owner, meals: meals)
+        guard let data = try? JSONEncoder().encode(next) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func clear() {
+        if let file { try? FileManager.default.removeItem(at: file) }
     }
 }
 
@@ -73,7 +141,7 @@ struct UnsavedMealCard: View {
     var body: some View {
         NoticeBox {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your \(meal.mealType) isn't saved yet")
+                Text(meal.saveAttempt == nil ? "Your \(meal.mealType) isn't saved yet" : "Your \(meal.mealType) may not have saved")
                     .font(.mm(.subheadline, .semibold))
                     .foregroundStyle(MacroMeshTokens.textPrimary)
                 Text(meal.summary)

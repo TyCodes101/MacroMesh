@@ -3,7 +3,10 @@ import SwiftUI
 
 struct ProgressScreenView: View {
     @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
 
+    @State private var isOnScreen = false
+    @State private var reloadAfterLoading = false
     @State private var range: ProgressRange = .days30
     @State private var loading = false
     @State private var error: String?
@@ -80,7 +83,18 @@ struct ProgressScreenView: View {
                     .accessibilityLabel("Refresh Progress")
                 }
             }
-            .onAppear(perform: load)
+            .onAppear {
+                isOnScreen = true
+                load()
+            }
+            .onDisappear { isOnScreen = false }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, isOnScreen { load() }
+            }
+            // Apple Health weigh-ins arrive after the app opens, often while this screen is already showing.
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in
+                if isOnScreen { load() }
+            }
             .sheet(isPresented: $showWeightSheet) {
                 WeightEntrySheet(weightEntries: weightEntries, latestWeight: currentWeight ?? latestWeight, onSave: logWeight)
             }
@@ -130,7 +144,11 @@ struct ProgressScreenView: View {
     }
 
     private func load() {
-        guard !loading else { return }
+        guard !loading else {
+            // The running load may have started before the change this one is for.
+            reloadAfterLoading = true
+            return
+        }
         loading = true
         if unsavedWeight == nil { error = nil }
 
@@ -174,6 +192,10 @@ struct ProgressScreenView: View {
 
         group.notify(queue: .main) {
             loading = false
+            if reloadAfterLoading {
+                reloadAfterLoading = false
+                load()
+            }
         }
     }
 }

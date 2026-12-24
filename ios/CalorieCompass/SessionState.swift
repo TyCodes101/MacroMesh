@@ -118,6 +118,29 @@ enum NativeSessionState: Equatable {
         return .authenticated(response)
     }
 
+    /// What a failed request says about the session. Losing the connection says nothing about who is signed in, so a
+    /// working session stays; otherwise one bad moment would empty Today and lock Log until someone reconnected by hand.
+    func after(_ error: Error) -> NativeSessionState {
+        let mapped = NativeSessionState.fromError(error)
+        switch mapped {
+        case .expired:
+            return mapped
+        case .offline:
+            if case .unauthenticated = self { return mapped }
+            return self
+        default:
+            return self
+        }
+    }
+
+    /// The app never got a session to work with, so it should try again once it can.
+    var needsReconnect: Bool {
+        switch self {
+        case .offline, .unauthenticated: return true
+        case .unknown, .loading, .guest, .authenticated, .expired: return false
+        }
+    }
+
     static func fromError(_ error: Error) -> NativeSessionState {
         guard let backendError = error as? BackendError else {
             return .unauthenticated(message: error.localizedDescription)
@@ -147,6 +170,8 @@ struct SessionBannerModel: Equatable {
 final class SessionStore: ObservableObject {
     @Published private(set) var state: NativeSessionState = .unknown
     private var isRefreshing = false
+    /// The credential `state` was loaded with.
+    private var loadedToken: String?
     private let storage: SecureAuthStorage
 
     init(storage: SecureAuthStorage = KeychainAuthStorage()) {
@@ -163,8 +188,9 @@ final class SessionStore: ObservableObject {
             return
         }
         isRefreshing = true
-        state = .loading
         let requestedToken = storage.readBackendSessionToken()
+        // Checking the same session again keeps its meals on screen.
+        if state.sessionResponse == nil || requestedToken != loadedToken { state = .loading }
         BackendService.fetchSession { [weak self] result in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -176,17 +202,24 @@ final class SessionStore: ObservableObject {
                         // its replacement is ready, without granting access to expired history.
                         self.bootstrapGuestSession(replacing: requestedToken)
                     } else {
+                        self.loadedToken = requestedToken
                         self.state = NativeSessionState.fromSessionResponse(response)
                     }
                 case .failure(let error):
                     if requestedToken == nil {
                         self.bootstrapGuestSession(replacing: nil)
                     } else {
-                        self.state = NativeSessionState.fromError(error)
+                        self.state = self.state.sessionResponse == nil
+                            ? NativeSessionState.fromError(error) : self.state.after(error)
                     }
                 }
             }
         }
+    }
+
+    /// Picks up where a failed start left off, once the phone is back online or the app is opened again.
+    func reconnectIfNeeded() {
+        if state.needsReconnect { refresh() }
     }
 
     // A sign-in or sign-out may have changed the credential while the request ran.
@@ -213,6 +246,7 @@ final class SessionStore: ObservableObject {
                         self.state = .unauthenticated(message: "Guest mode is ready, but secure device storage is unavailable. You can retry or continue in the web app.")
                         return
                     }
+                    self.loadedToken = self.storage.readBackendSessionToken()
                     self.state = NativeSessionState.fromSessionResponse(response.sessionResponse)
                 case .failure(let error):
                     self.state = NativeSessionState.fromError(error)
@@ -222,13 +256,8 @@ final class SessionStore: ObservableObject {
     }
 
     func apply(_ error: Error) {
-        let mapped = NativeSessionState.fromError(error)
-        switch mapped {
-        case .expired, .offline:
-            state = mapped
-        default:
-            break
-        }
+        let next = state.after(error)
+        if next != state { state = next }
     }
 }
 

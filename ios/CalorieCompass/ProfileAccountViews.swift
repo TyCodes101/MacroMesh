@@ -176,6 +176,9 @@ struct AccountSignInEntryPoint: View {
                 switch result {
                 case .success(let response):
                     interactionState = .success(response.successMessage)
+                    // The account stays the same, so nothing else tells the other screens that meals arrived.
+                    NotificationCenter.default.post(name: .macroMeshMealsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
                     onSessionChanged()
                 case .failure(let error):
                     interactionState = .error(AccountManagementContent.failureMessage(action: "migrate guest data", error: error))
