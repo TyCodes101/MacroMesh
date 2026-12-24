@@ -368,6 +368,16 @@ jobs:
           set +e -uo pipefail
           node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
           node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
+          # Temporary: when the app stays busy for 40 seconds, print where it is.
+          (busy=0; shown=0
+           while sleep 10; do
+             read -r pid cpu < <(ps -Ao pid,pcpu,comm | grep 'CalorieCompass.app/CalorieCompass$' | sort -k2 -rn | awk '{print $1, int($2)}' | head -1) || { busy=0; continue; }
+             if [ "${cpu:-0}" -ge 80 ]; then busy=$((busy + 1)); else busy=0; fi
+             if [ "$busy" -eq 4 ] && [ "$shown" -lt 3 ]; then
+               shown=$((shown + 1)); echo "STUCK pid $pid cpu $cpu"
+               sample "$pid" 2 -file stuck.txt >/dev/null 2>&1; grep -m1 -A140 'Call graph' stuck.txt | cut -c1-220 | sed 's/^/STUCK /'
+             fi
+           done) &
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
           xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj -scheme CalorieCompass \
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
