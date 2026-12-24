@@ -708,7 +708,7 @@ export function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
 
   if (/\bburgers?\b/.test(normalized) && !/\b(?:mcdouble|mc double|big mac|bigmac|cheeseburger)\b/.test(normalized)) {
     const quantity = readPortionQuantity('burgers?', 1);
-    const withoutBun = /\b(?:no|without|hold the)\s+bun\b|\bno bun\b/.test(normalized);
+    const withoutBun = /\b(?:no|without(?: the| a)?|hold the)\s+bun\b|\bbunless\b|\blettuce[- ]wrap(?:ped)?\b|\bprotein[- ]style\b/.test(normalized);
     items.push(
       makeGenericEstimate(
         {

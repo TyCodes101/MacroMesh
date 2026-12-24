@@ -129,14 +129,18 @@ describe('editing a saved meal remembers corrected foods', () => {
   });
 
   it('loads learned foods back for logging', async () => {
-    mocks.prisma.reusableMeal.findMany.mockResolvedValue([{
+    mocks.prisma.reusableMeal.findMany.mockResolvedValueOnce([{
       rawText: 'Learned food: smoothie',
       updatedAt: mealDate,
       items: [{ foodName: 'Smoothie', quantity: 1, unit: 'serving', calories: 380, protein: 30, carbs: 40, fat: 5, fiber: 0, sugar: 0, sodium: 0 }],
+    }]).mockResolvedValueOnce([{
+      rawText: 'Custom food: lasagna',
+      updatedAt: mealDate,
+      items: [{ foodName: "Mom's lasagna", quantity: 1, unit: 'piece', calories: 420, protein: 28, carbs: 38, fat: 18, fiber: 0, sugar: 0, sodium: 0 }],
     }]);
 
     const learned = await getLearnedFoods('user-1');
-    expect(learned).toEqual([expect.objectContaining({ matchKey: 'smoothie', calories: 380 })]);
+    expect(learned).toEqual([expect.objectContaining({ matchKey: 'smoothie', calories: 380 }), expect.objectContaining({ foodName: "Mom's lasagna", calories: 420, own: true })]);
     expect(mocks.prisma.reusableMeal.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId: 'user-1', isFavorite: false, rawText: { startsWith: 'Learned food:' } },
     }));

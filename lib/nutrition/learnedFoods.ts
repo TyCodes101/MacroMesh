@@ -21,6 +21,8 @@ export type LearnedFood = {
   sugar: number;
   sodium: number;
   updatedAt?: string | null;
+  /** They added this food by hand, with its own name and label numbers. */
+  own?: true;
 };
 
 export type LearnedFoodLookupItem = {
@@ -243,7 +245,7 @@ export function buildLearnedFoodItem(item: LearnedFoodLookupItem, learnedFoods: 
     fiber: scale(learned.fiber),
     sugar: scale(learned.sugar),
     sodium: scale(learned.sodium),
-    notes: sameAsRemembered
+    notes: learned.own ? 'Using the food you added.' : sameAsRemembered
       ? 'Using the version you corrected before.'
       : `Using the version you corrected before, scaled to ${roundOne(learned.quantity * factor)} ${learned.unit}.`,
     is_trusted: true,

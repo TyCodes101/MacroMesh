@@ -74,7 +74,9 @@ export function standardizeNamedToppingPortions(message: string, items: MealAssi
   let changed = false;
   const result = items.map((item) => {
     if (item.action !== 'add' || !item.estimate) return item;
-    const topping = toppings.find((entry) => new RegExp(`\\b${entry.word.source}`).test(nameText(item)));
+    // Only a row that is the topping itself. "Steak with butter" as one row had become 1 tbsp, 102 calories.
+    const topping = / (?:with|and|on|in) /i.test(item.name) ? undefined
+      : toppings.find((entry) => new RegExp(`^(?:[a-z]+\\s+){0,2}${entry.word.source}(?:\\s*[,(].*)?$`, 'i').test(item.name.trim()));
     if (!topping) return item;
     const lead = namedLeadIn(text, topping);
     if (lead === null || !/^(?:some\s+)?$/.test(lead)) return item;

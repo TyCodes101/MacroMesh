@@ -63,4 +63,7 @@ export function shortMacros(message: string) {
 /** "1 and 1/2 cups" was read as the half alone. */
 const mixedNumber = (message: string) => message.replace(/\b(\d+) and (?:an? )?(\d\/\d)\b/g, '$1 $2');
 
-export const readableMessage = (typed: string) => foodListOnOneLine(shortMacros(labelNumbersFirst(milkInItsDrink(plainNumbers(mixedNumber(typed))))));
+// "And take off the banana" took it off and then added a banana. The "and" only leads in to the change.
+const editLeadIn = /^\s*(?:(?:and|also|then|plus|oh|btw)[\s,]+)+(?=(?:(?:please|pls|can you|could you)\s+)?(?:remove|delete|drop|take (?:off|out|away|the)|scratch|get rid of|swap|switch|change|replace|undo|no (?!i\b|wait\b|sorry\b))\b)/i;
+
+export const readableMessage = (typed: string) => foodListOnOneLine(shortMacros(labelNumbersFirst(milkInItsDrink(plainNumbers(mixedNumber(typed)))))).replace(editLeadIn, '');
