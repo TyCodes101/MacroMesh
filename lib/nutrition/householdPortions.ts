@@ -57,9 +57,11 @@ function breakfast(text: string) {
     const [, count, name] = match;
     const row = portions.breakfast.find(r => r.name.toLowerCase().replace(/s$/, '') === name.replace(/s$/, ''));
     if (row) {
-      const n = count ? parseCount(count) : 1;
+      // "Pancakes with syrup" had been one pancake, 90 calories. Three of these are USDA's 110 g serving.
+      const several = !count && /^pancakes$/.test(name);
+      const n = count ? parseCount(count) : several ? 3 : 1;
       if (n <= 0 || n > 24) return null;
-      items.push(scalePortion(estimate(row.name, row.unit, row, row.basis, part), n));
+      items.push(scalePortion(estimate(row.name, row.unit, row, several ? `${row.basis}. You didn't say how many, so this counts 3.` : row.basis, part), n));
     } else {
       const topping = items.length && namedTopping(part);
       if (!topping) return null;

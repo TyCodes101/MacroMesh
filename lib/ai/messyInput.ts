@@ -48,6 +48,23 @@ const shorthand: Array<[RegExp, string]> = [
   // The AI gets the grams and calories in brackets; the rules read them as part of the name.
   [/\b(?:a lot|lots|tons|a ton|a whole lot|a big bowl) of\s+popcorn\b/gi, '8 cups of popcorn'],
   [/\b(rice krisp(?:ie|y)) treat/gi, 'rice krispies treat'],
+  [/\bco(?:ffe|fee|ffie)\b/gi, 'coffee'],
+  // "2 beers" next to another drink got a question about what kind.
+  [/\b(\d{1,2}|two|three|four|five|six) (coffee|tea)s\b/gi, '$1 cups of $2'],
+  [/\b(\d{1,2}|two|three|four|five|six) beers\b/gi, '$1 cans of beer'],
+  // "2 slices of leftover pizza" was one slice. Yesterday's food has the same calories.
+  [/\b(?:leftover|reheated|day[- ]old)\s+(?=[a-z]{3})/gi, ''],
+  // "Didn't eat the fries, just the burger" logged both.
+  [/^\s*(?:i )?(?:didn'?t|did not) (?:eat|have|touch|finish) (?:the |my |any )?[a-z ]+?\s*[,.;]?\s+(?:just|only)\s+(?:had |ate )?(?:the |my )?(?=[a-z])/i, ''],
+  // "French toast with syrup" lost the syrup.
+  [/\bfrench toast with (?=(?:butter|(?:maple )?syrup|berries|fruit|bananas?|strawberries|powdered sugar)\b)/gi, 'french toast and '],
+  // Small, medium and large sodas are USDA's 12, 16.5 and 24 fl oz cups. Every size had been one can.
+  [/\b(?:an? )?small (?=(?:diet |cherry )?(?:coke|coca[- ]cola|pepsi|sprite|dr\.? pepper|mountain dew|root beer|lemonade|sweet tea|ginger ale)\b)/gi, '12 fl oz '],
+  [/\b(?:an? )?medium (?=(?:diet |cherry )?(?:coke|coca[- ]cola|pepsi|sprite|dr\.? pepper|mountain dew|root beer|lemonade|sweet tea|ginger ale)\b)/gi, '16.5 fl oz '],
+  [/\b(?:an? )?large (?=(?:diet |cherry )?(?:coke|coca[- ]cola|pepsi|sprite|dr\.? pepper|mountain dew|root beer|lemonade|sweet tea|ginger ale)\b)/gi, '24 fl oz '],
+  [/\bhot ?dogs? (?:with|on|in) (?:a |the )?bun\b/gi, 'hot dog on a bun'],
+  // Chips with a dip are tortilla chips. "Chips" alone could be any kind.
+  [/(?<!\b(?:potato|tortilla|corn|pita|kettle|plantain|banana|veggie|bean)\s+)\bchips (?=(?:and|with|&|n) (?:salsa|guac(?:amole)?|queso)\b)/gi, 'tortilla chips '],
 ];
 
 /** Nicknames go before the spelling fixer, which reads "nugs" as a typo of "nuts". */

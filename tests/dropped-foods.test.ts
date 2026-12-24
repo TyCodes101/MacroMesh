@@ -47,7 +47,7 @@ describe('answers while the AI is down', () => {
   });
 
   it('logs no row for a skipped meal', async () => {
-    expect((await log("didn't eat breakfast, just black coffee")).map((item) => item.name)).toEqual(['Coffee']);
+    expect((await log("didn't eat breakfast, just black coffee")).map((item) => item.name)).toEqual(['Black coffee']);
   });
 
   it.each([['burger, fries and a coke', /^Coke$/, 140], ['burger, fries and a coke zero', /Coke Zero/, 0]])('%s keeps the soda that was named', async (message, name, calories) => {

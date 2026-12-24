@@ -1,5 +1,5 @@
 import type { CountCorrection } from '@/lib/ai/mealContract';
-import { rowCalled } from '@/lib/ai/shortFollowUp';
+import { extraFood, rowCalled } from '@/lib/ai/shortFollowUp';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 
 /**
@@ -28,7 +28,9 @@ function rowsIn(rows: Row[], text: string) {
 function recounted(rows: Row[], text: string) {
   const front = text.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).map((part) => part.match(new RegExp(`^${count}\\s+([a-z][a-z ]*)$`))).map((match) => match && [match[1]!, match[2]!]);
   const back = [...text.matchAll(new RegExp(`(?:^|[\\s,]+)(?:and\\s+)?([a-z][a-z ]*?)\\s+(\\d{1,2})(?=$|[\\s,]+[a-z])`, 'g'))];
-  const pairs = front.every(Boolean) ? front as string[][] : back.map((match) => match[0]).join('') === text ? back.map((match) => [match[2]!, match[1]!]) : [];
+  // "12 wings 2 beers", with nothing between the foods.
+  const run = text.split(/(?:\s*,\s*|\s+)(?:and\s+)?(?=\d)/).map((part) => part.match(/^(\d{1,2})\s+([a-z][a-z ]*)$/));
+  const pairs = front.every(Boolean) ? front as string[][] : run.every(Boolean) ? run.map((match) => [match![1]!, match![2]!]) : back.map((match) => match[0]).join('') === text ? back.map((match) => [match[2]!, match[1]!]) : [];
   if (pairs.length < 2) return null;
   const changes = new Map<number, CountCorrection>();
   for (const [amount, name] of pairs) {
@@ -87,4 +89,42 @@ export function readCardEdit(message: string, rows: Row[]): CardEdit | null {
   if (/^(?:and|also|plus|add)\b/.test(typed)) return null;
   const changes = recounted(rows, text.replace(/^(?:it was |make it |i had )/, ''));
   return changes && { kind: 'resize', changes };
+}
+
+/**
+ * One food on the card that was really something else, with the food to look up in its place: "no fries, I had
+ * a side salad instead", "the coke was a large", "nonfat yogurt" after Greek yogurt.
+ */
+export function readTrade(message: string, rows: Row[]): { index: number; food: string } | null {
+  if (!rows.length || message.length > 120 || /[?\n]/.test(message)) return null;
+  const text = message.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '').replace(/^(?:(?:oh|oops|wait|actually|sorry|and|ok|okay)[\s,]+)*/, '');
+  const traded = text.match(/^(?:there (?:was|were) )?no ([a-z][a-z ]*?)(?: actually)?\s*[,.;-]?\s+(?:but |and )?(?:actually )?(?:(?:i )?(?:had|got|ate)\s+(.+?)\s+instead|(?:it|that|they) (?:was|were) (?:actually )?(?:just |only )?(.+?)(?: instead)?)$/);
+  const tradedFor = traded?.[2] ?? traded?.[3];
+  if (traded && tradedFor && !/^(?:good|great|bad|fine|ok|okay|small|medium|large|big|half|\d.*|not? .*)$/.test(tradedFor)) {
+    const index = rowCalled(rows, traded[1]!);
+    return index === null ? null : { index, food: extraFood(tradedFor, '') };
+  }
+  // "It was oat milk not cream" keeps the cream's amount.
+  const mistaken = text.match(/^(?:(?:it|that) was |it'?s )(?:actually )?([a-z][a-z ]*?),? not (?:the )?([a-z][a-z ]*)$/);
+  if (mistaken && !/^(?:not|just|only|more|less|too|very|small|medium|large|big|good|bad)\b/.test(mistaken[1]!)) {
+    const index = rowCalled(rows, mistaken[2]!);
+    if (index === null) return null;
+    const row = rows[index]!;
+    const own = /^(?:an?|one|two|three|some|half) /.test(mistaken[1]!);
+    return { index, food: `${!own && /^(?:g|grams?|oz|ounces?|cups?|tbsps?|tsps?|slices?)$/i.test(row.unit) ? `${row.quantity} ${row.unit} ` : ''}${mistaken[1]}` };
+  }
+  const kind = text.match(/^(?:it was |the |it's )?(nonfat|non-fat|fat[ -]free|low[ -]?fat|reduced[ -]fat|full[ -]fat) (yogurt|cottage cheese)$/);
+  if (kind) {
+    const index = rowCalled(rows, kind[2]!);
+    if (index === null) return null;
+    const row = rows[index]!;
+    const amount = /^(?:g|grams?|oz|ounces?|cups?|tbsps?)$/i.test(row.unit) ? `${row.quantity} ${row.unit} ` : '';
+    return { index, food: `${amount}${kind[1]} ${/greek/i.test(row.food_name) ? 'greek ' : ''}${kind[2]}` };
+  }
+  const sized = text.match(/^the ([a-z][a-z ]*?) (?:was|were) (?:an? )?(small|medium|large)$/);
+  if (sized && /\b(?:fries|coke|cola|pepsi|sprite|dr\.? pepper|root beer|lemonade|sweet tea)$/.test(sized[1]!)) {
+    const index = rowCalled(rows, sized[1]!);
+    return index === null || rows[index]!.quantity !== 1 ? null : { index, food: `${sized[2]} ${sized[1]}` };
+  }
+  return null;
 }

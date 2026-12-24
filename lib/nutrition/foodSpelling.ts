@@ -1,3 +1,4 @@
+import spoken from '@/data/usda-spoken.json';
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { isFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
 import { singular, usdaNameWords } from '@/lib/nutrition/usdaTable';
@@ -13,6 +14,10 @@ export function edits(a: string, b: string) {
   }
   return rows[a.length]![b.length]!;
 }
+
+/** Words of the names we know USDA foods by. "Jello" was corrected to jelly and "icee" to iced. */
+let spokenWords: Set<string> | null = null;
+const isSpokenWord = (word: string) => (spokenWords ??= new Set(Object.keys(spoken.names).flatMap(name => name.split(' ')))).has(word);
 
 const undouble = (word: string) => word.replace(/(.)\1+/g, '$1');
 
@@ -55,7 +60,7 @@ export function respellings(phrase: string): string[] {
   for (const token of tokens) {
     const [, word = '', tail = ''] = token.match(/^([a-z]{3,})([^a-z]*)$/) ?? [];
     let choices = [token];
-    if (word && !vocabulary.has(singular(word)) && !isFoodWord(word)) {
+    if (word && !vocabulary.has(singular(word)) && !isFoodWord(word) && !isSpokenWord(word)) {
       const halves = Array.from({ length: word.length - 5 > 0 ? word.length - 5 : 0 }, (_, i) => [word.slice(0, i + 3), word.slice(i + 3)])
         .filter(([left, right]) => vocabulary.has(left!) && vocabulary.has(singular(right!))).map(pair => pair.join(' '));
       const fixes = [...halves, ...closest(word)];

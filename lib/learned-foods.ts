@@ -1,6 +1,7 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { customFoodPrefix } from '@/lib/custom-foods';
 import { hasDatabaseConnectionString } from '@/lib/current-user';
-import { learnedFoodsFromMealEdit, learnedFoodSourceName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
+import { learnedFoodMatchKey, learnedFoodsFromMealEdit, learnedFoodSourceName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { log } from '@/lib/observability/log';
 import { prisma } from '@/lib/prisma';
 import { loggedOrder } from '@/lib/meal-rows';
@@ -52,6 +53,13 @@ export function learnedFoodFromRecord(record: LearnedFoodRecord): LearnedFood | 
   };
 }
 
+/** "Mom's lasagna", added by hand with its label. Chat didn't know it and asked what it was. */
+export function ownFoodFromRecord(record: LearnedFoodRecord): LearnedFood | null {
+  const item = record.items[0];
+  const food = item && learnedFoodFromRecord({ ...record, rawText: `${learnedFoodPrefix} ${learnedFoodMatchKey(item.foodName)}` });
+  return food ? { ...food, own: true } : null;
+}
+
 export async function getLearnedFoods(userId: string | null | undefined): Promise<LearnedFood[]> {
   if (!userId || !hasDatabaseConnectionString()) return [];
   try {
@@ -61,7 +69,13 @@ export async function getLearnedFoods(userId: string | null | undefined): Promis
       orderBy: { updatedAt: 'desc' },
       take: maxLearnedFoods,
     });
-    return records.map(learnedFoodFromRecord).filter((food): food is LearnedFood => Boolean(food));
+    const added = await prisma.reusableMeal.findMany({
+      where: { userId, rawText: { startsWith: customFoodPrefix } },
+      include: { items: loggedOrder },
+      orderBy: { updatedAt: 'desc' },
+      take: maxLearnedFoods,
+    });
+    return [...records.map(learnedFoodFromRecord), ...added.map(ownFoodFromRecord)].filter((food): food is LearnedFood => Boolean(food));
   } catch (error) {
     // Logging still works from the databases if remembered foods can't load.
     log.warn('learned_foods.load_failed', { error: error instanceof Error ? error.name : 'unknown' });

@@ -26,6 +26,9 @@ mashed loaded roast roasted pocket party handful string microwave trail gummy wa
 tablespoon tablespoons teaspoon teaspoons calorie calories ounces cooked ground gluten drained leftover toasted whole
 quarter dozen couple third cheerios kraft costco babybel sargento siggis kodiak ezekiel ferrero kellogg small medium large animal impossible beyond special skinny laughing shepherds scoops slices
 pieces today breakfast lunch dinner yesterday morning french sticks soup sandwiches wedge supreme combo`.split(/\s+/);
+/** Real foods one or two letters from another one. "Burrata" was read as burrito, "jello" as jelly and "macaron" as macaroni. */
+const ownFoods = new Set(`altoids annies bangers bavette broccolini burrata calamansi chico croqueta croquetas danimals granita icee icees jello jellos
+linguica lunchables macaron macarons pasteis spaghettios tamarindo timbits`.split(/\s+/));
 /** Said all the time, and one letter from a food. */
 const sayings = new Set(['dont', 'wont', 'cant', 'didnt', 'doesnt', 'isnt', 'wasnt', 'havent', 'shouldnt', 'couldnt', 'wouldnt', 'youre', 'theyre',
   'african', 'samoa', 'samoas', 'eggland', 'egglands', 'india', 'delhi', 'rico', 'cole', 'lyte', 'triscuit', 'triscuits', 'gonna', 'wanna', 'gotta', 'kinda', 'sorta', 'dunno', 'prob', 'probs', 'bruh', 'seattle', 'homie', 'alot', 'atleast', 'lets', 'thats', 'whats', 'macro', 'macros', 'sando', 'sammich',
@@ -82,7 +85,7 @@ const getAllTargets = () => (allTargets ??= new Set(targetWords()));
 
 function isKnown(word: string) {
   return foodVocabularyWords().has(word) || foodVocabularyWords().has(word.replace(/s$/, '')) || isFoodWord(word)
-    || usdaNameWords().has(word) || usdaNameWords().has(singular(word)) || realWords.has(word) || sayings.has(word) || getAllTargets().has(word);
+    || usdaNameWords().has(word) || usdaNameWords().has(singular(word)) || realWords.has(word) || sayings.has(word) || ownFoods.has(word) || getAllTargets().has(word);
 }
 
 function closestTarget(word: string, choices: string[]) {

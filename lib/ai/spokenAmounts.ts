@@ -37,6 +37,8 @@ export function plainNumbers(message: string) {
     })
     .replace(/(?<![\d./])(?!1 lit(?:er|re) (?:of )?(?:coke|coca|cola|pepsi|sprite|fanta|soda)\b)(\d*\.?\d+)\s*(?:l|lit(?:er|re)s?)\b/gi, (_all, litres: string) => `${short(Number(litres) * 1000)} ml`)
     .replace(/\b(?:(half)(?:\s+an?)?|(an?|one|two|\d(?:\.\d+)?))\s+gallons?\b/gi, (_all, half: string | undefined, count: string) => `${short((half ? 0.5 : Number(words[count.toLowerCase()] ?? count)) * 128)} fl oz`)
+    // "Bud Light x 6" was one can.
+    .replace(/(^|,\s*|\band\s+)(?:i (?:had|drank|ate) )?([a-z][a-z' ]*[a-z])\s+x\s*(\d{1,2})(?=\s*(?:$|[,.!]|and\b))/gi, '$1$3 $2')
     // "2 waters" and "a glass of water" found "Oatmeal, cooked with water".
     .replace(/\b(an?|one|two|three|\d{1,2})\s+(?:(?:big |tall |large )?glass(?:es)?\s+of\s+(?:ice |cold |tap )?water|waters)\b(?!\s*melon)/gi, (_all, count: string) => `${words[count.toLowerCase()] ?? count} cups of water`)
     // A splash in coffee is about two spoons. It had been logged as a cup.
@@ -44,7 +46,7 @@ export function plainNumbers(message: string) {
     .replace(/\bstrips? of (?=(?:[a-z]+ )?bacon\b)/gi, (strip) => (/^strips/i.test(strip) ? 'slices of ' : 'slice of '))
     // "One sugar" in a drink is a spoonful.
     .replace(/\b(an?|one|two|three|four|[1-9])\s+sugars?(?=\s*(?:$|[.,!]|and\b|in\b))/gi, (_all, count: string) => `${words[count.toLowerCase()] ?? count} tsp sugar`)
-    .replace(/^(\s*(?:i had |had )?(?:(?:an?|my|one) )?(?:cup of )?(?:hot )?(?:coffee|tea) with (?:cream|milk|\S+ milk)) (?:and|&) sugar(?=\s*[.!]*$)/i, '$1 and 1 tsp sugar')
+    .replace(/^(\s*(?:i had |had )?(?:(?:an?|my|one) )?(?:cup of )?(?:(?:hot|iced|small|medium|large) )*(?:coffee|cold brew|tea) with (?:cream|milk|\S+ milk)) (?:and|&) sugar(?=\s*[.!]*$)/i, '$1 and 1 tsp sugar')
     .replace(/^(\s*(?:(?:add|and|plus|with|also)\s+)?)(?:some\s+)?(cream|milk) (?:and|&) (?:(\d) tsp )?sugar(?=\s*[.!]*$)/i, (_all, lead: string, dairy: string, spoons?: string) => `${lead}2 tbsp ${dairy} and ${spoons ?? 1} tsp sugar`)
     .replace(/\b(?:a\s+)?couple\s+(?:of\s+)?(?=[a-z]{3,})(?!hours?\b|days?\b|minutes?\b|times\b|more\b|weeks?\b)/gi, '2 ');
 }
