@@ -52,4 +52,13 @@ export function labelNumbersFirst(message: string) {
   return `${name.trim()} ${found.get('calories')} calories${macros.join('')}`;
 }
 
-export const readableMessage = (typed: string) => foodListOnOneLine(labelNumbersFirst(typed));
+/** "190 cal 21 protein, 4 carb" and "30g pro" are grams of each, written short. */
+export function shortMacros(message: string) {
+  if (!/\d\s*(?:k?cals?|calories)\b/i.test(message) || message.includes('?')) return message;
+  return message.replace(/(\d+(?:\.\d+)?)\s*g?\s*(pro|prot|protein|carbs?|fat)\b(?!\s+(?:bar|shake|powder|cookies?|chips|pancakes?|free))/gi, (_all, grams: string, word: string) => `${grams}g ${/^p/i.test(word) ? 'protein' : /^c/i.test(word) ? 'carbs' : 'fat'}`);
+}
+
+/** "1 and 1/2 cups" was read as the half alone. */
+const mixedNumber = (message: string) => message.replace(/\b(\d+) and (?:an? )?(\d\/\d)\b/g, '$1 $2');
+
+export const readableMessage = (typed: string) => foodListOnOneLine(shortMacros(labelNumbersFirst(mixedNumber(typed))));

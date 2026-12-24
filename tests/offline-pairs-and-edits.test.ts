@@ -68,10 +68,15 @@ it('a lone extra food on a live meal is added, not a new meal', async () => {
   expect(items.map(item => item.food_name.toLowerCase())).toEqual([expect.stringMatching(/eggs$/), 'toast', 'banana']);
 });
 
-it.each(['a large', 'swap the toast for a bagel'])('an edit the fallback cannot apply keeps the meal and says so: %s', async (edit) => {
+it.each(['a large', 'swap the toast for zorblax'])('an edit the fallback cannot apply keeps the meal and says so: %s', async (edit) => {
   const { items, reply } = await offline('eggs and toast', edit);
   expect(items.map(item => item.food_name.toLowerCase())).toEqual([expect.stringMatching(/eggs$/), 'toast']);
   expect(reply).toMatch(/couldn't make that change/i);
+});
+
+it('a swap for a food on file replaces only that food', async () => {
+  const { items } = await offline('eggs and toast', 'swap the toast for a bagel');
+  expect(items.map(item => item.food_name.toLowerCase())).toEqual([expect.stringMatching(/eggs$/), 'bagel']);
 });
 
 it('an add that finds nothing never replies "Updated."', async () => {

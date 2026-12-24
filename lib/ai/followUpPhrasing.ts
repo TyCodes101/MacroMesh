@@ -1,4 +1,5 @@
 import type { MealAssistantState } from '@/lib/ai/mealAssistantSchema';
+import { rowCalled } from '@/lib/ai/shortFollowUp';
 
 /**
  * Follow-ups to a meal under review, said the way people text them, rewritten to the commands the
@@ -19,9 +20,72 @@ function tidy(text: string) {
   return out.trim();
 }
 
-export function canonicalFollowUp(message: string, state: Pick<MealAssistantState, 'currentMealItems' | 'saved' | 'pendingClarification'>): string {
+const places: Record<string, number> = { first: 0, second: 1, third: 2, fourth: 3 };
+const amountText = String.raw`(?:\d+(?:\.\d+)?(?:\s+\d+/\d+)?|\d+/\d+|an?|half(?: an?)?|one|two|three|four|five|six|seven|eight|nine|ten)`;
+const unitText = String.raw`(?:slices?|pieces?|strips?|cups?|oz|ounces?|g|grams?|scoops?|tbsps?|tsps?|glass(?:es)?|cans?|bottles?)`;
+const meats = 'chicken|beef|steak|pork|turkey|shrimp|fish|carnitas|barbacoa|bean|veggie|tofu|sausage|ham|tuna';
+
+/** A follow-up that takes off or resizes exactly one food on the card, as the command for it. */
+function aboutOneRow(text: string, state: Pick<MealAssistantState, 'currentMealItems' | 'previousUserMessage'>): string | null {
+  const rows = state.currentMealItems;
+  const said = text.replace(new RegExp(lead), '').replace(/[.!]+$/, '');
+  const name = (index: number) => rows[index]!.food_name.toLowerCase();
+
+  const placed = said.match(/^(?:remove|delete|take off|take out|drop|scratch|minus|no|forget)\s+(?:the\s+)?(first|second|third|fourth|last)(?:\s+(?:one|item|food|thing))?$/)?.[1];
+  if (placed) {
+    const index = placed === 'last' ? rows.length - 1 : places[placed]!;
+    return rows[index] && rows.filter((row) => row.food_name === rows[index]!.food_name).length === 1 ? `remove ${name(index)}` : null;
+  }
+  if (rows.length > 1) {
+    const gone = said.match(/^(?:minus|forget(?: about)?|leave off|leave out|scrap|ditch|lose|without|no|never had|(?:i )?(?:did ?n'?t|didnt) (?:have|eat|drink))\s+(?:the\s+|any\s+|my\s+)?([a-z][a-z -]{1,30}?)(?:,\s*(?:just\s+)?(?:an?\s+)?([a-z][a-z ]{2,30}))?$/)
+      ?? said.match(/^(?:the\s+)?([a-z][a-z -]{1,30}?)\s+(?:was ?n'?t|was not|isn'?t|is not)\s+(?:mine|for me)$/);
+    const index = gone ? rowCalled(rows, gone[1]!) : null;
+    if (gone && index !== null && !gone[2]) return `remove ${name(index)}`;
+    if (gone && index !== null && /^(?:remove|delete|take|keep|leave|it|that|the|and|but|only|i)\b/.test(gone[2]!) === false) return `swap ${name(index)} for ${gone[2]}`;
+    // "2 apples" with an apple and a banana on the card is the new count of apples.
+    const recounted = said.match(new RegExp(`^(${amountText}(?:\\s*${unitText})?)\\s+(?:of\\s+)?(?:the\\s+)?([a-z][a-z ]*?)(?:,?\\s+same\\s+.+)?$`));
+    const row = recounted && !/^(?:and|also|plus)\b/.test(text) ? rowCalled(rows, recounted[2]!) : null;
+    if (recounted && row !== null) return `make the ${name(row)} ${recounted[1]}`;
+  }
+  // "It was a tsp not a tbsp" fixes the one food measured in tablespoons.
+  const units = said.match(/^(?:it was |that was |meant )?(?:an?\s+)?(tsp|teaspoon|tbsp|tablespoon|cup|oz|ounce|g|gram)s?,?\s+not\s+(?:an?\s+)?(tsp|teaspoon|tbsp|tablespoon|cup|oz|ounce|g|gram)s?$/);
+  if (units) {
+    const short = (unit: string) => ({ teaspoon: 'tsp', tablespoon: 'tbsp', ounce: 'oz', gram: 'g' })[unit] ?? unit;
+    const measured = rows.map((row, index) => ({ row, index })).filter(({ row }) => short(row.unit.toLowerCase().replace(/s$/, '')) === short(units[2]!));
+    return measured.length === 1 ? `make the ${name(measured[0]!.index)} ${measured[0]!.row.quantity} ${short(units[1]!)}` : null;
+  }
+  if (rows.length !== 1) return null;
+  const only = rows[0]!;
+  if (/^(?:i )?(?:actually )?(?:(?:had |ate |it was )?twice (?:as much|that|the amount)|(?:had|ate) double that)$/.test(said)) return `make the ${name(0)} ${only.quantity * 2}${/^(?:serving|item|piece)s?$/.test(only.unit) ? '' : ` ${only.unit}`}`;
+  const measured = said.match(new RegExp(`^(?:it was |more like |about |actually )*(?:(?:an? )?(?:full|whole) (cup|scoop|can|bottle|glass)|(\\d+(?:\\.\\d+)?)\\s*(g|grams?|oz|ounces?|cups?))$`));
+  // Only a row that already has a measure can be scaled. A serving is looked up again at the new weight.
+  if (measured && /^(?:g|grams?|oz|ounces?|fl oz|ml|cups?|tbsps?|tsps?)$/i.test(only.unit)) {
+    const drink = /^(?:fl oz|fluid ounces?|ml)$/i.test(only.unit) && /^(?:oz|ounces?)$/.test(measured[3] ?? '');
+    return `make the ${name(0)} ${measured[1] ? `1 ${measured[1]}` : `${measured[2]} ${drink ? 'fl oz' : measured[3]}`}`;
+  }
+  // "Sandwich 450 cals", then "it was 540".
+  const calories = said.match(/^(?:it was |more like |make it )(\d{2,4})$/)?.[1];
+  if (calories && Number(calories) >= 50 && /\d\s*k?cal/i.test(state.previousUserMessage ?? '')) return `${calories} calories`;
+  // One double is a different burger, not two of them.
+  const stacked = said.match(/^(?:it was |make it |make that )(?:an? )?(double|triple)$/)?.[1];
+  if (stacked && only.quantity === 1 && /\b(?:burger|cheeseburger|hamburger|quarter pounder|whopper|big mac)\b/i.test(only.food_name) && !/\b(?:double|triple)\b/i.test(only.food_name)) {
+    return `swap ${name(0)} for ${name(0).replace(/^((?:mcdonald's|burger king|wendy's|five guys)\s+)?/, `$1${stacked} `)}`;
+  }
+  // "Beef burrito", then "chicken".
+  const filling = said.match(new RegExp(`^(?:it was )?(${meats})$`))?.[1];
+  const dish = name(0).match(new RegExp(`^(?:fried |grilled |crispy )?(${meats}) (burritos?|tacos?|bowls?|sandwich(?:es)?|quesadillas?|wraps?|enchiladas?|fajitas?|nachos)$`));
+  if (filling && dish && dish[1] !== filling) return `swap ${name(0)} for ${only.quantity === 1 ? '' : `${only.quantity} `}${filling} ${dish[2]}`;
+  return null;
+}
+
+export function canonicalFollowUp(message: string, state: Pick<MealAssistantState, 'currentMealItems' | 'saved' | 'pendingClarification' | 'activeQuestion' | 'previousUserMessage'>): string {
   if (!state.currentMealItems.length || state.saved || state.pendingClarification) return message;
-  const text = message.toLowerCase().replace(/\s+/g, ' ').trim();
+  const text = message.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ').trim();
+  // "6 oz" answers the question that "more chicken" got.
+  const asked = state.activeQuestion?.match(/^How much (.+) was it in total\?$/)?.[1];
+  if (asked && /^(?:about |like |maybe |around )*(?:\d|an?\b|half\b|one\b|two\b|three\b|four\b|five\b|six\b)[\w\s./]{0,20}$/.test(text)) return `make the ${asked} ${tidy(text.replace(/^(?:(?:about|like|maybe|around) )+/, ''))}`;
+  const oneRow = aboutOneRow(text, state);
+  if (oneRow) return oneRow;
   const added = text.match(new RegExp(`${lead}(?:i\\s+)?(?:(?:also|forgot(?:\\s+to\\s+(?:add|log|mention))?)\\s+(?:had|ate|drank|got)?|forgot(?:\\s+to\\s+(?:add|log|mention))?)\\s*(?:the\\s+|about\\s+(?:the\\s+)?)?(.+)$`));
   if (added && /\d|\b(?:a|an|one|two|three|some|half)\b/.test(added[1]!) && !/^(?:one more|another|a second)\b/.test(added[1]!)) return `add ${tidy(added[1]!.replace(/^add\s+/, ''))}`;
   const removed = text.match(new RegExp(`${lead}(?:scratch|take off|take out|get rid of|nix|ditch|toss|cross off|cut)\\s+(?:the\\s+)?(.+)$`));
