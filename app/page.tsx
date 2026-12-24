@@ -101,7 +101,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </section>
 
         <section className="app-section" aria-labelledby="today-meals-heading">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 id="today-meals-heading" className="mm-headline">Meals</h2>
             {dashboard.mealCount ? <p className="mm-numeric text-[0.9375rem] mm-secondary">{caloriesEaten.toLocaleString('en-US')} eaten</p> : null}
           </div>

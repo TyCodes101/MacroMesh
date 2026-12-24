@@ -167,7 +167,9 @@ struct BarcodeLookupSheet: View {
                         UIAccessibility.post(notification: .announcement, argument: "Barcode not found. Scan the label to log it.")
                     }
                 case .failure(let error):
-                    message = RetryCopy.nonDestructiveFailure(action: "look up that barcode", error: error)
+                    let failure = RetryCopy.nonDestructiveFailure(action: "look up that barcode", error: error)
+                    message = failure
+                    Spoken.say(failure)
                 }
             }
         }

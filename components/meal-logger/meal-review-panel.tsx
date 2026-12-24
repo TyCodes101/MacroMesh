@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type Ref } from 'react';
+import { useRef, useState, type CSSProperties, type Ref } from 'react';
 import clsx from 'clsx';
 import { BookmarkPlus, Check, ChevronDown, Minus, MoreHorizontal, Plus, Star, X } from 'lucide-react';
 
@@ -97,6 +97,8 @@ export function MealReviewPanel({
   onRemoveFavorite,
 }: MealReviewPanelProps) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [removedFood, setRemovedFood] = useState('');
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const favoriteLabel = favoriteSaving
     ? 'Saving…'
     : !sourceReusableMealId
@@ -109,12 +111,13 @@ export function MealReviewPanel({
 
   return (
     <section ref={ref} className="review-card" aria-labelledby="review-heading">
-      <h2 id="review-heading" className="mm-title">
+      <h2 ref={headingRef} id="review-heading" tabIndex={-1} className="mm-title outline-none">
         {hasSaved ? 'Saved meal' : estimateMode === 'correction' ? 'Updated. Does this look right?' : 'Does this look right?'}
       </h2>
       <p className="mb-4 mt-1 mm-secondary" role="group" aria-label="Review source and verification summary">
         {trustSummary.coverageSummary}
       </p>
+      <p role="status" className="sr-only">{removedFood ? `${removedFood} removed` : ''}</p>
 
       <ul>
         {items.map((item, index) => {
@@ -136,7 +139,7 @@ export function MealReviewPanel({
                   </span>
                 </span>
                 <span className={clsx('mm-numeric shrink-0 text-[1.0625rem]', trust.trusted ? 'font-medium text-slate-950' : 'mm-secondary')}>
-                  {trust.trusted ? '' : '~'}{Math.round(item.calories)}
+                  {trust.trusted ? '' : <><span className="sr-only">About </span><span aria-hidden="true">~</span></>}{Math.round(item.calories)}
                   <span className="sr-only"> calories</span>
                 </span>
                 <ChevronDown className={clsx('h-4 w-4 shrink-0 transition-transform mm-tertiary', expanded && 'rotate-180')} aria-hidden="true" />
@@ -214,7 +217,15 @@ export function MealReviewPanel({
                       <Star className={clsx('h-4 w-4', favorited && 'fill-current')} aria-hidden="true" />
                       {favorited ? 'Remove from favorites' : 'Add to favorites'}
                     </button>
-                    <button type="button" onClick={() => onRemoveItem(index)} className="app-button-secondary inline-flex items-center gap-2 px-4 text-sm font-medium text-rose-700">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRemovedFood(item.food_name);
+                        // The button goes away with its food, so the keyboard continues from the top of the meal.
+                        headingRef.current?.focus({ preventScroll: true });
+                        onRemoveItem(index);
+                      }}
+                      className="app-button-secondary inline-flex items-center gap-2 px-4 text-sm font-medium text-rose-700">
                       <X className="h-4 w-4" aria-hidden="true" />
                       Remove food
                     </button>
@@ -266,7 +277,7 @@ export function MealReviewPanel({
             Not in this meal yet: “{unsentText}”. Send it first to include it.
           </p>
         ) : null}
-        <div className="mm-numeric flex items-baseline justify-between gap-4">
+        <div className="mm-numeric flex flex-wrap items-baseline justify-between gap-x-4">
           <p className="text-xl font-bold"><AnimatedNumber value={Math.round(totals.calories)} /> calories</p>
           {leftAfter === null ? null : (
             <p className="text-[0.9375rem] mm-secondary">

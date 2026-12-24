@@ -2,6 +2,25 @@ import SwiftUI
 
 typealias MMCard = AppCard
 
+/// Says something out loud to someone using VoiceOver, such as a reply or an error they can't see arrive.
+/// It is read in full even when the screen changes at the same moment.
+enum Spoken {
+    static func say(_ message: String) {
+        var speech = AttributedString(message)
+        speech.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(speech).post()
+    }
+}
+
+extension View {
+    /// Reads a message out loud when it appears or changes.
+    func spoken(_ message: String?) -> some View {
+        onChange(of: message, initial: true) { _, message in
+            if let message, !message.isEmpty { Spoken.say(message) }
+        }
+    }
+}
+
 /// A rounded bar on a quiet track. The label beside it carries the numbers.
 struct ProgressBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -163,6 +182,7 @@ struct FoodRow: View {
         Text((isEstimate ? "~" : "") + calories.formatted())
             .font(.mm(.headline).monospacedDigit())
             .foregroundStyle(isEstimate ? MacroMeshTokens.textSecondary : MacroMeshTokens.textPrimary)
+            .accessibilityLabel("\(isEstimate ? "About " : "")\(calories.formatted()) calories")
     }
 }
 

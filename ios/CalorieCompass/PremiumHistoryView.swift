@@ -105,7 +105,7 @@ struct PremiumHistoryView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                MacroMeshTokens.background.ignoresSafeArea()
+                MacroMeshTokens.background.ignoresSafeArea().spoken(actionMessage)
                 if meals.isEmpty {
                     emptyScreen
                 } else {

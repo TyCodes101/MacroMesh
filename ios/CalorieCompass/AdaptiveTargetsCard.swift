@@ -67,6 +67,7 @@ struct AdaptiveTargetsCard: View {
 
                 if let message {
                     Text(message)
+                        .spoken(message)
                         .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                 }

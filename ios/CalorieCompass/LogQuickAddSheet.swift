@@ -30,6 +30,7 @@ struct QuickAddSheet: View {
                 }
                 if let error {
                     Text(error)
+                        .spoken(error)
                         .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.warning)
                 }
@@ -110,6 +111,7 @@ struct CustomFoodEditorSheet: View {
                 }
                 if let error {
                     Text(error)
+                        .spoken(error)
                         .font(.mm(.caption))
                         .foregroundStyle(MacroMeshTokens.warning)
                 }

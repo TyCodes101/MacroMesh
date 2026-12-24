@@ -330,7 +330,7 @@ struct FirstRunSetup: View {
                     case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
                     case .reminders:
                         ReminderControls(slots: ReminderSlot.meals)
-                        if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
+                        if let saveError { Section { Text(saveError).spoken(saveError).foregroundStyle(.secondary) } }
                     }
                 }
                 .plainFormBackground()

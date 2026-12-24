@@ -239,6 +239,7 @@ struct NutritionLabelSheet: View {
 
             if let saveError {
                 Text(saveError)
+                    .spoken(saveError)
                     .font(.mm(.footnote))
                     .foregroundStyle(MacroMeshTokens.destructive)
             }
@@ -341,7 +342,11 @@ struct NutritionLabelSheet: View {
         emphasized: Bool = false
     ) -> some View {
         let flagged = flaggedFields.contains(field)
-        return HStack(spacing: MacroMeshTokens.Space.xs) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: MacroMeshTokens.Space.xs))
+        return layout {
             if flagged {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(MacroMeshTokens.warning)
@@ -351,12 +356,12 @@ struct NutritionLabelSheet: View {
                 .font(emphasized ? .mm(.headline) : (indented ? .mm(.subheadline) : .mm(.body)))
                 .foregroundStyle(MacroMeshTokens.textPrimary)
                 .padding(.leading, indented ? MacroMeshTokens.Space.md : 0)
-            Spacer(minLength: MacroMeshTokens.Space.xs)
+            if !stacked { Spacer(minLength: MacroMeshTokens.Space.xs) }
             TextField(optional ? "–" : "0", text: text)
                 .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .font(.mm(emphasized ? .title3 : .body, emphasized ? .bold : .regular).monospacedDigit())
-                .frame(maxWidth: 110)
+                .frame(maxWidth: stacked ? .infinity : 110, minHeight: stacked ? 44 : nil)
                 .focused($focusedField, equals: field)
                 .accessibilityLabel(field.title + (unit.isEmpty ? "" : ", \(unit == "kcal" ? "calories" : unit == "g" ? "grams" : unit == "mg" ? "milligrams" : unit)"))
                 .accessibilityHint(flagged ? "Check this number against the label" : "")
@@ -365,6 +370,7 @@ struct NutritionLabelSheet: View {
                     .font(.mm(.subheadline))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .frame(minWidth: 30, alignment: .leading)
+                    .accessibilityHidden(true)
             }
         }
         .frame(minHeight: 44)

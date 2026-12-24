@@ -156,6 +156,7 @@ struct DashboardView: View {
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshMealMutationFailed)) { note in
                 mealActionMessage = note.object as? String
             }
+            .spoken(mealActionMessage)
             .sheet(item: $editingMeal) { meal in
                 SavedMealEditorSheet(meal: meal)
                     .environmentObject(sessionStore)
@@ -468,6 +469,7 @@ struct InlineRecoveryCard: View {
             .foregroundStyle(MacroMeshTokens.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .spoken(message)
     }
 
     private var retryButton: some View {

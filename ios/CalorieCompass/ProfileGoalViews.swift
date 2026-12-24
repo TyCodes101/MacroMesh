@@ -81,6 +81,7 @@ struct ProfileEditorSheet: View {
             Form {
                 if let saveError {
                     Text(saveError)
+                        .spoken(saveError)
                         .font(.mm(.subheadline))
                         .foregroundStyle(MacroMeshTokens.destructive)
                 }

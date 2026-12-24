@@ -681,6 +681,8 @@ struct ServingAdjuster: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        // VoiceOver reads the new amount after each tap.
+        .accessibilityValue("\(item.quantity.formatted(.number.precision(.fractionLength(0...2)))) \(item.displayUnit)")
     }
 
     @ViewBuilder

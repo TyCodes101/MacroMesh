@@ -488,6 +488,7 @@ struct LogChatView: View {
                                 .tint(MacroMeshTokens.accent)
                                 if let recipeStatus {
                                     Text(recipeStatus)
+                                        .spoken(recipeStatus)
                                         .font(.mm(.caption))
                                         .foregroundColor(MacroMeshTheme.muted)
                                 }
@@ -618,6 +619,9 @@ struct LogChatView: View {
             }
             .onChange(of: activeSheet?.id) { _, sheet in
                 if sheet == nil { replacingItemID = nil }
+            }
+            .onChange(of: messages.count) { old, new in
+                if new > old, isOnScreen { sayReply(at: new - 1) }
             }
             .onChange(of: inputText) { _, value in if !value.isEmpty { showSetupExamples = false } }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshLogRequested)) { _ in
@@ -1007,6 +1011,7 @@ struct LogChatView: View {
             }
             if let quickActionMessage {
                 Text(quickActionMessage)
+                    .spoken(quickActionMessage)
                     .font(.mm(.caption))
                     .foregroundColor(MacroMeshTheme.primaryDark)
             }
@@ -1073,7 +1078,6 @@ struct LogChatView: View {
         let name = added.count == 1 ? added[0].name : "\(added.count) foods"
         let note = replaced.map { "Swapped \($0.name) for \(name)." } ?? "Added \(name) to this meal."
         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: note))
-        UIAccessibility.post(notification: .announcement, argument: note)
         if replaced != nil { Telemetry.shared.record(.corrected, ["kind": .text("food")]) }
         activeSheet = nil
     }
@@ -1123,7 +1127,6 @@ struct LogChatView: View {
         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantText))
         if !reviewItems.isEmpty {
             recordReview(source: source)
-            UIAccessibility.post(notification: .announcement, argument: "Meal review ready with \(reviewItems.count) item\(reviewItems.count == 1 ? "" : "s")")
         }
         activeSheet = nil
     }
@@ -1651,6 +1654,16 @@ struct LogChatView: View {
         error = nil
     }
 
+    /// Reads the newest reply to someone using VoiceOver, with the meal now waiting for review.
+    private func sayReply(at index: Int) {
+        guard messages.indices.contains(index), messages[index].role == "assistant" else { return }
+        let reply = replyPreviews[index] ?? messages[index].text
+        guard showReviewCard, !reviewItems.isEmpty else { return Spoken.say(reply) }
+        let calories = reviewItems.reduce(0) { $0 + $1.calories }.displayWhole
+        let foods = reviewItems.count == 1 ? "1 food" : "\(reviewItems.count) foods"
+        Spoken.say("\(reply) \(foods) to review, about \(calories) calories.")
+    }
+
     /// Leaves the meal in review for later. Nothing the person entered is lost, and nothing is saved for them.
     private func setMealAside() {
         guard let mealInReview else { return }
@@ -1691,7 +1704,6 @@ struct LogChatView: View {
         let status = meal.saveAttempt == nil ? "It isn't saved yet." : "It may not have saved, so check Today first."
         let note = [message, "Here's your \(meal.mealType) again. \(status)"].compactMap { $0 }.joined(separator: " ")
         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: note))
-        UIAccessibility.post(notification: .announcement, argument: note)
     }
 
     /// Brings the waiting meal back once the current one is saved or dropped, so it can't be forgotten.
@@ -1784,7 +1796,6 @@ struct LogChatView: View {
                     if !hasUnsavedMeal {
                         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Meal saved."))
                     }
-                    UIAccessibility.post(notification: .announcement, argument: "Meal saved")
                     if let id = response.meal?.id ?? response.existingMealId, response.localOnly != true {
                         MealReminderScheduler.shared.didSave(type: response.meal?.mealType ?? req.meal_type,
                             id: id, date: response.meal?.localMealDate ?? Date())

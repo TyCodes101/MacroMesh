@@ -388,6 +388,7 @@ struct FoodReportSheet: View {
                         }
                     if sendFailed {
                         Text("Couldn't send the report. Try again, or email it.")
+                            .spoken("Couldn't send the report. Try again, or email it.")
                             .font(.mm(.caption))
                             .foregroundStyle(MacroMeshTokens.textSecondary)
                         Link("Email the report", destination: AppConfig.estimateReportURL(mealID: mealID))

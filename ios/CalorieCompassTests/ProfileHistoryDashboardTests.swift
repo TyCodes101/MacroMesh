@@ -66,6 +66,9 @@ final class ProfileHistoryDashboardTests: XCTestCase {
         let model = HistoryMealCardModel.build(meal: meal)
 
         XCTAssertEqual(model.trustBadgeText, "Mixed")
+        // VoiceOver says what the screen shows.
+        XCTAssertTrue(model.accessibilityLabelText.contains("About 760 calories"))
+        XCTAssertTrue(model.accessibilityLabelText.hasSuffix("partly estimated"))
     }
 
     func testMealTrustBadgeNeedsEvidence() {

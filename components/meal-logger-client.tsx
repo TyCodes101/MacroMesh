@@ -225,6 +225,7 @@ export function MealLoggerClient({
   const composerShellRef = useRef<HTMLDivElement | null>(null);
   const saveAttempt = useRef<{ draft: string; key: string } | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const lastMessageRef = useRef<HTMLDivElement | null>(null);
   const feedReady = useRef(false);
   const canSaveMeal = items.length > 0 && !saving && isOnline && !hasSavedCurrentDraft;
@@ -1441,6 +1442,8 @@ export function MealLoggerClient({
   function removeItem(index: number) {
     markDraftChanged();
     const nextItems = items.filter((_, itemIndex) => itemIndex !== index);
+    // The review closes with its last food, so the keyboard continues from the top of the page.
+    if (!nextItems.length) titleRef.current?.focus({ preventScroll: true });
     setItems(nextItems);
     setAssistantState((current) => ({
       ...current,
@@ -1508,18 +1511,21 @@ export function MealLoggerClient({
         <Link href={editingDay ? `/history?day=${editingDay}` : '/'} aria-label={editingDay ? 'Back to History' : 'Back to Today'} className="logger-topbar-button">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
-        <h1 className="logger-topbar-title">{editingMealId ? 'Edit meal' : 'Log a meal'}</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="logger-topbar-title">{editingMealId ? 'Edit meal' : 'Log a meal'}</h1>
       </header>
 
       <section className="logger-assistant-thread-shell app-screen">
         <div className="chat-thread">
-          {chatHistory.map((message, index) => (
-            <div key={message.id} ref={index === chatHistory.length - 1 ? lastMessageRef : undefined} className="chat-message">
-              <ChatBubble role={message.role} tone={message.tone}>
-                <p className="whitespace-pre-line">{message.role === 'assistant' ? shortenReviewRecap(message.text) : message.text}</p>
-              </ChatBubble>
-            </div>
-          ))}
+          {/* A log, so a screen reader reads each reply as it arrives. */}
+          <div role="log" aria-label="Conversation" className="grid min-w-0 gap-3">
+            {chatHistory.map((message, index) => (
+              <div key={message.id} ref={index === chatHistory.length - 1 ? lastMessageRef : undefined} className="chat-message">
+                <ChatBubble role={message.role} tone={message.tone}>
+                  <p className="whitespace-pre-line">{message.role === 'assistant' ? shortenReviewRecap(message.text) : message.text}</p>
+                </ChatBubble>
+              </div>
+            ))}
+          </div>
 
           {showStarterPanel ? (
             <p className="max-w-[34rem] text-[0.9375rem] leading-6 mm-secondary">
@@ -1856,7 +1862,7 @@ export function MealLoggerClient({
             className="app-input px-4 py-3 text-sm"
           />
         </label>
-        {templateDraftError ? <p className="mt-2 text-sm text-rose-700">{templateDraftError}</p> : null}
+        {templateDraftError ? <p role="alert" className="mt-2 text-sm text-rose-700">{templateDraftError}</p> : null}
       </AppModal>
 
       <AppModal
@@ -1883,7 +1889,7 @@ export function MealLoggerClient({
             className="app-input px-4 py-3 text-sm"
           />
         </label>
-        {templateRenameDialog?.error ? <p className="mt-2 text-sm text-rose-700">{templateRenameDialog.error}</p> : null}
+        {templateRenameDialog?.error ? <p role="alert" className="mt-2 text-sm text-rose-700">{templateRenameDialog.error}</p> : null}
       </AppModal>
 
       <AppModal

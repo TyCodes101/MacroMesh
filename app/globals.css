@@ -47,6 +47,16 @@ html {
   width: 100%;
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
+  /* Moving with the keyboard stops clear of the header and the bars at the bottom. */
+  scroll-padding-block: 4.5rem 5.5rem;
+}
+
+html:has(.log-field) {
+  scroll-padding-bottom: 10rem;
+}
+
+html:has(.logger-assistant-screen) {
+  scroll-padding-block: 0;
 }
 
 body {
@@ -57,6 +67,7 @@ body {
   color: var(--foreground);
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
+  overflow-wrap: break-word;
 }
 
 main {
@@ -389,6 +400,10 @@ body:has(input:focus, textarea:focus, select:focus) .mobile-nav {
 /* Review. The total and Save stay in view while a long meal scrolls above them. */
 .review-card {
   scroll-margin-top: 4.5rem;
+}
+
+.review-card :is(button, input) {
+  scroll-margin-block: 4.5rem calc(var(--composer-height, 0px) + 9.5rem);
 }
 
 .review-summary {
@@ -823,7 +838,7 @@ h1[tabindex]:focus-visible {
   input,
   select,
   textarea {
-    font-size: 16px;
+    font-size: max(1rem, 16px);
   }
 
 }
@@ -876,6 +891,10 @@ h1[tabindex]:focus-visible {
 
   .chat-inline-tool-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html {
+    scroll-padding-bottom: 1.5rem;
   }
 }
 
@@ -1254,5 +1273,82 @@ h1[tabindex]:focus-visible {
 
   .food-icon {
     background: color-mix(in srgb, var(--tile) 16%, transparent);
+  }
+}
+
+/* Short screens and enlarged text. These widths and heights count in the reader's own text size,
+   so doubling it halves them. Bars that would cover the page scroll with it instead. */
+@media (max-height: 38rem) {
+  .review-summary {
+    position: static;
+  }
+}
+
+@media (max-height: 27rem) {
+  .app-chat-composer-shell,
+  .log-field {
+    position: static;
+  }
+}
+
+@media (max-width: 19rem) {
+  .day-total {
+    font-size: min(4.5rem, 28vw);
+  }
+
+  .mobile-nav-item {
+    font-size: 3.2vw;
+  }
+
+  .line-clamp-2 {
+    display: block;
+    -webkit-line-clamp: none;
+  }
+
+  .macro-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.375rem;
+  }
+
+  .macro-row .mm-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .chat-composer-meta-row {
+    flex-wrap: wrap;
+  }
+
+  .chat-send-button,
+  .chat-utility-toggle {
+    width: 2rem;
+    min-width: 44px;
+  }
+
+  .chat-composer-input-shell {
+    padding-left: 0.5rem;
+  }
+
+  /* The name gets the full width, as in the iPhone app. */
+  :is(.review-food-row, .meal-row > summary, .log-again-row) .food-icon {
+    display: none;
+  }
+
+  .review-food-row {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .review-food-row > .min-w-0 {
+    flex-basis: 100%;
+  }
+
+  .review-stepper {
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .review-stepper span {
+    min-width: 0;
   }
 }

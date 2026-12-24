@@ -259,6 +259,7 @@ struct RestaurantMenuSheet: View {
     private func errorCard(_ message: String) -> some View {
         NoticeBox {
             Label(message, systemImage: "exclamationmark.triangle.fill")
+                .spoken(message)
                 .font(.mm(.subheadline))
                 .foregroundColor(MacroMeshTheme.text)
         }
@@ -305,6 +306,10 @@ struct MenuDishRow: View {
     let dish: RankedMenuDish
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var assumedPortion: String? {
+        dish.isOfficial ? nil : dish.portion.map { "Assumes \($0)" }
+    }
+
     private var fitColor: Color {
         switch dish.fit {
         case "great", "good": return MacroMeshTheme.primary
@@ -344,15 +349,15 @@ struct MenuDishRow: View {
                 Text(dish.macroText)
                     .font(.mm(.caption).monospacedDigit())
                     .foregroundColor(MacroMeshTheme.muted)
-                if let portion = dish.portion, !dish.isOfficial {
-                    Text("Assumes \(portion)")
+                if let assumedPortion {
+                    Text(assumedPortion)
                         .font(.mm(.caption))
                         .foregroundColor(MacroMeshTheme.muted)
                 }
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(dish.name), \(dish.calorieText), \(dish.fitLabel), \(dish.confidenceLabel). \(dish.reason)")
+        .accessibilityLabel("\(dish.name), \(dish.calorieText), \(dish.fitLabel), \(dish.confidenceLabel). \(dish.reason) \(dish.macroText.replacingOccurrences(of: "~", with: "about "))\(assumedPortion.map { ". \($0)" } ?? "")")
     }
 }
 

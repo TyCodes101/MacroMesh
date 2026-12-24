@@ -40,6 +40,7 @@ struct WeightEntrySheet: View {
                         }
                         if let weightError {
                             Text(weightError)
+                                .spoken(weightError)
                                 .font(.mm(.footnote))
                                 .foregroundStyle(MacroMeshTokens.warning)
                         }
