@@ -50,6 +50,15 @@ const drinkPortion = /\b(?:glass|flute|pint|shot|draft|bottle|can)\b/i;
 
 const nonDishPattern = /^(?:appetizers?|entrees?|mains?|sides?|desserts?|drinks?|beverages?|menu|specials?|add[- ]ons?|kids|sauces?)$/i;
 
+/**
+ * "Fried" under Plaice and under Skate are two dishes, and so are pancakes with syrup and pancakes with bacon.
+ * Anything less clear is the same dish read twice.
+ */
+function sameDish(a: ParsedMenu['dishes'][number], b: ParsedMenu['dishes'][number]) {
+  if (a.section && b.section && a.section.toLowerCase() !== b.section.toLowerCase()) return false;
+  return !(a.description && b.description && a.description !== b.description && a.estimate && b.estimate && a.estimate.kcal !== b.estimate.kcal);
+}
+
 /** The complete dishes in an answer that stopped part way through (a long menu) or came wrapped in other text. */
 function completeDishes(raw: string) {
   const start = raw.search(/"dishes"\s*:\s*\[/);
@@ -100,8 +109,7 @@ export function parseMenuModelOutput(raw: string | null | undefined): ParsedMenu
     throw new MenuParseError('NOT_A_MENU', "That photo doesn't look like a menu. Try a clear, straight-on shot of the dishes.");
   }
 
-  // Name to the headings it was read under. "Fried" under Plaice and under Skate are two dishes.
-  const seen = new Map<string, Array<string | null>>();
+  const seen = new Map<string, ParsedMenu['dishes']>();
   const dishes: ParsedMenu['dishes'] = [];
   for (const candidate of parsed.data.dishes) {
     if (dishes.length >= MENU_SCAN_LIMITS.maxDishes) break;
@@ -111,18 +119,19 @@ export function parseMenuModelOutput(raw: string | null | undefined): ParsedMenu
     if (!name || name.length < 2 || nonDishPattern.test(name)) continue;
     const key = name.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
     const section = cleanText(dish.data.section, 40);
-    const heading = section?.toLowerCase() ?? null;
-    const headings = seen.get(key) ?? [];
-    if (!key || headings.some((other) => other === heading || !other || !heading)) continue;
+    const description = cleanText(dish.data.description, MENU_SCAN_LIMITS.maxDescriptionChars);
     const estimate = dish.data.estimate && plausibleEstimate(dish.data.estimate, `${name} ${dish.data.section ?? ''} ${dish.data.description ?? ''}`) ? dish.data.estimate : null;
-    seen.set(key, [...headings, heading]);
-    dishes.push({
+    const entry = {
       ...dish.data,
       name,
-      description: cleanText(dish.data.description, MENU_SCAN_LIMITS.maxDescriptionChars),
+      description,
       section,
       estimate,
-    });
+    };
+    const sameName = seen.get(key) ?? [];
+    if (!key || sameName.some((other) => sameDish(other, entry))) continue;
+    seen.set(key, [...sameName, entry]);
+    dishes.push(entry);
   }
 
   if (!dishes.length) {

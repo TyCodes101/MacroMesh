@@ -133,8 +133,8 @@ export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string |
   const restaurant = menu.restaurant ?? restaurantHint ?? null;
   const chain = matchOfficialChain(restaurant) ?? matchOfficialChain(restaurantHint);
   const dishes: MenuDish[] = [];
-  const names = menu.dishes.map((dish) => dish.name.toLowerCase());
-  const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index));
+  const underOtherHeading = (dish: ParsedMenu['dishes'][number]) =>
+    menu.dishes.some((other) => other.name.toLowerCase() === dish.name.toLowerCase() && other.section !== dish.section);
 
   menu.dishes.forEach((read, index) => {
     let dish = read;
@@ -167,7 +167,7 @@ export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string |
     const { estimate } = dish;
     if (!estimate) return;
     // Two dishes both called "Fried" can't be told apart in the list or in the diary without their heading.
-    if (dish.section && repeated.has(dish.name.toLowerCase())) dish = { ...dish, name: `${dish.name} (${dish.section})` };
+    if (dish.section && underOtherHeading(dish)) dish = { ...dish, name: `${dish.name} (${dish.section})` };
     const confidence = dish.confidence;
     const oil = needsCookingOil(dish);
     const calories = roundTo(estimate.kcal + (oil ? COOKING_OIL.kcal : 0), 10);

@@ -17,6 +17,15 @@ describe('what real menu photos got wrong', () => {
     expect(resolveMenuNutrition(menu).dishes.map((item) => item.reviewItem.food_name)).toEqual(['Fried (Plaice)', 'Fried (Skate)', 'Lobster Salad']);
   });
 
+  it('keeps the same name at two sizes of meal under one heading', () => {
+    const menu = parseMenuModelOutput(reply([
+      dish('Pancakes (three)', 'Breakfast', 450, [8, 60, 15], null, 'with butter and syrup'),
+      dish('Pancakes (three)', 'Breakfast', 600, [20, 70, 20], null, 'with butter, syrup and bacon'),
+      dish('Pancakes (three)', 'Breakfast', 450, [8, 60, 15], null, 'with butter and syrup'),
+    ]));
+    expect(resolveMenuNutrition(menu).dishes.map((item) => [item.name, item.calories])).toEqual([['Pancakes (three)', 450], ['Pancakes (three)', 600]]);
+  });
+
   it('keeps wines the name does not give away, but not a food with missing macros', () => {
     const names = resolveMenuNutrition(parseMenuModelOutput(reply([
       dish('Muscat Blanc', null, 140, [0, 5, 0], 'glass'), dish('ScissorTail', null, 140, [0, 5, 0], '1 glass'),
