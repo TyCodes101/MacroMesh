@@ -75,3 +75,19 @@ Reproduce:
 OPENAI_API_KEY=sk-test-not-real NODE_OPTIONS="--import ./scripts/load/openai-overloaded-mock.mjs" npx next start -p 3457 &
 N=200 node scripts/load/ai-burst.mjs
 ```
+
+## Mixed crowd, with chat and food search (2026-12-24)
+
+The runs above left out chat and search. This one mixes everything: 100 people on one `next start` process, 514,000 meals (40 accounts with three years of logging), a pool of 5 connections, and faked OpenAI (1.5 s) and food databases (0.3 s). Nothing left the machine.
+
+| 100 people at once | Before (p50 / p95) | After (p50 / p95) |
+| --- | --- | --- |
+| Today | 775 / 1,819 ms | 132 / 413 ms |
+| Save a meal | 1,384 / 2,388 ms | 237 / 610 ms |
+| Food search | 3,431 / 4,569 ms | 2,162 / 3,358 ms |
+| Chat message | 4,150 / 11,126 ms | 3,257 / 9,463 ms |
+
+- The limit was CPU in the app server, not the database. Each food search read the whole catalog about 110 ms at a time, and everyone else on that instance waited. It is now about 57 ms, with identical results.
+- Exporting a three-year account blocked the instance for about 7 s. It now takes about 1 s.
+- At 300 people one process is still saturated: no errors, but some waits reach 10 s. Vercel adds instances before that point. A pool of 20 connections did not help.
+- When OpenAI stops answering, three long timeouts in a row start a 30 s pause (`openai.not_answering`), then one call checks. Messages sent during the pause answer in about 0.1 s instead of about 15 s.

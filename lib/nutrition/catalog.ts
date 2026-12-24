@@ -109,16 +109,17 @@ function indexFood(food: CatalogFoodRecord) {
   const brandCompact = [...brandWords].join('');
   const aliases = food.aliases.map(alias => {
     const text = normalizeSearchText(alias);
-    return { text, tokens: new Set(text.split(' ')), menuText: brandCompact ? withoutBrand(text, brandCompact) : null };
+    return { text, padded: ` ${text} `, tokens: new Set(text.split(' ')), menuText: brandCompact ? withoutBrand(text, brandCompact) : null };
   });
-  return { food, canonical, words, flavors, aliases, brandWords };
+  const vocabulary = new Set([...words, ...aliases.flatMap(alias => [...alias.tokens])]);
+  return { food, canonical, words, flavors, aliases, brandWords, vocabulary };
 }
 
 function catalogQuery(normalized: string) {
   const tokens = normalized.split(' ');
   const words = new Set(tokens);
   const flavors = [...words].filter(word => flavorWords.has(word));
-  return { normalized, tokens, words, flavors, proteinSignal: extractProteinSignal(normalized) };
+  return { normalized, padded: ` ${normalized} `, tokens, words, flavors, proteinSignal: extractProteinSignal(normalized) };
 }
 
 const fillerWords = new Set(['a', 'an', 'the', 'of', 'from', 'at', 'with', 'and', 'or', 'my', 'some', 'i', 'had', 'ate', 'got',
@@ -126,8 +127,11 @@ const fillerWords = new Set(['a', 'an', 'the', 'of', 'from', 'at', 'with', 'and'
   'snack', 'pack', 'packs', 'bag', 'box', 'packet', 'bottle', 'can']);
 
 function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: ReturnType<typeof catalogQuery>, brand?: string | null): CatalogFoodMatch | null {
-  const { food, canonical, words, flavors, aliases, brandWords } = entry;
+  const { food, canonical, words, flavors, aliases, brandWords, vocabulary } = entry;
   const { normalized, tokens, proteinSignal } = query;
+  // Most rows share no word with the query. Leave before comparing every alias.
+  if (!tokens.some(token => vocabulary.has(token) || vocabulary.has(token.replace(/e?s$/, '')))
+    && tokens.some(token => !fillerWords.has(token) && !brandWords.has(token))) return null;
   if (flavors.some(word => !query.words.has(word)) && query.flavors.some(word => !words.has(word))) return null;
   // A zero-calorie version answers only when the person asked for one: "coke" is not Coke Zero.
   if (dietWords.test(canonical) && !dietWords.test(normalized)) return null;
@@ -143,8 +147,7 @@ function scoreCatalogFoodMatch(entry: ReturnType<typeof indexFood>, query: Retur
     } else if (brand && alias.menuText === normalized) {
       // The chain was named elsewhere in the meal and the rest is this row's exact menu name.
       best = Math.max(best, 120);
-    } else if ((' ' + normalized + ' ').includes(' ' + alias.text + ' ') ||
-        (' ' + alias.text + ' ').includes(' ' + normalized + ' ')) {
+    } else if (query.padded.includes(alias.padded) || alias.padded.includes(query.padded)) {
       best = Math.max(best, 82);
     } else {
       best = Math.max(best, countOverlap(tokens, alias.tokens) * 9);

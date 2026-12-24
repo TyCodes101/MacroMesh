@@ -187,4 +187,57 @@ describe('pause after OpenAI refuses', () => {
     await withOpenAIUsageTracking(usda, () => null)('https://api.nal.usda.gov/fdc/v1/foods/search');
     expect(openAIPausedForMs()).toBe(0);
   });
+
+  describe('when OpenAI stops answering', () => {
+    beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-24T12:00:00Z') }));
+    afterEach(() => vi.useRealTimers());
+
+    /** Each call is cut off after `waitMs`, unless `answers` is true by then. */
+    const outage = (state: { answers: boolean; waitMs: number }) => vi.fn(async () => {
+      if (state.answers) return jsonResponse(chatBody);
+      await vi.advanceTimersByTimeAsync(state.waitMs);
+      throw new Error('Request timed out.');
+    });
+
+    it('pauses after three long timeouts, checks with one call, and resumes on an answer', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const state = { answers: false, waitMs: 12_000 };
+      const original = outage(state);
+      const fetcher = withOpenAIUsageTracking(original, () => null);
+      for (let i = 0; i < 3; i += 1) await expect(fetcher(url)).rejects.toThrow('timed out');
+      expect((await fetcher(url)).status).toBe(429);
+      expect(original).toHaveBeenCalledTimes(3);
+      expect(error.mock.calls.filter(([line]) => String(line).includes('openai.not_answering'))).toHaveLength(1);
+
+      // Still down when the pause ends: one call checks, the next is answered at once, and the pause starts again.
+      vi.advanceTimersByTime(31_000);
+      const check = fetcher(url);
+      expect((await fetcher(url)).status).toBe(429);
+      await expect(check).rejects.toThrow('timed out');
+      expect(openAIPausedForMs()).toBeGreaterThan(20_000);
+
+      vi.advanceTimersByTime(31_000);
+      state.answers = true;
+      expect((await fetcher(url)).status).toBe(200);
+      expect((await fetcher(url)).status).toBe(200);
+      expect(openAIPausedForMs()).toBe(0);
+    });
+
+    it('does not pause for short timeouts, or when answers come in between', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const state = { answers: false, waitMs: 2_500 };
+      const fetcher = withOpenAIUsageTracking(outage(state), () => null);
+      for (let i = 0; i < 6; i += 1) await expect(fetcher(url)).rejects.toThrow('timed out');
+      expect(openAIPausedForMs()).toBe(0);
+
+      state.waitMs = 12_000;
+      for (let i = 0; i < 4; i += 1) {
+        state.answers = false;
+        await expect(fetcher(url)).rejects.toThrow('timed out');
+        state.answers = true;
+        await fetcher(url);
+      }
+      expect(openAIPausedForMs()).toBe(0);
+    });
+  });
 });

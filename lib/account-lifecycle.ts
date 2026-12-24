@@ -485,9 +485,7 @@ function serializeProfile(profile: ExportRecord | null | undefined) {
 }
 
 /** The stored daily row can lag behind the meals, so the export adds the day up from the meals it lists. */
-function dayTotals(meals: ExportRecord[], date: unknown) {
-  const day = toIso(date)?.slice(0, 10);
-  const ofDay = meals.filter((meal) => toIso(meal.date)?.slice(0, 10) === day);
+function dayTotals(ofDay: ExportRecord[]) {
   const total = (key: string) => Math.round(ofDay.reduce((sum, meal) => sum + Number(meal[key] ?? 0), 0) * 100) / 100;
   return {
     calories: total('totalCalories'),
@@ -498,6 +496,20 @@ function dayTotals(meals: ExportRecord[], date: unknown) {
     sugar: total('totalSugar'),
     sodium: total('totalSodium'),
   };
+}
+
+const dayOf = (date: unknown) => toIso(date)?.slice(0, 10);
+
+/** Meals grouped once. Searching every meal again for each day froze the server for seconds on a years-long account. */
+function groupByDay(meals: ExportRecord[]) {
+  const days = new Map<string | undefined, ExportRecord[]>();
+  for (const meal of meals) {
+    const day = dayOf(meal.date);
+    const sameDay = days.get(day);
+    if (sameDay) sameDay.push(meal);
+    else days.set(day, [meal]);
+  }
+  return days;
 }
 
 export async function exportNativeAccountData({
@@ -565,6 +577,8 @@ export async function exportNativeAccountData({
     }),
   ]);
 
+  const mealsByDay = groupByDay(meals);
+
   return {
     exportedAt: new Date().toISOString(),
     account: {
@@ -586,7 +600,7 @@ export async function exportNativeAccountData({
     dailyLogs: dailyLogs.map((log) => ({
       id: log.id,
       date: toIso(log.date),
-      ...dayTotals(meals, log.date),
+      ...dayTotals(mealsByDay.get(dayOf(log.date)) ?? []),
       createdAt: toIso(log.createdAt),
       updatedAt: toIso(log.updatedAt),
     })),
