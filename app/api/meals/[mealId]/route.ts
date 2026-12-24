@@ -9,6 +9,7 @@ import { mealTypes, savedMealItemsSchema } from '@/lib/ai/foodItemContract';
 import { isValidLogDateInput } from '@/lib/date';
 
 import { getDashboardData } from '@/lib/dashboard';
+import { mapMealForNative } from '@/lib/native-meals';
 import { deleteSavedMeal, MealNotFoundError, NoCurrentUserError, updateSavedMeal } from '@/lib/meals';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
@@ -33,7 +34,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
     const meal = await updateSavedMeal(mealId, payload);
     const dashboard = await getDashboardData(payload.date ?? meal.date);
 
-    return NextResponse.json(finalizeStoredFoods({ meal, dashboard }));
+    // The iPhone app shows this meal and edits it again, so it needs the same shape as GET. A raw row reads as "Food item".
+    return NextResponse.json(finalizeStoredFoods({ meal: mapMealForNative(meal), dashboard }));
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
