@@ -183,7 +183,8 @@ describe('meal review panel', () => {
 
   it('says which text is not part of the meal until it is saved', () => {
     renderReview({ unsentText: 'and a coke' });
-    expect(screen.getByRole('status')).toHaveTextContent('Not in this meal yet: “and a coke”.');
+    expect(screen.getByText(/Not in this meal yet/)).toHaveAttribute('role', 'status');
+    expect(screen.getByText(/Not in this meal yet/)).toHaveTextContent('Not in this meal yet: “and a coke”.');
   });
 
   it('edits and removes the expanded item', () => {
@@ -197,6 +198,14 @@ describe('meal review panel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /remove food/i }));
     expect(props.onRemoveItem).toHaveBeenCalledWith(0);
+  });
+
+  it('tells a screen reader which food was removed and keeps the keyboard in the meal', () => {
+    renderReview({ expandedIndex: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove food' }));
+
+    expect(screen.getByRole('status').textContent).toBe('Fairlife shake removed');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
   });
 
   it('wires save, template, add item and favorite actions', () => {

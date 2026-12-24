@@ -235,7 +235,7 @@ export function HistoryClient({
             />
 
             <section aria-labelledby="history-day-heading">
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h2 id="history-day-heading" className="mm-headline">
                   {new Date(`${selectedDay}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' })}
                 </h2>
@@ -298,7 +298,7 @@ export function HistoryClient({
                   <Link href={`/logger?favorite=${favorite.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 py-2">
                     <FoodIcon name={favorite.title} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-slate-950">{favorite.title}</span>
+                      <span className="line-clamp-2 font-medium text-slate-950">{favorite.title}</span>
                       <span className="mm-numeric block text-sm mm-secondary">{favorite.totalCalories} calories</span>
                     </span>
                     <span className="px-3 text-sm font-medium" style={{ color: 'var(--mm-accent)' }}>Log</span>

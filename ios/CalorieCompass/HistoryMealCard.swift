@@ -13,10 +13,10 @@ struct HistoryMealCardModel: Equatable {
     var accessibilityLabelText: String {
         [
             title,
-            "\(caloriesText) calories",
+            "\(isEstimate ? "About " : "")\(caloriesText) calories",
             subtitleText,
             macroLineText,
-            "Trust level \(trustBadgeText)"
+            checkText
         ]
         .compactMap { $0 }
         .joined(separator: ", ")
@@ -54,11 +54,15 @@ extension HistoryMealCardModel {
 
     /// "Lunch, estimated". Only a meal with something to check says so; the opened meal names each source.
     func detailText(mealType: String) -> String {
-        if isZeroCalorie { return "\(mealType), needs review" }
+        [mealType, checkText].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private var checkText: String? {
+        if isZeroCalorie { return "needs review" }
         switch trustBadgeText {
-        case "Mixed": return "\(mealType), partly estimated"
-        case "Estimated": return "\(mealType), estimated"
-        default: return mealType
+        case "Mixed": return "partly estimated"
+        case "Estimated": return "estimated"
+        default: return nil
         }
     }
 }

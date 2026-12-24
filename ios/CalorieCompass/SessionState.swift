@@ -277,6 +277,7 @@ struct SessionBannerView: View {
             Image(systemName: model.systemImage)
                 .foregroundColor(model.tint)
                 .font(.mm(.caption, .semibold))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.title)

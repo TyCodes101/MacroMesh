@@ -414,16 +414,20 @@ struct MealDetailView: View {
     private func validateAndSave() {
         guard meal.id != nil else {
             validationMessages = ["This meal hasn't finished saving yet. Try again in a moment."]
+            Spoken.say(validationMessages[0])
             return
         }
 
         let validation = draft.validate()
         validationMessages = validation.messages
-        guard validation.isValid else { return }
+        guard validation.isValid else {
+            Spoken.say(validation.messages.joined(separator: " "))
+            return
+        }
         onSave(meal, draft.request) { failure in
             if let failure {
                 validationMessages = [failure]
-                UIAccessibility.post(notification: .announcement, argument: failure)
+                Spoken.say(failure)
             } else {
                 editing = false
             }

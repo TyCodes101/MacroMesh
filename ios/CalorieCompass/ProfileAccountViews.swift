@@ -104,10 +104,12 @@ struct AccountSignInEntryPoint: View {
                     .font(.mm(.caption))
             case .success(let message):
                 Text(message)
+                    .spoken(message)
                     .font(.mm(.caption))
                     .foregroundStyle(MacroMeshTokens.textSecondary)
             case .error(let message):
                 Text(message)
+                    .spoken(message)
                     .font(.mm(.caption))
                     .foregroundStyle(MacroMeshTokens.destructive)
             }

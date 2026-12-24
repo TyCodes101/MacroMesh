@@ -26,7 +26,14 @@ export function AppModal({ open, title, description, children, footer, onClose }
     return () => {
       if (typeof dialog.close === 'function') dialog.close();
       else dialog.removeAttribute('open');
-      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) previouslyFocused.focus();
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+        return;
+      }
+      // What opened this was deleted, so the keyboard continues from the page's title.
+      const title = document.querySelector('h1');
+      title?.setAttribute('tabindex', '-1');
+      title?.focus({ preventScroll: true });
     };
   }, [open]);
 
