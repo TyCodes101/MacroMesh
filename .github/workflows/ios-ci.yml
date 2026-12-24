@@ -35,7 +35,7 @@ on:
       - '.github/workflows/ios-ci.yml'
 
 concurrency:
-  group: ios-ci-probe-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  group: ios-ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -315,6 +315,11 @@ jobs:
         include:
           # The oldest iOS the app installs on. Not on the runner, so it is downloaded.
           - { device: iPhone SE (3rd generation), ios: '17.0', runner: macos-15, xcode: '26.3' }
+          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3' }
+          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          # iPhone-only app on an iPad, the way App Review may open it.
+          - { device: iPad Air 13-inch (M4), ios: '27.2', runner: xcode-27, xcode: '27.2' }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
@@ -361,27 +366,18 @@ jobs:
           node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
           node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-          mkdir -p live
-          (while true; do xcrun simctl io ${{ steps.device.outputs.udid }} screenshot --type=jpeg "live/$(date +%H%M%S).jpg" >/dev/null 2>&1; sleep 3; done) &
           xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj -scheme CalorieCompass \
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
             -parallel-testing-enabled NO -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
-            -only-testing:CalorieCompassUITests/OnboardingUITests/testSetupThenFirstMealUpdatesToday -only-testing:CalorieCompassUITests/OnboardingUITests/testSetupAtLargestDynamicType -only-testing:CalorieCompassUITests/CoreFlowUITests/testClosingTheAppBeforeSavingKeepsTheMeal -only-testing:CalorieCompassUITests/CoreFlowUITests/testStartingAnotherMealKeepsTheUnsavedOne \
             -resultBundlePath ios-devices.xcresult test > ios-devices.log 2>&1
           status=$?
-          grep -E "error:|Test Case.*(passed|failed)|Executed|SCREEN CHECK|\*\* TEST|t = .*(Tap|Type|Checking|Waiting|Find)" ios-devices.log || tail -n 60 ios-devices.log
+          grep -E "error:|Test Case.*(passed|failed)|Executed|SCREEN CHECK|\*\* TEST" ios-devices.log || tail -n 60 ios-devices.log
           exit $status
 
       - name: Print the screenshots
         if: always()
-        run: |
-          scripts/ios/print-screenshots.sh ios-devices.xcresult
-          last=""
-          for f in live/*.jpg; do
-            sips -s format jpeg -s formatOptions 30 -Z 500 "$f" --out s.jpg >/dev/null 2>&1; b="$(base64 -i s.jpg | tr -d '\n')"
-            if [ "$b" != "$last" ]; then echo "SHOT | live-$(basename "$f" .jpg) | $b"; fi; last="$b"
-          done
+        run: scripts/ios/print-screenshots.sh ios-devices.xcresult
 
       - name: Upload the results
         if: always()
