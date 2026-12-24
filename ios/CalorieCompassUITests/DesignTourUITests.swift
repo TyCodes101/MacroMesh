@@ -610,9 +610,14 @@ final class CoreFlowUITests: XCTestCase {
         let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.25))
         let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.5))
         let screen = app.screenFrame
-        let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
+        // iOS 17 calls a button hittable while the save bar covers it.
+        let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.55)
+        var last = CGRect.null
         for _ in 0..<10 {
             if element.exists, element.isHittable, safe.contains(element.frame.midY) { return }
+            // The list has reached its end.
+            if element.exists, element.isHittable, element.frame == last { return }
+            last = element.exists ? element.frame : .null
             let (start, end) = element.exists && element.frame.midY < safe.lowerBound ? (upper, lower) : (lower, upper)
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
         }

@@ -207,6 +207,9 @@ struct GoalAboutFields: View {
                 .keyboardType(type)
                 .focused(keyboardField, equals: field)
         }
+        // At the largest text sizes the prompt wraps, and on iOS 17 only part of the field takes a tap.
+        .contentShape(Rectangle())
+        .onTapGesture { keyboardField.wrappedValue = field }
     }
 }
 
