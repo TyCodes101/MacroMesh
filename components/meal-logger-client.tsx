@@ -89,6 +89,8 @@ import {
   buildNutritionLabelPrompt,
   buildNutritionLabelPayload,
   getDefaultMealType,
+  deviceDay,
+  earlierMealDay,
   readUnsavedMeal,
   readUnsentText,
   writeUnsavedMeal,
@@ -185,7 +187,7 @@ export function MealLoggerClient({
   const [templateDraftOpen, setTemplateDraftOpen] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const pendingAiRef = useRef<(() => void) | null>(null);
-  const aiOffMessage = 'AI meal logging is off. Turn it on in Profile, or log with a barcode or nutrition label.';
+  const aiOffMessage = 'AI logging is off. Turn it on in Profile, or log with a barcode or nutrition label.';
 
   /** Ask once before meal text first goes to OpenAI; true means hold this send. */
   function holdForAiConsent(run: () => void) {
@@ -233,6 +235,10 @@ export function MealLoggerClient({
   const canSend = composerText.trim().length > 0 && !loading && isOnline;
   const canLookupBarcode = barcodeInput.replace(/\D/g, '').length >= 8 && !loading && isOnline;
   const hasItems = items.length > 0;
+  /** The day the meal in review was entered. */
+  const [mealDay, setMealDay] = useState<string | null>(null);
+  if (hasItems !== (mealDay !== null)) setMealDay(hasItems ? deviceDay() : null);
+  const lateMealDay = editingMealId ? null : earlierMealDay(mealDay);
   const quickSuggestions = useMemo(
     () =>
       buildQuickSuggestions({
@@ -283,6 +289,7 @@ export function MealLoggerClient({
       if (unsaved) {
         setMealType(unsaved.mealType);
         setItems(unsaved.items);
+        setMealDay(unsaved.day ?? deviceDay());
         setAssistantState(unsaved.assistantState);
         setChatHistory(unsaved.chatHistory);
         setActivePrompt(unsaved.prompt);
@@ -333,9 +340,9 @@ export function MealLoggerClient({
     if (initialDraft) return;
     writeUnsavedMeal(items.length && !hasSavedCurrentDraft && !editingMealId ? {
       items, assistantState, chatHistory, mealType, prompt: activePrompt || displayUserMessage, confidenceScore, sourceReusableMealId,
-      saveAttempt: saveAttempt.current,
+      saveAttempt: saveAttempt.current, day: mealDay,
     } : null);
-  }, [activePrompt, assistantState, chatHistory, confidenceScore, displayUserMessage, editingMealId, hasSavedCurrentDraft, initialDraft, items, mealType, saving, sourceReusableMealId]);
+  }, [activePrompt, assistantState, chatHistory, confidenceScore, displayUserMessage, editingMealId, hasSavedCurrentDraft, initialDraft, items, mealDay, mealType, saving, sourceReusableMealId]);
 
   useEffect(() => {
     if (!composerRef.current || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) {
@@ -496,6 +503,8 @@ export function MealLoggerClient({
     setAssistantState(response.next_state);
     setMealType(response.next_state.mealType);
     setItems(response.meal.items);
+    // A new meal takes the place of one left in review overnight, so it starts on today.
+    if (response.intent === 'new_food_item') setMealDay(response.meal.items.length ? deviceDay() : null);
     setConfidenceScore(response.meal.confidence_score);
     setClarifyingQuestion(response.clarification_question);
     setExpandedIndex(null);
@@ -624,6 +633,7 @@ export function MealLoggerClient({
     setActivePrompt(meal.rawText?.trim() || meal.title);
     setDisplayUserMessage(meal.rawText?.trim() || meal.title);
     setItems(meal.items);
+    setMealDay(meal.items.length ? deviceDay() : null);
     setConfidenceScore(meal.confidenceScore ?? 0.82);
     setClarifyingQuestion(null);
     setExpandedIndex(null);
@@ -1204,6 +1214,7 @@ export function MealLoggerClient({
     setSaving(true);
     setError(null);
     setErrorAction(null);
+    const lateDay = editingMealId ? null : earlierMealDay(mealDay);
 
     try {
       const endpoint = editingMealId ? `/api/meals/${editingMealId}` : '/api/meals';
@@ -1220,6 +1231,7 @@ export function MealLoggerClient({
         body: JSON.stringify({
           ...draft,
           ...(editingMealId ? {} : { idempotency_key: saveAttempt.current.key }),
+          ...(lateDay ? { date: lateDay } : {}),
         }),
       });
 
@@ -1250,7 +1262,8 @@ export function MealLoggerClient({
       recordRecentsFromSaved(items);
       rememberMealLocally({ source: 'saved' });
       const savedDay = typeof data?.meal?.date === 'string' ? data.meal.date.slice(0, 10) : null;
-      if (!editingMealId) leaveAfterSave(`/?saved=${data?.meal?.id ?? 1}`);
+      if (lateDay && data?.meal?.id) leaveAfterSave(`/history?updated=${data.meal.id}`);
+      else if (!editingMealId) leaveAfterSave(`/?saved=${data?.meal?.id ?? 1}`);
       else if (savedDay && today && savedDay !== today) leaveAfterSave(`/history?updated=${editingMealId}`);
       else leaveAfterSave(`/?updated=${editingMealId}`);
     } catch (error) {
@@ -1586,7 +1599,8 @@ export function MealLoggerClient({
               trustSummary={trustSummary}
               estimateMode={assistantEstimateMode}
               editing={Boolean(editingMealId)}
-              remainingCalories={remainingCalories}
+              saveDay={lateMealDay}
+              remainingCalories={lateMealDay ? null : remainingCalories}
               unsentText={composerText.trim()}
               expandedIndex={expandedIndex}
               onToggleExpanded={(index) => setExpandedIndex((current) => (current === index ? null : index))}

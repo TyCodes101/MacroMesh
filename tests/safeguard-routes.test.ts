@@ -71,7 +71,7 @@ describe('database outage', () => {
     mocks.nativeSession.mockRejectedValue(down);
     const auth = { authorization: 'Bearer mm_test' };
     for (const response of [
-      await session(),
+      await session(new Request('http://localhost/api/session')),
       await logout(new Request('http://localhost/api/auth/logout', { method: 'POST', headers: auth })),
       await exportAccount(new Request('http://localhost/api/account/native/export', { headers: auth })),
     ]) {

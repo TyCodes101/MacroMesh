@@ -19,7 +19,7 @@ Merging to `main` deploys production on Vercel (project `calorie-compass`, regio
 
 ## Rollback
 
-Promote the previous READY production deployment in Vercel (instant rollback). A migration is not rolled back by this; if one shipped, decide on a forward fix. Database restore steps: [BACKUP_RESTORE.md](../backend/BACKUP_RESTORE.md).
+Promote the previous READY production deployment in Vercel (instant rollback). A migration is not rolled back by this; if one shipped, decide on a forward fix. If the build failed during a migration, or data was damaged, follow [BACKUP_RESTORE.md](../backend/BACKUP_RESTORE.md).
 
 ## Turn AI off or cap its spend
 

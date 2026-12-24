@@ -21,7 +21,6 @@ import {
 } from '@/lib/meal-history-page';
 import { mapMealForNative } from '@/lib/native-meals';
 import { prisma } from '@/lib/prisma';
-import { getRequestToday } from '@/lib/request-day';
 import { createPersistenceTraceId, getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { loggedOrder } from '@/lib/meal-rows';
 
@@ -99,7 +98,6 @@ export async function POST(request: Request) {
 
   try {
     payload = await parseJsonRequest(request, requestSchema, getPersistenceErrorMessage('meal'), limits.writeBody);
-    payload = { ...payload, date: payload.date ?? await getRequestToday() };
     if (!hasDatabaseConnectionString()) {
       const dashboard = await getDashboardData(payload.date);
       return NextResponse.json(finalizeStoredFoods({
@@ -116,7 +114,8 @@ export async function POST(request: Request) {
     }
 
     const meal = await saveConfirmedMeal(payload);
-    const dashboard = await getDashboardData(payload.date);
+    // Without a date, a new meal is saved to today, and one that was already saved stays on its day.
+    const dashboard = await getDashboardData(payload.date ?? meal.date);
 
     return NextResponse.json(finalizeStoredFoods({ meal: mapMealForNative(meal), dashboard }));
   } catch (error) {

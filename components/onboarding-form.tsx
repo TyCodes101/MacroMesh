@@ -7,7 +7,7 @@ import { Check, ChevronLeft } from 'lucide-react';
 
 import { NumberInput } from '@/components/number-input';
 import { calorieMinimumNote, goalForAge, isTeenAge, minimumDailyCalorieGoal, minimumTeenCalorieGoal, teenGoalNote } from '@/lib/goal-safety';
-import { PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
+import { PRIVACY_POLICY_PATH, SOURCES_PATH, TERMS_PATH } from '@/lib/legal';
 
 const termsAcceptanceKey = 'macromesh.termsAccepted';
 
@@ -183,7 +183,8 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           <div>
             <h1 tabIndex={-1} className="mm-title">Set your daily targets</h1>
             <p className="mt-2 text-[0.8125rem] leading-5 mm-secondary">
-              Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.
+              Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.{' '}
+              <Link className="underline" href={SOURCES_PATH} target="_blank">Where the numbers come from</Link>
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

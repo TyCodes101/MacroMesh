@@ -433,6 +433,22 @@ describe('native account lifecycle routes', () => {
     expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="macromesh-export-/);
   });
 
+  it('keeps a web guest\'s session id out of the export file', async () => {
+    const date = new Date('2026-05-27T11:00:00.000Z');
+    const guest = { id: 'web-guest', name: 'Guest', email: 'cookie-id@guest.caloriecompass.local', demo: true, createdAt: date, updatedAt: date, profile: null };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(activeSession({ userId: guest.id, user: guest }));
+    prismaMocks.prisma.user.findUnique.mockResolvedValue(guest);
+    for (const model of [prismaMocks.prisma.meal, prismaMocks.prisma.reusableMeal, prismaMocks.prisma.dailyLog,
+      prismaMocks.prisma.weightEntry, prismaMocks.prisma.userAuthProvider, prismaMocks.prisma.nativeSession]) {
+      model.findMany.mockResolvedValue([]);
+    }
+
+    const text = await (await getNativeExport(request('/api/account/native/export', { headers: authHeaders() }))).text();
+
+    expect(text).toContain('web-guest');
+    expect(text).not.toContain('cookie-id');
+  });
+
   it('requires a native session for export and delete endpoints', async () => {
     prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(null);
 

@@ -109,6 +109,10 @@ export async function runMigration(plan, { delaysMs = RETRY_DELAYS_MS } = {}) {
       continue;
     }
 
+    if (/Error: P30(?:09|18)\b/.test(stdout + stderr)) {
+      console.error('[prisma] A database update stopped partway. Every deploy will fail until it is resolved, and the site keeps running the previous version. Steps: docs/backend/BACKUP_RESTORE.md, "A database update failed".');
+    }
+
     if (plan.childEnv) {
       if (result.status !== 0) console.error('[prisma] Preview database migration failed.');
       else console.log('[prisma] Preview database migrations finished.');

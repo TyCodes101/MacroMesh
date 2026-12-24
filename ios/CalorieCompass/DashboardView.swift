@@ -22,7 +22,8 @@ enum DashboardFreshness: Equatable {
     static func onReturn(lastLoadedAt: Date?, now: Date, calendar: Calendar = .current) -> DashboardFreshness {
         guard let lastLoadedAt else { return .current }
         guard calendar.isDate(lastLoadedAt, inSameDayAs: now) else { return .newDay }
-        return now.timeIntervalSince(lastLoadedAt) >= 30 ? .refresh : .current
+        // Either way round, because the clock can be set back.
+        return abs(now.timeIntervalSince(lastLoadedAt)) >= 30 ? .refresh : .current
     }
 }
 
@@ -132,7 +133,7 @@ struct DashboardView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { logField }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
-                if loadedUserID != sessionUserID || (lastLoadedAt.map({ Date().timeIntervalSince($0) >= 30 }) ?? true) { loadDashboard() }
+                if loadedUserID != sessionUserID || (lastLoadedAt.map({ abs(Date().timeIntervalSince($0)) >= 30 }) ?? true) { loadDashboard() }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { refreshAfterReturning() }
@@ -142,6 +143,10 @@ struct DashboardView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 if scenePhase == .active { refreshAfterReturning() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
+                // Today may be another day here, even seconds after the last load.
+                startDashboardRequest()
             }
             .onChange(of: sessionUserID) { _, _ in
                 dashboard = nil

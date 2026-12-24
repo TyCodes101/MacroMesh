@@ -59,15 +59,16 @@ struct HistoryWeek: Equatable {
         return "\(first.formatted(.dateTime.month(.abbreviated).day())) to \(end)"
     }
 
-    static func build(meals: [MealResponse], weeksAgo: Int, now: Date = Date()) -> HistoryWeek {
-        let calendar = Calendar.current
-        let end = calendar.date(byAdding: .day, value: -7 * weeksAgo, to: calendar.startOfDay(for: now)) ?? now
+    static func build(meals: [MealResponse], weeksAgo: Int, now: Date = Date(), calendar: Calendar = .current) -> HistoryWeek {
+        // Counted from the middle of the day: in some countries clocks change at midnight, so a day can start at 1 AM.
+        let noon = calendar.date(byAdding: .hour, value: 12, to: calendar.startOfDay(for: now)) ?? now
         let groups = Dictionary(
-            HistorySorting.groupMealsByDay(meals, now: now).map { ($0.day, $0.meals) },
+            HistorySorting.groupMealsByDay(meals, now: now, calendar: calendar).map { ($0.day, $0.meals) },
             uniquingKeysWith: { first, _ in first }
         )
         return HistoryWeek(days: (-6...0).compactMap { offset in
-            guard let date = calendar.date(byAdding: .day, value: offset, to: end) else { return nil }
+            guard let day = calendar.date(byAdding: .day, value: offset - 7 * weeksAgo, to: noon) else { return nil }
+            let date = calendar.startOfDay(for: day)
             let meals = groups[date] ?? []
             func total(_ value: KeyPath<MealResponse, Double?>) -> Double { meals.reduce(0) { $0 + ($1[keyPath: value] ?? 0) } }
             return Day(date: date, calories: meals.reduce(0) { $0 + $1.safeTotalCalories }, mealCount: meals.count,
@@ -141,6 +142,7 @@ struct PremiumHistoryView: View {
             }
             .onDisappear { isOnScreen = false }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .active { keepSelectedDayInView() }
                 // Meals can come from the website too, and the app may have been away for days.
                 if phase == .active, isOnScreen, inFlightMealID == nil { refreshMeals() }
             }
@@ -150,6 +152,9 @@ struct PremiumHistoryView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 showWeek(0)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
+                keepSelectedDayInView()
             }
             .sheet(item: $selectedMeal) { meal in
                 NavigationView {
@@ -272,6 +277,11 @@ struct PremiumHistoryView: View {
         guard let last = days.last else { return }
         selectedDay = weeksAgo == 0 ? last.date : (days.last { $0.mealCount > 0 } ?? last).date
         if weekNeedsOlderMeals { loadOlderMeals() }
+    }
+
+    /// A day starts at another moment in another time zone, so after a flight the picked day matches none on screen.
+    private func keepSelectedDayInView() {
+        if !week.days.contains(where: { $0.date == selectedDay }) { showWeek(weeksAgo) }
     }
 
     private var weekSummary: some View {

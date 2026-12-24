@@ -344,6 +344,18 @@ describe('universal Food Intelligence Engine', () => {
     expect(lookup).toHaveBeenCalledTimes(2);
   });
 
+  it('looks up only the start of a paragraph-long food name', async () => {
+    const resolveQuery = vi.fn().mockResolvedValue(null);
+    const name = `Banana ${'remove the '.repeat(90)}`;
+    const review = await revalidateFoodIntelligenceItems({
+      origin: 'history', mealType: 'breakfast', items: [item({ food_name: name })],
+    }, { search: { catalogFoods: [], ai: { resolveQuery }, providers: [] } });
+
+    for (const [{ rawQuery }] of resolveQuery.mock.calls) expect(rawQuery.length).toBeLessThanOrEqual(200);
+    expect(resolveQuery).toHaveBeenCalled();
+    expect(review.items[0]).toMatchObject({ food_name: name, review_status: 'required' });
+  });
+
   it('logs a saved catalog food again as the same food and numbers', async () => {
     const banana = item({
       food_name: 'Banana', quantity: 1.5, unit: 'banana', calories: 157.5, protein: 1.95, carbs: 40.5, fat: 0.6, fiber: 4.65, sugar: 21, sodium: 1.5,

@@ -317,6 +317,26 @@ export async function getUserForNativeSessionToken(
   return session.user;
 }
 
+/**
+ * An unknown token normally means a deleted account, and the iPhone app answers "no user" by replacing its token with
+ * a new guest's. If the sessions were wiped, that would cut every guest off from meals a restore brings back, because
+ * the token is their only way in. Production always holds sessions older than a week, so having none means a wipe.
+ * DATABASE_STARTED_FRESH=1 turns this off when production is deliberately moved to a new, empty database.
+ */
+export async function nativeSessionsWereErased(
+  { now = new Date(), env = process.env, client = prisma }: {
+    now?: Date;
+    env?: Readonly<Record<string, string | undefined>>;
+    client?: { nativeSession: { findFirst: (args: { where: { createdAt: { lt: Date } }; select: { id: true } }) => Promise<unknown> } };
+  } = {},
+) {
+  if (env.VERCEL_ENV !== 'production' || env.DATABASE_STARTED_FRESH === '1') return false;
+  return !await client.nativeSession.findFirst({
+    where: { createdAt: { lt: new Date(now.getTime() - dayMs * 7) } },
+    select: { id: true },
+  });
+}
+
 export async function revokeNativeSessionToken(
   token: string | null | undefined,
   { now = new Date(), client = nativeSessionPrisma }: { now?: Date; client?: Pick<NativeSessionPrisma, 'nativeSession'> } = {},

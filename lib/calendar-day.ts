@@ -11,6 +11,11 @@ export function calendarDayInTimeZone(now: Date, timeZone: string | null) {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+/** A calendar day as "Wed, Aug 20". */
+export function formatShortDay(day: string) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
 /** A saved meal's clock time for the person. The locale and zone are fixed so the server and browser print the same text. */
 export function formatMealTime(timestamp: string, timeZone: string | null) {
   return new Date(timestamp)

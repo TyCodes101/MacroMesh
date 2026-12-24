@@ -7,5 +7,6 @@ Step-by-step procedures for things that touch production or a phone. Each one sa
 - [Evaluate the meal assistant and route agent work](agent-checks.md)
 - [Diagnose and replay a meal decision](meal-decisions.md)
 - [Stop a wrong food in production](food-hotfix.md)
+- [Recover a lost database or a failed database update](../backend/BACKUP_RESTORE.md)
 
-Older, more detailed checklists: [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md), [release/APP_STORE_SUBMISSION_CHECKLIST.md](../release/APP_STORE_SUBMISSION_CHECKLIST.md), [backend/BACKUP_RESTORE.md](../backend/BACKUP_RESTORE.md).
+Older, more detailed checklists: [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md), [release/APP_STORE_SUBMISSION_CHECKLIST.md](../release/APP_STORE_SUBMISSION_CHECKLIST.md).

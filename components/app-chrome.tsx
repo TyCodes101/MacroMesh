@@ -3,12 +3,11 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, TERMS_PATH } from '@/lib/legal';
+import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, SOURCES_PATH, TERMS_PATH } from '@/lib/legal';
 import clsx from 'clsx';
 
 import { MobileNav, TopNav } from '@/components/mobile-nav';
 import { NewDayRefresh } from '@/components/new-day-refresh';
-import { TimeZoneCookie } from '@/components/time-zone-cookie';
 
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -30,7 +29,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
         </header>
       ) : null}
 
-      <TimeZoneCookie />
       <NewDayRefresh />
       <main className={clsx('min-w-0', immersiveLogger && 'app-main-immersive')}>{children}</main>
       {!immersiveLogger && (
@@ -38,6 +36,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <Link className="inline-flex min-h-11 items-center underline" href={PRIVACY_POLICY_PATH}>Privacy Policy</Link>
           <Link className="inline-flex min-h-11 items-center underline" href={TERMS_PATH}>Terms of Service</Link>
           <Link className="inline-flex min-h-11 items-center underline" href={CONSUMER_HEALTH_DATA_PATH}>Consumer Health Data</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={SOURCES_PATH}>Where the numbers come from</Link>
         </footer>
       )}
       {showNav ? <MobileNav /> : null}

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { FoodIcon } from '@/components/food-icon';
-import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, SUPPORT_PATH, TERMS_PATH } from '@/lib/legal';
+import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, SOURCES_PATH, SUPPORT_PATH, TERMS_PATH } from '@/lib/legal';
 import { sampleMeal } from '@/lib/sample-meal';
 import { appStoreUrl, siteOrigin } from '@/lib/site';
 
@@ -127,7 +127,9 @@ export default function StartPage() {
           <Link href={TERMS_PATH}>Terms</Link>
           <Link href={CONSUMER_HEALTH_DATA_PATH}>Consumer health data</Link>
           <Link href={SUPPORT_PATH}>Support</Link>
+          <Link href={SOURCES_PATH}>Where the numbers come from</Link>
         </nav>
+        <p><a href="https://platform.fatsecret.com">Powered by fatsecret Platform API</a></p>
         <p>MacroMesh is not affiliated with Chick-fil-A or MyFitnessPal.</p>
       </footer>
     </div>

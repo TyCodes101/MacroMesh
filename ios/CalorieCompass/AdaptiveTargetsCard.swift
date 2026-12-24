@@ -12,6 +12,7 @@ struct AdaptiveTargetsCard: View {
     @State private var busy = false
     @State private var message: String?
     @State private var showGoalSheet = false
+    @State private var showSources = false
     @State private var confirmWeekly = false
     @State private var showHealthPrompt = false
 
@@ -26,6 +27,9 @@ struct AdaptiveTargetsCard: View {
                         .font(.mm(.footnote))
                         .foregroundColor(MacroMeshTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                    Button(NumberSourcesView.title) { showSources = true }
+                        .font(.mm(.footnote))
+                        .buttonStyle(TextButtonStyle())
 
                     if let check = state.lastCheckIn, state.settings.enabled {
                         let before = AdaptiveTargetsCopy.calories(check.previousCalorieGoal)
@@ -93,6 +97,14 @@ struct AdaptiveTargetsCard: View {
                     Task { await save(AdaptiveSettingsPatch(goalWeightLbs: .some(goalWeight), weeklyRateLbs: .some(pace))) }
                 }
                 .presentationDetents([.medium])
+            }
+        }
+        .sheet(isPresented: $showSources) {
+            NavigationStack {
+                NumberSourcesView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showSources = false } }
+                    }
             }
         }
         .confirmationDialog("Connect Apple Health", isPresented: $showHealthPrompt, titleVisibility: .visible) {

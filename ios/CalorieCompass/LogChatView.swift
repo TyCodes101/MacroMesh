@@ -185,7 +185,7 @@ enum AIMealLoggingConsent: String {
     case undecided, granted, denied
 
     static let storageKey = "macroMesh.aiMealLoggingConsent"
-    static let disclosure = "When you use AI meal logging, MacroMesh sends your meal descriptions and relevant meal history and preferences to OpenAI to identify foods and portions. You can log with search, barcode, nutrition labels or Quick Add instead."
+    static let disclosure = "With AI logging on, MacroMesh sends OpenAI what you type in Log and Food Search, your current meal, recent and favorite meals, food preferences, and the calories and protein you have left today. OpenAI uses this to identify foods and portions. Without it you can still use search, barcodes, nutrition labels and Quick Add."
 
     var canSend: Bool { self == .granted }
     var shouldAsk: Bool { self == .undecided }
@@ -1730,7 +1730,7 @@ struct LogChatView: View {
         guard !isLoading, !hasUnsentText else { return }
         let requestItems = items.map { $0.asMealRequestItem() }
         let saveSignature = MealAssistantClientLogic.saveSignature(for: requestItems)
-        if let recentSavedMeal, recentSavedMeal.signature == saveSignature, Date().timeIntervalSince(recentSavedMeal.savedAt) <= 8 {
+        if let recentSavedMeal, recentSavedMeal.signature == saveSignature, abs(Date().timeIntervalSince(recentSavedMeal.savedAt)) <= 8 {
             stabilityReporter.record(.duplicateSubmissionBlocked(screen: "Meal review"))
             messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "That meal was already saved. Send the next one when you’re ready."))
             return

@@ -1,4 +1,5 @@
 import XCTest
+import HealthKit
 @testable import CalorieCompass
 
 final class AdaptiveTargetsTests: XCTestCase {
@@ -38,6 +39,19 @@ final class AdaptiveTargetsTests: XCTestCase {
         XCTAssertEqual(sample?.bodyFatPercent, 22.0)
     }
 
+    func testWeighInKeepsTheDayOfTheZoneItWasTakenIn() {
+        let evening = ISO8601DateFormatter().date(from: "2026-12-04T02:30:00Z")!
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        func day(_ metadata: [String: Any]?) -> String? {
+            let weight = HKQuantitySample(type: HKQuantityType(.bodyMass), quantity: HKQuantity(unit: .pound(), doubleValue: 180),
+                                          start: evening, end: evening, metadata: metadata)
+            return HealthWeightMapper.sample(from: weight, bodyFat: [], calendar: tokyo)?.day
+        }
+        XCTAssertEqual(day([HKMetadataKeyTimeZone: "America/New_York"]), "2026-12-03")
+        XCTAssertEqual(day(nil), "2026-12-04")
+    }
+
     func testFirstImportIsSplitIntoServerSizedPages() {
         let samples = (0..<905).map {
             HealthWeightSample(externalId: "id-\($0)", day: "2026-12-01", weightLbs: 180, bodyFatPercent: nil, measuredAt: "2026-12-01T07:00:00-05:00")
@@ -59,6 +73,7 @@ final class AdaptiveTargetsTests: XCTestCase {
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(10 * 3600), calendar: newYork), .newDay)
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(60), calendar: newYork), .refresh)
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(5), calendar: newYork), .current)
+        XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: evening, now: evening.addingTimeInterval(-3600), calendar: newYork), .refresh)
         XCTAssertEqual(DashboardFreshness.onReturn(lastLoadedAt: nil, now: evening, calendar: newYork), .current)
     }
 
@@ -75,6 +90,26 @@ final class AdaptiveTargetsTests: XCTestCase {
         let glitch = HealthWeightMapper.makeSample(id: "AAAAAAAA-2", date: now, pounds: 180, bodyFatPercent: 0)
         XCTAssertEqual(glitch?.weightLbs, 180)
         XCTAssertNil(glitch?.bodyFatPercent)
+    }
+
+    func testADayWithNoMealsLeftIsTakenOutOfHealth() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 9)))
+        let result = HealthWeightMapper.emptiedDays(
+            written: ["2026-12-10", "2026-12-20", "2026-12-21", "2026-12-22"],
+            totals: [DailyIntakeTotal(day: "2026-12-20", calories: 1_900), DailyIntakeTotal(day: "2026-12-22", calories: 0)],
+            now: now, calendar: calendar
+        )
+        XCTAssertEqual(result.emptied, ["2026-12-21", "2026-12-22"])
+        XCTAssertEqual(result.window.count, 7)
+        XCTAssertTrue(result.window.contains("2026-12-17") && result.window.contains("2026-12-23"))
+    }
+
+    func testFoodDatabasesThatAskForCreditGetIt() {
+        XCTAssertEqual(FoodDataCredit.required(for: ["FatSecret Platform", nil, "USDA FoodData Central"]), [.fatsecret])
+        XCTAssertEqual(FoodDataCredit.required(for: ["open-food-facts"]), [.openFoodFacts])
+        XCTAssertTrue(FoodDataCredit.required(for: ["Quick Add", nil]).isEmpty)
     }
 
     @MainActor

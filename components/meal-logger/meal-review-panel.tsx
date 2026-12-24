@@ -9,6 +9,8 @@ import { FoodIcon } from '@/components/food-icon';
 import { NumberInput } from '@/components/number-input';
 import { TrustBadge } from '@/components/trust-badge';
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { formatShortDay } from '@/lib/calendar-day';
+import { creditsFor } from '@/lib/food-data-credits';
 import { formatFoodAmount } from '@/lib/food-amount';
 import { getItemSourceLabel, getItemSourceLine, getItemTrustPresentation, summarizeParsedItems } from '@/lib/trust';
 
@@ -21,6 +23,8 @@ export type MealReviewPanelProps = {
   trustSummary: ReturnType<typeof summarizeParsedItems>;
   estimateMode: 'initial' | 'correction';
   editing: boolean;
+  /** Set when the meal was entered on an earlier day, which is where it is saved. */
+  saveDay?: string | null;
   /** Calories left today before this meal. Null when that number would mislead, such as while editing a saved meal. */
   remainingCalories?: number | null;
   /** Text still in the box, so the person knows it is not part of what they are about to save. */
@@ -75,6 +79,7 @@ export function MealReviewPanel({
   trustSummary,
   estimateMode,
   editing,
+  saveDay = null,
   remainingCalories = null,
   unsentText,
   expandedIndex,
@@ -236,6 +241,9 @@ export function MealReviewPanel({
           );
         })}
       </ul>
+      {creditsFor(items).map((credit) => (
+        <p key={credit.href}><a className="mm-link text-[0.8125rem]" href={credit.href} target="_blank" rel="noreferrer">{credit.text}</a></p>
+      ))}
 
       <div className="flex items-center justify-between border-t py-1" style={{ borderColor: 'var(--separator)' }}>
         <button type="button" onClick={onAddItem} className="mm-link gap-2 text-[0.9375rem]">
@@ -298,7 +306,7 @@ export function MealReviewPanel({
           )}
         >
           {hasSaved ? <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" /> : null}
-          {hasSaved ? 'Saved' : saving ? 'Saving…' : editing ? 'Save changes' : 'Save meal'}
+          {hasSaved ? 'Saved' : saving ? 'Saving…' : editing ? 'Save changes' : saveDay ? `Save to ${formatShortDay(saveDay)}` : 'Save meal'}
         </button>
       </div>
     </section>

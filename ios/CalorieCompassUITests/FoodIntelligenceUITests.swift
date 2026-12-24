@@ -255,6 +255,14 @@ final class OnboardingUITests: XCTestCase {
         let target = app.descendants(matching: .any).matching(identifier: "setup-calorie-target").firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         attach(app, "Goal" + suffix)
+        let sources = app.buttons["Where the numbers come from"].firstMatch
+        for _ in 0..<8 where !sources.isHittable { app.swipeUp() }
+        sources.tap()
+        let sourcesBar = app.navigationBars["Where the numbers come from"]
+        XCTAssertTrue(sourcesBar.waitForExistence(timeout: 5))
+        attach(app, "Sources" + suffix)
+        sourcesBar.buttons.firstMatch.tap()
+        XCTAssertTrue(sourcesBar.waitForNonExistence(timeout: 5))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.switches["reminder-lunch"].waitForExistence(timeout: 5))
         attach(app, "Reminders in setup" + suffix)

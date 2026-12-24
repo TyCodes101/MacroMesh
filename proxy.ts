@@ -27,6 +27,20 @@ function isJunkAddress({ pathname, search }: { pathname: string; search: string 
   }
 }
 
+/**
+ * Another website sending a form here. Browsers leave the guest cookie off such a request but still accept a new one
+ * from the answer, so minting a guest would replace the only key to that person's saved meals.
+ */
+function isWriteFromAnotherSite(request: NextRequest) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return false;
+  const site = request.headers.get('sec-fetch-site');
+  if (site) return site === 'cross-site';
+  // Safari before 16.4 sends only Origin.
+  const origin = request.headers.get('origin');
+  if (!origin) return false;
+  return !URL.canParse(origin) || new URL(origin).host !== (request.headers.get('host') ?? request.nextUrl.host);
+}
+
 function setGuestCookie(response: NextResponse, value: string) {
   response.cookies.set({
     name: guestSessionCookieName,
@@ -42,6 +56,9 @@ function setGuestCookie(response: NextResponse, value: string) {
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/') && isJunkAddress(request.nextUrl)) {
     return NextResponse.json({ error: "We couldn't find that." }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (isWriteFromAnotherSite(request)) {
+    return NextResponse.json({ error: 'Open MacroMesh to do that.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
   if (request.nextUrl.pathname === '/api/version' || request.nextUrl.pathname === '/api/session/guest' || request.nextUrl.pathname === '/api/events'
     || isNativeClientRequest(request)) {

@@ -1,4 +1,4 @@
-import { buildGuestUserEmail, guestSessionCookieName, isGuestUser } from '@/lib/auth-session';
+import { buildGuestUserEmail, guestSessionCookieName, isGuestUser, shareableEmail } from '@/lib/auth-session';
 import { revokeAppleRefreshToken } from '@/lib/auth/apple-account-tokens';
 import { prisma } from '@/lib/prisma';
 import { loggedOrder } from '@/lib/meal-rows';
@@ -584,7 +584,7 @@ export async function exportNativeAccountData({
     account: {
       userId: user.id,
       name: user.name,
-      email: user.email,
+      email: shareableEmail(user.email as string | null),
       demo: user.demo,
       createdAt: toIso(user.createdAt),
       updatedAt: toIso(user.updatedAt),

@@ -248,7 +248,8 @@ final class MealReminderScheduler: ObservableObject {
                 content.title = slot.title
                 content.body = slot.body
                 content.sound = .default
-                let components = calendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: date)
+                // No time zone, so breakfast stays at 8 AM on the phone's clock after a flight, before the app is opened again.
+                let components = calendar.dateComponents([.month, .day, .hour, .minute], from: date)
                 return UNNotificationRequest(identifier: "\(prefix)\(slot.rawValue).\(dayFormatter.string(from: day))",
                     content: content, trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
             }
@@ -355,7 +356,7 @@ struct PrivacyAboutSheet: View {
                             SectionHeader("Your data")
                             Text("Saved meals and goals power your daily totals and trends. Guest data can also be stored on our servers.")
                             Text("With AI logging on, OpenAI can process messages and meal context before you save. Change this in Profile.")
-                            Text(isGuest ? "Use Delete my data in Profile to remove your guest records." : "Export or delete your account data from Profile.")
+                            Text(isGuest ? "Export or delete your guest data from Profile." : "Export or delete your account data from Profile.")
                             Text("MacroMesh estimates nutrition. It isn't medical advice. Talk to a doctor or dietitian about medical needs.")
                         }
                         .fixedSize(horizontal: false, vertical: true)
@@ -381,6 +382,7 @@ struct PrivacyAboutSheet: View {
                         AppCard {
                             VStack(alignment: .leading, spacing: 0) {
                                 Group {
+                                    NavigationLink(NumberSourcesView.title) { NumberSourcesView() }
                                     Link("What we collect and why", destination: AppConfig.dataUseURL)
                                     Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
                                     Link("Terms of Service", destination: AppConfig.termsURL)
