@@ -63,7 +63,7 @@ function atItsCount(row: Row, kind: string) {
 }
 
 /** What people put on or in a food, at the amount they usually mean when they don't say one. */
-function extraFood(text: string, base: string) {
+export function extraFood(text: string, base: string) {
   const extra = text.replace(/^(?:some|a (?:little|bit of|splash of|side of)|the)\s+/, '').trim();
   const sugars = extra.match(new RegExp(`^(${amount})\\s+sugars?$`));
   if (sugars) return `${sugars[1]} tsp sugar`;

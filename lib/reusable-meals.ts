@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { finalizeForStorage } from '@/lib/nutrition/trust/finalize';
 import { savedCatalogId } from '@/lib/nutrition/scaling';
 import { buildStoredItemNotes, currentTrace, savedEvidence } from '@/lib/mealTrace';
@@ -335,6 +336,32 @@ export async function getLoggerDraft(options: { mealId?: string | null; reusable
   return null;
 }
 
+const doubleTapMs = 15_000;
+
+/** A double tap or a retried request saved the same meal twice. The first copy stays and the second one goes. */
+async function firstOfTwoTaps(created: Prisma.ReusableMealGetPayload<{ include: { items: true } }>) {
+  const sameFoods = (items: typeof created.items) => items.length === created.items.length
+    && items.every((item, index) => item.foodName === created.items[index]!.foodName && item.quantity === created.items[index]!.quantity
+      && item.unit === created.items[index]!.unit && item.calories === created.items[index]!.calories);
+  try {
+    const recent = await prisma.reusableMeal.findMany({
+      where: {
+        userId: created.userId, isFavorite: true, title: created.title, rawText: created.rawText, mealType: created.mealType,
+        createdAt: { gte: new Date(created.createdAt.getTime() - doubleTapMs), lte: created.createdAt }, id: { not: created.id },
+      },
+      include: { items: loggedOrder },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const first = recent.find((meal) => (meal.createdAt < created.createdAt || meal.id < created.id) && sameFoods(meal.items));
+    if (!first) return null;
+    await prisma.reusableMeal.deleteMany({ where: { id: created.id, userId: created.userId } });
+    return first;
+  } catch {
+    // The favorite is saved either way. A spare copy is easy to remove by hand.
+    return null;
+  }
+}
+
 export async function createFavoriteMealTemplate(payload: TemplateInput & { reusable_meal_id?: string | null }) {
   const user = await getCurrentUserWithProfile();
   if (!user) {
@@ -421,7 +448,7 @@ export async function createFavoriteMealTemplate(payload: TemplateInput & { reus
       updated: false,
     });
 
-    return createdFavorite;
+    return await firstOfTwoTaps(createdFavorite) ?? createdFavorite;
   } catch (error) {
     logWriteFailure('favorite.save', error, {
       userId: user.id,

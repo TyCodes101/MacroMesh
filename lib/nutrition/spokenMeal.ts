@@ -68,21 +68,30 @@ function readName(text: string): ParsedFoodItem | null {
 
 const separator = /\s*(?:[,;]|\s(?:and|&|\+|w\/|with|plus)\s)\s*/gi;
 
+/** "3 slices of bacon with a bagel" matched USDA's "Egg sandwich on bagel, with bacon". Two foods with their own amounts aren't a dish nobody named. */
+function namesAnotherDish(row: ParsedFoodItem, text: string) {
+  const side = text.match(/\swith\s+(?:an?|\d+(?:\.\d+)?)\s+(.+)$/i)?.[1];
+  if (!side || /^(?:(?:hot dog|hamburger|burger) )?(?:bun|roll)s?$/i.test(side)) return false;
+  const said = foodWords(text);
+  const dish = foodWords((row.matched_query ?? '').split(',')[0]!);
+  return dish.some((word) => !said.includes(word)) || !foodWords(side).some((word) => foodWords(row.matched_query ?? '').includes(word));
+}
+
 /**
  * Reads the text as one food first, then as two parts at each place it could be split, so
  * "macaroni and cheese" stays whole and "rice, beans and salsa" does not. Every part must be read.
  */
 function readFoods(text: string, parts = 6): ParsedFoodItem[] | null {
   const whole = readFood(text);
-  if (whole) return [whole];
-  if (parts < 2) return null;
+  if (whole && !namesAnotherDish(whole, text)) return [whole];
+  if (parts < 2) return whole && [whole];
   for (const cut of text.matchAll(separator)) {
     const first = readFood(text.slice(0, cut.index).trim());
     if (!first) continue;
     const rest = readFoods(text.slice(cut.index + cut[0].length).trim(), parts - 1);
     if (rest) return [first, ...rest];
   }
-  return null;
+  return whole && [whole];
 }
 
 /** Everyday words for a food USDA files under another name. */

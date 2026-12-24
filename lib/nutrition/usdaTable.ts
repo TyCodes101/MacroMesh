@@ -56,6 +56,8 @@ const SYNONYMS: Record<string, string> = { slice: 'piece', piece: 'piece', pc: '
 
 export function singular(word: string) {
   if (KEEP_S.has(word) || word.length < 4) return word;
+  // "Oatmeal cookies" and "2 brownies" found nothing because they were looked up as "cooky" and "browny".
+  if (/^(?:cook|brown|smooth|p|hoag|vegg|pierog)ies$/.test(word)) return word.slice(0, -1);
   if (word.endsWith('ies')) return word.slice(0, -3) + 'y';
   if (/(?:ch|sh|ss|x|tomato|potato)es$/.test(word)) return word.slice(0, -2);
   if (word.endsWith('s') && !/(?:ss|us|is)$/.test(word)) return word.slice(0, -1);
@@ -356,6 +358,14 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
   }
   if (unit && !SIZES.has(unit)) {
     const word = SYNONYMS[singular(unit)] ?? singular(unit);
+    // "A chocolate chip cookie" was read as "1 chocolate" and took one brand's cookie. The word is part of the name.
+    if (!new RegExp(`^(?:${UNIT_WORDS})$`).test(unit) && row.n.includes(',') && foodWords(row.n.slice(row.n.indexOf(','))).includes(word)) return usdaPortion(row, { ...amount, unit: null, stated: true });
+    // "1 bagel" was USDA's "1 Bagel Thin", 121 calories. The food's own name as the unit is a plain count of it.
+    const whole = foodWords(row.n.split(',')[0] ?? '').at(-1) === word ? usdaPortion(row, { ...amount, unit: null, stated: true }) : null;
+    if (whole) return { ...whole, unit: singular(unit) };
+    // "Ice cream" isn't USDA's "1 medium ice cream cup", 530 calories. With no amount said, it's the typical one.
+    const typical = word === 'cream' && quantity === 1 && !size ? typicalGrams(row) : null;
+    if (typical) return done(typical, 'serving', 'Quantity not specified');
     const portion = pickPortion(portions.filter(candidate => candidate.words.has(word)), size, typicalGrams(row));
     if (portion) return done(portion.grams, singular(unit), portion.text);
     // "1 burger" of a cheeseburger, "2 dogs" of hot dogs: the unit is the food itself.
@@ -385,12 +395,13 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
   const each = portions.filter(portion => {
     const words = [...portion.words].filter(word => !NEUTRAL.has(word) || word === 'medium' || word === 'regular');
     if (!words.length) return false;
-    return words.every(word => head.includes(word) || word === 'fruit' || word === 'medium' || word === 'regular' || word === 'small' && portion.words.has('regular'));
+    return words.every(word => head.includes(word) || word === 'fruit' || word === 'sandwich' && head.includes('burger') || word === 'medium' || word === 'regular' || word === 'small' && portion.words.has('regular'));
   });
   const portion = pickPortion(each, null);
   if (!portion) return null;
   // A "medium" default only stands when USDA's small and large are close; otherwise size is the question.
-  if (portion.words.has('medium')) {
+  // Cookies are counted, so "2 oatmeal cookies" is two medium ones, shown as an estimate, not 0 calories.
+  if (portion.words.has('medium') && !head.includes('cookie')) {
     const sized = (size: string) => portions.find(candidate => candidate.words.has(size) && !candidate.words.has('extra') && candidate.words.size <= 2)?.grams;
     const small = sized('small');
     const large = sized('large');
@@ -402,7 +413,7 @@ export function usdaPortion(row: UsdaRow, amount: UsdaAmount): Omit<UsdaTableMat
   // A database name ("Egg, whole, raw") counts eggs too, never "2 egg whole raw".
   const indexed = Boolean(amount.name?.includes(','));
   const countUnit = counted.length === 1 && spoken.length > 1 && (indexed ? spoken.includes(counted[0]!) : spoken.at(-1) === counted[0])
-    ? counted[0]! : (indexed ? foodWords(amount.name!.split(',')[0]!) : spoken).join(' ');
+    ? counted[0]! : !indexed && (head.length === 1 && spoken.at(-1) === head[0] || spoken.at(-1) === 'burger') ? spoken.at(-1)! : (indexed ? foodWords(amount.name!.split(',')[0]!) : spoken).join(' ');
   return done(portion.grams, countUnit, portion.text);
 }
 
