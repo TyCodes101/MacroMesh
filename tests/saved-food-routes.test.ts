@@ -61,6 +61,15 @@ it('treats a second copy-yesterday tap as already copied', async () => {
   expect(create.mock.calls[0][0].data.idempotencyKey).toMatch(/^copy-yesterday:\d{4}-\d{2}-\d{2}:meal-1$/);
 });
 
+it('keeps one copied line on a meal that is copied day after day', async () => {
+  const meal = { id: 'meal-1', mealType: 'LUNCH', rawText: 'eggs', notes: 'mine\n\nCopied from yesterday.\n\nCopied from yesterday.', items: [] };
+  mocks.meal.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([meal]);
+  const create = vi.fn().mockRejectedValue(new Prisma.PrismaClientKnownRequestError('duplicate', { code: 'P2002', clientVersion: 'test' }));
+  mocks.transaction.mockImplementationOnce((run: (tx: unknown) => Promise<unknown>) => run({ meal: { create } }));
+  await copyYesterday(request());
+  expect(create.mock.calls[0][0].data.notes).toBe('mine\n\nCopied from yesterday.');
+});
+
 it('drops NUL characters anywhere in a request body', async () => {
   const body = JSON.stringify({ name: 'Ka\u0000le', items: [{ notes: '\u0000' }], count: 2 });
   expect(await boundedJson(new Request('http://localhost', { method: 'POST', body }), 1000))

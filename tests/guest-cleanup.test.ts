@@ -13,7 +13,7 @@ it('previews without deleting and applies the same guarded predicate on every ru
   expect(filter.where).toMatchObject({
     demo: true, updatedAt: { lt: new Date('2026-09-21T00:00:00Z') },
     authProviders: { none: {} }, meals: { none: {} }, weightEntries: { none: {} },
-    nativeSessions: { none: { expiresAt: { gte: new Date('2026-09-21T00:00:00Z') } } },
+    nativeSessions: { none: { updatedAt: { gte: new Date('2026-09-21T00:00:00Z') } } },
   });
   await expect(cleanupEmptyGuests(users, now, true)).resolves.toEqual({ deleted: 1 });
   await expect(cleanupEmptyGuests(users, now, true)).resolves.toEqual({ deleted: 0 });

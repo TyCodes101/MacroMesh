@@ -110,7 +110,8 @@ function previousFrom(history: CheckInRecord[]): PreviousCheckIn | null {
     day: isoDay(latest.day),
     estimatedMaintenance: latest.estimatedMaintenance,
     trendWeightLbs: latest.trendWeightLbs,
-    mode: latest.mode === 'adaptive' ? 'adaptive' : 'formula',
+    // The engine only gives a formula check-in medium confidence when it carries a measured estimate forward.
+    learned: latest.mode === 'adaptive' || latest.confidence === 'medium',
   };
 }
 

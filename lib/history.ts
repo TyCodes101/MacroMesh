@@ -38,23 +38,44 @@ export type RecentMealQuickLog = {
   items: ParsedFoodItem[];
 };
 
-export async function getMealHistory(): Promise<MealHistoryGroup[]> {
+export type MealHistory = {
+  days: MealHistoryGroup[];
+  /** The first day loaded. */
+  start: string;
+  /** The newest logged day before the ones loaded, or null when nothing is older. */
+  olderDay: string | null;
+};
+
+/** Whole weeks counted back from today, as History shows them, so no week is ever half loaded. */
+const recentDays = 35;
+const olderStep = 28;
+
+/** The last five weeks, or enough more to reach `openDay` when an older day is asked for. */
+export async function getMealHistory(openDay: string | null = null): Promise<MealHistory> {
+  const today = await getRequestToday();
+  let start = addDaysUtc(today, 1 - recentDays);
+  while (openDay && isoDay(start) > openDay) start = addDaysUtc(start, -olderStep);
+  const none = { days: [], start: isoDay(start), olderDay: null };
+
   if (!hasDatabaseConnectionString()) {
-    return [];
+    return none;
   }
 
   const userId = await getCurrentUserId();
 
   if (!userId) {
-    return [];
+    return none;
   }
 
-  const today = await getRequestToday();
-  const meals = (await prisma.meal.findMany({
-    where: { userId, date: { gte: addDaysUtc(today, -29), lt: addDaysUtc(today, 1) } },
-    include: { items: loggedOrder },
-    orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-  })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
+  const [rows, older] = await Promise.all([
+    prisma.meal.findMany({
+      where: { userId, date: { gte: start, lt: addDaysUtc(today, 1) } },
+      include: { items: loggedOrder },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+    }),
+    prisma.meal.findFirst({ where: { userId, date: { lt: start } }, orderBy: { date: 'desc' }, select: { date: true } }),
+  ]);
+  const meals = rows.filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
 
   const grouped = new Map<string, MealHistoryEntry[]>();
 
@@ -82,10 +103,11 @@ export async function getMealHistory(): Promise<MealHistoryGroup[]> {
     });
   }
 
-  return Array.from(grouped.entries()).map(([date, mealsForDay]) => ({
-    date,
-    meals: mealsForDay,
-  }));
+  return {
+    days: Array.from(grouped.entries()).map(([date, mealsForDay]) => ({ date, meals: mealsForDay })),
+    start: isoDay(start),
+    olderDay: older ? isoDay(older.date) : null,
+  };
 }
 
 export async function getRecentMealsForQuickLog(limit = 6): Promise<RecentMealQuickLog[]> {

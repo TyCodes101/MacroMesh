@@ -66,7 +66,8 @@ How native Sign in with Apple, native sessions, guest-to-account migration, and 
 - Native sessions are stored in `NativeSession`.
 - The route returns the raw bearer token only once to the native client.
 - The database stores `sha256:<digest>`, never the raw token.
-- Sessions expire after 30 days.
+- Account sessions expire after 30 days and renew once they are past half of that.
+- Guest sessions last a year from the last visit, because a guest has no other way back to their data.
 - Revocation sets `revokedAt`; account data is not deleted on logout.
 - `GET /api/session` and current-user helpers can resolve an account from a valid bearer token when future native clients send it in `Authorization: Bearer <token>` or `X-Calorie-Compass-Native-Session`.
 

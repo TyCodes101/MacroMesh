@@ -80,4 +80,15 @@ describe('onboarding form', () => {
     expect(pushMock).toHaveBeenCalledWith('/logger');
     expect(refreshMock).toHaveBeenCalled();
   });
+
+  it('finishes sign-up when the name is left empty', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<OnboardingForm />);
+    for (let step = 0; step < 4; step += 1) fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start logging' }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/logger'));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).name).toBe('Guest');
+  });
 });

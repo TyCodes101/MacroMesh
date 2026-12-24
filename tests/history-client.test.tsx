@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HistoryClient } from '@/components/history-client';
 import { averageCalories, buildHistoryWeek, formatWeekTitle } from '@/components/history-week';
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push }),
 }));
 
 afterEach(() => {
@@ -44,6 +45,12 @@ describe('history client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     expect(screen.getByText('Oatmeal')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+  });
+
+  it('goes back past the loaded weeks to the last older day with a meal', () => {
+    render(<HistoryClient today="2026-12-22" olderDay="2026-10-03" initialFavorites={[]} initialHistory={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(push).toHaveBeenCalledWith('/history?day=2026-10-03', { scroll: false });
   });
 
   it('says why a delete failed inside the dialog, where it can be seen', async () => {

@@ -81,7 +81,8 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
       const response = await fetch('/api/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        // The name is only a greeting. Left empty, the person stays "Guest", as before sign-up.
+        body: JSON.stringify({ ...form, name: form.name.trim() || 'Guest' }),
       });
 
       const data = await response.json().catch(() => null);
@@ -137,6 +138,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           <h1 tabIndex={-1}><label htmlFor="onboarding-name" className="mm-title">What should we call you?</label></h1>
           <input
             id="onboarding-name"
+            maxLength={100}
             autoComplete="given-name"
             value={form.name}
             onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
@@ -190,6 +192,9 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
                 <span className="text-sm text-slate-600">MacroMesh uses a minimum goal of 1,200 calories.</span>
               )}
               <NumberInput
+                min={1}
+                max={20000}
+                step={1}
                 value={form.dailyCalorieGoal}
                 onChange={(value) => setForm((current) => ({ ...current, dailyCalorieGoal: value }))}
                 className="app-input mm-numeric px-4 py-3 text-[2rem] font-bold"
@@ -198,6 +203,9 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Daily protein target (g)</span>
               <NumberInput
+                min={1}
+                max={1000}
+                step={1}
                 value={form.proteinGoal}
                 onChange={(value) => setForm((current) => ({ ...current, proteinGoal: value }))}
                 className="app-input mm-numeric px-4 py-3 text-[2rem] font-bold"
@@ -213,15 +221,15 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Age</span>
-              <NumberInput min={13} max={120} value={form.age} onChange={(value) => setForm((current) => ({ ...current, age: value }))} className="app-input px-4 py-3" />
+              <NumberInput min={13} max={120} step={1} value={form.age} onChange={(value) => setForm((current) => ({ ...current, age: value }))} className="app-input px-4 py-3" />
             </label>
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Height (cm)</span>
-              <NumberInput value={form.heightCm} onChange={(value) => setForm((current) => ({ ...current, heightCm: value }))} className="app-input px-4 py-3" />
+              <NumberInput min={30} max={300} step={1} value={form.heightCm} onChange={(value) => setForm((current) => ({ ...current, heightCm: value }))} className="app-input px-4 py-3" />
             </label>
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Weight (lb)</span>
-              <NumberInput value={form.weightLbs} onChange={(value) => setForm((current) => ({ ...current, weightLbs: value }))} className="app-input px-4 py-3" />
+              <NumberInput min={1} max={1000} value={form.weightLbs} onChange={(value) => setForm((current) => ({ ...current, weightLbs: value }))} className="app-input px-4 py-3" />
             </label>
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700">
               <span>Activity level, optional</span>
@@ -235,6 +243,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
             <label className="grid content-start gap-2 text-sm font-medium text-slate-700 sm:col-span-2">
               <span>Food preferences, optional</span>
               <textarea
+                maxLength={500}
                 value={form.nutritionPreferences}
                 onChange={(event) => setForm((current) => ({ ...current, nutritionPreferences: event.target.value }))}
                 className="app-textarea min-h-28 px-4 py-3"
