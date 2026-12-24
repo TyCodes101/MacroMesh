@@ -14,7 +14,7 @@ extension View {
         padding(.top, UIDevice.current.model.hasPrefix("iPad") ? 16 : 0)
     }
 
-    /// Keeps Cancel and Save on screen in a sheet. On the folding iPhone the bar otherwise slides away on scroll.
+    /// Keeps text buttons in the title bar, such as Cancel, Save and the meal type, on screen. On the folding iPhone the bar otherwise slides away on scroll.
     @ViewBuilder
     func keepsBarButtons() -> some View {
         #if compiler(>=6.4)

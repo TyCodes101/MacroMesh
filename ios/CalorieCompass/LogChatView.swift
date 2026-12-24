@@ -567,6 +567,7 @@ struct LogChatView: View {
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar(mealInputFocused ? .hidden : .visible, for: .tabBar)
             .toolbar {
                 if mealInputFocused {
