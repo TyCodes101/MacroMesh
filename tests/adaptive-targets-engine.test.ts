@@ -240,7 +240,7 @@ describe('adaptive check-in', () => {
     const weights = Array.from({ length: 8 }, (_, index) => ({ day: dayOffset(index * 2 - 14), weightLbs: 190 }));
     const withHistory = computeAdaptiveTargets(input({
       weights,
-      previous: { day: dayOffset(-7), estimatedMaintenance: 2400, trendWeightLbs: 195, mode: 'adaptive' },
+      previous: { day: dayOffset(-7), estimatedMaintenance: 2400, trendWeightLbs: 195, learned: true },
     }));
     expect(withHistory.mode).toBe('formula');
     expect(withHistory.confidence).toBe('medium');
@@ -325,7 +325,7 @@ describe('robustness across noisy scales', () => {
         profile,
         weights,
         intake: intakeDays,
-        previous: { day: dayOffset(-7), estimatedMaintenance: trueMaintenance, trendWeightLbs: startWeight, mode: 'adaptive' },
+        previous: { day: dayOffset(-7), estimatedMaintenance: trueMaintenance, trendWeightLbs: startWeight, learned: true },
       }));
 
       expect(result.mode, `seed ${seed}`).toBe('adaptive');

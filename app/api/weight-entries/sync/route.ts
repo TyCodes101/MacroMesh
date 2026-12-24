@@ -5,6 +5,7 @@ import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/cu
 import { startOfDayUtc } from '@/lib/date';
 import { logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
+import { newestWeighInFirst } from '@/lib/weigh-ins';
 import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { guardRoute } from '@/lib/rate-limit/route';
@@ -93,11 +94,13 @@ export async function POST(request: Request) {
           })).count
         : 0;
 
-      const latest = await tx.weightEntry.findFirst({
-        where: { userId: user.id },
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-        select: { weightLbs: true },
-      });
+      const newestDay = await tx.weightEntry.findFirst({ where: { userId: user.id }, orderBy: { date: 'desc' }, select: { date: true } });
+      const [latest] = newestDay
+        ? newestWeighInFirst(await tx.weightEntry.findMany({
+            where: { userId: user.id, date: newestDay.date },
+            select: { date: true, measuredAt: true, createdAt: true, weightLbs: true },
+          }))
+        : [];
       if (latest && latest.weightLbs !== user.profile?.weightLbs) {
         await tx.userProfile.update({ where: { userId: user.id }, data: { weightLbs: latest.weightLbs } });
       }

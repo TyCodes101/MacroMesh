@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { HistoryClient } from '@/components/history-client';
 import { getMealHistory } from '@/lib/history';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
+import { isValidLogDateInput } from '@/lib/date';
 import { calendarDayInTimeZone, getRequestTimeZone } from '@/lib/request-day';
 import { getFavoriteMeals } from '@/lib/reusable-meals';
 import { startTiming } from '@/lib/observability/timing';
@@ -29,19 +30,24 @@ function pickFirst(value?: string | string[]) {
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const params = searchParams ? await searchParams : undefined;
   const updated = pickFirst(params?.updated);
-  const day = pickFirst(params?.day);
+  const dayParam = pickFirst(params?.day);
+  const day = dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) && isValidLogDateInput(dayParam) ? dayParam : null;
   const timing = startTiming('/history');
-  const [history, favorites, timeZone, user] = await timing.data(() => Promise.all([getMealHistory(), getFavoriteMeals(), getRequestTimeZone(), getCurrentUserWithProfile()]))
+  const [history, favorites, timeZone, user] = await timing.data(() => Promise.all([getMealHistory(day), getFavoriteMeals(), getRequestTimeZone(), getCurrentUserWithProfile()]))
     .finally(() => timing.finish());
+  const today = calendarDayInTimeZone(new Date(), timeZone);
   return (
     <HistoryClient
-      initialHistory={history}
+      // A new day, or older days loaded from the server, starts the screen over with them.
+      key={`${today} ${history.start}`}
+      initialHistory={history.days}
+      olderDay={history.olderDay}
       initialFavorites={favorites}
       timeZone={timeZone}
-      today={calendarDayInTimeZone(new Date(), timeZone)}
+      today={today}
       calorieGoal={user?.profile?.dailyCalorieGoal ?? null}
       updatedMealId={updated}
-      initialDay={day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null}
+      initialDay={day}
     />
   );
 }

@@ -81,7 +81,8 @@ export type PreviousCheckIn = {
   day: string;
   estimatedMaintenance: number;
   trendWeightLbs?: number | null;
-  mode: AdaptiveMode;
+  /** True when the estimate was measured from this person's logs, or carried forward from one that was. */
+  learned: boolean;
 };
 
 export type AdaptiveInput = {
@@ -373,11 +374,11 @@ export function computeAdaptiveTargets(input: AdaptiveInput): AdaptiveResult {
     const loggedShare = clamp((completeDays.length - config.minLoggedDays) / (config.windowDays - config.minLoggedDays), 0, 1);
     const weighShare = clamp((windowWeights.length - config.minWeighIns) / config.minWeighIns, 0, 1);
     const weight = config.maxMeasurementWeight * (0.5 + 0.5 * loggedShare) * (0.75 + 0.25 * weighShare);
-    const prior = previous?.mode === 'adaptive' ? previous.estimatedMaintenance : formulaMaintenance;
+    const prior = previous?.learned ? previous.estimatedMaintenance : formulaMaintenance;
     estimatedMaintenance = weight * measuredMaintenance + (1 - weight) * prior;
     mode = 'adaptive';
     confidence = weight >= 0.7 ? 'high' : 'medium';
-  } else if (previous?.mode === 'adaptive' && typeof previous.trendWeightLbs === 'number') {
+  } else if (previous?.learned && typeof previous.trendWeightLbs === 'number') {
     // Logging lapsed after the engine had learned this person: keep what it learned and shift it by how much the
     // formula says their weight change matters.
     const formulaAtPrevious = estimateMaintenanceCalories({

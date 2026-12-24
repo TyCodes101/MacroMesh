@@ -3,7 +3,7 @@
 import { ReportFood } from './report-food';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import { Trash2 } from 'lucide-react';
 
 import { ArrivalToast } from '@/components/arrival-toast';
@@ -95,6 +95,7 @@ function ConfirmDialog({
 
 export function HistoryClient({
   initialHistory,
+  olderDay = null,
   initialFavorites,
   timeZone = null,
   today,
@@ -103,6 +104,8 @@ export function HistoryClient({
   initialDay = null,
 }: {
   initialHistory: MealHistoryGroup[];
+  /** The newest logged day before the ones loaded. Going back past them opens it. */
+  olderDay?: string | null;
   initialFavorites: FavoriteMealSummary[];
   timeZone?: string | null;
   /** The person's calendar day. Without it, History opens on the newest day with a meal. */
@@ -122,6 +125,7 @@ export function HistoryClient({
   const [actionLoading, setActionLoading] = useState(false);
   const [showAllFavorites, setShowAllFavorites] = useState(false);
   const isOnline = useOnlineStatus();
+  const [loadingOlder, startLoadingOlder] = useTransition();
   const [newestDay] = useState(() => today ?? initialHistory[0]?.date ?? new Date().toISOString().slice(0, 10));
   const [firstDay] = useState(() => initialHistory.find((group) => group.meals.some((meal) => meal.id === updatedMealId))?.date ?? (initialDay && initialDay < newestDay ? initialDay : newestDay));
   const [lastDay, setLastDay] = useState(() => {
@@ -132,7 +136,7 @@ export function HistoryClient({
   const [selectedDay, setSelectedDay] = useState(firstDay);
 
   const totalMeals = useMemo(() => flattenMealCount(history), [history]);
-  const hasHistory = totalMeals > 0;
+  const hasHistory = totalMeals > 0 || olderDay !== null;
   const week = buildHistoryWeek(history, lastDay);
   const oldestDay = history.at(-1)?.date;
   const selectedMeals = history.find((group) => group.date === selectedDay)?.meals ?? [];
@@ -150,6 +154,11 @@ export function HistoryClient({
     setLastDay(nextLastDay);
     const logged = buildHistoryWeek(history, nextLastDay).filter((day) => day.mealCount > 0);
     showDay(nextLastDay === newestDay ? nextLastDay : (logged.at(-1)?.date ?? nextLastDay));
+  }
+
+  function showEarlier() {
+    if (oldestDay && oldestDay < week[0].date) showWeek(shiftDay(lastDay, -7));
+    else startLoadingOlder(() => router.push(`/history?day=${olderDay}`, { scroll: false }));
   }
 
   function openConfirm(next: NonNullable<ConfirmState>) {
@@ -221,7 +230,7 @@ export function HistoryClient({
               goal={calorieGoal}
               selectedDay={selectedDay}
               onSelectDay={showDay}
-              onEarlier={oldestDay && oldestDay < week[0].date ? () => showWeek(shiftDay(lastDay, -7)) : undefined}
+              onEarlier={!loadingOlder && ((oldestDay && oldestDay < week[0].date) || olderDay) ? showEarlier : undefined}
               onLater={lastDay < newestDay ? () => showWeek(shiftDay(lastDay, 7)) : undefined}
             />
 

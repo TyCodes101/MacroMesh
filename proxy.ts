@@ -27,13 +27,32 @@ function isJunkAddress({ pathname, search }: { pathname: string; search: string 
   }
 }
 
+function setGuestCookie(response: NextResponse, value: string) {
+  response.cookies.set({
+    name: guestSessionCookieName,
+    value,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/') && isJunkAddress(request.nextUrl)) {
     return NextResponse.json({ error: "We couldn't find that." }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
   if (request.nextUrl.pathname === '/api/version' || request.nextUrl.pathname === '/api/session/guest' || request.nextUrl.pathname === '/api/events'
-    || request.cookies.get(guestSessionCookieName)?.value || isNativeClientRequest(request)) {
+    || isNativeClientRequest(request)) {
     return NextResponse.next();
+  }
+  const currentSessionId = request.cookies.get(guestSessionCookieName)?.value;
+  if (currentSessionId) {
+    const response = NextResponse.next();
+    // Opening a page keeps the guest signed in for another year, or someone who logs every day loses it all on day 365.
+    if (request.headers.get('sec-fetch-dest') === 'document') setGuestCookie(response, currentSessionId);
+    return response;
   }
   const retryAfterSeconds = cookieMintRetryAfter(request.headers);
   if (retryAfterSeconds) {
@@ -49,15 +68,7 @@ export function proxy(request: NextRequest) {
   const sessionId = crypto.randomUUID();
   request.cookies.set(guestSessionCookieName, sessionId);
   const response = NextResponse.next({ request: { headers: request.headers } });
-  response.cookies.set({
-    name: guestSessionCookieName,
-    value: sessionId,
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  setGuestCookie(response, sessionId);
 
   return response;
 }

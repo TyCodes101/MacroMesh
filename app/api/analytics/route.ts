@@ -7,6 +7,7 @@ import { buildNutritionAnalytics, summarizeWeightTrend } from '@/lib/growth-metr
 import { logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
+import { newestWeighInFirst } from '@/lib/weigh-ins';
 
 export async function GET(request: Request) {
   const limited = await guardRoute(request, 'lookup');
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     }
 
     const today = startOfDayUtc(await getRequestToday());
-    const [meals, weightEntries] = await Promise.all([
+    const [meals, recentWeighIns] = await Promise.all([
       prisma.meal.findMany({
         where: {
           userId: user.id,
@@ -52,9 +53,10 @@ export async function GET(request: Request) {
         where: { userId: user.id },
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 30,
-        select: { id: true, date: true, weightLbs: true },
+        select: { id: true, date: true, weightLbs: true, measuredAt: true, createdAt: true },
       }),
     ]);
+    const weightEntries = newestWeighInFirst(recentWeighIns).map(({ id, date, weightLbs }) => ({ id, date, weightLbs }));
 
     return NextResponse.json({
       analytics: buildNutritionAnalytics({

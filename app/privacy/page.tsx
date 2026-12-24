@@ -48,7 +48,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
           session identifier stored in a cookie or on your device instead. Guest records can be stored on our servers.
         </li>
         <li>
-          <strong>Browser storage:</strong> a guest cookie can last one year. Browser storage can keep preferences,
+          <strong>Browser storage:</strong> a guest cookie can last one year after your last visit. Browser storage can keep preferences,
           quick lists and assistant memory across visits. Clearing site data removes local copies and may prevent
           access to a guest session. Delete guest records first if you want them removed from the server.
         </li>

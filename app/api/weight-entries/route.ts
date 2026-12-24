@@ -10,6 +10,7 @@ import { summarizeWeightTrend } from '@/lib/growth-metrics';
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 import { getRequestToday } from '@/lib/request-day';
+import { newestWeighInFirst } from '@/lib/weigh-ins';
 
 const requestSchema = z.object({
   weightLbs: z.number().positive().max(1000),
@@ -34,11 +35,11 @@ export async function GET() {
       return NextResponse.json({ entries: [], trend: summarizeWeightTrend([]) });
     }
 
-    const entries = await prisma.weightEntry.findMany({
+    const entries = newestWeighInFirst(await prisma.weightEntry.findMany({
       where: { userId: user.id },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: 30,
-    });
+    }));
 
     return NextResponse.json({
       entries: entries.map(mapEntry),

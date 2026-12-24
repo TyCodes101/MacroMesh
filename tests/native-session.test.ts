@@ -174,7 +174,7 @@ describe('native session helpers', () => {
       data: {
         userId: 'guest-user-1',
         tokenHash: hashNativeSessionToken('guest-token'),
-        expiresAt: new Date('2026-06-27T03:48:00.000Z'),
+        expiresAt: new Date('2027-05-28T03:48:00.000Z'),
       },
     });
   });
@@ -211,9 +211,29 @@ describe('native session helpers', () => {
     vi.unstubAllEnvs();
   });
 
-  it('renews a session past half its life and leaves a fresh one alone', async () => {
+  it('keeps a guest for a year from the last visit, renewed at most weekly', async () => {
     const now = new Date('2026-05-27T12:00:00.000Z');
     const user = { id: 'user-1', name: 'Guest', email: null, demo: true, profile: null };
+    const findUnique = vi.fn();
+    const update = vi.fn().mockResolvedValue({});
+    const client = { nativeSession: { findUnique, update } } as never;
+    vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
+
+    // Issued under the old 30-day rule: the next visit extends it.
+    findUnique.mockResolvedValueOnce({ id: 'old-rule', expiresAt: new Date('2026-06-25T12:00:00.000Z'), revokedAt: null, user });
+    await getUserForNativeSessionToken('token', { now, client });
+    expect(update).toHaveBeenCalledWith({ where: { id: 'old-rule' }, data: { expiresAt: new Date('2027-05-27T12:00:00.000Z') } });
+
+    update.mockClear();
+    findUnique.mockResolvedValueOnce({ id: 'recent', expiresAt: new Date('2027-05-24T12:00:00.000Z'), revokedAt: null, user });
+    await getUserForNativeSessionToken('token', { now, client });
+    expect(update).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it('renews an account session past half its life and leaves a fresh one alone', async () => {
+    const now = new Date('2026-05-27T12:00:00.000Z');
+    const user = { id: 'user-1', name: 'Apple User', email: null, demo: false, profile: null };
     const findUnique = vi.fn();
     const update = vi.fn().mockResolvedValue({});
     const client = { nativeSession: { findUnique, update } };

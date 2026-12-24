@@ -12,6 +12,14 @@ import { logWriteFailure } from '@/lib/persistence';
 import { getRequestToday } from '@/lib/request-day';
 import { loggedOrder } from '@/lib/meal-rows';
 
+const copiedNote = 'Copied from yesterday.';
+
+/** A meal copied day after day keeps one copied line instead of gaining another each morning. */
+function withCopiedNote(notes: string | null) {
+  const own = (notes ?? '').split('\n\n').filter((part) => part.trim() && part.trim() !== copiedNote);
+  return [...own, copiedNote].join('\n\n');
+}
+
 export async function POST(request: Request) {
   const limited = await guardRoute(request, 'write');
   if (limited) return limited;
@@ -68,7 +76,7 @@ export async function POST(request: Request) {
             mealType: meal.mealType,
             date: today,
             rawText: meal.rawText,
-            notes: (meal.notes ?? '').trim() ? `${meal.notes}\n\nCopied from yesterday.` : 'Copied from yesterday.',
+            notes: withCopiedNote(meal.notes),
             confidenceScore: meal.confidenceScore,
             totalCalories: meal.totalCalories,
             totalProtein: meal.totalProtein,
