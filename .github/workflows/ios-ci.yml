@@ -308,14 +308,14 @@ jobs:
     name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
     if: github.event_name == 'workflow_dispatch' && inputs.devices
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', only: testSetupAtLargestDynamicType, times: 6 }
-          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2', only: testSetupAtLargestDynamicType, times: 16 }
-          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3', only: testSetupThenFirstMealUpdatesToday, times: 14 }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', only: testSetupAtLargestDynamicType, times: 16 }
+          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3', only: testSetupThenFirstMealUpdatesToday, times: 26 }
+          - { device: "iPhone SE (3rd generation)", ios: '26.2', runner: macos-15, xcode: '26.3', only: testSetupAtLargestDynamicType, times: 24 }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
@@ -354,7 +354,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
 
       - name: Run every test
-        timeout-minutes: 60
+        timeout-minutes: 85
         shell: bash
         env:
           MACROMESH_UI_TEST_BASE_URL: http://127.0.0.1:8765
@@ -364,16 +364,22 @@ jobs:
           set +e -uo pipefail
           node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
           node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
-          # Temporary: when a test reports that the app never settles, print what its main thread is doing.
+          # Temporary: when a test reports that the app doesn't answer, print what it is doing.
           (seen=0
            while sleep 3; do
-             now="$(grep -c 'idle notification not received' ios-devices.log 2>/dev/null || true)"
+             now="$(grep -cE 'notification not received|\(retry 1\)' ios-devices.log 2>/dev/null || true)"
              [ "${now:-0}" -gt "$seen" ] || continue
              seen="$now"; [ "$seen" -le 4 ] || continue
              pid="$(pgrep -f 'MacroMesh.app/MacroMesh' | tail -1)"
              echo "STUCK sample $seen pid $pid"
+             ps -Ao pid,ppid,stat,pcpu,rss,etime,comm | grep -E 'MacroMesh|ReportCrash|spindump|SpringBoard|xctest|backboardd' | sed 's/^/STUCK ps /'
+             uptime | sed 's/^/STUCK /'; vm_stat | head -6 | sed 's/^/STUCK /'
+             ls -lt ~/Library/Logs/DiagnosticReports 2>/dev/null | head -6 | sed 's/^/STUCK report /'
              sample "$pid" 4 -mayDie -file stuck.txt >/dev/null 2>&1
-             awk '/Call graph/{on=1} /Thread_/{t++} on&&t<2' stuck.txt | sed -E 's/^[ +!:|]*//; s/\[0x.*//' | cut -c1-260 | head -330 | sed 's/^/STUCK /'
+             awk '/Call graph/{on=1} /Total number/{on=0} /Thread_/{t++} on&&t<2' stuck.txt | sed -E 's/^[ +!:|]*//; s/\[0x.*//' | cut -c1-260 | head -330 | sed 's/^/STUCK /'
+             xcrun simctl spawn "${{ steps.device.outputs.udid }}" log show --last 3m --style compact --predicate 'process == "MacroMesh" AND (messageType == error OR messageType == fault)' 2>/dev/null | tail -40 | cut -c1-260 | sed 's/^/STUCK log /'
+             for report in $(ls -t ~/Library/Logs/DiagnosticReports/MacroMesh* 2>/dev/null | head -1); do head -c 9000 "$report" | sed 's/^/STUCK ips /'; done
+             [ "$seen" -lt 2 ] || kill -9 "$pid"
            done) &
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
           xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj -scheme CalorieCompass \
@@ -382,7 +388,7 @@ jobs:
             -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
             -only-testing:CalorieCompassUITests/OnboardingUITests/${{ matrix.only }} -test-iterations ${{ matrix.times }} \
             -resultBundlePath ios-devices.xcresult test 2>&1 | tee ios-devices.log |
-            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST|t = "
+            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST|t = |Fatal"
           status=${PIPESTATUS[0]}
           [ "$status" -eq 0 ] || tail -n 60 ios-devices.log
           exit $status
