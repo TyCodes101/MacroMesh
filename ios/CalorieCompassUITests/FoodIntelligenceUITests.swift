@@ -261,7 +261,12 @@ final class OnboardingUITests: XCTestCase {
         let sourcesBar = app.navigationBars["Where the numbers come from"]
         XCTAssertTrue(sourcesBar.waitForExistence(timeout: 5))
         attach(app, "Sources" + suffix)
-        sourcesBar.buttons.firstMatch.tap()
+        // The iPhone Duo shows the back button on its side rail, outside the navigation bar.
+        let sideBack = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch
+        let back = sourcesBar.buttons.firstMatch.exists ? sourcesBar.buttons.firstMatch : sideBack
+        XCTAssertTrue(back.waitForExistence(timeout: 5),
+                      "No back button. Buttons: " + app.buttons.allElementsBoundByIndex.map { "\($0.identifier)/\($0.label)" }.joined(separator: ", "))
+        back.tap()
         XCTAssertTrue(sourcesBar.waitForNonExistence(timeout: 5))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.switches["reminder-lunch"].waitForExistence(timeout: 5))
