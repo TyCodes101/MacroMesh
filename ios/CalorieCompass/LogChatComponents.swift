@@ -94,6 +94,8 @@ final class UnsavedMealStore {
     }
 
     private let file: URL?
+    /// The guest whose meals now belong to an account.
+    private var handedOverGuest: String?
 
     init(file: URL?) { self.file = file }
 
@@ -122,11 +124,21 @@ final class UnsavedMealStore {
 
     func save(_ meals: [UnsavedMeal], owner: String?) {
         guard let file else { return }
+        // The guest's Log screen can still finish a save after signing in. It must not take the meals back.
+        if let owner, owner == handedOverGuest { return }
         guard !meals.isEmpty else { return clear() }
         let next = Contents(owner: owner ?? contents?.owner, meals: meals)
         guard let data = try? JSONEncoder().encode(next) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Signing in moves a guest's saved meals to the account, so the ones still in review go along.
+    /// Meals stored for anyone else stay theirs, and `load` drops them.
+    func handOver(fromGuest guest: String, to account: String) {
+        guard guest != account, let contents, contents.owner == guest else { return }
+        save(contents.meals, owner: account)
+        handedOverGuest = guest
     }
 
     func clear() {

@@ -224,6 +224,29 @@ final class UnsavedMealTests: XCTestCase {
         XCTAssertEqual(store.load(owner: "me"), [])
     }
 
+    func testSigningInBringsTheGuestsUnsavedMeals() {
+        let store = UnsavedMealStore(file: file)
+        let meals = [meal(), meal(attempt: MealSaveAttempt(signature: "latte", key: "key-1"))]
+        store.save(meals, owner: "guest")
+        store.handOver(fromGuest: "guest", to: "account")
+        // The guest's Log screen finishing late can't take the meals back or erase them.
+        store.save([], owner: "guest")
+        store.save([meal()], owner: "guest")
+        XCTAssertEqual(store.load(owner: "account"), meals)
+        XCTAssertEqual(UnsavedMealStore(file: file).load(owner: "account"), meals)
+    }
+
+    func testSigningInNeverBringsAnotherPersonsMeals() {
+        let store = UnsavedMealStore(file: file)
+        store.save([meal()], owner: "someone-else")
+        store.handOver(fromGuest: "guest", to: "account")
+        XCTAssertEqual(store.load(owner: "account"), [])
+
+        store.save([meal()], owner: "guest")
+        store.handOver(fromGuest: "guest", to: "account")
+        XCTAssertEqual(store.load(owner: "another-account"), [])
+    }
+
     func testStartingWithoutConnectionKeepsTheOwner() {
         let store = UnsavedMealStore(file: file)
         store.save([meal()], owner: "me")
