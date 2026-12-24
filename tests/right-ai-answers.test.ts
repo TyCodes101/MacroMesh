@@ -134,6 +134,21 @@ describe('without the AI', () => {
     ['jello', [[/jello/, 50, 100]]],
     ['ice cream', [[/ice cream/, 230, 330]]],
     ['2 oatmeal cookies', [[/cookie/, 80, 350]]],
+    // Found by the real-AI run on 2026-12-24.
+    ['chicken wings, 6', [[/wing/, 400, 620]]],
+    ['a cup and a half of chili', [[/chili/, 380, 520]]],
+    ['idk maybe 2 cups of chili', [[/chili/, 500, 680]]],
+    ['sleeve of saltines', [[/saltine/, 450, 500]]],
+    ['4 mozzarella sticks', [[/mozzarella/, 380, 450]]],
+    ['100 g uncooked jasmine rice', [[/rice/, 350, 370]]],
+    ['frosted flakes with milk', [[/frosted flakes/, 100, 180], [/milk/, 80, 160]]],
+    ['honey nut cheerios with milk', [[/cheerios/, 120, 160], [/milk/, 80, 160]]],
+    ['1.5 cups cheerios w skim', [[/cheerios/, 130, 150], [/skim milk/, 75, 95]]],
+    ['bowl of corn flakes', [[/corn flakes/, 90, 180]]],
+    ['pierogies, 6, with sour cream', [[/pierog/, 400, 540], [/sour cream/, 20, 80]]],
+    ['5 meatballs with marinara', [[/meatball/, 200, 400], [/marinara/, 40, 150]]],
+    ['burrito bowl at home: 4 oz chicken, 1 cup white rice, salsa', [[/chicken/, 120, 260], [/rice/, 180, 250], [/salsa/, 5, 40]]],
+    ['3 tamales with salsa', [[/tamale/, 500, 850], [/salsa/, 5, 40]]],
   ] as const)('%s', async (message, want) => {
     const items = await offline(message);
     expect(items).toHaveLength(want.length);
@@ -143,6 +158,13 @@ describe('without the AI', () => {
       expect(row.calories).toBeGreaterThanOrEqual(low);
       expect(row.calories).toBeLessThanOrEqual(high);
     }
+  });
+
+  it('says so when it can\'t count one of two foods', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 503 }));
+    const response = await send('2 empanadas with sour cream', buildQaState() as MealAssistantState);
+    expect(response.assistant_reply + JSON.stringify(response.meal.items)).toMatch(/empanada/i);
   });
 
   it('gives the same card when the AI fails as when there is none', async () => {
@@ -168,12 +190,18 @@ describe('corrections that start with "and"', () => {
     [['1 banana 1 apple', 'and remove the banana'], /apple/],
     [['eggs and toast', 'also remove the toast'], /egg/],
     [['eggs and toast', 'also, take the toast off'], /egg/],
+    [['turkey burger with cheddar', 'and take the cheese off'], /turkey burger/],
   ] as const)('%s', async (turns, left) => {
     const names = await talk(...turns);
     expect(names).toHaveLength(1);
     expect(names[0]).toMatch(left);
   });
   it('still adds a food', async () => expect(await talk('eggs and toast', 'and a banana')).toHaveLength(3));
+  it('keeps the onion rings when the fries have a long name', async () => {
+    const items = await chat(['hamburger with fries', 'Hamburger,1,item,250; Fast food French fries potatoes,1,serving,343'], ['no fries, i had onion rings instead', 'Hamburger,1,item,250; Onion rings,1,serving,410']);
+    expect(items.map((item) => item.name)).toEqual(['hamburger', 'onion rings']);
+    expect(items[1]!.calories).toBeGreaterThan(300);
+  });
   it('reads "it was oat milk not cream"', async () => {
     const names = await talk('iced coffee with 2 tbsp heavy cream', 'it was oat milk not cream');
     expect(names).toHaveLength(2);

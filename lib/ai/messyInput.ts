@@ -56,6 +56,10 @@ const shorthand: Array<[RegExp, string]> = [
   [/\b(?:leftover|reheated|day[- ]old)\s+(?=[a-z]{3})/gi, ''],
   // "Didn't eat the fries, just the burger" logged both.
   [/^\s*(?:i )?(?:didn'?t|did not) (?:eat|have|touch|finish) (?:the |my |any )?[a-z ]+?\s*[,.;]?\s+(?:just|only)\s+(?:had |ate )?(?:the |my )?(?=[a-z])/i, ''],
+  // "Bowl of corn flakes" was a flat 620, a bowl of anything, and "rice krispies with milk" a flat 300.
+  [/\b(?:an? )?(?:bowl|serving) of (?=(?:(?:honey nut|multi grain|plain|original) )?(?:cheerios|corn ?flakes|frosted flakes|rice krispies|bran flakes|raisin bran|(?:corn|rice) chex|lucky charms)\b)/gi, '1 cup '],
+  [/(?<=^\s*(?:i (?:had|ate) )?)(?=(?:corn ?flakes|frosted flakes|rice krispies|bran flakes|raisin bran|(?:corn|rice) chex)\s+(?:with|in|and)\s)/i, '1 cup '],
+  [/\b(cheerios|corn ?flakes|frosted flakes|rice krispies|bran flakes|raisin bran|chex|lucky charms) in (?=(?:(?:skim|whole|2%|1%|oat|almond|soy) )?milk\b)/gi, '$1 with '],
   // "French toast with syrup" lost the syrup.
   [/\bfrench toast with (?=(?:butter|(?:maple )?syrup|berries|fruit|bananas?|strawberries|powdered sugar)\b)/gi, 'french toast and '],
   // Small, medium and large sodas are USDA's 12, 16.5 and 24 fl oz cups. Every size had been one can.

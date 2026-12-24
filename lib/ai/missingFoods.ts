@@ -91,7 +91,9 @@ function splitPlainFoods(part: string, plainSplit: Set<string>): string[] {
   // "bowl of cheerios with milk": a serving word in front marks the first piece as its own food.
   const served = !plain && pieces.length === 2 && /^\s*(?:an?\s+)?(?:bowl|cup|plate|glass|mug)\s+of\s+[a-z]/i.test(pieces[0]!) && /\swith\s/i.test(part)
     && words(pieces[1]!).filter((word) => word.length >= 3 && !stopWords.has(word)).every((word) => isCommonFoodWord(word));
-  if (!plain && !served) return [part];
+  // "2 empanadas with sour cream" logged the sour cream and said nothing about the empanadas.
+  const counted = !plain && pieces.length === 2 && /^\s*\d{1,2}\s+(?:[a-z']+\s+)?[a-z']{4,}s\s*$/i.test(pieces[0]!) && words(pieces[1]!).some((word) => isCommonFoodWord(word));
+  if (!plain && !served && !counted) return [part];
   for (const piece of pieces) plainSplit.add(piece.trim());
   return pieces.map((piece) => piece.trim());
 }

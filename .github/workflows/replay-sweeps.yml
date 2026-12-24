@@ -113,7 +113,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-replay-placeholder' }}
           REAL_USERS_STORE: ${{ github.workspace }}/.replay-store/real-users
           REAL_USERS_LIVE_USD: ${{ steps.plan.outputs.live }}
-          # only=fresh sends 1,000 messages, only=sealed-2 the newest set (sealed is spent). A set stops being a fresh score once a fix is tuned on it.
+          # only=fresh sends 1,000 messages, only=sealed, sealed-2 or sealed-3 a sealed set (all three are spent). A set stops being a fresh score once a fix is tuned on it.
           REAL_USERS_SET: ${{ github.event.inputs.only }}
           REAL_USERS_OUT: ${{ github.workspace }}/real-users.jsonl
         run: |

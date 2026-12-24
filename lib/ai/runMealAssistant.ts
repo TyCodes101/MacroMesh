@@ -10876,6 +10876,8 @@ const drinkWithAmount = /^((?:an?\s+|\d+\s+)?(?:(?:cups?|mugs?|glass(?:es)?)\s+(
 const drinkWithExtra = /^(.*\b(?:coffee|cold brew|tea|americano))\s+with\s+((?:\d[^,]*?\s)?[a-z]+(?: [a-z]+)?)[.!\s]*$/i;
 const leadingMeasure = /^(?:(?:an?|half(?:\s+an?)?|\d+(?:\.\d+)?)\s+)?(?:(?:glass|cup|mug|bottle|can|bowl|plate|bag|slice|piece)(?:es|s)?\s+(?:of\s+)?)?/i;
 
+const cerealAndMilk = /^((?:(?:an?|one|\d+(?:\.\d+)?)\s+)?(?:(?:bowls?|cups?)\s+(?:of\s+)?)?(?:[a-z']+\s+){0,3}(?:cheerios|flakes|krispies|bran|chex|charms|loops|crunch|granola|cereal|kix|life|special k))\s+(?:with|and|in)\s+((?:\d[\d./]*\s+(?:cups?|oz)\s+(?:of\s+)?)?(?:(?:skim|whole|2%|1%|oat|almond|soy|nonfat|reduced fat)\s+)?milk)$/i;
+
 /**
  * Without a model, "4 oz chicken breast, half an avocado, 1 cup oatmeal" could lose a food or read 4 oz as 1.
  * When every part of a list starts with its own amount and the answer doesn't hold them all, each part is
@@ -10906,11 +10908,21 @@ async function readListedFoods(rawInput: MealAssistantRunInput, response: MealAs
     // "Coffee with 2 tsp sugar" came back as plain coffee.
     || !itemCoversTerm(rows, extra.replace(leadingMeasure, '').replace(/^(?:tbsps?|tsps?|packets?)\s+(?:of\s+)?/i, '')) && !/\bwith\b/i.test(rows[0]!.food_name));
   if (mixed) parts.splice(0, 1, base, extra);
+  // "Honey nut cheerios with milk" came back as the milk alone, and "cheerios and milk" as almond milk.
+  const [, coldCereal, itsMilk] = text.match(cerealAndMilk) ?? [];
+  const cerealLost = Boolean(coldCereal && itsMilk) && (!itemCoversTerm(rows, coldCereal!) || rows.some((row) => /\balmond\b/i.test(row.food_name) && !/\balmond\b/i.test(text)) || rows.some((row) => !(row.calories > 0)));
+  // "6 pierogies with sour cream" came back as the sour cream.
+  const [, countedFood, onIt] = cerealLost ? [] : text.match(/^(\d{1,2}\s+(?:[a-z']+\s+)?[a-z']+s)\s+(?:with|and)\s+([a-z][a-z' ]*)$/i) ?? [];
+  // "5 meatballs with marinara" was five servings of marinara.
+  const oneRow = rows.some((row) => row.unit === 'serving' && Number(row.quantity) === parseInt(countedFood ?? '', 10) && Number(row.quantity) > 1 && /\bwith\b/i.test(row.food_name));
+  const countLost = Boolean(countedFood && onIt) && rows.length > 0 && (oneRow || !rows.some((row) => row.calories > 0 && itemCoversTerm([row], countedFood!)));
+  if (countLost) parts.splice(0, parts.length, countedFood!, onIt!);
+  if (cerealLost) parts.splice(0, parts.length, coldCereal!, /^\d/.test(itsMilk!) ? itsMilk! : `1 cup ${itsMilk!}`);
   // "Milk and milk chocolate" logged almond milk, and "rice and rice cakes" lost the rice: one name sits inside the other.
   const foodsNamed = parts.map((part) => usdaFoodWords(part));
   const nested = parts.length === 2 && parts.every((part) => bare.test(part)) && foodsNamed[0]!.length > 0 && foodsNamed[1]!.length > 0
     && foodsNamed[0]!.length !== foodsNamed[1]!.length && (foodsNamed[0]!.every((word) => foodsNamed[1]!.includes(word)) || foodsNamed[1]!.every((word) => foodsNamed[0]!.includes(word)));
-  const halfRead = nested || mixed || parts.length === 2 && rows.length === 1 && parts.every((part) => bare.test(part)) && !/\b(?:and|with)\b|&/i.test(rows[0]!.food_name)
+  const halfRead = nested || mixed || cerealLost || countLost || parts.length === 2 && rows.length === 1 && parts.every((part) => bare.test(part)) && !/\b(?:and|with)\b|&/i.test(rows[0]!.food_name)
     && parts.filter((part) => itemCoversTerm(rows, part)).length === 1;
   if (parts.length < 2) return null;
   // A comma also sets off how a food was cooked ("salmon, baked"), so an unmeasured part only counts after "and".
