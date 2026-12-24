@@ -85,6 +85,24 @@ describe('profile route', () => {
     });
   });
 
+  // Every iPhone build puts the answer to a save straight on the Profile screen.
+  it.each([['PATCH', PATCH], ['POST', POST]] as const)('answers a %s with the same shape as a load', async (method, handler) => {
+    vi.stubEnv('DATABASE_URL', 'postgres://test');
+    const profile = { age: 30, heightCm: 178, weightLbs: 180, goal: 'LOSE_WEIGHT', activityLevel: 'VERY_HIGH', dailyCalorieGoal: 1900, proteinGoal: 150, aiPreferenceNotes: 'no nuts' };
+    saveProfile.mockResolvedValue({ id: 'user_1', name: 'Ana', profile });
+    getCurrentUserWithProfile.mockResolvedValue({ id: 'user_1', name: 'Ana', profile });
+
+    const saved = await (await handler(new Request('http://localhost/api/profile', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ana', goal: 'LOSE_WEIGHT', activityLevel: 'VERY_HIGH', dailyCalorieGoal: 1900, proteinGoal: 150 }),
+    }))).json();
+
+    expect(saved).toMatchObject({ name: 'Ana', age: 30, goal: 'LOSE_WEIGHT', dailyCalorieGoal: 1900, proteinGoal: 150, hasPersonalTargets: true });
+    expect(saved).toEqual(await (await GET()).json());
+    vi.unstubAllEnvs();
+  });
+
   it('returns default profile settings when a first-launch guest profile is still being created', async () => {
     getCurrentUserWithProfile.mockResolvedValue({
       id: 'guest-user-1',

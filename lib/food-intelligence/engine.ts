@@ -17,6 +17,7 @@ import {
   verifiedCatalogFoodsForLookup,
 } from '@/lib/food-search';
 import { cachedFoodToSearchResult, getCachedFoodByBarcode } from '@/lib/nutrition/source-cache';
+import { consistentPortion, savedCatalogId } from '@/lib/nutrition/scaling';
 import { resolveBarcodeNutrition } from '@/lib/nutrition/barcodeResolver';
 import type { FavoriteMealSummary } from '@/lib/reusable-meals';
 
@@ -220,6 +221,21 @@ function unresolvedReviewItem(item: ParsedFoodItem) {
   };
 }
 
+/**
+ * A saved food that still matches the source row it came from. Searching for it again by name can land on
+ * another food: a saved banana came back 17 kcal higher and only Estimated.
+ */
+function currentCatalogItem(item: ParsedFoodItem) {
+  const confident = (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')
+    && item.is_trusted !== false && item.review_status !== 'required' && item.source_type !== 'AI_ESTIMATE';
+  if (!confident) return null;
+  const id = item.catalog_food_id ?? savedCatalogId(item);
+  const food = id ? findCatalogFoodById(id) : null;
+  if (!food || food.canonicalName !== item.food_name) return null;
+  const sourced = { ...item, catalog_food_id: food.id };
+  return consistentPortion(sourced) ? sourced : null;
+}
+
 export async function revalidateFoodIntelligenceItems(
   input: FoodIntelligenceUserData & {
     items: ParsedFoodItem[];
@@ -229,6 +245,8 @@ export async function revalidateFoodIntelligenceItems(
   dependencies: FoodIntelligenceDependencies = {},
 ): Promise<FoodIntelligenceReviewResponse> {
   const resolved = await Promise.all(input.items.map(async (storedItem) => {
+    const current = currentCatalogItem(storedItem);
+    if (current) return { item: current, unresolved: false };
     const response = await searchFoodIntelligence({
       query: revalidationQuery(storedItem),
       mealType: input.mealType,
@@ -237,7 +255,10 @@ export async function revalidateFoodIntelligenceItems(
       favoriteMeals: [],
       recentMeals: [],
     }, dependencies);
-    const best = enforceFoodIdentity(revalidationQuery(storedItem), response.results)[0];
+    // Saved "french fries" are not a chain's fries unless the saved food says so.
+    const ownFood = (result: FoodSearchResult) => result.sourceType !== 'OFFICIAL_RESTAURANT'
+      || storedItem.source_type === 'OFFICIAL_RESTAURANT' || Boolean(result.brand && queryNamesChain(storedItem.food_name, result.brand));
+    const best = enforceFoodIdentity(revalidationQuery(storedItem), response.results).filter(ownFood)[0];
     if (response.clarificationQuestion || best?.items.length !== 1) return { item: unresolvedReviewItem(storedItem), unresolved: true };
     const item = foodIntelligenceResultToMealResponse(best, input.mealType).items[0];
     return {
