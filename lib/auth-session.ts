@@ -31,6 +31,11 @@ export function isGuestEmail(email: string | null | undefined) {
   return Boolean(email && email.endsWith(`@${guestEmailDomain}`));
 }
 
+/** A web guest's stored email holds their session id, which is their whole sign-in. Never send it out. */
+export function shareableEmail(email: string | null | undefined) {
+  return isGuestEmail(email) ? null : email ?? null;
+}
+
 export function isGuestUser(user: SessionUserLike) {
   return Boolean(user && user.demo !== false && (isGuestEmail(user.email) || !user.email));
 }

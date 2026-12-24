@@ -3,6 +3,7 @@ import { POST as guest } from '@/app/api/session/guest/route';
 import { POST as mealAssistant } from '@/app/api/meal-assistant/route';
 import { POST as diagnostics } from '@/app/api/diagnostics/route';
 import { memoryStore, minute } from '@/lib/rate-limit/core';
+import { clientIp } from '@/lib/rate-limit/identity';
 import { limitRequest } from '@/lib/rate-limit/policy';
 import { scrubErrorEvent } from '@/lib/observability/sentry-privacy';
 import { globalAiLimit, redisSettings } from '@/lib/rate-limit/config';
@@ -57,6 +58,30 @@ describe('launch route boundaries', () => {
     const rejected = await checkGlobal('192.0.2.31', 'two');
     expect(rejected?.status).toBe(429);
     expect(await rejected?.json()).toMatchObject({ error: expect.stringContaining('search') });
+  });
+
+  it('keeps one address from spending everyone\'s daily AI budget on oversized requests', async () => {
+    const store = memoryStore();
+    let spent = 0;
+    for (let i = 0; i < 1_000; i++) {
+      const limited = await limitRequest(headers('192.0.2.36'), 'ai', `user-${i}`, { store, now: i * minute, budgetCost: 40 });
+      if (!limited) spent += 40;
+    }
+    expect(spent).toBe(4_480);
+    // A chat message still counts once, so a normal day is unchanged.
+    const chat = memoryStore();
+    let sent = 0;
+    for (let i = 0; i < 400; i++) if (!await limitRequest(headers('192.0.2.37'), 'ai', 'one', { store: chat, now: i * minute, budgetCost: 4 })) sent++;
+    expect(sent).toBe(300);
+  });
+
+  it('counts one IPv6 network as one address', () => {
+    const ip = (value: string) => clientIp(headers(value));
+    expect(ip('2001:db8:1:2::1')).toBe(ip('2001:db8:1:2:ffff:abcd:0:9'));
+    expect(ip('2001:db8::1')).toBe(ip('2001:0db8:0:0:5::'));
+    expect(ip('2001:db8:1:2::1')).not.toBe(ip('2001:db8:1:3::1'));
+    expect(ip('::ffff:192.0.2.1')).toBe('192.0.2.1');
+    expect(ip('192.0.2.1')).toBe('192.0.2.1');
   });
 
   it('tells Sentry when the app-wide daily AI budget runs out', async () => {

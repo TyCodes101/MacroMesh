@@ -8,6 +8,8 @@ import { log } from '@/lib/observability/log';
 export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
 export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events' | 'menu';
 export const MENU_SCAN_LIMITED = "You've scanned a lot of menus today. Try again later, or log the dish with search.";
+/** Counter key, window length, limit, whether a store error refuses the request, and what one request costs. */
+type Rule = [key: string, duration: number, limit: number, failClosed?: boolean, cost?: number];
 const burst = memoryStore();
 const previews = memoryStore();
 const development = memoryStore();
@@ -38,13 +40,16 @@ export async function limitRequest(
   const now = options.now ?? Date.now();
   const ip = rateIdentity(clientIp(headers));
   const user = userId ? rateIdentity(userId) : ip;
-  const rules: Array<[string, number, number, boolean?]> = {
+  // A request that takes far more than its share of the app-wide AI budget also counts more against the person's day,
+  // or one address could use up everyone's budget in minutes. An ordinary request (cost 5 or less) counts once.
+  const dayCost = Math.max(1, Math.ceil((options.budgetCost ?? 1) / 5));
+  const rules: Array<Rule> = {
     ai: [
       ['ai:ip:' + ip, minute, limits.aiIpMinute],
       ['ai:user:' + user, minute, limits.aiUserMinute],
-      ['ai:user:' + user, day, limits.aiUserDay],
-      ['ai:ip:' + ip, day, limits.aiIpDay],
-      ['ai:global', day, options.aiBudget ?? globalAiLimit(), true],
+      ['ai:user:' + user, day, limits.aiUserDay, false, dayCost],
+      ['ai:ip:' + ip, day, limits.aiIpDay, false, dayCost],
+      ['ai:global', day, options.aiBudget ?? globalAiLimit(), true, options.budgetCost],
     ],
     guest: [['guest:' + ip, hour, limits.guestHour], ['guest:' + ip, day, limits.guestDay]],
     lookup: [['lookup:ip:' + ip, minute, limits.lookupIpMinute], ['lookup:user:' + user, minute, limits.lookupUserMinute]],
@@ -56,7 +61,7 @@ export async function limitRequest(
       ['menu:ip:' + ip, day, limits.menuScanIpDay],
     ],
     events: [['events:ip:' + ip, minute, 120], ['events:install:' + user, minute, 12], ['events:install:' + user, day, 360]],
-  }[policy] as Array<[string, number, number, boolean?]>;
+  }[policy] as Array<Rule>;
   const store = options.store ?? (process.env.VERCEL_ENV === 'preview' ? previews
     : process.env.NODE_ENV === 'test' || (!process.env.DATABASE_URL && process.env.VERCEL_ENV !== 'production') ? development
     : (await import('./store')).sharedCounterStore());
@@ -78,8 +83,8 @@ export async function limitRequest(
   if (!options.store && !(await burst.consume(burstWindow))) {
     return limitedResponse(Math.ceil((burstWindow.start + minute - now) / 1000), policy === 'ai' ? AI_BUSY : policy === 'menu' ? MENU_SCAN_LIMITED : undefined);
   }
-  async function decide([key, duration, count, failClosed]: typeof rules[number]) {
-    const window = fixedWindow(key, duration, count, now, failClosed ? options.budgetCost : 1);
+  async function decide([key, duration, count, failClosed, cost]: Rule) {
+    const window = fixedWindow(key, duration, count, now, cost);
     const decision = await checkLimit(store, window, now, Boolean(failClosed));
     if (decision.unavailable) console.warn(JSON.stringify({ event: 'rate_limit.store_unavailable', policy, failClosed: Boolean(failClosed) }));
     return decision;

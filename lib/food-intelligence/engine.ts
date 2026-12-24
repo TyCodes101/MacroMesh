@@ -205,9 +205,12 @@ export async function lookupBarcodeFoodIntelligence(
   return { barcode, found: false, result: null };
 }
 
+/** Longer than any real food name. Without a cap, a few foods with paragraph-long names tie up the server for seconds. */
+const longestQuery = 200;
+
 function revalidationQuery(item: ParsedFoodItem) {
   const modifiers = item.requested_modifiers?.length ? ` ${item.requested_modifiers.join(' ')}` : '';
-  return `${item.quantity} ${item.unit} ${item.food_name}${modifiers}`.replace(/\s+/g, ' ').trim();
+  return `${item.quantity} ${item.unit} ${item.food_name}${modifiers}`.replace(/\s+/g, ' ').trim().slice(0, longestQuery).trimEnd();
 }
 
 function unresolvedReviewItem(item: ParsedFoodItem) {

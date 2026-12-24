@@ -33,6 +33,26 @@ describe('guest session proxy', () => {
     expect(response.cookies.get(guestSessionCookieName)).toMatchObject({ value: 'existing-session', maxAge: 31_536_000, httpOnly: true });
   });
 
+  it('refuses a form sent from another website instead of replacing the guest session', () => {
+    const post = (path: string, headers: Record<string, string>) =>
+      proxy(new NextRequest(`https://example.test${path}`, { method: 'POST', headers: { host: 'example.test', ...headers } }));
+    const senders: Record<string, string>[] = [{ 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'document' }, { origin: 'https://evil.test' }, { origin: 'null' }];
+    for (const headers of senders) {
+      for (const path of ['/', '/history', '/api/session', '/api/profile/reset']) {
+        const response = post(path, headers);
+        expect(response.status).toBe(403);
+        expect(response.cookies.get(guestSessionCookieName)).toBeUndefined();
+      }
+    }
+    expect(post('/api/meals', { 'sec-fetch-site': 'same-origin', origin: 'https://example.test' }).status).toBe(200);
+    expect(post('/api/meals', { origin: 'https://example.test' }).status).toBe(200);
+    // The iPhone app and scripts send neither header.
+    expect(post('/api/meals', { authorization: 'Bearer token' }).status).toBe(200);
+    // Following a link from another site is an ordinary visit.
+    const visit = proxy(new NextRequest('https://example.test/', { headers: { 'sec-fetch-site': 'cross-site' } }));
+    expect(visit.status).toBe(200);
+  });
+
   it('limits anonymous API cookie minting and returns the time to the next window', async () => {
     const request = () => new NextRequest('https://example.test/api/food-search', {
       headers: { 'x-forwarded-for': '192.0.2.199' },
