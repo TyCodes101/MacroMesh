@@ -41,6 +41,19 @@ describe('profile settings client flows', () => {
     refreshMock.mockReset();
   });
 
+  it('shows the result of saving goals beside the button, not at the top of a long page', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"error":"Try again soon."}', { status: 500 }));
+    render(<GoalsSettingsForm initial={{ goal: 'MAINTAIN', activityLevel: 'LOW', age: 30 } as never} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Build muscle' }));
+    const save = screen.getByRole('button', { name: 'Save goals' });
+    fireEvent.click(save);
+    expect((await screen.findByText('Try again soon.')).parentElement).toBe(save.parentElement);
+
+    fetchMock.mockResolvedValue(new Response('{}'));
+    fireEvent.click(save);
+    expect((await screen.findByText('Saved')).parentElement).toBe(save.parentElement);
+  });
+
   it('saves preferences to device storage', async () => {
     render(<PreferencesSettingsForm />);
 

@@ -105,6 +105,7 @@ function AiConsentControl() {
 }
 
 /** `saved` is null until something changes, because an untouched form has nothing to report. The button says when it is saving. */
+/** Sits beside the Save button, so the result shows where the person tapped, even on a long form. */
 function SaveState({ saving, saved, error }: { saving: boolean; saved: boolean | null; error: string | null }) {
   return (
     <p role="status" className={`inline-flex min-h-6 items-center gap-1.5 text-sm ${error && !saving ? 'text-rose-700' : 'mm-secondary'}`}>
@@ -116,11 +117,9 @@ function SaveState({ saving, saved, error }: { saving: boolean; saved: boolean |
 function SectionLayout({
   title,
   children,
-  badge,
 }: {
   title: string;
   children: ReactNode;
-  badge?: ReactNode;
 }) {
   return (
     <div className="app-page app-screen-narrow flex min-w-0 flex-col gap-7 py-6">
@@ -129,10 +128,7 @@ function SectionLayout({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Profile
         </Link>
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4">
-          <h1 className="mm-title">{title}</h1>
-          {badge ?? null}
-        </div>
+        <h1 className="mm-title mt-1">{title}</h1>
       </header>
       {children}
     </div>
@@ -177,10 +173,7 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
   }
 
   return (
-    <SectionLayout
-      title="Goals"
-      badge={<SaveState saving={saving} saved={saved} error={error} />}
-    >
+    <SectionLayout title="Goals">
       <section className="app-section min-w-0">
         <h2 className="mm-headline">Goal</h2>
         <div className="mt-3 grid gap-2.5">
@@ -228,8 +221,9 @@ export function GoalsSettingsForm({ initial }: { initial: ProfileSettingsSnapsho
           })}
         </div>
 
-        <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+        <div className="mt-6 flex items-center justify-end gap-4">
+          <SaveState saving={saving} saved={saved} error={error} />
+          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving…' : 'Save goals'}
           </button>
         </div>
@@ -263,10 +257,7 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
   }
 
   return (
-    <SectionLayout
-      title="Nutrition targets"
-      badge={<SaveState saving={saving} saved={saved} error={error} />}
-    >
+    <SectionLayout title="Nutrition targets">
       <form className="app-section min-w-0" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm text-slate-600">
@@ -294,8 +285,9 @@ export function NutritionTargetsForm({ initial }: { initial: ProfileSettingsSnap
           </label>
         </div>
 
-        <div className="mt-6 flex justify-end">
-          <button type="submit" disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+        <div className="mt-6 flex items-center justify-end gap-4">
+          <SaveState saving={saving} saved={saved} error={error} />
+          <button type="submit" disabled={saving || saved !== false} className="app-button-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving…' : 'Save targets'}
           </button>
         </div>
@@ -326,7 +318,7 @@ export function PreferencesSettingsForm() {
   }
 
   return (
-    <SectionLayout title="Start screen" badge={<SaveState saving={saving} saved={saved} error={error} />}>
+    <SectionLayout title="Start screen">
       <section className="app-section min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm text-slate-600">
@@ -347,8 +339,9 @@ export function PreferencesSettingsForm() {
           </label>
         </div>
 
-        <div className="mt-6 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+        <div className="mt-6 flex items-center justify-end gap-4">
+          <SaveState saving={saving} saved={saved} error={error} />
+          <button type="button" onClick={save} disabled={saving || saved !== false} className="app-button-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? 'Saving…' : 'Save start screen'}
           </button>
         </div>
@@ -454,10 +447,7 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
   }
 
   return (
-    <SectionLayout
-      title="Account"
-      badge={<SaveState saving={saving} saved={saved} error={error} />}
-    >
+    <SectionLayout title="Account">
       <section className="app-section min-w-0">
         <div className="grid gap-4">
           <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -485,8 +475,9 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
               />
             </label>
 
-            <div className="flex justify-end">
-              <button type="submit" disabled={saving || saved !== false || !name.trim()} className="app-button-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+            <div className="flex items-center justify-end gap-4">
+              <SaveState saving={saving} saved={saved} error={error} />
+              <button type="submit" disabled={saving || saved !== false || !name.trim()} className="app-button-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
                 {saving ? 'Saving…' : 'Save changes'}
               </button>
             </div>

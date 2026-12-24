@@ -335,18 +335,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          runtime() { xcrun simctl list -j runtimes available | node -e '
-            const { runtimes } = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            const match = runtimes.find(item => item.platform === "iOS" && (item.version + ".").startsWith(process.env.IOS + "."));
-            if (match) console.log(match.identifier);'; }
-          id="$(runtime)"
-          if [ -z "$id" ]; then
+          # One iOS version can have several runtimes, and each only fits some devices.
+          create() {
+            local id
+            for id in $(xcrun simctl list -j runtimes available | node -e '
+              const { runtimes } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              for (const item of runtimes) if (item.platform === "iOS" && (item.version + ".").startsWith(process.env.IOS + ".")) console.log(item.identifier);'); do
+              xcrun simctl create "MacroMesh test" "$DEVICE" "$id" 2>/dev/null && return
+            done
+            return 1
+          }
+          udid="$(create || true)"
+          if [ -z "$udid" ]; then
+            xcrun simctl list runtimes
             xcodebuild -downloadPlatform iOS -buildVersion "$IOS" | tail -n 3
-            id="$(runtime)"
+            udid="$(create)"
           fi
-          if [ -z "$id" ]; then xcrun simctl list runtimes; exit 1; fi
-          udid="$(xcrun simctl create "MacroMesh test" "$DEVICE" "$id")"
-          echo "Using $DEVICE on $id"
+          echo "Using $DEVICE, iOS $IOS, $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b

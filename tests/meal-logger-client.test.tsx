@@ -170,6 +170,12 @@ describe('meal logger client', () => {
     for (const name of ['Barcode', 'Nutrition label', 'Saved foods']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
+
+    // The label form is taller than a phone, so it opens at its first field instead of its last button.
+    const scrollIntoView = vi.mocked(window.HTMLElement.prototype.scrollIntoView);
+    fireEvent.click(screen.getByRole('button', { name: 'Nutrition label' }));
+    expect(scrollIntoView).toHaveBeenLastCalledWith(expect.objectContaining({ block: 'start' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toHaveClass('chat-message');
   });
 
   it('puts a message that failed to send back in the box, keeps it after a reload, and says it is not in the meal', async () => {
