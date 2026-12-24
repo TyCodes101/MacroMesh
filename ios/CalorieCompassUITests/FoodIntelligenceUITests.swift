@@ -254,12 +254,13 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Continue"].tap()
         let target = app.descendants(matching: .any).matching(identifier: "setup-calorie-target").firstMatch
         XCTAssertTrue(app.navigationBars["Your goal"].waitForExistence(timeout: 5))
-        // On a short screen at the largest text size the calories are below the visible rows.
-        for _ in 0..<4 where !target.waitForExistence(timeout: 2) { app.swipeUp() }
-        XCTAssertTrue(target.exists)
+        // On a short screen at the largest text size the calories are below the visible rows. A swipe can fly past
+        // them, and rows off screen don't exist, so this drags a little at a time.
+        for _ in 0..<12 where !target.waitForExistence(timeout: 1) { dragUp(app) }
         attach(app, "Goal" + suffix)
+        XCTAssertTrue(target.exists)
         let sources = app.buttons["Where the numbers come from"].firstMatch
-        for _ in 0..<8 where !sources.isHittable { app.swipeUp() }
+        for _ in 0..<20 where !sources.isHittable { dragUp(app) }
         sources.tap()
         let sourcesBar = app.navigationBars["Where the numbers come from"]
         XCTAssertTrue(sourcesBar.waitForExistence(timeout: 5))
@@ -319,6 +320,13 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(row.isHittable && row.frame.minY >= top && row.frame.maxY <= bottom,
                       "Expected \(title) fully visible between Profile’s navigation bar and tab bar.")
         row.tap()
+    }
+
+    @MainActor
+    private func dragUp(_ app: XCUIApplication) {
+        app.screenPoint(CGVector(dx: 0.5, dy: 0.59)).press(
+            forDuration: 0.05, thenDragTo: app.screenPoint(CGVector(dx: 0.5, dy: 0.35)),
+            withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
     @MainActor
