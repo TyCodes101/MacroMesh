@@ -48,7 +48,9 @@ export async function POST(request: Request) {
 
     const payload = requestSchema.parse(await boundedJson(request, limits.writeBody));
     // Last write wins if the same sample shows up twice in one batch.
-    const samples = [...new Map(payload.samples.map((sample) => [sample.externalId, sample])).values()];
+    // A fixed order, because two phones syncing the same weights in different orders lock each other's rows and one fails.
+    const samples = [...new Map(payload.samples.map((sample) => [sample.externalId, sample])).values()]
+      .sort((left, right) => (left.externalId < right.externalId ? -1 : 1));
     const today = Date.now();
     const valid = samples.filter((sample) => Date.parse(`${sample.day}T00:00:00.000Z`) <= today + 2 * 86_400_000);
 

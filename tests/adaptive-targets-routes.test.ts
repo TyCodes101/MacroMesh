@@ -205,6 +205,14 @@ describe('Apple Health weight sync', () => {
     expect(db.userProfile.update).toHaveBeenCalledWith({ where: { userId: 'user-1' }, data: { weightLbs: 198.4 } });
   });
 
+  it('writes in one fixed order, so two phones syncing the same weights cannot lock each other out', async () => {
+    const date = new Date('2026-12-03T00:00:00.000Z');
+    const saved = ['1', '2', '3'].map((id) => ({ id: `w${id}`, externalId: sample(id, 0).externalId, weightLbs: 150, bodyFatPercent: null, date }));
+    db.weightEntry.findMany.mockResolvedValue([{ date, weightLbs: 198 }]).mockResolvedValueOnce(saved);
+    await sync(json({ samples: [sample('3', 198), sample('1', 198), sample('2', 198)] }));
+    expect(db.weightEntry.update.mock.calls.map(([args]) => args.where.id)).toEqual(['w1', 'w2', 'w3']);
+  });
+
   it('only deletes Apple Health samples, never manual entries', async () => {
     db.weightEntry.findMany.mockResolvedValue([]);
     await sync(json({ samples: [], deletedExternalIds: ['AAAAAAAA-0000-0000-0000-000000000009'] }));

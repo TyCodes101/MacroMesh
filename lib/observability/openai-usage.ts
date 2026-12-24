@@ -149,6 +149,37 @@ const RATE_LIMIT_PAUSE_DEFAULT_MS = 10_000;
 const RATE_LIMIT_PAUSE_MAX_MS = 30_000;
 const QUOTA_PAUSE_MS = 5 * 60_000;
 let pausedUntil = 0;
+
+/**
+ * The same pause when OpenAI stops answering at all. Each meal message then sat out every timeout, about 16
+ * seconds, for as long as the outage lasted. Only calls cut off after a long wait count (food search gives up
+ * after 2.5 seconds, which can be plain slowness), and any answer clears the count. When a pause ends, one call
+ * goes through to check while the rest stay paused.
+ */
+const STALL_MIN_WAIT_MS = 8_000;
+const STALL_LIMIT = 3;
+const STALL_WINDOW_MS = 60_000;
+const STALL_PAUSE_MS = 30_000;
+const STALL_CHECK_MS = 15_000;
+const STALL_FORGET_MS = 5 * 60_000;
+let stalls = 0;
+let lastStallAt = 0;
+
+function noteStall(startedAt: number, now: number) {
+  if (now - startedAt < STALL_MIN_WAIT_MS) return;
+  if (stalls < STALL_LIMIT && now - lastStallAt > STALL_WINDOW_MS) stalls = 0;
+  stalls += 1;
+  lastStallAt = now;
+  if (stalls < STALL_LIMIT) return;
+  if (stalls === STALL_LIMIT) log.error('openai.not_answering', { route: 'openai', pauseSeconds: STALL_PAUSE_MS / 1000 });
+  pauseReason = 'rate_limit_exceeded';
+  pausedUntil = Math.max(pausedUntil, now + STALL_PAUSE_MS);
+}
+
+function noteAnswer() {
+  if (stalls >= STALL_LIMIT) pausedUntil = 0;
+  stalls = 0;
+}
 let pauseReason: 'rate_limit_exceeded' | 'insufficient_quota' = 'rate_limit_exceeded';
 
 export function openAIPausedForMs(now = Date.now()) {
@@ -157,6 +188,8 @@ export function openAIPausedForMs(now = Date.now()) {
 
 export function resetOpenAIPauseForTests() {
   pausedUntil = 0;
+  stalls = 0;
+  lastStallAt = 0;
 }
 
 function pausedResponse(now: number) {
@@ -192,7 +225,7 @@ async function notePause(response: Response, now: number) {
 }
 
 /**
- * Returns a `fetch` that behaves like the original, except for the short pause after OpenAI answers 429 (above).
+ * Returns a `fetch` that behaves like the original, except for the short pauses when OpenAI refuses or stalls (above).
  * For successful non-streaming OpenAI completion responses it logs token counts and estimated cost in the
  * background. It never reads request bodies (prompts), never logs response content, and never delays the caller.
  */
@@ -207,7 +240,19 @@ export function withOpenAIUsageTracking(original: FetchLike, getStore: () => Cou
   const tracked: FetchLike = async (input, init) => {
     const openai = isOpenAIUrl(input);
     if (openai && openAIPausedForMs() > 0) return pausedResponse(Date.now());
-    const response = await original(input, init);
+    const startedAt = Date.now();
+    if (openai && stalls >= STALL_LIMIT) {
+      if (startedAt - lastStallAt > STALL_FORGET_MS) stalls = 0;
+      else pausedUntil = startedAt + STALL_CHECK_MS;
+    }
+    let response: Response;
+    try {
+      response = await original(input, init);
+    } catch (error) {
+      if (openai) noteStall(startedAt, Date.now());
+      throw error;
+    }
+    if (openai) noteAnswer();
     if (openai && response.status === 429) await notePause(response, Date.now());
     if (!response.ok || !isOpenAICompletionUrl(input)) return response;
     if (!(response.headers.get('content-type') ?? '').includes('application/json')) return response;
