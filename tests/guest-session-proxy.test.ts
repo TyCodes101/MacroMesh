@@ -26,6 +26,13 @@ describe('guest session proxy', () => {
     expect(response.headers.get('x-middleware-request-cookie')).toBeNull();
   });
 
+  it('renews the guest cookie for another year when a page is opened', () => {
+    const response = proxy(new NextRequest('https://example.test/', {
+      headers: { cookie: `${guestSessionCookieName}=existing-session`, 'sec-fetch-dest': 'document' },
+    }));
+    expect(response.cookies.get(guestSessionCookieName)).toMatchObject({ value: 'existing-session', maxAge: 31_536_000, httpOnly: true });
+  });
+
   it('limits anonymous API cookie minting and returns the time to the next window', async () => {
     const request = () => new NextRequest('https://example.test/api/food-search', {
       headers: { 'x-forwarded-for': '192.0.2.199' },

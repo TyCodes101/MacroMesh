@@ -125,6 +125,21 @@ describe('adaptive targets API', () => {
     expect((await (await checkIn(json({ force: true }))).json()).status).toBe('already_checked_in');
   });
 
+  it('keeps what it measured through several check-ins without enough logs', async () => {
+    db.weightEntry.findMany.mockResolvedValue([]);
+    db.meal.findMany.mockResolvedValue([]);
+    const carried = {
+      day: day(-7), mode: 'formula', confidence: 'medium', trendWeightLbs: 200, weeklyTrendChangeLbs: null,
+      estimatedMaintenance: 2310, maintainCalories: 2310, loseCalories: 1810, gainCalories: 2560,
+      previousCalorieGoal: 2000, newCalorieGoal: 2000, applied: false, summary: 'x',
+    };
+    db.adaptiveCheckIn.findMany.mockResolvedValue([carried]);
+    expect((await (await checkIn(json({}))).json()).checkIn).toMatchObject({ estimatedMaintenance: 2310, confidence: 'medium' });
+
+    db.adaptiveCheckIn.findMany.mockResolvedValue([{ ...carried, confidence: 'low' }]);
+    expect((await (await checkIn(json({}))).json()).checkIn).toMatchObject({ confidence: 'low' });
+  });
+
   it('saves goal weight, pace and the on switch', async () => {
     const response = await PATCH(json({ enabled: true, goalWeightLbs: 170, weeklyRateLbs: 0.75 }, 'PATCH'));
     expect(response.status).toBe(200);
@@ -158,8 +173,21 @@ describe('Apple Health weight sync', () => {
     measuredAt: '2026-12-03T07:12:00-05:00',
   });
 
+  it('takes the latest reading of the newest day as the current weight, whatever order they were saved in', async () => {
+    const createdAt = new Date('2026-12-03T23:00:00.000Z');
+    const date = new Date('2026-12-03T00:00:00.000Z');
+    db.weightEntry.findFirst.mockResolvedValue({ date });
+    db.weightEntry.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { date, createdAt, measuredAt: new Date('2026-12-03T12:00:00.000Z'), weightLbs: 198.4 },
+      { date, createdAt, measuredAt: new Date('2026-12-03T22:00:00.000Z'), weightLbs: 200.1 },
+    ]);
+    const payload = await (await sync(json({ samples: [sample('2', 200.1), sample('1', 198.4)] }))).json();
+    expect(payload.latestWeightLbs).toBe(200.1);
+    expect(db.userProfile.update).toHaveBeenCalledWith({ where: { userId: 'user-1' }, data: { weightLbs: 200.1 } });
+  });
+
   it('inserts new samples, updates changed ones, and never duplicates', async () => {
-    db.weightEntry.findMany.mockResolvedValue([
+    db.weightEntry.findMany.mockResolvedValue([{ date: new Date('2026-12-03T00:00:00.000Z'), weightLbs: 198.4 }]).mockResolvedValueOnce([
       { id: 'w1', externalId: sample('1', 0).externalId, weightLbs: 199, bodyFatPercent: null, date: new Date('2026-12-03T00:00:00.000Z') },
     ]);
     const response = await sync(json({ samples: [sample('1', 198.4, 22.1), sample('2', 198.6), sample('2', 198.6)] }));

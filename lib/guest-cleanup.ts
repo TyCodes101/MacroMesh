@@ -13,7 +13,7 @@ export function emptyGuestCleanupFilter(now: Date): Prisma.UserWhereInput {
     ],
     updatedAt: { lt: cutoff },
     authProviders: { none: {} },
-    nativeSessions: { none: { expiresAt: { gte: cutoff } } },
+    nativeSessions: { none: { updatedAt: { gte: cutoff } } },
     meals: { none: {} },
     drafts: { none: {} },
     dailyLogs: { none: {} },

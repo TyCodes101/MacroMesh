@@ -4,12 +4,19 @@ import type { ActivityLevel, GoalType } from '@prisma/client';
 
 import type { VerifiedAppleIdentity } from '@/lib/auth/apple-token-verification';
 import { migrateVerifiedNativeGuest, type LifecycleTransaction } from '@/lib/account-lifecycle';
+import { isGuestUser } from '@/lib/auth-session';
 import { prisma } from '@/lib/prisma';
 import { defaultProfileSettings } from '@/lib/profile-settings';
 
 const nativeAuthProvider = 'apple';
 const nativeSessionTokenBytes = 32;
-export const nativeSessionTtlMs = 1000 * 60 * 60 * 24 * 30;
+const dayMs = 1000 * 60 * 60 * 24;
+export const nativeSessionTtlMs = dayMs * 30;
+/**
+ * A guest can't sign in again: this token is the only way back to their meals. It lasts a year from the last visit,
+ * like the website's guest cookie, so a month away from the app doesn't lose everything.
+ */
+export const nativeGuestSessionTtlMs = dayMs * 365;
 
 type NativeSessionTransaction = LifecycleTransaction & {
   user: {
@@ -132,6 +139,10 @@ export function getNativeSessionExpiresAt(now = new Date()) {
   return new Date(now.getTime() + nativeSessionTtlMs);
 }
 
+export function getNativeGuestSessionExpiresAt(now = new Date()) {
+  return new Date(now.getTime() + nativeGuestSessionTtlMs);
+}
+
 export function isNativeSessionExpired(session: { expiresAt: Date }, now = new Date()) {
   return session.expiresAt.getTime() <= now.getTime();
 }
@@ -229,7 +240,7 @@ export async function issueNativeGuestSession({
 } = {}): Promise<IssuedNativeGuestSession> {
   const token = tokenFactory();
   const tokenHash = hashNativeSessionToken(token);
-  const expiresAt = getNativeSessionExpiresAt(now);
+  const expiresAt = getNativeGuestSessionExpiresAt(now);
 
   const user = await client.$transaction(async (tx) => {
     const guest = await tx.user.create({
@@ -265,17 +276,20 @@ export async function issueNativeGuestSession({
   return { token, expiresAt, user };
 }
 
-/** Renew once a session is past half its life, so the app never strands a person who keeps using it. */
+/** Renew an account session past half its life, and a guest session a week after its last renewal. */
 export const nativeSessionRenewWindowMs = nativeSessionTtlMs / 2;
+const nativeGuestSessionRenewWindowMs = nativeGuestSessionTtlMs - dayMs * 7;
 
 async function renewNativeSessionIfAging(
   client: Pick<NativeSessionPrisma, 'nativeSession'>,
-  session: { id: string; expiresAt: Date },
+  session: NativeSessionRecord,
   now: Date,
 ) {
-  if (session.expiresAt.getTime() - now.getTime() > nativeSessionRenewWindowMs) return;
+  const isGuest = isGuestUser(session.user ?? null);
+  if (session.expiresAt.getTime() - now.getTime() > (isGuest ? nativeGuestSessionRenewWindowMs : nativeSessionRenewWindowMs)) return;
+  const expiresAt = isGuest ? getNativeGuestSessionExpiresAt(now) : getNativeSessionExpiresAt(now);
   try {
-    await client.nativeSession.update({ where: { id: session.id }, data: { expiresAt: getNativeSessionExpiresAt(now) } });
+    await client.nativeSession.update({ where: { id: session.id }, data: { expiresAt } });
   } catch {
     // Renewal is best-effort; the current session is still valid.
   }

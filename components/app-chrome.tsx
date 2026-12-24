@@ -7,6 +7,7 @@ import { CONSUMER_HEALTH_DATA_PATH, PRIVACY_POLICY_PATH, TERMS_PATH } from '@/li
 import clsx from 'clsx';
 
 import { MobileNav, TopNav } from '@/components/mobile-nav';
+import { NewDayRefresh } from '@/components/new-day-refresh';
 import { TimeZoneCookie } from '@/components/time-zone-cookie';
 
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -30,6 +31,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       ) : null}
 
       <TimeZoneCookie />
+      <NewDayRefresh />
       <main className={clsx('min-w-0', immersiveLogger && 'app-main-immersive')}>{children}</main>
       {!immersiveLogger && (
         <footer className="app-screen-wide flex flex-wrap justify-center gap-x-5 py-2 text-sm mm-secondary">

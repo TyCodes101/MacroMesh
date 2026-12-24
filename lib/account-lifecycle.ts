@@ -2,12 +2,14 @@ import { buildGuestUserEmail, guestSessionCookieName, isGuestUser } from '@/lib/
 import { revokeAppleRefreshToken } from '@/lib/auth/apple-account-tokens';
 import { prisma } from '@/lib/prisma';
 import { loggedOrder } from '@/lib/meal-rows';
+import { newestWeighInFirst } from '@/lib/weigh-ins';
 
 type CountResult = { count: number };
 type GuestUserRecord = { id: string; email: string | null; demo: boolean | null };
 type ProfileRecord = { id: string; userId: string };
 type ReusableMealRecord = { id: string; sourceMealId: string | null };
 type DailyLogRecord = { id: string; date: Date };
+type WeightRecord = { externalId: string | null; date: Date; measuredAt: Date | null; createdAt: Date; weightLbs: number };
 type ExportRecord = Record<string, unknown>;
 
 export type LifecycleTransaction = {
@@ -35,7 +37,7 @@ export type LifecycleTransaction = {
     deleteMany: (args: unknown) => Promise<CountResult>;
   };
   weightEntry: {
-    findMany: (args: unknown) => Promise<Array<{ externalId: string | null }>>;
+    findMany: (args: unknown) => Promise<WeightRecord[]>;
     updateMany: (args: unknown) => Promise<CountResult>;
     deleteMany: (args: unknown) => Promise<CountResult>;
   };
@@ -389,6 +391,16 @@ async function moveGuestData(
     data: { userId: accountUserId },
   });
   migrated.weightEntries = weightEntryResult.count;
+
+  // The account kept its own profile, so its current weight may now be older than a weigh-in the guest brought.
+  if (weightEntryResult.count && !profileResult.migrated) {
+    const [newest] = newestWeighInFirst(await tx.weightEntry.findMany({
+      where: { userId: accountUserId },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 30,
+    }) ?? []);
+    if (newest) await tx.userProfile.update({ where: { userId: accountUserId }, data: { weightLbs: newest.weightLbs } });
+  }
 
   return {
     status: hasAnyCount(migrated) ? 'migrated' : 'already_migrated',
