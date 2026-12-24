@@ -337,11 +337,12 @@ jobs:
           set -euo pipefail
           # One iOS version can have several runtimes, and each only fits some devices.
           create() {
-            local id
+            local id made
             for id in $(xcrun simctl list -j runtimes available | node -e '
               const { runtimes } = JSON.parse(require("fs").readFileSync(0, "utf8"));
               for (const item of runtimes) if (item.platform === "iOS" && (item.version + ".").startsWith(process.env.IOS + ".")) console.log(item.identifier);'); do
-              xcrun simctl create "MacroMesh test" "$DEVICE" "$id" 2>/dev/null && return
+              # A runtime that doesn't fit can print its error to stdout, so only a success is passed on.
+              made="$(xcrun simctl create "MacroMesh test" "$DEVICE" "$id" 2>/dev/null)" && echo "$made" && return
             done
             return 1
           }
