@@ -343,4 +343,21 @@ describe('universal Food Intelligence Engine', () => {
     expect(second.items[0]).toMatchObject({ food_name: 'Banana', quantity: 1 });
     expect(lookup).toHaveBeenCalledTimes(2);
   });
+
+  it('logs a saved catalog food again as the same food and numbers', async () => {
+    const banana = item({
+      food_name: 'Banana', quantity: 1.5, unit: 'banana', calories: 157.5, protein: 1.95, carbs: 40.5, fat: 0.6, fiber: 4.65, sugar: 21, sodium: 1.5,
+      source_name: 'Generic nutrition reference', provider_used: null, original_user_text: null, matched_query: null, catalog_food_id: 'generic_banana',
+    });
+    const other = vi.fn(async () => response(item({ food_name: 'Banana', quantity: 1, unit: 'banana', calories: 122 })));
+
+    const review = await revalidateFoodIntelligenceItems(
+      { origin: 'history', mealType: 'breakfast', items: [banana] },
+      { search: { catalogFoods: [], ai: { resolveQuery: vi.fn().mockResolvedValue(null) }, providers: [provider('other', other)] } },
+    );
+
+    expect(review.items[0]).toMatchObject({ food_name: 'Banana', quantity: 1.5, calories: 157.5, confidence_label: 'Matched' });
+    expect(review.unresolvedItems).toEqual([]);
+    expect(other).not.toHaveBeenCalled();
+  });
 });

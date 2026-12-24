@@ -34,18 +34,21 @@ const patchSchema = requestSchema
   .partial()
   .refine((payload) => Object.keys(payload).length > 0, { message: 'At least one setting is required.' });
 
+/** One shape for reading and saving. The iPhone app puts the answer to a save on screen, so it can't be a raw row. */
+function profileResponse(user: Parameters<typeof buildProfileSettingsSnapshot>[0]) {
+  const snapshot = buildProfileSettingsSnapshot(user);
+  // Guest profiles have seeded goals before the user has set any targets.
+  const hasPersonalTargets = snapshot.age != null || snapshot.heightCm != null ||
+    snapshot.weightLbs != null || snapshot.dailyCalorieGoal !== defaultProfileSettings.dailyCalorieGoal ||
+    snapshot.proteinGoal !== defaultProfileSettings.proteinGoal ||
+    snapshot.goal !== defaultProfileSettings.goal || snapshot.activityLevel !== defaultProfileSettings.activityLevel;
+  return { ...snapshot, hasPersonalTargets };
+}
+
 export async function GET() {
   try {
     const user = await getCurrentUserWithProfile();
-    const snapshot = buildProfileSettingsSnapshot(user);
-    if (!user) return NextResponse.json(snapshot);
-
-    // Guest profiles have seeded goals before the user has set any targets.
-    const hasPersonalTargets = snapshot.age != null || snapshot.heightCm != null ||
-      snapshot.weightLbs != null || snapshot.dailyCalorieGoal !== defaultProfileSettings.dailyCalorieGoal ||
-      snapshot.proteinGoal !== defaultProfileSettings.proteinGoal ||
-      snapshot.goal !== defaultProfileSettings.goal || snapshot.activityLevel !== defaultProfileSettings.activityLevel;
-    return NextResponse.json({ ...snapshot, hasPersonalTargets });
+    return NextResponse.json(user ? profileResponse(user) : buildProfileSettingsSnapshot(user));
   } catch (error) {
     logWriteFailure('profile.route.get', error);
     // Never answer with default goals here: the apps would show them as the person's own and could save them back.
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
     const body = await boundedJson(request, limits.writeBody);
     const payload = requestSchema.parse(body);
     const user = await saveProfile(payload);
-    return NextResponse.json(user);
+    return NextResponse.json(profileResponse(user));
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
@@ -101,7 +104,7 @@ export async function PATCH(request: Request) {
     };
 
     const user = await saveProfile(payload);
-    return NextResponse.json(user);
+    return NextResponse.json(profileResponse(user));
   } catch (error) {
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
