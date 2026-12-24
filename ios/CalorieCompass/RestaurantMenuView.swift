@@ -210,7 +210,7 @@ struct RestaurantMenuSheet: View {
                     Text("Reading the menu…")
                         .font(.mm(.headline))
                         .foregroundColor(MacroMeshTheme.text)
-                    Text("This can take up to 20 seconds.")
+                    Text("This can take up to 40 seconds.")
                         .font(.mm(.footnote))
                         .foregroundColor(MacroMeshTheme.muted)
                 }

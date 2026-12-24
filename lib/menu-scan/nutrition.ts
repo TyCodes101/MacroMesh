@@ -80,6 +80,13 @@ export function needsCookingOil(dish: { name: string; description: string | null
   return !namesFat.test(`${menuText} ${dish.estimate?.portion ?? ''}`);
 }
 
+/** "Filet-O-Fish" under Meal Combos comes with fries and a drink, which the sandwich's own number leaves out. */
+function soldAsMeal(dish: { description: string | null; section: string | null }) {
+  const text = dish.description ?? '';
+  return /\b(?:combos?|meals?|bundles?|box(?:es)?)\b/i.test(dish.section ?? '')
+    || (/\bfries\b/i.test(text) && /\b(?:coke|coca[- ]cola|soda|soft drink|drink|beverage)\b/i.test(text));
+}
+
 const spread: Record<DishConfidence, number> = { high: 0.12, medium: 0.2, low: 0.3 };
 
 function roundTo(value: number, step: number) {
@@ -126,10 +133,14 @@ export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string |
   const restaurant = menu.restaurant ?? restaurantHint ?? null;
   const chain = matchOfficialChain(restaurant) ?? matchOfficialChain(restaurantHint);
   const dishes: MenuDish[] = [];
+  const names = menu.dishes.map((dish) => dish.name.toLowerCase());
+  const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index));
 
-  menu.dishes.forEach((dish, index) => {
-    const official = chain ? findOfficialDish(dish.name, chain) : null;
+  menu.dishes.forEach((read, index) => {
+    let dish = read;
+    const official = chain && !soldAsMeal(dish) ? findOfficialDish(dish.name, chain) : null;
     if (official) {
+      if (dishes.some((shown) => shown.source === 'official' && shown.name.toLowerCase() === dish.name.toLowerCase())) return;
       const item = scaleCatalogFood(official, official.servingQuantity, official.servingUnit);
       const calories = Math.round(item.calories);
       dishes.push({
@@ -153,14 +164,17 @@ export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string |
       return;
     }
 
-    if (!dish.estimate) return;
+    const { estimate } = dish;
+    if (!estimate) return;
+    // Two dishes both called "Fried" can't be told apart in the list or in the diary without their heading.
+    if (dish.section && repeated.has(dish.name.toLowerCase())) dish = { ...dish, name: `${dish.name} (${dish.section})` };
     const confidence = dish.confidence;
     const oil = needsCookingOil(dish);
-    const calories = roundTo(dish.estimate.kcal + (oil ? COOKING_OIL.kcal : 0), 10);
-    const protein = roundTo(dish.estimate.proteinG, 1);
-    const carbs = roundTo(dish.estimate.carbsG, 1);
-    const fat = roundTo(dish.estimate.fatG + (oil ? COOKING_OIL.fatG : 0), 1);
-    const statedPortion = dish.estimate.portion?.trim().slice(0, 60) || null;
+    const calories = roundTo(estimate.kcal + (oil ? COOKING_OIL.kcal : 0), 10);
+    const protein = roundTo(estimate.proteinG, 1);
+    const carbs = roundTo(estimate.carbsG, 1);
+    const fat = roundTo(estimate.fatG + (oil ? COOKING_OIL.fatG : 0), 1);
+    const statedPortion = estimate.portion?.trim().slice(0, 60) || null;
     const portion = oil ? [statedPortion, 'about 1 tbsp cooking oil'].filter(Boolean).join(', ') : statedPortion;
     dishes.push({
       id: dishId(dish.name, index),

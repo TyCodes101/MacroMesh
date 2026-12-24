@@ -9,6 +9,8 @@ export class MenuParseError extends Error {
 export type ParsedMenu = {
   restaurant: string | null;
   dishes: Array<ModelDish & { name: string; description: string | null; section: string | null }>;
+  /** The menu probably has more dishes than these: the answer hit its length limit or the dish limit. */
+  more: boolean;
 };
 
 function cleanText(value: string | null | undefined, max: number) {
@@ -17,6 +19,15 @@ function cleanText(value: string | null | undefined, max: number) {
   const cleaned = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!cleaned) return null;
   return Array.from(cleaned).slice(0, max).join('');
+}
+
+/** Some menus print the whole recipe as the name. Cut it between words, not inside one. */
+function shortName(value: string) {
+  const name = cleanText(value, 400);
+  if (!name || Array.from(name).length <= MENU_SCAN_LIMITS.maxDishNameChars) return name;
+  const cut = Array.from(name).slice(0, MENU_SCAN_LIMITS.maxDishNameChars).join('');
+  const end = Math.max(cut.lastIndexOf(','), cut.lastIndexOf(' '));
+  return (end > 20 ? cut.slice(0, end) : cut).replace(/(?:[\s,&–—-]|\s(?:and|with|in|of|or))+$/i, '');
 }
 
 function finite(value: number) {
@@ -29,11 +40,13 @@ function plausibleEstimate(estimate: NonNullable<ModelDish['estimate']>, dishTex
   if (kcal < 5 || kcal > MENU_SCAN_LIMITS.maxDishKcal) return false;
   // Macro energy should be in the same ballpark as the stated calories (alcohol and rounding aside).
   const macroKcal = proteinG * 4 + carbsG * 4 + fatG * 9;
-  return macroKcal <= kcal * 1.6 + 40 && (macroKcal >= kcal * 0.45 - 40 || (kcal <= 900 && alcoholicDrink.test(dishText)));
+  return macroKcal <= kcal * 1.6 + 40 && (macroKcal >= kcal * 0.45 - 40 || (kcal <= 900 && alcoholicDrink.test(dishText)) || (kcal <= 400 && proteinG <= 3 && fatG <= 1 && drinkPortion.test(estimate.portion ?? '')));
 }
 
 /** Wine, beer and cocktails get most of their calories from alcohol, which no macro shows. */
 const alcoholicDrink = /\b(?:wines?|beers?|ales?|lagers?|ipas?|stouts?|pilsners?|ciders?|seltzers?|cocktails?|margaritas?|martinis?|mojitos?|sangrias?|mimosas?|daiquiris?|spritz|negroni|manhattan|old fashioned|mules?|merlot|cabernet|pinot|chardonnay|sauvignon|riesling|malbec|syrah|zinfandel|ros[eé]|prosecco|champagne|sake|soju|whiske?y|bourbon|scotch|vodka|tequila|mezcal|rum|gin|brandy|cognac|liqueurs?|spirits)\b/i;
+/** "Muscat Blanc" or "ScissorTail" says nothing about wine, but a portion of one glass does. */
+const drinkPortion = /\b(?:glass|flute|pint|shot|draft|bottle|can)\b/i;
 
 const nonDishPattern = /^(?:appetizers?|entrees?|mains?|sides?|desserts?|drinks?|beverages?|menu|specials?|add[- ]ons?|kids|sauces?)$/i;
 
@@ -59,13 +72,18 @@ function completeDishes(raw: string) {
   return end < 0 ? null : `${raw.slice(raw.indexOf('{'), end + 1)}]}`;
 }
 
-function readJson(raw: string): unknown {
-  for (const text of [raw, completeDishes(raw)]) {
-    try {
-      if (text) return JSON.parse(text);
-    } catch {
-      // Try what was complete before giving up.
-    }
+function readJson(raw: string): { json: unknown; cut: boolean } {
+  try {
+    return { json: JSON.parse(raw), cut: false };
+  } catch {
+    // Try what was complete before giving up.
+  }
+  try {
+    const complete = completeDishes(raw);
+    // Text after the closing brace is only wrapping. No closing brace means the answer ran out.
+    if (complete) return { json: JSON.parse(complete), cut: !/\]\s*\}[^{}]*$/.test(raw) };
+  } catch {
+    // Nothing usable.
   }
   throw new MenuParseError('BAD_OUTPUT', 'Could not read that menu. Try another photo.');
 }
@@ -75,30 +93,34 @@ function readJson(raw: string): unknown {
  * rather than repaired, so a bad read can't turn into a confident-looking number.
  */
 export function parseMenuModelOutput(raw: string | null | undefined): ParsedMenu {
-  const json = readJson(raw ?? '');
+  const { json, cut } = readJson(raw ?? '');
   const parsed = modelMenuSchema.safeParse(json);
   if (!parsed.success) throw new MenuParseError('BAD_OUTPUT', 'Could not read that menu. Try another photo.');
   if (!parsed.data.isMenu) {
     throw new MenuParseError('NOT_A_MENU', "That photo doesn't look like a menu. Try a clear, straight-on shot of the dishes.");
   }
 
-  const seen = new Set<string>();
+  // Name to the headings it was read under. "Fried" under Plaice and under Skate are two dishes.
+  const seen = new Map<string, Array<string | null>>();
   const dishes: ParsedMenu['dishes'] = [];
   for (const candidate of parsed.data.dishes) {
     if (dishes.length >= MENU_SCAN_LIMITS.maxDishes) break;
     const dish = modelDishSchema.safeParse(candidate);
     if (!dish.success) continue;
-    const name = cleanText(dish.data.name, MENU_SCAN_LIMITS.maxDishNameChars);
+    const name = shortName(dish.data.name);
     if (!name || name.length < 2 || nonDishPattern.test(name)) continue;
     const key = name.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
-    if (!key || seen.has(key)) continue;
+    const section = cleanText(dish.data.section, 40);
+    const heading = section?.toLowerCase() ?? null;
+    const headings = seen.get(key) ?? [];
+    if (!key || headings.some((other) => other === heading || !other || !heading)) continue;
     const estimate = dish.data.estimate && plausibleEstimate(dish.data.estimate, `${name} ${dish.data.section ?? ''} ${dish.data.description ?? ''}`) ? dish.data.estimate : null;
-    seen.add(key);
+    seen.set(key, [...headings, heading]);
     dishes.push({
       ...dish.data,
       name,
       description: cleanText(dish.data.description, MENU_SCAN_LIMITS.maxDescriptionChars),
-      section: cleanText(dish.data.section, 40),
+      section,
       estimate,
     });
   }
@@ -107,5 +129,5 @@ export function parseMenuModelOutput(raw: string | null | undefined): ParsedMenu
     throw new MenuParseError('NO_DISHES', "I couldn't make out any dishes. Try moving closer so the dish names are sharp.");
   }
 
-  return { restaurant: cleanText(parsed.data.restaurant, 60), dishes };
+  return { restaurant: cleanText(parsed.data.restaurant, 60), dishes, more: cut || parsed.data.dishes.length >= MENU_SCAN_LIMITS.maxDishes };
 }
