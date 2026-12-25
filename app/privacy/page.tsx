@@ -147,7 +147,7 @@ const sections: { id?: string; heading: string; body: React.ReactNode }[] = [
     heading: 'Export and deletion',
     body: (
       <p>
-        In the iPhone app, open Profile and choose Export account data to get a copy of your data, as a guest or signed in. If you use Sign in with Apple, you can also permanently delete your account there. Deleting your account
+        Open Profile and choose Export my data on the website or Export account data in the iPhone app to get a copy of your data, as a guest or signed in. If you use Sign in with Apple, you can also permanently delete your account in the iPhone app. Deleting your account
         removes your meals, profile, weight entries, and sign-in links from our database. We attempt to revoke the Apple
         sign-in token when one is available. Guests can open Profile and choose Delete my
         data to remove the data tied to their session. Anyone can email us for help exporting or deleting their data.

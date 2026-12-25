@@ -60,6 +60,8 @@ describe('public policy pages', () => {
     render(<SupportPage />);
     expect(screen.getByRole('link', { name: SUPPORT_EMAIL })).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
     expect(screen.getByRole('heading', { name: /delete my account/i })).toBeInTheDocument();
+    expect(screen.getByText(/Export my data on the website or Export account data in the iPhone app/)).toBeInTheDocument();
+    expect(screen.getByText(/As a guest, open Profile on the website or in the iPhone app, choose Delete my data/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy');
   });
 });
