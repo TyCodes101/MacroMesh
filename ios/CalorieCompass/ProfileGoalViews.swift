@@ -56,6 +56,7 @@ struct GoalSetupWizardSheet: View {
             .font(.mm(.body))
             .navigationTitle("Update goals")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -113,6 +114,7 @@ struct ProfileEditorSheet: View {
             .font(.mm(.body))
             .navigationTitle("Edit profile")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel).disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {

@@ -324,6 +324,7 @@ struct AdaptiveGoalSheet: View {
             .font(.mm(.body))
             .navigationTitle("Goal weight")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

@@ -110,6 +110,7 @@ struct DashboardView: View {
                 }
                 .padding(.horizontal, MacroMeshTokens.margin)
                 .padding(.vertical, MacroMeshTokens.Space.sm)
+                .clearsWindowButtons()
             }
             .refreshable { loadDashboard() }
             .background(MacroMeshTokens.background)

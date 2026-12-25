@@ -359,9 +359,11 @@ export function MealLoggerClient({
       feedReady.current = true;
       return;
     }
-    const target = hasItems ? lastMessageRef.current : feedEndRef.current;
+    // A form opens at its first field. The label form is taller than a phone, so its end would hide where to start.
+    const showStart = hasItems || entryMode !== 'chat';
+    const target = showStart ? lastMessageRef.current : feedEndRef.current;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: hasItems ? 'start' : 'end' });
+    target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: showStart ? 'start' : 'end' });
   }, [chatHistory, loading, entryMode, hasItems]);
 
   function appendChatMessage(role: ChatMessage['role'], text: string, options?: Pick<ChatMessage, 'tone'>) {

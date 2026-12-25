@@ -1,5 +1,19 @@
 import XCTest
 
+/// Keeps a picture of the screen at the moment a check fails.
+class ScreenTestCase: XCTestCase {
+    override func record(_ issue: XCTIssue) {
+        let name = "FAILED \(self.name)"
+        MainActor.assumeIsolated {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        super.record(issue)
+    }
+}
+
 extension XCUIApplication {
     /// The app's window in screen points. On an iPad the iPhone-only app is scaled up, while
     /// frame stays in iPhone points, so element frames must be compared with the window.
@@ -7,6 +21,12 @@ extension XCUIApplication {
     var screenFrame: CGRect {
         let window = windows.firstMatch
         return window.exists ? window.frame : frame
+    }
+
+    /// The tab with this name. The folding iPhone shows the tabs down the side, outside any tab bar.
+    @MainActor
+    func tab(_ name: String) -> XCUIElement {
+        tabBars.firstMatch.exists ? tabBars.buttons[name] : buttons[name].firstMatch
     }
 
     /// A point on the app's window. Measured from the app itself, a drag on an iPad starts too high and too far left.
@@ -42,7 +62,7 @@ extension XCUIApplication {
     }
 }
 
-final class DesignTourUITests: XCTestCase {
+final class DesignTourUITests: ScreenTestCase {
     @MainActor
     func testStoreScreens() {
         continueAfterFailure = false
@@ -51,13 +71,13 @@ final class DesignTourUITests: XCTestCase {
         launch(app, scenario: "store")
         waitForTarget(app, calories: "1450")
         capture(app, "store-01-today")
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         XCTAssertTrue(app.textFields["Meal description"].waitForExistence(timeout: 10))
         capture(app, "store-02-log")
-        app.tabBars.buttons["History"].tap()
+        app.tab("History").tap()
         XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
         capture(app, "store-03-history")
-        app.tabBars.buttons["Progress"].tap()
+        app.tab("Progress").tap()
         XCTAssertTrue(app.staticTexts["Weight"].firstMatch.waitForExistence(timeout: 10))
         capture(app, "store-04-progress")
     }
@@ -70,16 +90,16 @@ final class DesignTourUITests: XCTestCase {
         waitForTarget(app, calories: "1450")
         capture(app, "01-today-filled")
 
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
         capture(app, "03-log-idle")
         app.textFields["Meal description"].tap()
         let done = app.navigationBars["Log"].buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Log"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.tab("Log").waitForNonExistence(timeout: 5))
         capture(app, "19-log-typing")
         done.tap()
-        XCTAssertTrue(app.tabBars.buttons["Log"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tab("Log").waitForExistence(timeout: 5))
 
         let search = app.buttons["Food Search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
@@ -115,14 +135,14 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(window.contains(send.frame), "Send \(send.frame) is outside the window \(window)")
         save.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
+        XCTAssertTrue(app.tab("Today").isSelected)
         capture(app, "06-save-confirmation")
         waitForTarget(app, calories: "2010")
 
-        app.tabBars.buttons["History"].tap()
+        app.tab("History").tap()
         XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
         capture(app, "07-history")
-        app.tabBars.buttons["Progress"].tap()
+        app.tab("Progress").tap()
         XCTAssertTrue(app.staticTexts["Weight"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Weigh-ins"].firstMatch.waitForExistence(timeout: 10))
         revealProgressContent("progress-weigh-ins-chart", in: app)
@@ -130,7 +150,7 @@ final class DesignTourUITests: XCTestCase {
 
         revealProgressContent("progress-calorie-comparison", in: app)
         capture(app, "18-progress-calorie-goal")
-        app.tabBars.buttons["Profile"].tap()
+        app.tab("Profile").tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
         let settings = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
@@ -152,7 +172,7 @@ final class DesignTourUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         launch(app, scenario: "empty")
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
 
         for (tool, title, dismissal, name) in [
@@ -177,7 +197,7 @@ final class DesignTourUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         launch(app, scenario: "filled")
-        app.tabBars.buttons["Profile"].tap()
+        app.tab("Profile").tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
         for (row, title, dismissal, name) in [
             ("Update goals", "Update goals", "Cancel", "21-profile-goals"),
@@ -188,16 +208,18 @@ final class DesignTourUITests: XCTestCase {
             ("Privacy & About", "Privacy & About", "Done", "26-profile-privacy")
         ] {
             let button = app.buttons[row].firstMatch
-            for _ in 0..<14 where !button.isHittable {
-                // One swipe on a tall screen can carry a row past the top.
-                if button.exists, button.frame.midY < app.screenFrame.midY {
-                    app.swipeDown(velocity: .slow)
-                } else {
-                    app.swipeUp(velocity: .slow)
-                }
+            // A row behind the title bar or the floating tab bar still counts as hittable, but the tap lands on the bar.
+            let screen = app.screenFrame
+            let clear = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.82)
+            func reachable() -> Bool { button.isHittable && clear.contains(button.frame.midY) }
+            let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.3)), lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.6))
+            for _ in 0..<24 where !reachable() {
+                let isAbove = button.exists && button.frame.midY < screen.midY
+                (isAbove ? upper : lower).press(forDuration: 0.05, thenDragTo: isAbove ? lower : upper,
+                                                withVelocity: .slow, thenHoldForDuration: 0.15)
             }
-            if !button.isHittable { print(app.debugDescription) }
-            XCTAssertTrue(button.isHittable, "\(row) can't be reached")
+            if !reachable() { print(app.debugDescription) }
+            XCTAssertTrue(reachable(), "\(row) can't be reached")
             if row == "Goal weight" { capture(app, "27-profile-calorie-target") }
             button.tap()
             let bar = app.navigationBars[title]
@@ -213,7 +235,7 @@ final class DesignTourUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         launch(app, scenario: "empty", arguments: ["-macroMesh.aiMealLoggingConsent", "undecided"])
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         let field = app.textFields["Meal description"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
@@ -234,7 +256,7 @@ final class DesignTourUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         launch(app, scenario: "export")
-        app.tabBars.buttons["Profile"].tap()
+        app.tab("Profile").tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
         let export = app.buttons["Export account data"]
         let profile = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
@@ -302,7 +324,7 @@ final class DesignTourUITests: XCTestCase {
         if scenario == "export" {
             let eligibility = app.buttons["Yes, I’m 13 or older"]
             if eligibility.exists { eligibility.tap() }
-            XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.tab("Profile").waitForExistence(timeout: 10))
         }
     }
 
@@ -371,7 +393,7 @@ final class DesignTourUITests: XCTestCase {
 }
 
 /// The flows a person repeats every day, checked end to end against a fixture shaped like the real API.
-final class CoreFlowUITests: XCTestCase {
+final class CoreFlowUITests: ScreenTestCase {
     @MainActor
     func testFoodToolsBuildOneMealAndReplaceOnlyTheChosenFood() {
         let app = launch("flow-build")
@@ -432,7 +454,7 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
         waitForToday(app, calories: "2210")
         capture(app, "flow-04-today-after-save")
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         XCTAssertTrue(app.textFields["Meal description"].waitForExistence(timeout: 5))
         capture(app, "flow-05-log-after-save")
     }
@@ -492,7 +514,7 @@ final class CoreFlowUITests: XCTestCase {
         app.terminate()
         app.launch()
         waitForToday(app, calories: "1450")
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         let goBack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go back to your unsaved ")).firstMatch
         XCTAssertTrue(goBack.waitForExistence(timeout: 5))
         capture(app, "flow-12-meal-after-closing")
@@ -505,7 +527,7 @@ final class CoreFlowUITests: XCTestCase {
         app.terminate()
         app.launch()
         waitForToday(app, calories: "1700")
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         XCTAssertTrue(app.textFields["Meal description"].waitForExistence(timeout: 5))
         XCTAssertFalse(goBack.exists)
     }
@@ -571,7 +593,9 @@ final class CoreFlowUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding", "-AppleLocale", "en_US"] + arguments
-        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)"
+        // A new day for every run, or a repeated test finds the meals its first try saved.
+        let run = String((0..<8).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
+        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)\(run)"
         app.launch()
         return app
     }
@@ -579,7 +603,7 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor
     private func quickAdd(_ app: XCUIApplication, calories: String, name: String) {
         let field = app.textFields["Calories"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText(calories)
         let nameField = app.textFields["Name"]
@@ -600,12 +624,18 @@ final class CoreFlowUITests: XCTestCase {
     /// Scrolls until the element's middle is clear of the bars at the top and bottom.
     @MainActor
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
-        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.35))
-        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.6))
+        // Above the middle: on an iPhone SE the save bar starts at 0.58, and a drag there doesn't scroll.
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.25))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.5))
         let screen = app.screenFrame
-        let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.7)
+        // iOS 17 calls a button hittable while the save bar covers it.
+        let safe = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.55)
+        var last = CGRect.null
         for _ in 0..<10 {
             if element.exists, element.isHittable, safe.contains(element.frame.midY) { return }
+            // The list has reached its end.
+            if element.exists, element.isHittable, element.frame == last { return }
+            last = element.exists ? element.frame : .null
             let (start, end) = element.exists && element.frame.midY < safe.lowerBound ? (upper, lower) : (lower, upper)
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
         }

@@ -124,6 +124,7 @@ struct RestaurantMenuSheet: View {
             .background(MacroMeshTheme.background.ignoresSafeArea())
             .navigationTitle("Scan Menu")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") {

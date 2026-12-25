@@ -69,7 +69,8 @@ export function AppModal({ open, title, description, children, footer, onClose }
         </div>
 
         {children ? <div className="mt-4">{children}</div> : null}
-        {footer ? <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div> : null}
+        {/* Stays in view when the text is taller than the screen, so the choices are never hidden below it. */}
+        {footer ? <div className="sticky -bottom-5 -mx-5 -mb-5 mt-2 flex flex-wrap justify-end gap-2 bg-[var(--background)] px-5 pb-5 pt-3">{footer}</div> : null}
     </dialog>
   );
 }

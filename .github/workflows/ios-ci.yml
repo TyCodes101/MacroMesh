@@ -7,6 +7,10 @@ on:
         type: boolean
         description: Capture the optional simulator design tour
         default: false
+      devices:
+        type: boolean
+        description: Run every UI test on the smallest, largest, folding and oldest supported devices
+        default: false
   push:
     branches: [main]
     paths:
@@ -36,6 +40,7 @@ concurrency:
 
 jobs:
   ios-build:
+    if: ${{ !inputs.devices }}
     runs-on: macos-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -298,3 +303,92 @@ jobs:
             design-tour
             tour-xcodebuild.log
             tour-mock.log
+
+  ios-devices:
+    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
+    if: github.event_name == 'workflow_dispatch' && inputs.devices
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest iOS the app installs on. Not on the runner, so it is downloaded.
+          - { device: iPhone SE (3rd generation), ios: '17.0', runner: macos-15, xcode: '26.3' }
+          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3' }
+          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          # iPhone-only app on an iPad, the way App Review may open it.
+          - { device: iPad Air 13-inch (M4), ios: '27.2', runner: xcode-27, xcode: '27.2' }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+      DEVICE: ${{ matrix.device }}
+      IOS: ${{ matrix.ios }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Create and boot the simulator
+        id: device
+        shell: bash
+        run: |
+          set -euo pipefail
+          # One iOS version can have several runtimes, and each only fits some devices.
+          create() {
+            local id made
+            for id in $(xcrun simctl list -j runtimes available | node -e '
+              const { runtimes } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              for (const item of runtimes) if (item.platform === "iOS" && (item.version + ".").startsWith(process.env.IOS + ".")) console.log(item.identifier);'); do
+              # A runtime that doesn't fit can print its error to stdout, so only a success is passed on.
+              made="$(xcrun simctl create "MacroMesh test" "$DEVICE" "$id" 2>/dev/null)" && echo "$made" && return
+            done
+            return 1
+          }
+          udid="$(create || true)"
+          if [ -z "$udid" ]; then
+            xcrun simctl list runtimes
+            xcodebuild -downloadPlatform iOS -buildVersion "$IOS" | tail -n 3
+            udid="$(create)"
+          fi
+          echo "Using $DEVICE, iOS $IOS, $udid"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+
+      - name: Run every test
+        timeout-minutes: 85
+        shell: bash
+        env:
+          MACROMESH_UI_TEST_BASE_URL: http://127.0.0.1:8765
+        run: |
+          # The steps after a failed test still print what failed. The downloaded iOS 17.0 simulator now and
+          # then drops a tap, so a failed test runs once more. A real problem fails both times.
+          set +e -uo pipefail
+          node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
+          node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
+          trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+          xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj -scheme CalorieCompass \
+            -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
+            -retry-tests-on-failure -test-iterations 2 \
+            -resultBundlePath ios-devices.xcresult test 2>&1 | tee ios-devices.log |
+            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST"
+          status=${PIPESTATUS[0]}
+          [ "$status" -eq 0 ] || tail -n 60 ios-devices.log
+          exit $status
+
+      - name: Print the screenshots
+        if: always()
+        run: scripts/ios/print-screenshots.sh ios-devices.xcresult
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devices-${{ strategy.job-index }}
+          path: |
+            ios-devices.log
+            ios-devices.xcresult

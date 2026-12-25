@@ -385,6 +385,7 @@ struct LogChatView: View {
     @State private var chatDay = Date()
     @State private var saveError: String? = nil
     @State private var saveAttempt: MealSaveAttempt?
+    /// Set once the keyboard has stopped moving, as in `FirstRunSetup`.
     @State private var keyboardShown = false
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
@@ -567,6 +568,7 @@ struct LogChatView: View {
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar(mealInputFocused ? .hidden : .visible, for: .tabBar)
             .toolbar {
                 if mealInputFocused {
@@ -597,8 +599,8 @@ struct LogChatView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in keyboardShown = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in keyboardShown = false }
             .onAppear {
                 isOnScreen = true
                 restoreUnsavedMeals()

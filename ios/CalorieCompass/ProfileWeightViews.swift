@@ -55,6 +55,7 @@ struct WeightEntrySheet: View {
             .onAppear { weightFocused = true }
             .navigationTitle("Log weight")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

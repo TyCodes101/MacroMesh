@@ -4,8 +4,28 @@ extension View {
     func logToolSheetChrome(_ title: String) -> some View {
         navigationTitle(title)
             .toolbarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .tint(MacroMeshTokens.accent)
             .background { MacroMeshTokens.groupedBackground.ignoresSafeArea() }
+    }
+
+    /// On an iPad the app runs in a window, and its close button covers the top of a screen without a title bar.
+    func clearsWindowButtons() -> some View {
+        padding(.top, UIDevice.current.model.hasPrefix("iPad") ? 16 : 0)
+    }
+
+    /// Keeps text buttons in the title bar, such as Cancel, Save and the meal type, on screen. On the folding iPhone the bar otherwise slides away on scroll.
+    @ViewBuilder
+    func keepsBarButtons() -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
@@ -352,6 +372,7 @@ struct FoodReportSheet: View {
     let items: [MealRequestItem]
     let onDone: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedIndex = 0
     @State private var reason: FoodReportReason?
     @State private var note = ""
@@ -374,7 +395,8 @@ struct FoodReportSheet: View {
                     }
                     Text("What's wrong?")
                         .font(.mm(.subheadline, .semibold))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: MacroMeshTokens.Space.xs)], spacing: MacroMeshTokens.Space.xs) {
+                    // One column at the largest text sizes, or "Something else" breaks in the middle of a word.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 280 : 140), spacing: MacroMeshTokens.Space.xs)], spacing: MacroMeshTokens.Space.xs) {
                         ForEach(FoodReportReason.allCases) { option in
                             Button(option.title) { reason = option }
                                 .buttonStyle(LogToolButtonStyle(prominent: reason == option))

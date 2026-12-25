@@ -144,39 +144,58 @@ struct GoalAboutFields: View {
             if draft.isUnderage {
                 Text("MacroMesh is for ages 13 and up. You can close setup at any time.")
             } else {
-                if dynamicTypeSize.isAccessibilitySize {
-                    Menu {
-                        sexPicker
-                    } label: {
-                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                            Text("Sex for calorie estimate")
-                                .foregroundStyle(MacroMeshTokens.textPrimary)
-                            Text(sexLabel)
-                                .foregroundStyle(MacroMeshTokens.accent)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Sex for calorie estimate")
-                    .accessibilityValue(sexLabel)
-                } else {
-                    sexPicker
-                }
+                choice("Sex for calorie estimate", value: sexLabel) { sexPicker }
                 input(draft.metric ? "Height (cm)" : "Height (feet)", text: $draft.height, field: .height, type: draft.metric ? .decimalPad : .numberPad)
                 if !draft.metric { input("Height (inches)", text: $draft.inches, field: .inches, type: .decimalPad) }
                 input("Current weight (\(draft.weightUnit))", text: $draft.weight, field: .weight, type: .decimalPad)
-                Picker("Activity", selection: $draft.activity) {
-                    Text("Low, mostly seated").tag("LOW")
-                    Text("Moderate, some exercise").tag("MODERATE")
-                    Text("High, hard exercise most days").tag("HIGH")
-                    Text("Very high, athletic training").tag("VERY_HIGH")
-                }
+                choice("Activity", value: activityLabel) { activityPicker }
             }
         } footer: {
             Text("Used to estimate your daily calories. Your answer for sex stays on this device.")
                 .foregroundStyle(MacroMeshTokens.textSecondary)
         }
+    }
+
+    /// At the largest text sizes a picker squeezes its value into a few letters per line, so the value goes below the label.
+    @ViewBuilder
+    private func choice<Options: View>(_ label: String, value: String, @ViewBuilder picker: () -> Options) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Menu {
+                picker()
+            } label: {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    Text(label)
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                    Text(value)
+                        .foregroundStyle(MacroMeshTokens.accent)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+        } else {
+            picker()
+        }
+    }
+
+    private static let activities = [
+        ("LOW", "Low, mostly seated"),
+        ("MODERATE", "Moderate, some exercise"),
+        ("HIGH", "High, hard exercise most days"),
+        ("VERY_HIGH", "Very high, athletic training")
+    ]
+
+    private var activityPicker: some View {
+        Picker("Activity", selection: $draft.activity) {
+            ForEach(Self.activities, id: \.0) { id, title in Text(title).tag(id) }
+        }
+    }
+
+    private var activityLabel: String {
+        Self.activities.first { $0.0 == draft.activity }?.1 ?? ""
     }
 
     private var sexPicker: some View {
@@ -196,12 +215,14 @@ struct GoalAboutFields: View {
     }
 
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        // The label is right above. At the largest text sizes a full prompt doesn't fit on its line.
+        let prompt = dynamicTypeSize.isAccessibilitySize ? "Required" : "Enter \(label.lowercased())"
+        return VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.mm(.footnote)).foregroundStyle(MacroMeshTokens.textSecondary).accessibilityHidden(true)
             TextField(
                 label,
                 text: text,
-                prompt: Text("Enter \(label.lowercased())").foregroundColor(MacroMeshTokens.textSecondary)
+                prompt: Text(prompt).foregroundColor(MacroMeshTokens.textSecondary)
             )
                 .accessibilityIdentifier("setup-\(field)")
                 .keyboardType(type)
@@ -346,6 +367,10 @@ struct FirstRunSetup: View {
     @State private var saveError: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var keyboardField: GoalSetupField?
+    /// The layout follows the keyboard, not `keyboardField`. On iOS 17.0 a layout change on focus resets the
+    /// focus value while the keyboard stays up, which left the buttons over the next field and "Done" dead.
+    /// It changes once the keyboard has stopped moving. A change during its animation sometimes never let that animation end.
+    @State private var keyboardShown = false
     /// Same flag the launch age check writes. An under-13 age typed in setup withdraws it.
     @AppStorage(MacroMeshApp.ageEligibilityKey) private var ageEligible = false
 
@@ -400,26 +425,27 @@ struct FirstRunSetup: View {
                 .font(.mm(.body))
                 .id(step)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
+                    if !dynamicTypeSize.isAccessibilitySize, !keyboardShown { setupProgress }
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .clipped()
-                if keyboardField == nil { setupFooter }
+                if !keyboardShown { setupFooter }
             }
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
+            .keepsBarButtons()
             .toolbar {
                 if step != .welcome {
                     ToolbarItem(placement: .topBarLeading) { Button("Back", action: goBack).disabled(saving) }
                 }
-                if keyboardField != nil {
+                if keyboardShown {
                     ToolbarItem(placement: .topBarTrailing) {
                         if !draft.isUnderage { Button("Set up later") { onSkip(step) } }
                     }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { keyboardField = nil }
+                    Button("Done", action: closeKeyboard)
                         .accessibilityIdentifier("setup-dismiss-keyboard")
                 }
             }
@@ -427,6 +453,11 @@ struct FirstRunSetup: View {
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in keyboardShown = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            keyboardShown = false
+            withdrawEligibilityIfUnderage()
+        }
         // Check the finished entry, not each keystroke: typing 15 passes through 1.
         .onChange(of: keyboardField) { previous, _ in
             if previous == .age { withdrawEligibilityIfUnderage() }
@@ -499,8 +530,13 @@ struct FirstRunSetup: View {
         saving || (step == .about && !draft.validAbout) || (step == .goal && draft.result == nil)
     }
 
-    private func advance() {
+    private func closeKeyboard() {
         keyboardField = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    private func advance() {
+        closeKeyboard()
         if step != .reminders { Telemetry.shared.record(.setupStep, ["step": .text(step.rawValue)]) }
         switch step {
         case .welcome: step = .about
@@ -519,7 +555,7 @@ struct FirstRunSetup: View {
 
     private func goBack() {
         withdrawEligibilityIfUnderage()
-        keyboardField = nil
+        closeKeyboard()
         saveError = nil
         switch step {
         case .welcome: break

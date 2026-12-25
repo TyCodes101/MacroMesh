@@ -128,6 +128,7 @@ struct PremiumHistoryView: View {
                         }
                         .padding(.horizontal, MacroMeshTokens.margin)
                         .padding(.vertical, 8)
+                        .clearsWindowButtons()
                     }
                     .accessibilityIdentifier("Meal history")
                     .scrollDismissesKeyboard(.immediately)
@@ -211,6 +212,7 @@ struct PremiumHistoryView: View {
         }
         .redacted(reason: .placeholder)
         .padding(.vertical, 8)
+        .clearsWindowButtons()
         .frame(maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading meals")

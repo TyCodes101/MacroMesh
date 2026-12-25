@@ -1,6 +1,6 @@
 import XCTest
 
-final class FoodIntelligenceUITests: XCTestCase {
+final class FoodIntelligenceUITests: ScreenTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
@@ -27,8 +27,9 @@ final class FoodIntelligenceUITests: XCTestCase {
         app = nil
     }
 
+    @MainActor
     func testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood() throws {
-        app.tabBars.buttons["Log"].tap()
+        app.tab("Log").tap()
         let foodSearch = app.buttons["Food Search"]
         XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
         foodSearch.tap()
@@ -109,9 +110,9 @@ final class FoodIntelligenceUITests: XCTestCase {
         XCTAssertTrue(retry.waitForExistence(timeout: 3))
         retry.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
+        XCTAssertTrue(app.tab("Today").isSelected)
 
-        app.tabBars.buttons["History"].tap()
+        app.tab("History").tap()
         let historyList = app.scrollViews["Meal history"]
         XCTAssertTrue(historyList.waitForExistence(timeout: 5))
         let savedHistoryMeal = app.descendants(matching: .any)
@@ -132,7 +133,7 @@ final class FoodIntelligenceUITests: XCTestCase {
     }
 }
 
-final class OnboardingUITests: XCTestCase {
+final class OnboardingUITests: ScreenTestCase {
     @MainActor
     func testAgeEligibilityBlocksUnderageBeforeSetup() {
         let app = freshApp(requireAgeEligibility: true).app
@@ -141,7 +142,7 @@ final class OnboardingUITests: XCTestCase {
         decline.tap()
         XCTAssertTrue(app.staticTexts["You must be at least 13 to use MacroMesh. You can close the app now."].exists)
         XCTAssertFalse(app.buttons["Set up later"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Log"].exists)
+        XCTAssertFalse(app.tab("Log").exists)
         attach(app, "Age eligibility blocked")
         app.buttons["Back"].tap()
         app.buttons["Yes, I’m 13 or older"].tap()
@@ -154,7 +155,7 @@ final class OnboardingUITests: XCTestCase {
         let app = fixture.app
         finishSetup(app)
         XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected)
+        XCTAssertTrue(app.tab("Log").isSelected)
 
         let tools = app.buttons["More food tools"]
         XCTAssertTrue(tools.waitForExistence(timeout: 5))
@@ -172,13 +173,13 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(save.exists)
         save.tap()
         XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
-        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(app.tab("Today").isSelected)
+        app.tab("Today").tap()
         let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
         let savedTarget = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value MATCHES %@", "250 of 2,?309 calories.*"), object: target)
         await fulfillment(of: [savedTarget], timeout: 10)
-        app.tabBars.buttons["Progress"].tap()
+        app.tab("Progress").tap()
         let streak = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Current streak, 1 day")).firstMatch
         XCTAssertTrue(streak.waitForExistence(timeout: 10))
@@ -213,7 +214,7 @@ final class OnboardingUITests: XCTestCase {
     func testSetupAtLargestDynamicType() {
         let app = freshApp(large: true).app
         finishSetup(app, suffix: " · largest text")
-        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected || app.buttons["2 eggs and toast"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tab("Log").isSelected || app.buttons["2 eggs and toast"].waitForExistence(timeout: 5))
         captureProfileSheets(app, suffix: " · largest text")
     }
 
@@ -252,15 +253,24 @@ final class OnboardingUITests: XCTestCase {
         enter("150", in: "setup-weight", app: app)
         app.buttons["Continue"].tap()
         let target = app.descendants(matching: .any).matching(identifier: "setup-calorie-target").firstMatch
-        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Your goal"].waitForExistence(timeout: 5))
+        // On a short screen at the largest text size the calories are below the visible rows. A swipe can fly past
+        // them, and rows off screen don't exist, so this drags a little at a time.
+        for _ in 0..<12 where !target.waitForExistence(timeout: 1) { dragUp(app) }
         attach(app, "Goal" + suffix)
+        XCTAssertTrue(target.exists)
         let sources = app.buttons["Where the numbers come from"].firstMatch
-        for _ in 0..<8 where !sources.isHittable { app.swipeUp() }
+        for _ in 0..<20 where !sources.isHittable { dragUp(app) }
         sources.tap()
         let sourcesBar = app.navigationBars["Where the numbers come from"]
         XCTAssertTrue(sourcesBar.waitForExistence(timeout: 5))
         attach(app, "Sources" + suffix)
-        sourcesBar.buttons.firstMatch.tap()
+        // The iPhone Duo shows the back button on its side rail, outside the navigation bar.
+        let sideBack = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch
+        let back = sourcesBar.buttons.firstMatch.exists ? sourcesBar.buttons.firstMatch : sideBack
+        XCTAssertTrue(back.waitForExistence(timeout: 5),
+                      "No back button. Buttons: " + app.buttons.allElementsBoundByIndex.map { "\($0.identifier)/\($0.label)" }.joined(separator: ", "))
+        back.tap()
         XCTAssertTrue(sourcesBar.waitForNonExistence(timeout: 5))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.switches["reminder-lunch"].waitForExistence(timeout: 5))
@@ -271,7 +281,7 @@ final class OnboardingUITests: XCTestCase {
 
     @MainActor
     private func captureProfileSheets(_ app: XCUIApplication, suffix: String = "") {
-        app.tabBars.buttons["Profile"].tap()
+        app.tab("Profile").tap()
         let settings = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         tapProfileSetting("Reminders", in: settings, app: app, maxScrolls: 12)
@@ -292,7 +302,8 @@ final class OnboardingUITests: XCTestCase {
         let navigationBar = app.navigationBars["Profile"]
         XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
         let top = navigationBar.frame.maxY
-        let bottom = app.tabBars.firstMatch.frame.minY
+        let tabBar = app.tabBars.firstMatch
+        let bottom = tabBar.exists ? tabBar.frame.minY : app.screenFrame.maxY
         let upper = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.37))
         let lower = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
         // A partially exposed row can be hittable while its center is covered by the tab bar.
@@ -312,11 +323,18 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    private func dragUp(_ app: XCUIApplication) {
+        app.screenPoint(CGVector(dx: 0.5, dy: 0.59)).press(
+            forDuration: 0.05, thenDragTo: app.screenPoint(CGVector(dx: 0.5, dy: 0.35)),
+            withVelocity: .slow, thenHoldForDuration: 0.15)
+    }
+
+    @MainActor
     private func enter(_ value: String, in field: String, app: XCUIApplication) {
         let textField = app.textFields[field]
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.59))
-        let window = app.frame
+        let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.59))
+        let window = app.screenFrame
         let formViewport = CGRect(
             x: window.minX,
             y: window.minY + window.height * 0.15,
@@ -333,11 +351,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(textField.exists)
         XCTAssertTrue(formViewport.contains(textField.frame), "Expected \(field) above the pinned setup buttons.")
         textField.tap()
-        // At the largest text size the form is still settling after the swipe, so the first tap can land
-        // without giving the field focus, and typeText then fails. Wait for focus and tap once more if needed.
+        // On iOS 17 the element's frame includes the label, and at the largest text size its center is the label.
+        // Tap lower, on the field itself, when the first tap gives no focus.
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: textField)
         if XCTWaiter.wait(for: [focused], timeout: 2) != .completed {
-            textField.tap()
+            textField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)).tap()
         }
         textField.typeText(value)
         app.buttons["setup-dismiss-keyboard"].tap()
