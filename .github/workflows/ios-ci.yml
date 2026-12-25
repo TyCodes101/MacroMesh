@@ -305,7 +305,7 @@ jobs:
             tour-mock.log
 
   ios-devices:
-    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
+    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}, ${{ matrix.variant }}
     if: github.event_name == 'workflow_dispatch' && inputs.devices
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 100
@@ -313,13 +313,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The oldest iOS the app installs on. Not on the runner, so it is downloaded.
-          - { device: iPhone SE (3rd generation), ios: '17.0', runner: macos-15, xcode: '26.3' }
-          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3' }
-          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          # iPhone-only app on an iPad, the way App Review may open it.
-          - { device: iPad Air 13-inch (M4), ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', variant: before, test: CoreFlowUITests/testFoodToolsBuildOneMealAndReplaceOnlyTheChosenFood, times: 14 }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', variant: before-2, test: CoreFlowUITests/testFoodToolsBuildOneMealAndReplaceOnlyTheChosenFood, times: 14 }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', variant: after, test: CoreFlowUITests/testFoodToolsBuildOneMealAndReplaceOnlyTheChosenFood, times: 14 }
+          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2', variant: after-2, test: DesignTourUITests/testProfileSheets, times: 14 }
+          - { device: iPhone SE (3rd generation), ios: '17.0', runner: macos-15, xcode: '26.3', variant: after, test: CoreFlowUITests/testClosingTheAppBeforeSavingKeepsTheMeal, times: 12 }
+          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3', variant: after, test: DesignTourUITests/testProfileSheets, times: 14 }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
@@ -329,6 +328,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: Temporary, pick the Log version to compare
+        if: startsWith(matrix.variant, 'before')
+        run: sed -i '' 's/keyboardDidShowNotification/keyboardWillShowNotification/; s/keyboardDidHideNotification/keyboardWillHideNotification/' ios/CalorieCompass/LogChatView.swift
 
       - name: Create and boot the simulator
         id: device
@@ -373,9 +376,9 @@ jobs:
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
             -parallel-testing-enabled NO -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
-            -retry-tests-on-failure -test-iterations 2 \
+            -only-testing:CalorieCompassUITests/${{ matrix.test }} -test-iterations ${{ matrix.times }} \
             -resultBundlePath ios-devices.xcresult test 2>&1 | tee ios-devices.log |
-            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST"
+            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST|t = |not received"
           status=${PIPESTATUS[0]}
           [ "$status" -eq 0 ] || tail -n 60 ios-devices.log
           exit $status
