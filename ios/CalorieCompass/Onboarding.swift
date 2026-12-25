@@ -34,8 +34,10 @@ enum SetupUnits {
     static func pounds(_ kilograms: Double) -> Double { kilograms / kilogramsPerPound }
     static func kilograms(_ pounds: Double) -> Double { pounds * kilogramsPerPound }
     static func centimeters(feet: Int, inches: Double) -> Double { (Double(feet) * 12 + inches) * centimetersPerInch }
+    /// Heights are saved in whole centimeters, so 5 ft 7 in comes back as 66.93 inches. The nearest half inch is what the
+    /// person typed. Rounding before splitting also keeps 6 ft from reading 5 ft 12 in.
     static func feetAndInches(_ centimeters: Double) -> (Int, Double) {
-        let inches = centimeters / centimetersPerInch
+        let inches = (centimeters / centimetersPerInch * 2).rounded() / 2
         let feet = Int(inches / 12)
         return (feet, inches - Double(feet * 12))
     }

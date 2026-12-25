@@ -16,12 +16,12 @@ const faqs = [
   },
   {
     question: 'How do I export my data?',
-    answer: 'Open Profile in the iPhone app and choose Export account data in the Account section. It works for guests too.',
+    answer: 'Open Profile and choose Export my data on the website or Export account data in the iPhone app. It works for guests too.',
   },
   {
     question: 'How do I delete my account?',
     answer:
-      'In the iOS app, open Profile and choose Delete account if signed in or Delete my data if using a guest session, then confirm. If you cannot access that session, email us for help.',
+      'As a guest, open Profile on the website or in the iPhone app, choose Delete my data and confirm. If you signed in with Apple, open Profile in the iPhone app and choose Delete account. If you can’t open your profile, email us for help.',
   },
   {
     question: 'Do I need an account?',

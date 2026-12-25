@@ -209,10 +209,28 @@ final class ProfileViewTests: XCTestCase {
     }
 
     func testMeasurementConversionsRoundTrip() {
-        let (feet, inches) = SetupUnits.feetAndInches(180.5)
-        XCTAssertEqual(SetupUnits.centimeters(feet: feet, inches: inches), 180.5, accuracy: 0.000_001)
+        // Every height from 3 to 8 feet, in half inches, comes back as typed after it is saved in whole centimeters.
+        for halfInches in 72..<192 {
+            let typed = (halfInches / 24, Double(halfInches % 24) / 2)
+            let saved = SetupUnits.centimeters(feet: typed.0, inches: typed.1).rounded()
+            let shown = SetupUnits.feetAndInches(saved)
+            XCTAssertEqual(shown.0, typed.0, "\(typed)")
+            XCTAssertEqual(shown.1, typed.1, "\(typed)")
+        }
         XCTAssertEqual(SetupUnits.kilograms(SetupUnits.pounds(74.82)), 74.82, accuracy: 0.000_001)
     }
+
+    func testSavedHeightShowsRoundInches() {
+        func fields(_ centimeters: Int) -> [String] {
+            let draft = GoalSetupDraft(profile: ProfileData(name: "Guest", age: 35, heightCm: centimeters, weightLbs: 145),
+                                       locale: Locale(identifier: "en_US"))
+            return [draft.height, draft.inches]
+        }
+        XCTAssertEqual(fields(170), ["5", "7"])
+        XCTAssertEqual(fields(169), ["5", "6.5"])
+        XCTAssertEqual(fields(183), ["6", "0"])
+    }
+
     func testProfileDataDecodesBackendPayload() throws {
         let data = """
         {
