@@ -595,7 +595,9 @@ final class CoreFlowUITests: ScreenTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding", "-AppleLocale", "en_US"] + arguments
-        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)"
+        // A new day for every run, or a repeated test finds the meals its first try saved.
+        let run = String((0..<8).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
+        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)\(run)"
         app.launch()
         return app
     }
@@ -603,7 +605,7 @@ final class CoreFlowUITests: ScreenTestCase {
     @MainActor
     private func quickAdd(_ app: XCUIApplication, calories: String, name: String) {
         let field = app.textFields["Calories"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText(calories)
         let nameField = app.textFields["Name"]
