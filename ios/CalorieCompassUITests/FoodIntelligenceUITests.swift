@@ -1,6 +1,6 @@
 import XCTest
 
-final class FoodIntelligenceUITests: XCTestCase {
+final class FoodIntelligenceUITests: ScreenTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
@@ -133,7 +133,7 @@ final class FoodIntelligenceUITests: XCTestCase {
     }
 }
 
-final class OnboardingUITests: XCTestCase {
+final class OnboardingUITests: ScreenTestCase {
     @MainActor
     func testAgeEligibilityBlocksUnderageBeforeSetup() {
         let app = freshApp(requireAgeEligibility: true).app

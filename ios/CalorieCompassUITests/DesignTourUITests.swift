@@ -1,5 +1,19 @@
 import XCTest
 
+/// Keeps a picture of the screen at the moment a check fails.
+class ScreenTestCase: XCTestCase {
+    override func record(_ issue: XCTIssue) {
+        let name = "FAILED \(self.name)"
+        MainActor.assumeIsolated {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        super.record(issue)
+    }
+}
+
 extension XCUIApplication {
     /// The app's window in screen points. On an iPad the iPhone-only app is scaled up, while
     /// frame stays in iPhone points, so element frames must be compared with the window.
@@ -48,7 +62,7 @@ extension XCUIApplication {
     }
 }
 
-final class DesignTourUITests: XCTestCase {
+final class DesignTourUITests: ScreenTestCase {
     @MainActor
     func testStoreScreens() {
         continueAfterFailure = false
@@ -381,7 +395,7 @@ final class DesignTourUITests: XCTestCase {
 }
 
 /// The flows a person repeats every day, checked end to end against a fixture shaped like the real API.
-final class CoreFlowUITests: XCTestCase {
+final class CoreFlowUITests: ScreenTestCase {
     @MainActor
     func testFoodToolsBuildOneMealAndReplaceOnlyTheChosenFood() {
         let app = launch("flow-build")
