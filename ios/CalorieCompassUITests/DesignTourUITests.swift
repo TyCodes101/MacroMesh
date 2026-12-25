@@ -208,17 +208,15 @@ final class DesignTourUITests: ScreenTestCase {
             ("Privacy & About", "Privacy & About", "Done", "26-profile-privacy")
         ] {
             let button = app.buttons[row].firstMatch
-            // A row behind the floating tab bar still counts as hittable, but the tap lands on the tab bar.
-            func reachable() -> Bool {
-                button.isHittable && button.frame.midY < app.screenFrame.minY + app.screenFrame.height * 0.82
-            }
-            for _ in 0..<14 where !reachable() {
-                // One swipe on a tall screen can carry a row past the top.
-                if button.exists, button.frame.midY < app.screenFrame.midY {
-                    app.swipeDown(velocity: .slow)
-                } else {
-                    app.swipeUp(velocity: .slow)
-                }
+            // A row behind the title bar or the floating tab bar still counts as hittable, but the tap lands on the bar.
+            let screen = app.screenFrame
+            let clear = (screen.minY + screen.height * 0.15)...(screen.minY + screen.height * 0.82)
+            func reachable() -> Bool { button.isHittable && clear.contains(button.frame.midY) }
+            let upper = app.screenPoint(CGVector(dx: 0.5, dy: 0.3)), lower = app.screenPoint(CGVector(dx: 0.5, dy: 0.6))
+            for _ in 0..<24 where !reachable() {
+                let isAbove = button.exists && button.frame.midY < screen.midY
+                (isAbove ? upper : lower).press(forDuration: 0.05, thenDragTo: isAbove ? lower : upper,
+                                                withVelocity: .slow, thenHoldForDuration: 0.15)
             }
             if !reachable() { print(app.debugDescription) }
             XCTAssertTrue(reachable(), "\(row) can't be reached")
