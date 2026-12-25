@@ -305,7 +305,7 @@ jobs:
             tour-mock.log
 
   ios-devices:
-    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
+    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}, ${{ matrix.variant }} ${{ matrix.copy }}
     if: github.event_name == 'workflow_dispatch' && inputs.devices
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 100
@@ -313,19 +313,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The oldest iOS the app installs on. Not on the runner, so it is downloaded.
-          - { device: iPhone SE (3rd generation), ios: '17.0', runner: macos-15, xcode: '26.3' }
-          - { device: iPhone SE (3rd generation), ios: '26.2', runner: macos-15, xcode: '26.3' }
-          - { device: iPhone 18 Pro Max, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          - { device: iPhone Duo, ios: '27.2', runner: xcode-27, xcode: '27.2' }
-          # iPhone-only app on an iPad, the way App Review may open it.
-          - { device: iPad Air 13-inch (M4), ios: '27.2', runner: xcode-27, xcode: '27.2' }
+          - { device: iPhone 17 Pro Max, ios: '26.2', runner: macos-latest, xcode: '26.6', variant: before, copy: 1 }
+          - { device: iPhone 17 Pro Max, ios: '26.2', runner: macos-latest, xcode: '26.6', variant: before, copy: 2 }
+          - { device: iPhone 17 Pro Max, ios: '26.2', runner: macos-latest, xcode: '26.6', variant: after, copy: 1 }
+          - { device: iPhone 17 Pro Max, ios: '26.2', runner: macos-latest, xcode: '26.6', variant: after, copy: 2 }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
       IOS: ${{ matrix.ios }}
     steps:
       - uses: actions/checkout@v4
+      - name: Temporary, the app before PR 278
+        if: matrix.variant == 'before'
+        run: git fetch -q --depth 1 origin 1d7e1a3e443367b0ebcb483c8dd0d31dbf2d22ba && git checkout FETCH_HEAD -- ios/CalorieCompass && git diff HEAD --stat
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -369,13 +369,24 @@ jobs:
           node scripts/food-intelligence-ui-mock-server.mjs > mock.log 2>&1 &
           node scripts/ios/onboarding-ui-mock.mjs > onboarding-mock.log 2>&1 &
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+          # Temporary: when the log stops for 8 seconds, show what the app and the machine are doing.
+          (
+            n=0; until [ -s ios-devices.log ] && grep -q "Test Case.*started" ios-devices.log; do sleep 2; done
+            while [ $n -lt 6 ]; do
+              a=$(wc -c < ios-devices.log); sleep 8; b=$(wc -c < ios-devices.log)
+              [ "$a" = "$b" ] || continue
+              pid="$(pgrep -f 'MacroMesh.app/MacroMesh' | head -n 1)"; [ -n "$pid" ] || continue
+              n=$((n+1)); echo "STALL $n $(date -u +%T) $(uptime)"; ps -Ao pid,%cpu,comm -r | head -n 8 | cut -c1-140 | sed 's/^/STALLCPU /'
+              sample "$pid" 2 -file stall.txt >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' stall.txt | cut -c1-200 | head -n 60 | sed 's/^/STACK /'
+            done
+          ) &
           xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj -scheme CalorieCompass \
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
             -parallel-testing-enabled NO -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
-            -retry-tests-on-failure -test-iterations 2 \
+            -only-testing:CalorieCompassUITests/FoodIntelligenceUITests -test-iterations 14 \
             -resultBundlePath ios-devices.xcresult test 2>&1 | tee ios-devices.log |
-            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST"
+            grep --line-buffered -E "error:|Test Case|Executed|SCREEN CHECK|Restarting|exceeded|[Cc]rash|\*\* TEST|t = "
           status=${PIPESTATUS[0]}
           [ "$status" -eq 0 ] || tail -n 60 ios-devices.log
           exit $status
